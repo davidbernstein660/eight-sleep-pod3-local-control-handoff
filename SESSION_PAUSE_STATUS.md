@@ -10,6 +10,7 @@ For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contain
 - URL: https://github.com/davidbernstein660/eight-sleep-pod3-local-control-handoff
 - Visibility: private
 - Default branch: `main`
+- Fresh sessions must authenticate to GitHub before cloning this private repo.
 
 ## Current Project State
 
@@ -25,6 +26,7 @@ For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contain
 - Modified clone: physical working media with sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
 - On-clone manifest: `/mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt`.
 - This private GitHub repository: sanitized docs and scripts.
+- Optional extra insurance: an offline USB copy of this sanitized repo, excluding reports/images/secrets.
 
 ## What Is Regenerable
 
@@ -66,9 +68,10 @@ Do not mount eMMC read-write until the first recovery backup completes and hashe
 ## Quick Resume Order
 
 1. Clone this repo.
-2. Read `START_HERE.md`.
-3. Attach only the working clone, not the original.
-4. Mount `A`, `B`, and `cage` read-only.
-5. Confirm sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
-6. Regenerate forensics if needed.
-7. Follow `NEXT_PHYSICAL_STEPS.md` only after UART and `POD3BACKUP` are ready.
+2. If cloning from a fresh machine, authenticate first with `gh auth login`, a PAT, or an authorized SSH key.
+3. Read `START_HERE.md`.
+4. Attach only the working clone, not the original.
+5. Mount `A`, `B`, and `cage` read-only.
+6. Confirm sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+7. Regenerate forensics if needed.
+8. Follow `NEXT_PHYSICAL_STEPS.md` only after UART and `POD3BACKUP` are ready.

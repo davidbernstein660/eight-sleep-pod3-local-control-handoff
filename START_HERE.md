@@ -53,7 +53,14 @@ That report is sensitive and intentionally not committed. It can be regenerated 
 
 1. Clone this private repo.
 
+This repo is private. Authenticate before cloning, or the clone may fail with a misleading `repository not found` error. Use one of:
+
+- `gh auth login`, then clone over HTTPS.
+- A GitHub personal access token with private-repo access.
+- An SSH key that has access to the repo.
+
 ```bash
+gh auth login
 git clone https://github.com/davidbernstein660/eight-sleep-pod3-local-control-handoff.git
 cd eight-sleep-pod3-local-control-handoff
 ```
@@ -151,3 +158,9 @@ Do not mount eMMC read-write until these are true and reviewed.
 ## Files Not In This Repo
 
 Do not expect the full forensics report, SD/eMMC images, SSH keys, Wi-Fi credentials, WireGuard configs, NetworkManager profiles, or provisioning archives to be present. They are intentionally excluded.
+
+## Optional Offline Copy
+
+GitHub is the durable digital copy, but it is still an online dependency. For extra resilience, copy this whole sanitized handoff repo to an offline USB drive after cloning or before shutting down the live session.
+
+The future `POD3BACKUP` drive is a good place for this sanitized repo copy, as long as the full forensics report, eMMC images, SSH keys, Wi-Fi credentials, WireGuard configs, and provisioning material remain excluded.

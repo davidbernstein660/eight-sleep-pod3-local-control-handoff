@@ -11,6 +11,7 @@ Read `START_HERE.md` before using this checklist in a fresh session.
 - External USB storage with an ext4 partition labeled `POD3BACKUP`.
 - Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
 - Enough free space for an approximately 8 GB eMMC image, compressed, plus cage archive/logs.
+- Optional: a copy of this sanitized handoff repo on the USB drive for offline recovery. Keep full forensics reports, images, and secrets out of that handoff copy.
 - Upstream power kill reachable. Bed unoccupied and thermal state idle/off.
 
 ## First Recovery Boot Expected Behavior

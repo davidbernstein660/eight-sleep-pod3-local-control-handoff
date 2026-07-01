@@ -4,6 +4,8 @@ This repository is a sanitized handoff bundle for the Eight Sleep Pod 3 SD-card 
 
 Start with [START_HERE.md](START_HERE.md). It is the primary resume guide for a new agent or a fresh Linux session.
 
+This repository is private. A fresh machine must authenticate to GitHub with `gh auth login`, a PAT, or an authorized SSH key before cloning.
+
 ## Current Status
 
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
@@ -50,6 +52,8 @@ Sensitive local report path that should remain uncommitted:
 ```
 
 If that report is lost with the live session, regenerate it read-only with `scripts/inspect_pod3_clone.sh` after mounting the clone read-only. Do not commit the regenerated report.
+
+For extra resilience, keep an offline copy of this sanitized handoff repo on a USB drive. Do not copy the full forensics report, images, or secrets into that offline handoff copy.
 
 ## Included Files
 
