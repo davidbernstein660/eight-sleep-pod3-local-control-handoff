@@ -1,0 +1,18 @@
+# Sensitive/local artifacts - do not commit
+eight-pod3-forensics-*/
+*.img
+*.img.gz
+*.tar.gz
+*.sha256
+!MANIFEST.sha256
+*.key
+*.pub.secret
+*.nmconnection
+provisions.tgz
+wg0.conf
+/mnt/
+/media/
+/run/
+/tmp/
+.env
+.DS_Store

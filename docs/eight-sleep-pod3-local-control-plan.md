@@ -1,0 +1,1158 @@
+# Eight Sleep Pod 3 Local Control Plan
+
+This is the coding guide for taking over an Eight Sleep Pod 3 SD-card variant with a privacy-first, 100% local-control target. It incorporates the original transcript, the Claude review, and an independent public-source review performed on 2026-07-01. It is not an execution log and does not authorize writes by itself.
+
+## Evidence Rules
+
+Treat claims with these grades:
+
+- `Local transcript`: directly shown by the owner's Linux output or previous commands.
+- `Public source`: verified against public project source/docs or reputable writeups.
+- `Strong hypothesis`: consistent across public sources, but not yet confirmed on this owner's hardware.
+- `Must confirm locally`: do not act on it until reading the owner's clone/rootfs/live pod.
+
+Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
+
+## Public Source Review Log
+
+Public source review was performed without touching the SD card. Git was not installed, so GitHub archives/API were used.
+
+Reviewed public commits:
+
+- `LiamSnow/opensleep` `main` at `29ea3f8f51d208a02b5d2691720157c7ce96c292`
+  - https://github.com/LiamSnow/opensleep
+- `throwaway31265/free-sleep` `main` at `dc0c710f2800a7b6c0e3356abd5c5c166e0a36e1`
+  - https://github.com/throwaway31265/free-sleep
+- `Schluggi/lunaris` `main` at `8869b325b804d3017af4cf4760b2c1e5cd0c286b`
+  - https://github.com/Schluggi/lunaris
+- `bobobo1618/ninesleep` `master` at `f0348cfd02669da0dd8bf871f67879ce61f1b6f0`
+  - https://github.com/bobobo1618/ninesleep
+- `ssttevee/ninesleep-go` `trunk` at `6381d63e089ef6c3dbab7bb357b5324c5596eee4`
+  - https://github.com/ssttevee/ninesleep-go
+
+Other useful public sources:
+
+- Variscite recovery SD docs describe the general pattern of booting a recovery SD and running `/usr/bin/install_yocto.sh` to install Yocto to internal storage:
+  - https://dev.variscite.com/dart-mx8m/mx8m-yocto-scarthgap-6.6.y_2.2.2-v1.0/yocto-recovery-sd-card/
+- Truffle Security reported Eight Sleep firmware remote SSH/reverse-connectivity concerns, including `remote-connectivity-api.8slp.net` and an engineer SSH key claim:
+  - https://trufflesecurity.com/blog/removing-jeff-bezos-from-my-bed
+- Eight Sleep published a response describing consent/physical-presence claims for diagnostic access:
+  - https://www.eightsleep.com/blog/our-commitment-to-security-and-privacy-how-our-systems-work/
+- Kaspersky summarized the Truffle findings:
+  - https://www.kaspersky.com/blog/how-to-hack-a-smart-mattress/53232/
+- NXP/U-Boot discussion confirms the generic `upgrade_available` / `bootcount` bootcount-env behavior: userspace should set both to `0` after a successful boot when that feature is enabled.
+  - https://community.nxp.com/t5/i-MX-Processors/u-boot-bootcount-functionality/m-p/2035969
+- A Reddit post claims details about Eight Sleep's `defibrillator` offline reboot behavior. Treat this as secondary, not authoritative. Local forensics on this clone superseded the public-source conflict: this image uses an approximately 5-minute failure threshold and checks `1.1.1.1`, `8.8.8.8`, and a VPN endpoint when Wi-Fi is configured.
+  - https://www.reddit.com/r/EightSleep/comments/1b2n6vq/educational_howwhy_the_eightsleep_goes_offline/
+
+## Current Owner State
+
+No further work should be performed on the original Eight Sleep SD card.
+
+Known from the transcript:
+
+- Original SD card was imaged and put away.
+- A backup image exists in split files.
+- A 64GB working microSD was restored from the original backup.
+- The restored clone was hash-verified against the original exact-trimmed image.
+- Matching SHA-256 shown in the transcript:
+  `533033c7257776a45db37a61c5676c64cf6a912553a2596efbecf0152e7ed1ee`
+- The working clone appeared as `/dev/sdb` in that live Linux session.
+- The clone had three partitions:
+  - `/dev/sdb1` ext4 label `A`
+  - `/dev/sdb2` ext4 label `B`
+  - `/dev/sdb3` ext4 label `cage`
+- The partitions were mounted read-only at:
+  - `/mnt/podA`
+  - `/mnt/podB`
+  - `/mnt/podCage`
+
+Observed from the transcript:
+
+- `/mnt/podA` is a populated Linux/Yocto-style filesystem.
+- `/mnt/podB` is effectively empty except for `lost+found`.
+- `/mnt/podCage` contains `8s.txt` and `lost+found`.
+- `/mnt/podA/opt/images/Yocto/rootfs.tar.gz` exists.
+- `/mnt/podA/usr/bin/install_yocto.sh` exists.
+- systemd and OpenSSH exist under `/mnt/podA`.
+
+Important correction:
+
+- The SD image is a recovery/installer image for this unit, not a complete backup of the pod's running internal eMMC. Public opensleep, ninesleep, ninesleep-go, and Variscite docs supported this model, and local forensics confirmed that the SD button-reset path runs `factory-reset.service` -> `factory-reset.sh` -> `install_yocto.sh -u`.
+- For the i.MX8MM Eight variant in this clone, the recovery installer targets internal eMMC as `/dev/mmcblk2`. Still verify live block-device names in any future shell before running `dd`, `mkfs`, `mount`, or `fw_setenv`.
+
+## End Goal
+
+The target is a Pod 3 that can operate without Eight Sleep cloud services, official app dependency, vendor telemetry, or vendor-controlled updates.
+
+Desired final architecture:
+
+- Pod on an isolated firewall/VLAN segment.
+- Pod has no WAN internet access.
+- Pod communicates only with local infrastructure.
+- Home Assistant is the primary UI.
+- MQTT or ESPHome-native API is preferred for state/control. Both must remain fully local.
+- All new code is reviewable from source.
+- No Sentry, analytics, crash reporting, webhooks, release polling, or self-updaters unless explicitly reviewed and disabled.
+- No unauthenticated control API exposed beyond the minimum trusted hosts. If ESPHome-native/Gosthome is used, require a reviewed encryption/auth plan such as an ESPHome Noise key or an equivalent firewall-only acceptance decision.
+- A physical upstream power kill path exists before unattended thermal automation.
+
+The owner is open to opensleep, Free Sleep, Lunaris, or a fork of an existing project. Creating fully custom software is not the default unless existing projects cannot be made safe/private enough.
+
+## High-Level Recommendation
+
+Do not pre-commit to full firmware replacement.
+
+Use this decision rule:
+
+- For first working local control, prefer a sidecar/MITM-style approach if it can preserve the stock thermal safety loop while blocking WAN at the firewall.
+- For maximum code reviewability, consider opensleep or Lunaris only after adding explicit safety guardrails and proving what safety behavior remains in the STM32 firmware.
+- Avoid building a custom controller from scratch until the existing codebases have been reviewed and found unsuitable.
+
+Privacy note:
+
+- Once the pod is on a default-deny VLAN with WAN blocked, closed vendor daemons cannot exfiltrate to the internet. Full replacement may still be desirable for reviewability and control, but firewall isolation is the main privacy boundary.
+
+Safety note:
+
+- Public opensleep source at the reviewed commit sends setpoints from config directly to the Frozen MCU without an obvious hard min/max clamp or app-level deadman.
+- Free Sleep uses the stock `dac.sock`/Frank path and sets a `43200` second duration when a side is turned on.
+- ninesleep documents the stock duration command and ninesleep-go has a MITM pattern that can reconnect stock `dac` if the sidecar fails.
+- Lunaris has Home Assistant discovery and climate min/max settings, but Pod 3 is documented as untested and it includes self-update/internet-probe behavior by default.
+
+Therefore:
+
+- Sidecar-first is the provisional safety default.
+- Full replacement is allowed later, but only after safety criteria are met.
+
+## First Root Access Method
+
+This is now an explicit architecture decision. The goal is to get root and image the pod's internal eMMC without triggering a destructive factory reset.
+
+Default order:
+
+1. Non-destructive recovery-SD shell or oneshot, if Phase 0.5 proves it is safe.
+   - Treat the cloned SD partition `A` as a recovery Linux environment, not as the running pod root.
+   - Before booting from it, prove what automatically invokes `factory-reset`, `install_yocto.sh`, or any eMMC-writing path.
+   - Modify only the clone so SD boot runs a narrowly scoped eMMC backup first, then drops to a controlled root shell or SSH path instead of installing `rootfs.tar.gz`.
+   - From that recovery environment, image eMMC read-only first. Mount live eMMC root read-write only after the backup verifies.
+   - Preferred hardening flow: apply first-boot neutralization offline from the recovery environment, after the eMMC backup, so the stock eMMC never boots networked before privacy changes are in place.
+   - If read-only-rootfs hooks or volatile overlays replace `/etc`, `/root`, `/home/root`, SSH keys, or host keys at runtime, target the persistent path proven by those hooks rather than assuming an offline edit to the visible rootfs will persist.
+   - Do recovery-SD work only with the pod in a thermally safe state: bed unoccupied, thermal control off or known idle, and upstream power kill available. During recovery boot, vendor thermal daemons from eMMC may not be managing the MCU.
+2. UART single-user on live eMMC.
+   - Interrupt U-Boot, temporarily boot with `init=/bin/bash`, mount the current eMMC root, image or edit it directly, then restore normal bootargs.
+   - Public Free Sleep docs describe this pattern, but exact slot, partition labels, and bootargs must be confirmed locally.
+3. Destructive `rootfs.tar.gz` rebuild plus button-reset.
+   - Use only as fallback, or as a later persistence mechanism so changes survive a future factory reset.
+   - Do not use this as the first root path unless eMMC has already been imaged or the owner explicitly accepts losing the current eMMC state.
+
+Persistence decision:
+
+- If factory-reset persistence is not required, prefer live eMMC edits after a full eMMC backup and skip rootfs tarball rebuild risk.
+- If persistence is required, prefer minimal-delta tar edits over a full extract/repack when feasible.
+- If a full repack is unavoidable, validate the rebuilt rootfs offline before flashing: list it, extract it, inspect ownership/modes, and run any available static checks such as `systemd-analyze verify` against copied units.
+
+Current working path:
+
+- First root: non-destructive recovery-SD eMMC-backup oneshot plus a recovery-only physical root serial console on `ttymxc3`; UART single-user on live eMMC remains the next safest fallback.
+- First controller: sidecar/MITM custom blend, preserving the stock thermal bridge.
+- Primary code candidates: ninesleep-go MITM fork or a minimal `dac.sock` bridge.
+- Reference projects: opensleep for Pod 3 protocol/full-replacement design, Lunaris for HA discovery ideas, Free Sleep for `dac.sock`/UI patterns and comparison. None should be installed unreviewed.
+
+## Non-Negotiable Constraints
+
+- Do not modify the original SD card.
+- Do not attach the original and clone at the same time unless there is a strong reason and no mounts use labels/UUIDs.
+- Do not install opensleep, Free Sleep, Lunaris, ninesleep, or custom control software as the first milestone.
+- Do not control pumps, TECs, heaters, fans, valves, vibration motors, or thermal hardware until root access, service layout, serial interfaces, and safety behavior are understood.
+- Do not run `curl | bash` or equivalent one-line installers.
+- Do not run commands that write to block devices until the target has been re-identified in the current session.
+- Do not assume `/dev/sdb` is stable.
+- Do not trust filesystem labels, UUIDs, or `/dev/disk/by-id` alone to identify the clone. The clone is byte-identical to the original, and a USB reader's by-id path may identify the reader rather than the card.
+- Do not depend on DNS blocks alone for privacy. Firewall-level WAN blocking is required.
+- Do not expose unauthenticated local APIs broadly.
+- Do not press the factory-reset/button-boot path until the eMMC-vs-SD model and rollback implications are understood.
+
+## Critical Gates Before Any Destructive Action
+
+These are hard stop gates:
+
+1. Prove the boot/install model from the clone.
+2. Decide whether the modification target is partition `A`, nested `rootfs.tar.gz`, live eMMC, or more than one of those.
+3. Establish a rollback plan that accounts for internal eMMC, not only the SD card.
+4. Understand `defibrillator` and bootcount/rollback behavior enough to avoid a reboot loop.
+5. Have the isolated network ready before first pod power-on with modified media.
+6. Have a physical recovery path: UART console strongly preferred.
+7. Bake any required defibrillator/offline-reboot and bootcount neutralization into the first modified image before it ever boots on an isolated network.
+8. Before booting a modified recovery SD, prove the operator access path after the backup completes: recovery-only physical root serial console preferred, or SSH plus known network configuration.
+
+## Phase 0: Preserve Evidence And Avoid Accidental Writes
+
+Before future work:
+
+- Confirm original SD is physically removed and stored.
+- Physically label the working clone before the first write if not already labeled.
+- Confirm only the 64GB clone is attached.
+- Confirm all mounts are read-only before inspection.
+- Record block-device layout.
+
+Read-only commands:
+
+```bash
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,PARTUUID,MOUNTPOINTS
+blkid
+findmnt
+mount | grep -E '/mnt/pod(A|B|Cage)'
+```
+
+Write-script target identity rules:
+
+- Require an explicit target block device passed by the operator.
+- Resolve it with `readlink -f`.
+- Validate labels only after the explicit target is selected.
+- Abort if more than one disk currently has the `A`/`B`/`cage` triad.
+- Abort if any duplicate UUID/label collision is visible.
+- Prefer by-path plus exact byte size and human confirmation over by-id alone.
+- Add a unique clone sentinel to the `cage` partition only after Phase 0.5 proves the partition is safe to touch and the owner confirms the original card is absent.
+
+Human identity checkpoint:
+
+- Before the sentinel exists, no script can distinguish the byte-identical clone from the original if only one card is attached.
+- The sentinel script can prove it is writing to the selected disk's mounted `cage` partition, but it cannot prove the selected physical card is the clone rather than the original.
+- Therefore the first sentinel write requires an explicit human check: original SD physically stored elsewhere, clone physically labeled or otherwise known, exactly one A/B/cage triad attached.
+
+Suggested clone sentinel:
+
+```text
+/mnt/podCage/CLONE_TOKEN_<YYYYMMDD>_<short-random>
+```
+
+Do not relabel or change UUIDs until `install_yocto.sh`, fstab, and U-Boot references prove labels/UUIDs are not required.
+
+## Phase 0.5: Offline Forensics On The Clone
+
+This is the next recommended phase. It is read-only and should happen before any SD, eMMC, or pod boot changes. Do not write the clone sentinel until this phase has confirmed that `cage` is not used by the boot/install flow in a way that would make the sentinel risky.
+
+Mount the clone read-only:
+
+```bash
+sudo mkdir -p /mnt/podA /mnt/podB /mnt/podCage
+sudo mount -o ro /dev/<target-partition-1> /mnt/podA
+sudo mount -o ro /dev/<target-partition-2> /mnt/podB
+sudo mount -o ro /dev/<target-partition-3> /mnt/podCage
+```
+
+Required files and directories to inspect:
+
+```text
+/mnt/podA/usr/bin/install_yocto.sh
+/mnt/podA/etc/fstab
+/mnt/podA/etc/ssh/sshd_config
+/mnt/podA/etc/ssh/sshd_config_readonly
+/mnt/podA/etc/passwd
+/mnt/podA/etc/shadow
+/mnt/podA/etc/group
+/mnt/podA/etc/hostname
+/mnt/podA/etc/systemd/system
+/mnt/podA/lib/systemd/system
+/mnt/podA/etc/default/volatiles/99_sshd
+/mnt/podA/etc/init.d/read-only-rootfs-hook.sh
+/mnt/podA/etc/systemd/system/read-only-rootfs-hook.service
+/mnt/podA/opt/images/Yocto
+/mnt/podCage/8s.txt
+```
+
+Inventory `/opt/images/Yocto` fully:
+
+```bash
+sudo find /mnt/podA/opt/images/Yocto -maxdepth 3 \( -type f -o -type l \) -ls
+sudo find /mnt/podA/opt/images/Yocto -maxdepth 1 -type f -print0 | sudo xargs -0 -r sha256sum
+```
+
+Search the SD partition `A`:
+
+```bash
+sudo grep -RInE "8slp|eight|frank|franken|capybara|dac|defibrillator|swupdate|update|telegraf|vector|sentry|telemetry|api|cloud|remote-connectivity|wifi|wlan|NetworkManager|ssh|authorized_keys|eng@eightsleep|8822|rootfs|Yocto|install_yocto|mmcblk|emmc|bootcount|bootlimit|upgrade_available|fw_setenv|fw_printenv|watchdog|google|microsoft|cloudflare|1\.1\.1\.1|8\.8\.8\.8" \
+  /mnt/podA/etc \
+  /mnt/podA/usr/bin \
+  /mnt/podA/opt \
+  /mnt/podA/lib/systemd \
+  /mnt/podA/usr/lib/systemd \
+  2>/dev/null
+```
+
+Extract `rootfs.tar.gz` to workspace only:
+
+```bash
+mkdir -p /home/ubuntu/eight-pod3-work/rootfs-extract
+sudo tar -tzf /mnt/podA/opt/images/Yocto/rootfs.tar.gz | sed -n '1,120p'
+sudo tar -xzf /mnt/podA/opt/images/Yocto/rootfs.tar.gz -C /home/ubuntu/eight-pod3-work/rootfs-extract \
+  > /home/ubuntu/eight-pod3-work/rootfs-extract.log 2>&1
+echo "tar exit status: $?"
+```
+
+If the tar extraction exits nonzero after creating files, preserve the extracted tree and continue best-effort inspection. Record the status and log. Do not discard partial extraction unless it is clearly unusable.
+
+Preferred implementation: use `scripts/inspect_pod3_clone.sh`, which performs this read-only evidence pass with tolerant extraction, boot-flow inventory, scoped greps, and sensitive-output warnings.
+
+Read-order priority:
+
+1. `install_yocto.sh`, factory-reset units/scripts, fstab, and boot scripts. These decide whether recovery-SD first-root is possible and whether any boot path writes eMMC automatically.
+2. Vendor DAC/Frank source and configs inside the extracted rootfs. These decide whether the stock duration/deadman behavior lives in Linux userland or is relayed to the STM32.
+3. `defibrillator`, bootcount writers, U-Boot env config, remote-connectivity units, Wi-Fi profiles, SSH configs, and vendor keys.
+4. Remaining privacy, service, and Home Assistant integration evidence.
+
+Inspect the extracted rootfs using the same searches:
+
+```bash
+ROOT=/home/ubuntu/eight-pod3-work/rootfs-extract
+sudo grep -RInE "8slp|eight|frank|franken|capybara|dac|defibrillator|swupdate|update|telegraf|vector|sentry|telemetry|api|cloud|remote-connectivity|wifi|wlan|NetworkManager|ssh|authorized_keys|eng@eightsleep|8822|rootfs|Yocto|install_yocto|mmcblk|emmc|bootcount|bootlimit|upgrade_available|fw_setenv|fw_printenv|watchdog|google|microsoft|cloudflare|1\.1\.1\.1|8\.8\.8\.8|43200|heatTime|duration" \
+  "$ROOT/etc" "$ROOT/usr/bin" "$ROOT/opt" "$ROOT/home" "$ROOT/lib/systemd" "$ROOT/usr/lib/systemd" \
+  2>/dev/null
+```
+
+Compare SD partition `A` to extracted rootfs:
+
+```bash
+sudo diff -ruN --no-dereference /mnt/podA/etc/ssh "$ROOT/etc/ssh" || true
+sudo diff -ruN --no-dereference /mnt/podA/etc/systemd "$ROOT/etc/systemd" || true
+sudo diff -ruN --no-dereference /mnt/podA/etc/NetworkManager "$ROOT/etc/NetworkManager" || true
+```
+
+Questions this phase must answer:
+
+- Does `install_yocto.sh` install to internal eMMC?
+- Which block device does it write to?
+- Does it write bootloader, kernel, DTB, rootfs, `cage`, or all of them?
+- Does it zero or re-partition eMMC before writing?
+- Is partition `A` only a recovery environment, or can it also be a runtime root?
+- Does `rootfs.tar.gz` contain vendor runtime services that are absent from SD partition `A`?
+- Where do SSH keys persist?
+- Which `sshd_config` is authoritative?
+- Does read-only-rootfs/volatile handling replace `/root`, `/home/root`, `/etc/ssh`, or host keys at boot?
+- Which users exist and which passwords are locked?
+- Are vendor authorized keys present?
+- Are remote-connectivity or reverse-SSH components present?
+- Which NetworkManager profiles exist, and do any auto-join untrusted/open networks?
+- Which services contact Eight Sleep domains?
+- What exactly does `defibrillator` do on this image?
+- Does this image use U-Boot bootcount rollback, and if so what clears `bootcount`?
+- Is the stock thermal duration/deadman implemented in DAC/Frank/Linux or in the Frozen STM32?
+- Is this hub Wi-Fi-only? If so, any rootfs or SD backup containing the isolated SSID PSK must be treated as a secret artifact.
+
+After Phase 0.5, if `cage` is safe to touch, write the clone sentinel as a separate, explicit, logged operation. This is the first intentional write to the clone.
+
+## Local Forensics Results - 2026-07-01
+
+Phase 0.5 has been run read-only against the mounted clone. Full report:
+
+```text
+/home/ubuntu/eight-pod3-forensics-20260701-074825Z
+```
+
+Treat that report as secret material. Redacted review note:
+
+```text
+/home/ubuntu/notes/pod3-forensics-findings-20260701.md
+```
+
+Confirmed locally:
+
+- Exactly one `A`/`B`/`cage` triad was visible during the run, on `/dev/sdb`, mounted read-only.
+- `rootfs.tar.gz` extracted successfully.
+- The SD is a recovery/install environment for this unit. Button-triggered SD boot leads to partition-A `factory-reset.service`, which runs `/opt/eight/bin/factory-reset.sh`, which calls `install_yocto.sh -u`.
+- For the i.MX8MM Eight variant, `install_yocto.sh` targets internal eMMC as `/dev/mmcblk2`.
+- The stock factory-reset path is destructive: it zeros existing eMMC partition starts, zeros the first 8 MiB of eMMC, recreates A/B/cage partitions, writes bootloader, extracts rootfs, and reboots.
+- U-Boot env includes `bootlimit=3` and `altbootcmd` that toggles `mmcpart` between `1` and `2`.
+- `defibrillator.sh` has the offline reboot behavior locally confirmed: 7 second initial wait, 10 second heartbeat cycle, about 5 minutes to failure, pinging `1.1.1.1`, `8.8.8.8`, and a VPN endpoint when configured.
+- `defibrillator.sh` writes `upgrade_available=0`; `bootcount=0` appears in factory reset and update-success paths, not every normal defibrillator startup path.
+- Runtime rootfs enables `dac`, `frank`, `capybara`, `defibrillator`, `burrow`, `cagekeeper`, `journalbeat`, `NetworkManager`, `systemd-resolved`, `systemd-timesyncd`, `NetworkManager-wait-online`, `systemd-networkd-wait-online`, and `sshd.socket`.
+- SSH uses port `8822`, `PasswordAuthentication no`, `AllowUsers rewt`, and `/etc/ssh/authorized_keys`.
+- `/etc/ssh/authorized_keys` contains three existing keys by comment, including `eng@eightsleep.com`.
+- The read-only-rootfs hook only overlays `/var/lib` in this image; no evidence that `/etc/ssh` is volatile.
+- Privacy surfaces confirmed: `device-api.8slp.net`, `update-api.8slp.net`, `nrl.8slp.net:5044`, public DNS/NTP fallback defaults, WireGuard/VPN logic, and an open `key_mgmt=NONE` wpa_supplicant profile.
+- `burrow.sh` is a high-priority privacy/provisioning path: it can unpack `/cage/provisions.tgz`, install `wg0.conf` into `/etc/wireguard`, copy Wi-Fi profiles and SSH host keys from `/cage`, and personalize `swupdate.cfg`.
+- The extracted rootfs has `/etc/wireguard` but no `wg0.conf`; the live eMMC `/cage` must be inspected for `provisions.tgz`, NetworkManager profiles, SSH host keys, and other provisioned state.
+- The copied `fw_env.config` points at `/dev/mmcblk1` offset `0x400000`; live `fw_printenv`/`fw_setenv` must be sanity-checked before trusting any bootcount oneshot, because MMC numbering can change with SD insertion.
+- The cloned SD inspection found no alternate timer/udev/systemd invoker for `install_yocto.sh`; the destructive Linux chain observed is `factory-reset.service` -> `factory-reset.sh` -> `install_yocto.sh -u`. Future write scripts must re-check this before modifying partition `A`.
+- DAC proxies cloud function calls to Frank through `/deviceinfo/dac.sock`; no clear DAC-side duration clamp was found.
+- `7200` appears in the DAC tester path, but `43200` was not found in this rootfs.
+- Frank binary contains `/dev/ttymxc0` and `/dev/ttymxc2`, but this pass did not prove which one is Frozen versus Sensor.
+- No `/opt/eight/config/machine.json` was found in this extracted rootfs. Serial mapping remains unresolved.
+- Partition `A` boots to `multi-user.target` in the recovery environment and has `sshd.socket`, `systemd-networkd`, `systemd-networkd-wait-online`, and `variscite-wifi.service` enabled.
+- Partition `A` has `serial-getty@ttymxc3.service` enabled, but `disable-serialgetty.service` runs at sysinit when `/etc` is read-write and can disable `ttymxc3` on DART-MX8M-MINI boards while enabling `ttymxc0`.
+- Recovery SSH is possible in principle on port `8822`, but the current `wpa_supplicant.conf` only contains an open `key_mgmt=NONE` profile, so SSH is not deterministic without injecting an isolated SSID configuration.
+- Recovery console login is not usable by default: `root` is locked and `rewt` has an unknown MD5 password hash. `rewt` also has password-required sudo, so a `rewt` login alone is not a root-capable recovery path.
+- `/etc/securetty` includes `ttymxc3`, and the recovery image's `/sbin/agetty` contains `--autologin` support, so a recovery-only root serial autologin on `ttymxc3` is the current deterministic access plan.
+
+Decision updates:
+
+- Do not press the stock button-reset path before eMMC imaging.
+- Recovery-SD-as-tool remains the preferred first-root path, but only after cloned partition A is modified so `factory-reset.service` cannot run `install_yocto.sh`.
+- The preferred recovery-SD flow is: disable factory reset on the clone, force a recovery-only root serial console on `ttymxc3`, boot recovery, image eMMC read-only to a marked external ext4 backup target, verify hashes, then apply offline eMMC hardening before first normal networked boot.
+- The recovery backup oneshot is not enough by itself; after the backup completes, the operator still needs a root-capable shell. The current script plan masks `disable-serialgetty.service`, enables `serial-getty@ttymxc3`, and installs a `root` autologin drop-in for that recovery SD only.
+- If recovery-SD-as-tool is not chosen, UART single-user remains the next safest first-root path.
+- Sidecar/MITM-first remains the controller direction. Full replacement is still blocked on serial mapping and safety/deadman proof.
+- First SSH edit should add the owner key to `/etc/ssh/authorized_keys` and preserve `AllowUsers rewt` unless deliberately changed.
+- Do not remove existing/vendor keys until owner SSH is proven working, ideally with serial/recovery access available.
+- First privacy neutralization should focus on firewall first, then local changes for `journalbeat`, `swupdate`, open Wi-Fi profile, public DNS/NTP fallbacks, and defibrillator offline-reboot behavior while preserving boot-success env handling.
+
+## Sentinel Preflight - 2026-07-01
+
+No-write preflight immediately before the first sentinel checkpoint:
+
+- `lsblk` showed exactly one visible `A`/`B`/`cage` triad, on `/dev/sdb`.
+- `/dev/sdb` size was `63864569856` bytes.
+- `/dev/sdb1`, `/dev/sdb2`, and `/dev/sdb3` were mounted read-only at `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage`.
+- `/dev/disk/by-path` resolved the attached card reader path to `/dev/sdb` and partitions.
+- `mark_clone_sentinel.sh` dry-run with token `REVIEW_DRY_RUN` passed and wrote nothing.
+
+Stop condition:
+
+- The real sentinel write has not been run.
+- The next step is a physical/human checkpoint: original SD physically stored elsewhere, clone physically labeled or otherwise unmistakable, and no physical media changes between dry-run and execute.
+
+## Sentinel Written - 2026-07-01
+
+First intentional clone write completed after owner physical confirmation.
+
+Sentinel:
+
+```text
+/mnt/podCage/CLONE_TOKEN_20260701T084019Z_2a1b2995
+```
+
+Verification:
+
+- `mark_clone_sentinel.sh` wrote the sentinel to `/mnt/podCage`.
+- Sentinel contents record target `/dev/sdb`, size `63864569856` bytes, and the expected partition UUIDs for `A`, `B`, and `cage`.
+- `/mnt/podCage` was remounted read-only after the write.
+- `prepare_recovery_sd_first_root.sh` dry-run with sentinel token `20260701T084019Z_2a1b2995` passed and wrote nothing.
+
+Stop condition:
+
+- Do not run `prepare_recovery_sd_first_root.sh --execute` until the access-path revision is reviewed.
+- Do not boot a modified recovery SD until serial console hardware and the external `POD3BACKUP` target are physically ready.
+
+## Recovery Access Revision - 2026-07-01
+
+`prepare_recovery_sd_first_root.sh` was revised after local access-path review.
+
+Added default recovery-only serial access provisions:
+
+- Mask `/etc/systemd/system/disable-serialgetty.service`.
+- Remove `/etc/systemd/system/sysinit.target.wants/disable-serialgetty.service` if present.
+- Ensure `/etc/systemd/system/getty.target.wants/serial-getty@ttymxc3.service` is enabled.
+- Install `/etc/systemd/system/serial-getty@ttymxc3.service.d/override.conf` with `/sbin/agetty --autologin root -8 -L %I 115200 $TERM`.
+
+Validation:
+
+- `bash -n scripts/prepare_recovery_sd_first_root.sh` passed.
+- The generated embedded recovery-backup script passed `bash -n`.
+- Dry-run with sentinel token `20260701T084019Z_2a1b2995` passed and wrote nothing.
+- `/mnt/podA` and `/mnt/podCage` remained mounted read-only after the dry-run.
+- No `/mnt/podA/opt/eight-local`, recovery unit, serial drop-in, or `disable-serialgetty` mask was created by the dry-run.
+
+Stop condition:
+
+- Send the revised script and access-path evidence for review before `prepare_recovery_sd_first_root.sh --execute`.
+- Before the modified SD is ever booted in the pod, have UART/serial hardware connected and an external ext4 `POD3BACKUP` target prepared with marker `POD3_BACKUP_TARGET_OK`.
+
+## Recovery SD Prepared - 2026-07-01
+
+`prepare_recovery_sd_first_root.sh --execute` was run against the verified clone after review.
+
+Command target:
+
+- Target disk: `/dev/sdb`
+- Partition A mount: `/mnt/podA`
+- Cage mount: `/mnt/podCage`
+- Sentinel token: `20260701T084019Z_2a1b2995`
+- Backup label expected at recovery boot: `POD3BACKUP`
+- Recovery serial autologin: `root` on `ttymxc3`
+
+Manifest:
+
+```text
+/mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
+```
+
+Written changes verified:
+
+- `/mnt/podA/etc/systemd/system/multi-user.target.wants/factory-reset.service` removed.
+- `/mnt/podA/etc/systemd/system/factory-reset.service` now masks to `/dev/null`.
+- `/mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh` installed and executable.
+- `/mnt/podA/etc/systemd/system/pod3-recovery-backup.service` installed.
+- `/mnt/podA/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service` enabled.
+- `/mnt/podA/etc/systemd/system/sysinit.target.wants/disable-serialgetty.service` removed.
+- `/mnt/podA/etc/systemd/system/disable-serialgetty.service` now masks to `/dev/null`.
+- `/mnt/podA/etc/systemd/system/getty.target.wants/serial-getty@ttymxc3.service` enabled.
+- `/mnt/podA/etc/systemd/system/serial-getty@ttymxc3.service.d/override.conf` installed with root autologin.
+
+Verification:
+
+- `/mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh` passed `bash -n`.
+- No `__BACKUP_LABEL__` placeholder remains in the installed recovery artifacts.
+- `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage` are mounted read-only after execution.
+- `/mnt/podCage` still contains only `8s.txt`, `lost+found`, and `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- `sync` completed after verification.
+
+Hashes:
+
+```text
+7127483546129d15ae875abf5c14f5683bd7f6672e2e8efc3298ca46827c043b  /mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh
+330e7448eb42f74f3c678409b120af9cbb2ec9ac785897f4113dfeb76c29bb2f  /mnt/podA/etc/systemd/system/pod3-recovery-backup.service
+2eb351c6655c00020d5e75db89fff13cce64e1ef2d9d79c82a122216fa330210  /mnt/podA/etc/systemd/system/serial-getty@ttymxc3.service.d/override.conf
+e905f7b8924f06c6ff9578d5568e74fdde1957f51ac644c22d8b76d77d2a0c92  /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
+```
+
+Stop condition:
+
+- Do not boot the modified recovery SD until the owner has a 3.3 V UART adapter connected to the confirmed recovery console header and an external ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
+- The first recovery boot is now a real-world test. Expected behavior: no factory reset; recovery OS boots; root serial autologin appears on `ttymxc3`; `pod3-recovery-backup.service` writes the read-only eMMC image and cage archive to the external backup target.
+- After first recovery boot, verify backup hashes before mounting eMMC read-write or making eMMC changes.
+
+## Recovery SD Cross-Check - 2026-07-01
+
+Claude's post-write review was independently checked against the mounted clone.
+
+Confirmed:
+
+- `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage` are still `ro,relatime`.
+- `factory-reset.service` masks to `/dev/null`, and the `multi-user.target.wants/factory-reset.service` symlink is absent.
+- `disable-serialgetty.service` masks to `/dev/null`, and the `sysinit.target.wants/disable-serialgetty.service` symlink is absent.
+- `serial-getty@ttymxc3.service` is enabled and points to `/lib/systemd/system/serial-getty@.service`.
+- `pod3-recovery-backup.service` is enabled and points to `../pod3-recovery-backup.service`.
+- The serial override is exactly `ExecStart=-/sbin/agetty --autologin root -8 -L %I 115200 $TERM`.
+- The installed backup script has `BACKUP_LABEL="POD3BACKUP"`, `set -uo pipefail`, non-removable MMC filtering, an ext4 backup-target gate, an `[[ -b "$emmc" ]]` guard, and `dd if="$emmc" bs=4M conv=sync status=progress | gzip -c > "$img"`.
+- No `__BACKUP_LABEL__` placeholders remain and no `noerror` option is present.
+- The installed backup script passes `bash -n`.
+- `/mnt/podCage` still contains only `8s.txt`, `lost+found`, and `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- Original rollback symlink artifacts are present under `/mnt/podA/opt/eight-local/backups/20260701T090039Z`.
+
+No additional media writes were made during this cross-check.
+
+## Phase 0.6: Recovery Path And eMMC Backup
+
+The SD clone is not enough. Local forensics confirmed the factory-reset path installs to internal eMMC (`/dev/mmcblk2` on the i.MX8MM Eight variant).
+
+Before factory-reset/button-boot or any eMMC-affecting action:
+
+- Establish UART console access if feasible.
+- Capture the current U-Boot environment.
+- Capture the current eMMC image or explicitly document why it cannot be captured.
+- Capture persistent identity/calibration partitions or directories.
+
+Preferred pre-reset backup targets:
+
+```text
+emmc-stock.img.gz
+emmc-stock.img.gz.sha256
+uboot-env-stock.txt
+fw-env-config-stock.txt
+persistent-stock.tar.gz
+cage-stock.tar.gz
+```
+
+Potential approaches, depending on access:
+
+- Preferred if Phase 0.5 proves it safe: modify the cloned recovery SD so it does not auto-run factory reset, boot into the recovery environment, image eMMC to USB/network, then mount/edit live eMMC directly.
+- UART interrupt into U-Boot, boot with `init=/bin/bash`, remount read-only, attach network/USB storage, and image eMMC.
+- If SSH is already possible, image over SSH to a workstation.
+- If no safe eMMC image path exists, get explicit owner acceptance that the first reset may overwrite the only current eMMC state.
+
+Example only after target confirmation:
+
+```bash
+dd if=/dev/mmcblk2 bs=4M conv=sync status=progress | gzip -c > /path/to/emmc-stock.img.gz
+sha256sum /path/to/emmc-stock.img.gz > /path/to/emmc-stock.img.gz.sha256
+```
+
+`/dev/mmcblk2` is confirmed for this cloned recovery installer, but still verify live block-device names in the recovery/live shell before running any backup or write command.
+
+## Phase 0.7: Isolated Network Before First Pod Power-On
+
+The network barrier must exist before first modified boot. Offline service masking is defense in depth, not the primary privacy boundary.
+
+Initial firewall posture:
+
+- Pod WAN internet: block all.
+- Pod to other LAN clients: block all except explicitly allowed hosts.
+- Admin workstation to pod SSH: allow only when needed.
+- Pod to local DNS: allow only to trusted local resolver.
+- Pod to local NTP/chrony: allow. Local NTP is mandatory because the pod may lack a reliable RTC; the router or Home Assistant host can provide it.
+- Pod to Home Assistant/MQTT: allow only after local-control software is intentionally installed.
+
+Defense-in-depth domain block list:
+
+```text
+raw-api-upload.8slp.net
+update-api.8slp.net
+device-api.8slp.net
+remote-connectivity-api.8slp.net
+8slp.net
+```
+
+Also inspect and likely neutralize:
+
+- `systemd-timesyncd` public fallback NTP.
+- `systemd-resolved` fallback DNS.
+- NetworkManager hardcoded DNS.
+- `network-online.target` waits that can hang boot.
+- mDNS/Avahi.
+- Bluetooth/BLE provisioning surfaces, including Capybara if not needed.
+- Hostname and DHCP hostname leakage.
+
+If the pod is Wi-Fi-only, the isolated SSID credentials will likely be baked into `rootfs.tar.gz` or live eMMC. Store all resulting SD, rootfs, and eMMC backups as secrets. Do not rely on "leave Wi-Fi unconfigured" as the privacy or defibrillator workaround unless local firmware inspection proves that is safe.
+
+Use firewall logs or packet capture from boot time:
+
+```bash
+tcpdump -i <iot-vlan-interface> host <pod-ip-or-mac>
+```
+
+## Phase 1: Written Modification Plan Before Writes
+
+Before any write to the clone, produce a written implementation plan that states:
+
+- Exact target block device and how it was selected.
+- Confirmation that original SD is absent.
+- Confirmation that exactly one `A`/`B`/`cage` triad is attached.
+- Whether a clone sentinel exists.
+- Exact partitions that will be remounted read-write.
+- Exact files that will change.
+- Whether `rootfs.tar.gz` will be rebuilt.
+- Whether changes apply to SD partition `A`, nested rootfs, live eMMC, or multiple targets.
+- Which first-root method is being used: recovery-SD shell/oneshot, UART single-user, existing SSH, or destructive rootfs/button-reset fallback.
+- File-level backup plan.
+- Hashes before and after.
+- Restore plan.
+- Verification plan before boot.
+- Verification plan after boot.
+
+First-change scope:
+
+- Add owner-controlled SSH key.
+- Ensure SSH is reachable in the intended boot/install mode.
+- Remove or disable vendor/default SSH keys.
+- Disable or neutralize vendor cloud/update/reverse-connectivity paths.
+- Preserve stock thermal-control behavior.
+- Preserve or replace any bootcount reset behavior needed for successful boots.
+- Do not install thermal-control replacement software yet.
+
+## Phase 2: Write Script Requirements
+
+Any write script must have:
+
+- `--dry-run`.
+- Explicit `--target`.
+- Refusal if original-card ambiguity exists.
+- Refusal if two disks share the `A`/`B`/`cage` triad.
+- Refusal if expected clone sentinel is missing after the sentinel phase.
+- Read-back validation of partition labels from the resolved target.
+- File-level backups with timestamps.
+- A manifest of every changed file.
+- Hashes for original and modified `rootfs.tar.gz`.
+- Clear logs to stdout and a log file.
+- No network access.
+- No package installation.
+- No destructive block-device operation unless that operation has its own separate hardened script and confirmation.
+
+Suggested structure:
+
+```text
+scripts/
+  inspect_pod3_clone.sh
+  mark_clone_sentinel.sh
+  prepare_recovery_sd_first_root.sh
+  prepare_pod3_ssh_only.sh
+  rebuild_rootfs_tarball.sh
+  verify_pod3_clone_changes.sh
+  restore_pod3_clone_files.sh
+notes/
+logs/
+manifests/
+backups/
+```
+
+The whole-disk SD restore workflow is dangerous enough to require its own hardened script. Do not bury `dd of=/dev/...` in a general helper.
+
+## Phase 2.5: Pre-Boot Service Classification And Watchdog Neutralization
+
+This phase is a prerequisite for the first isolated boot, even though no thermal-control software is installed yet. Do not boot the modified image on an air-gapped VLAN until the offline reboot/watchdog and bootcount behavior has been classified from the extracted rootfs.
+
+Do not simply mask every vendor service. Some services are cloud/update surfaces; others are part of the stock thermal safety path.
+
+Local-forensics classification:
+
+- Pure telemetry/OTA: disable or mask before first normal eMMC boot if present and not needed for recovery. Confirmed examples: `journalbeat` -> `nrl.8slp.net:5044`, `swupdate`, `swupdate-progress`, `swupdate.socket`.
+- Provisioning/reverse-connectivity: inspect first, then neutralize after preserving needed local identity. Confirmed high-priority example: `burrow`, because it can unpack `/cage/provisions.tgz`, install WireGuard `wg0.conf`, copy Wi-Fi profiles and SSH host keys, and personalize `swupdate.cfg`.
+- Thermal bridge for sidecar path: keep alive for sidecar/MITM control unless intentionally doing full replacement. Confirmed examples: `dac`, `frank`, `frankenfirmware`.
+- Runtime support/identity: keep until live state is understood. Examples: `capybara`, `cagekeeper`.
+- Health/watchdog: replace only the unsafe/offline-reboot part with a minimal local equivalent if needed. Confirmed example: `defibrillator`, which also clears `upgrade_available=0`.
+
+Safest first-boot posture:
+
+- Privacy comes from the firewall/VLAN first.
+- Prefer offline neutralization from the recovery environment after eMMC imaging, so the unmodified stock eMMC never performs a normal networked boot.
+- Disable only pure telemetry/OTA components offline until service dependencies are known.
+- Preserve the stock thermal bridge for first SSH inspection.
+- If `defibrillator` or another health service reboots the pod when WAN is blocked, neutralize that offline-reboot behavior before first isolated boot.
+- If any service clears U-Boot bootcount or `upgrade_available`, preserve that specific boot-success behavior with a minimal local oneshot before disabling the service.
+
+Public sources support these service names as likely relevant, but exact names differ by firmware and must be confirmed locally:
+
+```text
+dac
+frank
+frankenfirmware
+capybara
+defibrillator
+swupdate
+swupdate-progress
+swupdate.socket
+journalbeat
+burrow
+cagekeeper
+eight-kernel
+telegraf
+vector
+```
+
+Specific offline tasks:
+
+- Identify all cloud/update/reverse-connectivity units.
+- Identify `defibrillator` behavior on this firmware.
+- Identify whether U-Boot bootcount rollback is enabled.
+- Grep the whole extracted rootfs for every writer of `fw_setenv`, `bootcount`, and `upgrade_available`; do not assume `defibrillator` is the only writer.
+- Verify `fw_env.config` against the live recovery environment before relying on any `fw_setenv` oneshot; the extracted config points at `/dev/mmcblk1`, and MMC numbering can change depending on whether the SD is present.
+- Inspect live eMMC `/cage` for `provisions.tgz`, `*.nmconnection`, `ssh_host*`, `wg0.conf`, and persistent `/persistent` state before disabling `burrow`.
+- Re-check both partition `A` and the extracted/live rootfs for every `install_yocto.sh`, `factory-reset.sh`, and `factory-reset.service` caller before booting a modified recovery SD.
+- Recovery backup target must be an external ext4 filesystem; FAT32/vfat is not acceptable for large eMMC images.
+- Back up U-Boot environment before editing, if accessible.
+- If a watchdog service is responsible for clearing bootcount, replace only that part with a minimal local boot-success oneshot before disabling its network/offline reboot behavior.
+
+Possible boot-success oneshot, only after local proof:
+
+```bash
+fw_setenv upgrade_available 0
+fw_setenv bootcount 0
+```
+
+Do not add that blindly. First confirm `fw_env.config`, environment location, current env contents, and which bootcount variables the firmware actually uses.
+
+Searches:
+
+```bash
+sudo grep -RInE "fw_setenv|fw_printenv|bootcount|bootlimit|upgrade_available|altbootcmd|mmcpart|current_slot|defibrillator|heartbeat|brain|google|microsoft|cloudflare|1\.1\.1\.1|8\.8\.8\.8" "$ROOT" 2>/dev/null
+```
+
+## Phase 3: SSH-Only / No-Thermal-Control Milestone
+
+Desired outcome:
+
+- Owner can SSH into the pod on the isolated network.
+- SSH uses owner-controlled key auth.
+- Vendor/default keys are removed or disabled.
+- Password login is disabled unless explicitly retained for temporary recovery.
+- Root login policy is explicit.
+- The pod cannot reach WAN.
+- No custom thermal-control code is running.
+- Stock thermal bridge services are preserved for the first sidecar-oriented SSH inspection unless Phase 2.5 proves a narrower safe disablement.
+- Any offline-reboot/watchdog and bootcount issue discovered in Phase 2.5 is already neutralized before this first isolated boot.
+
+Potential SSH paths:
+
+```text
+/etc/ssh/authorized_keys
+/etc/ssh/sshd_config
+/etc/ssh/sshd_config_readonly
+/root/.ssh/authorized_keys
+/home/root/.ssh/authorized_keys
+/home/*/.ssh/authorized_keys
+/etc/systemd/system/sockets.target.wants/sshd.socket
+/lib/systemd/system/sshd.socket
+/lib/systemd/system/sshd@.service
+```
+
+Verify persistence before relying on SSH:
+
+- read-only-rootfs hooks,
+- volatile overlays,
+- `/persistent`,
+- `/deviceinfo`,
+- `/cage`,
+- authorized-key path from `sshd_config`.
+
+If UART console is available, verify the key path from the live boot before disconnecting recovery access.
+
+## Phase 4: Live Pod Inspection Over SSH
+
+Once SSH works and firewall isolation is active, collect live state before replacing anything.
+
+Read-only live commands:
+
+```bash
+hostnamectl
+uname -a
+cat /etc/os-release
+mount
+findmnt
+ip addr
+ip route
+ss -tulpn
+systemctl --no-pager --type=service --state=running
+systemctl --no-pager list-unit-files
+systemctl --no-pager list-timers
+journalctl -b --no-pager | tail -300
+ps auxww
+fw_printenv 2>/dev/null || true
+wdctl 2>/dev/null || true
+ls -lah /dev/watchdog* 2>/dev/null || true
+```
+
+Hardware/interface discovery:
+
+```bash
+ls -lah /dev/serial* /dev/tty* 2>/dev/null
+dmesg | grep -Ei "tty|serial|usb|i2c|spi|uart|watchdog"
+lsmod
+```
+
+Do not write to UARTs or MCU interfaces yet.
+
+Avoid "sniffing" stock serial by opening a live UART from a second process. UART is point-to-point and a second reader can steal bytes from the vendor daemon. Prefer static source review or a `dac.sock` MITM/proxy approach if live protocol validation is needed.
+
+## Phase 5: Candidate Project Review
+
+Review exact commits before running any project.
+
+Required review searches:
+
+```bash
+rg -n "sentry|telemetry|analytics|crash|webhook|discord|update|self-update|github.com|curl|wget|8slp|eight|device-api|raw-api|remote-connectivity|mqtt|http|listen|0.0.0.0|password|token|auth|retain|LastWill|QoS|temperature|duration|43200|watchdog|fw_setenv"
+```
+
+Review checklist:
+
+- Outbound network destinations.
+- Telemetry/crash reporting.
+- Update checks and self-update code.
+- Calls to Eight Sleep domains.
+- Install scripts and service files.
+- What runs as root.
+- Open ports and authentication.
+- LAN control surface.
+- Dependency lockfiles.
+- Reproducible build path.
+- Temperature min/max clamps.
+- Deadman/fail-off behavior.
+- Behavior on crash, UART stall, MQTT outage, HA outage, broker outage, and sensor invalid data.
+- Whether release binaries can be built from source.
+
+### opensleep Review Notes
+
+Verified at reviewed commit:
+
+- Pod 3 is documented as fully supported and the only tested version.
+- It is a Rust full replacement for stock DAC/Frank/Capybara-style userland.
+- It uses MQTT and manual Home Assistant YAML examples.
+- Setup docs tell users to disable `dac`, `frank`, `capybara`, `swupdate-progress`, `swupdate`, and `defibrillator`.
+- Public opensleep source/docs are not clean enough to hardcode serial mapping: manager constants show Frozen `/dev/ttymxc2` and Sensor `/dev/ttymxc0`, while background docs contain conflicting wording. Treat Frozen/Sensor device paths as `Must confirm locally` from `/opt/eight/config/machine.json`, stock config, and live device discovery before any UART-owning controller runs.
+- It publishes MQTT availability `online` retained, but the Last Will `offline` is not retained at the reviewed commit. That can leave stale retained availability.
+- Temperature profile values are read from `config.ron` and converted to centidegrees without an obvious hard clamp in the reviewed source.
+
+Use opensleep as:
+
+- Best protocol and full-replacement reference for Pod 3.
+- A possible final path only after adding explicit clamps, deadman behavior, retained-availability fix, and external kill-switch integration.
+
+### Free Sleep Review Notes
+
+Verified at reviewed commit:
+
+- Supports Pod 3 with SD card, Pod 3 no-SD, Pod 4, and Pod 5 per README/install docs.
+- Provides local web UI and REST API on port `3000`.
+- Install docs use `/bin/bash -c "$(curl ... install.sh)"`.
+- `scripts/install.sh` downloads the repo, installs Volta via `curl | bash`, installs Node, creates systemd services, and attempts to update time from Google.
+- `scripts/update.sh` unblocks internet, re-runs the remote install script, then blocks internet again.
+- `scripts/block_internet_access.sh` allows Sentry IPs by default unless `ALLOW_SENTRY=false`.
+- Server-side Sentry exists but default service DB has `sentryLogging.enabled: false`.
+- Frontend Sentry exists in `app/src/sentry.tsx` and initializes when `VITE_ENV=prod`.
+- Biometrics Sentry exists and defaults to enabling Sentry if its service check fails.
+- REST routes have no obvious authentication middleware in the reviewed route setup; CORS is not authentication.
+- `updateDeviceStatus.ts` sets `43200` seconds when a side is turned on.
+
+Use Free Sleep only as:
+
+- A practical local UI path after forking or building offline.
+- Must strip Sentry, disable updater, remove update sudoer, bind/limit API exposure, and add network firewall rules.
+- Do not use its default install/update scripts for this privacy target.
+
+### Lunaris Review Notes
+
+Verified at reviewed commit:
+
+- Rust, Home Assistant first, MQTT discovery.
+- README says Pod 3 "should work, untested"; Pod 4 is the focus.
+- Default topic prefix is `lunaris/pod4`.
+- `--pod 3` exists and changes sensor baud default to `115200`.
+- Frozen default serial device is `/dev/ttyS1`, but machine config and CLI can override; docs note Pod 3 opensleep-style paths. Treat all serial paths as `Must confirm locally` before running Lunaris on Pod 3.
+- Self-update polling defaults to `43200` seconds and can be disabled with `--self-update-poll-secs 0`.
+- Internet access sensor probes the configured URL every 60 seconds; default URL is the Lunaris GitHub project.
+- Self-update/probe HTTP uses native TLS with certificate verification disabled in source.
+- Climate min/max defaults are 13 C and 47 C; source clamps received climate temperatures to this range before building `SetTargetTemperature`.
+- MQTT Last Will uses retained `offline`.
+- Lunaris restores some retained state topics at startup and can re-enqueue target temperature commands based on retained climate state.
+
+Use Lunaris as:
+
+- A Home Assistant discovery reference.
+- A later experimental path only with self-update disabled, internet probe disabled/pointed local, Pod 3 serial paths confirmed, retained-state replay reviewed, and safety guardrails tested.
+
+### ninesleep / ninesleep-go Review Notes
+
+Verified at reviewed commits:
+
+- ninesleep documents modifying `/opt/images/Yocto/rootfs.tar.gz` on SD partition 1 and factory-resetting from it.
+- ninesleep replaces `dac` and exposes HTTP bound to `0.0.0.0`.
+- ninesleep documents disabling update/telemetry services and notes Frank may still send to `raw-api-upload.8slp.net`.
+- ninesleep-go documents copying and patching `rootfs.tar.gz`.
+- ninesleep-go defaults to a MITM mode in its systemd unit.
+- ninesleep-go exposes Gosthome/ESPHome-style API on `0.0.0.0:6053` and optional HTTP UI on `0.0.0.0:8080`.
+- ninesleep-go MITM logic stops/restarts `dac` and attempts to let stock DAC reconnect if ninesleep-go fails.
+- ninesleep-go has a heat loop that refreshes a 21600 second duration hourly.
+
+Use these as:
+
+- References for rootfs patching and `dac.sock`/MITM patterns.
+- Possible basis for a sidecar-first controller if LAN exposure is locked down and auth/firewall posture is acceptable.
+
+## Phase 6: Controller Decision
+
+Do not choose based on polish alone.
+
+Decision matrix:
+
+- Current default: sidecar/MITM-first custom blend, not full replacement first.
+- `Sidecar/MITM fork`: likely safest first local-control architecture if it preserves stock thermal duration/deadman behavior and WAN is blocked.
+- `Free Sleep fork`: fastest UI path, but largest privacy/supply-chain surface.
+- `ninesleep-go fork`: useful MITM/fallback architecture and HA native API, but needs LAN auth/exposure review, an ESPHome-native encryption/auth decision, and maturity review of its Gosthome dependency.
+- `opensleep fork`: strongest code-review/full-replacement posture for Pod 3, but needs safety patches.
+- `Lunaris fork`: best HA discovery model, but Pod 3 support and self-update/probe behavior must be tamed.
+- `Custom`: only if the above cannot be made acceptable.
+
+Full-replacement acceptance criteria:
+
+- Hard temperature clamp immediately before any `SetTargetTemperature`.
+- Conservative min/max, initially no wider than approximately 13-43 C unless owner explicitly changes it.
+- App-level deadman that sends disabled/off on controller stall where possible.
+- Correct offline retained MQTT availability.
+- No retained command replay that can reheat unexpectedly.
+- Safe behavior on MQTT/HA/broker outage.
+- External smart-plug kill automation.
+- No MCU flashing or `JumpToFirmware` experiments beyond known startup flow.
+
+## Phase 7: Home Assistant Integration Design
+
+Preferred local transports:
+
+- MQTT for opensleep/Lunaris/custom MQTT paths.
+- ESPHome-native/Gosthome for ninesleep-go-style sidecar paths if encryption/auth and LAN exposure are reviewed.
+
+MQTT-specific preferences:
+
+- MQTT broker on trusted always-on host, usually same host/network zone as Home Assistant.
+- Pod has a dedicated MQTT username/password.
+- Decide explicitly between MQTT over TLS, usually port `8883`, and plaintext MQTT on a truly isolated VLAN. If plaintext is accepted, document that acceptance.
+- Pod can publish only its own state/availability topics and subscribe only its own command topics.
+- Home Assistant or another trusted publisher owns `homeassistant/#` discovery topics; the pod should not need write access to all discovery topics unless reviewed.
+
+ESPHome-native/Gosthome policy:
+
+- Do not expose the API broadly on `0.0.0.0` without firewall restrictions.
+- Prefer an ESPHome Noise key or equivalent reviewed auth/encryption.
+- Disable optional HTTP UI unless explicitly needed and separately firewalled.
+
+Retain policy for MQTT:
+
+- Command topics: `retain=false`, QoS 1.
+- State topics: `retain=true` where needed for HA repopulation.
+- Availability: retained `offline` Last Will and retained `online` on connect.
+- Never rely on retained command topics for thermal state.
+- Review any project that replays retained state into hardware commands on restart.
+
+Minimum useful entities:
+
+- One climate entity per active side.
+- Water/current temperature sensors.
+- Availability binary sensor.
+- Presence left/right/any binary sensors if reliable.
+- Prime button behind confirmation.
+- Diagnostics for controller version, link status, and time sync.
+
+Exclude for MVP:
+
+- Biometrics stream, HR/HRV/sleep-stage pipeline, and on-device biometric DB. These add CPU, storage, privacy, and attack surface for low initial value.
+
+Safety automations:
+
+- If controller availability goes offline, turn off upstream smart plug.
+- If water temperature or state timestamp stops changing for N minutes while heating/cooling is active, turn off upstream smart plug.
+- If target temperature exceeds configured safe range, turn off upstream smart plug and notify.
+
+Time:
+
+- Local NTP/chrony is mandatory.
+- Scheduled thermal actions should require a confirmed synced clock.
+
+## Phase 8: Thermal Safety Model
+
+Treat thermal control as safety-relevant.
+
+Before enabling control:
+
+- Identify which process enforces duration limits.
+- Determine whether the Frozen STM32 enforces duration/auto-off without Linux.
+- Determine whether Frank/DAC must periodically refresh duration.
+- Define max/min water target temperatures.
+- Define ramp-rate limits if applicable.
+- Define sensor validity checks.
+- Define pump/fan/reservoir interlocks.
+- Define safe state on crash, reboot, network loss, MQTT loss, HA loss, broker loss, UART stall, and sensor error.
+- Define watchdog and bootcount behavior.
+- Preserve or replicate any stock safety constraints.
+
+Initial controller progression:
+
+1. Read-only monitoring.
+2. Presence and water-temperature reading.
+3. Current setpoint reading.
+4. Conservative setpoint write with short duration.
+5. Timed run while awake and observing.
+6. Unattended run only after external kill automation is tested.
+7. Alarms/scheduling.
+8. Prime/calibration.
+
+Never flash the STM32 MCUs unless the owner explicitly changes the project scope and has a tested recovery method.
+
+## Rollback Plan
+
+Rollback must account for eMMC.
+
+Possible rollback methods:
+
+- Restore files inside cloned SD `rootfs.tar.gz`.
+- Rebuild clone from the verified SD image.
+- Button-reset from a known-good rootfs if confirmed safe.
+- Restore eMMC from `emmc-stock.img.gz` if captured.
+- Use UART console to repair systemd/fstab/ssh errors.
+- Power kill through upstream smart plug if thermal behavior is unsafe.
+
+Do not rely on "reinsert original SD" as a passive rollback unless local evidence proves the pod normally boots from SD. Public evidence suggests normal runtime is eMMC.
+
+Before booting a modified clone, record:
+
+- Partition table.
+- Hashes of original and modified `rootfs.tar.gz`.
+- Changed-file manifest.
+- U-Boot environment backup if available.
+- eMMC backup hash or documented accepted risk.
+
+## Deliverables For The Coding Agent
+
+Initial deliverables:
+
+- `notes/pod3-layout.md`
+  - Partition layout, install flow, eMMC/SD evidence, rootfs target decision.
+- `notes/pod3-cloud-update-services.md`
+  - Services, endpoints, reverse-connectivity, and disablement plan.
+- `notes/pod3-watchdog-bootcount.md`
+  - Defibrillator, watchdog, U-Boot bootcount, and safe replacement plan.
+- `notes/pod3-thermal-safety.md`
+  - Stock duration/deadman evidence and controller safety requirements.
+- `scripts/inspect_pod3_clone.sh`
+  - Read-only inspection script.
+- `scripts/mark_clone_sentinel.sh`
+  - First explicit clone-only write script.
+- `scripts/prepare_recovery_sd_first_root.sh`
+  - Dry-run-first recovery SD modifier that disables factory reset, masks the service that can remove the `ttymxc3` serial console, installs a recovery-only root serial autologin drop-in, and installs a guarded read-only eMMC backup oneshot. The oneshot requires an external ext4 partition labeled `POD3BACKUP` with marker `POD3_BACKUP_TARGET_OK`, uses `pipefail`, and selects a non-root, non-removable MMC A/B/cage candidate for eMMC.
+- `scripts/prepare_pod3_ssh_only.sh`
+  - Dry-run-first SSH-only modifier.
+- `scripts/verify_pod3_clone_changes.sh`
+  - Offline verification script.
+- `manifests/`
+  - Change manifests and hashes.
+
+Later deliverables:
+
+- Source review report for exact chosen project commit.
+- Offline build/install procedure without one-line installers.
+- Home Assistant MQTT entity/discovery plan.
+- Firewall rule list.
+- Recovery procedure.
+
+## Claude Review Follow-Up Notes
+
+Claude's earlier reviews were useful, but several specifics were public-source inference until Phase 0.5. Local forensics now resolves some of those assumptions:
+
+- Confirmed: the stock SD button-reset path installs to internal eMMC and is destructive to current eMMC state.
+- Confirmed: for this i.MX8MM Eight recovery image, `install_yocto.sh` targets `/dev/mmcblk2`; future live commands must still re-check block-device names before acting.
+- Confirmed: `defibrillator.sh` uses an approximately 5-minute offline failure threshold and probes `1.1.1.1`, `8.8.8.8`, and a VPN endpoint when Wi-Fi is configured.
+- Confirmed: the SD U-Boot initial env includes `bootlimit=3` and an `altbootcmd` that toggles `mmcpart` between `1` and `2`.
+- Confirmed in extracted rootfs: `defibrillator.sh` writes `upgrade_available=0`; `factory-reset.sh` writes `bootcount=0`; `globals.sh` writes `bootcount=0` in the update-success path. Live `fw_printenv` is still required before writing any bootcount replacement logic.
+- Still unresolved: whether stock duration/deadman behavior is enforced in Linux/Frank or independently in the Frozen STM32. This remains the main controller-architecture safety gate.
+- Still unresolved: Frozen versus Sensor UART mapping. Do not run any UART-owning/full-replacement controller until this is confirmed locally.
+- Still unresolved: no `machine.json` was present in the extracted rootfs, so serial mapping must come from live device config, stronger binary/source evidence, or a direct safe observation.
+- Still unresolved: Free Sleep frontend Sentry behavior in normal installs must be verified from its build config and shipped bundle before use.
+- Still preferred: sidecar/MITM-first for basic private Home Assistant control with stock safety preserved. Leading candidates are a hardened ninesleep-go-style MITM fork or a minimal `dac.sock` bridge; Free Sleep is faster but has a larger audit surface.
+- Still valid: opensleep remains valuable, but unattended full replacement requires clamp, deadman, retained availability fix, off-on-exit, time-sync gate, and external kill integration.
+- Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
+- Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
+- Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. The next step is a physical recovery boot only after UART and `POD3BACKUP` media are ready.
+
+Remaining questions for a second opinion after local forensics:
+
+- Review the written clone state from `Recovery SD Prepared - 2026-07-01`: are the factory-reset mask, recovery backup unit, and `ttymxc3` root autologin enough for the first recovery boot?
+- During first recovery boot, what exact commands should be run over serial to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
+- For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
+- Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
+- What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?
+- Given no `machine.json` was found in the extracted rootfs, can Frank binary context or public source identify `/dev/ttymxc0` versus `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
+- If ESPHome-native/Gosthome is used, what is the cleanest auth/encryption configuration and does Home Assistant support it reliably for this implementation?
+- What is the least risky way to obtain an eMMC image if the recovery SD environment does not expose network or USB storage cleanly?
+- Review `scripts/mark_clone_sentinel.sh` and `scripts/prepare_recovery_sd_first_root.sh` before either is run. `prepare_recovery_sd_first_root.sh` now has a dry-run-only `--review-allow-missing-sentinel` flag so host-side checks can be reviewed before the sentinel write; it is invalid with `--execute`.
+- Before modified-SD boot: does partition A reliably provide serial getty or SSH/network access after `pod3-recovery-backup.service` completes?
+
+## Open Questions For The Owner
+
+These are not blockers for offline documentation, but they matter before writes:
+
+- What SSH public key should be installed?
+- Is UART console hardware available and connected?
+- Is the isolated network wired Ethernet or Wi-Fi-only?
+- What isolated SSID and PSK should be installed, if any?
+- What local DNS and NTP servers should the pod use?
+- What Home Assistant IP and MQTT broker IP will be used?
+- Is root SSH key login acceptable, or do you want a named admin user if feasible?
+- Should password login be fully disabled on first modified boot?
+- Are you willing to require an upstream smart plug for unattended thermal control?
+- If eMMC cannot be imaged before reset, are you willing to accept that risk?
+
+## Definition Of Done For First Milestone
+
+The first milestone is complete only when:
+
+- Original SD remains untouched.
+- Clone identity is unambiguous.
+- The boot/install model is proven from local files.
+- The modification target is proven.
+- eMMC backup exists, or owner explicitly accepted the risk of proceeding without it.
+- SSH-only modification is documented and reversible.
+- Vendor cloud/update/reverse-connectivity services are identified and disabled or blocked.
+- Defibrillator/watchdog/bootcount behavior is understood enough to avoid reboot loops.
+- Isolated network is active before boot.
+- Owner can SSH in with their key.
+- Firewall logs show no successful WAN access.
+- No custom thermal-control code has been installed.
+- Live inspection report has been captured.

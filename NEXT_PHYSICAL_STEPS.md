@@ -1,0 +1,52 @@
+# Next Physical Steps
+
+Stop here until hardware is ready. The clone is prepared; the pod eMMC is still untouched.
+
+## Parts / Setup
+
+- 3.3 V USB-UART adapter, not 5 V.
+- Jumper leads for GND, TX, RX. Do not connect 5 V/VCC to the pod.
+- External USB storage with an ext4 partition labeled `POD3BACKUP`.
+- Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
+- Enough free space for an approximately 8 GB eMMC image, compressed, plus cage archive/logs.
+- Upstream power kill reachable. Bed unoccupied and thermal state idle/off.
+
+## First Recovery Boot Expected Behavior
+
+1. Insert the modified cloned SD, not the original.
+2. Attach the external `POD3BACKUP` drive.
+3. Attach UART to the confirmed console header at 115200 8N1.
+4. Hold the rear button on power-on to force SD recovery boot.
+5. Expect root autologin on `ttymxc3`.
+6. Expect `pod3-recovery-backup.service` to image eMMC read-only to the external backup target.
+
+## Runtime Checks Over Serial
+
+Run these after the recovery shell appears:
+
+```bash
+cat /sys/devices/soc0/machine
+cat /proc/cmdline
+findmnt /
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS
+systemctl status pod3-recovery-backup.service --no-pager
+ls -lah /run/pod3-recovery-backup
+sed -n '1,240p' /run/pod3-recovery-backup/run.log
+```
+
+Find the backup output directory on the mounted `POD3BACKUP` drive, then verify hashes before any eMMC write:
+
+```bash
+find /mnt/pod3-backup/eight-pod3-backup -maxdepth 2 -type f -print
+cd /mnt/pod3-backup/eight-pod3-backup/<timestamp>
+sha256sum -c *.sha256
+ls -lh emmc-stock-*.img.gz emmc-cage-*.tar.gz
+```
+
+Also capture boot-env evidence before relying on any future bootcount edits:
+
+```bash
+fw_printenv | grep -E '^(mmcdev|mmcblk|mmcpart|bootcount|bootlimit|upgrade_available|altbootcmd|bootcmd)='
+```
+
+Do not run any `mount -o rw`, `dd of=`, `mkfs`, `fdisk`, `parted`, `fw_setenv`, or service masking against eMMC until the backup hashes pass and the logs are reviewed.

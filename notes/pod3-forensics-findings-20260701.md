@@ -1,0 +1,310 @@
+# Eight Sleep Pod 3 Forensics Findings - 2026-07-01
+
+Source report:
+
+```text
+/home/ubuntu/eight-pod3-forensics-20260701-074825Z
+```
+
+Treat the full report as secret material. It contains `/etc/shadow`, SSH authorized keys, device identity material, and may contain Wi-Fi or provisioning data. This note is intentionally redacted.
+
+## Run Status
+
+- Preflight saw exactly one `A`/`B`/`cage` triad, on `/dev/sdb`.
+- `/dev/sdb1`, `/dev/sdb2`, and `/dev/sdb3` were mounted read-only at `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage`.
+- `inspect_pod3_clone.sh` completed successfully.
+- `rootfs.tar.gz` extraction completed with exit status `0`.
+- `logs/copy_errors.txt` exists and is empty.
+
+## Confirmed Boot And Install Model
+
+The SD card is a recovery/install environment for this unit, not merely a runtime clone.
+
+Evidence:
+
+- `/mnt/podA/usr/bin/install_yocto.sh`
+- `logs/install_yocto_high_signal.txt`
+- `logs/sd_boot_flow_inventory.txt`
+- `logs/sd_boot_scripts_inventory.txt`
+- `/mnt/podA/opt/eight/bin/factory-reset.sh`
+- `/mnt/podA/lib/systemd/system/factory-reset.service`
+- `/mnt/podA/etc/u-boot-initial-env-imx8mm-var-dart-eight-sd-1.0-r0`
+
+Key facts:
+
+- For the i.MX8MM Eight variant, `install_yocto.sh` sets `BLOCK=mmcblk2`.
+- `install_yocto.sh -u` creates A/B/cage style partitions on internal eMMC.
+- The install path zeros existing eMMC partition starts and zeros the first 8 MiB of the eMMC block device before repartitioning.
+- The install path writes the bootloader to eMMC and extracts `/opt/images/Yocto/rootfs.tar.gz` to eMMC rootfs A.
+- The SD boot environment enables `factory-reset.service` in `multi-user.target.wants`.
+- `factory-reset.service` runs `/opt/eight/bin/factory-reset.sh`.
+- `factory-reset.sh` calls `install_yocto.sh -u`, then runs fsck on `/dev/mmcblk2p1` and `/dev/mmcblk2p3`, writes `/cage/uptime.log`, sets U-Boot env values, and reboots.
+- U-Boot's `factory_reset` command switches `mmcblk/mmcdev/mmcpart` to SD only when the rear button input is detected.
+
+Decision impact:
+
+- Pressing the button with stock cloned SD inserted is destructive to current eMMC state.
+- The recovery-SD-as-tool path is viable only after modifying partition A so `factory-reset.service` cannot auto-run `install_yocto.sh`.
+- eMMC image must be captured before any stock factory-reset path.
+
+## U-Boot And Rollback
+
+Evidence:
+
+- `/etc/u-boot-initial-env-imx8mm-var-dart-eight-sd-1.0-r0`
+- `/etc/fw_env.config`
+- `logs/rootfs_bootcount_watchdog.txt`
+- `/opt/eight/bin/globals.sh`
+- `/opt/eight/bin/defibrillator.sh`
+
+Key facts:
+
+- U-Boot env includes `bootlimit=3`.
+- U-Boot env includes `altbootcmd` that toggles `mmcpart` between `1` and `2`, sets `bootcount=0`, saves env, and re-runs `bootcmd`.
+- `fw_env.config` points at `/dev/mmcblk1` offset `0x400000`, size `0x1000`, in the SD/recovery image and extracted rootfs.
+- `factory-reset.sh` sets `mmcdev=2`, `mmcblk=2`, `mmcpart=1`, `mmcautodetect=no`, `ustate=0`, and `bootcount=0`.
+- `defibrillator.sh` sets `upgrade_available=0` after booting far enough to access U-Boot env.
+- `globals.sh` sets `bootcount=0` only in the `STATE_TESTING` to `STATE_OK` update success path.
+- Because the config points at `/dev/mmcblk1`, live `fw_printenv`/`fw_setenv` must be tested before relying on a bootcount-clear oneshot. MMC numbering may differ between recovery-SD boot and normal eMMC boot.
+
+Decision impact:
+
+- Do not blindly mask `defibrillator` before replacing its useful boot-success behavior.
+- A minimal boot-success oneshot should likely preserve `upgrade_available=0`; whether it also needs `bootcount=0` should be reviewed against live `fw_printenv` output before writing.
+- Confirm live U-Boot env over recovery shell/UART before making bootcount changes.
+
+## Defibrillator / Offline Reboot
+
+Evidence:
+
+- `/opt/eight/bin/defibrillator.sh`
+- `/lib/systemd/system/defibrillator.service`
+- `/opt/eight/bin/fallback.sh`
+
+Key facts:
+
+- `defibrillator.service` is enabled in the extracted rootfs.
+- `defibrillator.service` has `WatchdogSec=300s`, `Restart=always`, and `ExecStopPost=/opt/eight/bin/fallback.sh defibrillator`.
+- `defibrillator.sh` waits 7 seconds before initial heartbeat.
+- It runs heartbeat checks every 10 seconds.
+- It declares failure after `TIME_TO_BRAIN_DEATH=$((5 * 60))`.
+- Heartbeat checks ping Cloudflare `1.1.1.1`, Google `8.8.8.8`, and a WireGuard/VPN endpoint.
+- If no Wi-Fi connection is configured, heartbeat returns success because rebooting would not help.
+- If Wi-Fi is configured but WAN/VPN checks fail for about 5 minutes, it can reboot or fall back.
+
+Decision impact:
+
+- First isolated boot must either avoid Wi-Fi configuration, provide controlled local handling, or neutralize the offline reboot path before boot.
+- For a Wi-Fi-only isolated VLAN, do not rely on `defibrillator` staying quiet.
+
+## Runtime Services
+
+Enabled runtime services observed in the extracted rootfs include:
+
+- `dac.service`
+- `frank.service`
+- `capybara.service`
+- `defibrillator.service`
+- `burrow.service`
+- `cagekeeper.service`
+- `journalbeat.service`
+- `NetworkManager.service`
+- `systemd-networkd.service`
+- `systemd-resolved.service`
+- `systemd-timesyncd.service`
+- `NetworkManager-wait-online.service`
+- `systemd-networkd-wait-online.service`
+- `sshd.socket`
+- Bluetooth/OBEX/Variscite Wi-Fi/BT services
+
+Decision impact:
+
+- Keep `dac`, `frank`, `capybara`, and `cagekeeper` for first boot if using sidecar-first safety posture.
+- Pure telemetry/update candidates for first neutralization include `journalbeat`, `swupdate`, `swupdate-progress`, `swupdate.socket`, public NTP/DNS fallbacks, and reverse/provisioning surfaces after confirming service dependencies.
+- `burrow` is first-boot/provisioning-sensitive and touches `/cage`, `/persistent`, Wi-Fi credentials, `swupdate.cfg`, and WireGuard provisioning. Do not disable it blindly without understanding whether the target eMMC has already completed burrowing.
+- `journalbeat` is pure telemetry in this image and sends to `nrl.8slp.net:5044`.
+
+## SSH
+
+Evidence:
+
+- `/etc/ssh/sshd_config`
+- `/etc/ssh/sshd_config_readonly`
+- `/etc/ssh/authorized_keys`
+- `/etc/default/volatiles/99_sshd`
+- `/etc/init.d/read-only-rootfs-hook.sh`
+
+Key facts:
+
+- SSH listens on port `8822`.
+- `ListenAddress 0.0.0.0` is configured.
+- `AuthorizedKeysFile` includes `/etc/ssh/authorized_keys` and `.ssh/authorized_keys`.
+- `PasswordAuthentication no` is configured.
+- `AllowUsers rewt` is configured.
+- `/etc/ssh/authorized_keys` contains three keys by comment: `momerath@gene`, `root@pizzapi-vpn`, and `eng@eightsleep.com`.
+- The read-only-rootfs hook overlays `/var/lib` only when root is read-only.
+- No evidence in this pass that `/etc`, `/root`, `/home/root`, or `/etc/ssh` are overlaid by tmpfs.
+
+Decision impact:
+
+- The first SSH edit should add the owner key to `/etc/ssh/authorized_keys`.
+- Because `AllowUsers rewt` is set, first login should target `rewt` unless that policy is changed deliberately.
+- Do not remove vendor/default keys until owner SSH is proven working, ideally via serial/recovery console.
+
+## Recovery SD Access Path
+
+Evidence:
+
+- `/mnt/podA/etc/systemd/system/default.target`
+- `/mnt/podA/etc/systemd/system/getty.target.wants/serial-getty@ttymxc3.service`
+- `/mnt/podA/lib/systemd/system/serial-getty@.service`
+- `/mnt/podA/lib/systemd/system/disable-serialgetty.service`
+- `/mnt/podA/lib/systemd/system/disable-serialgetty.sh`
+- `/mnt/podA/etc/securetty`
+- `/mnt/podA/etc/passwd`
+- `/mnt/podA/etc/shadow`
+- `/mnt/podA/etc/sudoers.d/001_rewt`
+- `/mnt/podA/lib/systemd/system/sshd.socket`
+- `/mnt/podA/etc/wpa_supplicant.conf`
+
+Key facts:
+
+- Partition `A` recovery boot targets `multi-user.target`.
+- `sshd.socket` is enabled and listens on port `8822`.
+- `systemd-networkd`, `systemd-networkd-wait-online`, and `variscite-wifi.service` are enabled, but the current `wpa_supplicant.conf` contains only an open `key_mgmt=NONE` profile.
+- `serial-getty@ttymxc3.service` is enabled in `getty.target.wants`.
+- `disable-serialgetty.service` runs at sysinit when `/etc` is read-write and its script disables `serial-getty@ttymxc3.service` on DART-MX8M-MINI boards, enabling `ttymxc0` instead.
+- `root` is locked and `rewt` has an unknown MD5 password hash.
+- `rewt` has sudo configured as `rewt ALL=(ALL) ALL`, which still requires a password.
+- `/etc/securetty` includes `ttymxc3`.
+- `/sbin/agetty` contains `--autologin` support.
+
+Decision impact:
+
+- A default recovery login prompt is not enough, because no known password is available and `rewt` cannot sudo without one.
+- The deterministic recovery access path is a physical root serial console on `ttymxc3`, limited to the cloned recovery SD.
+- The recovery SD prep script should mask `disable-serialgetty.service`, ensure `serial-getty@ttymxc3.service` is enabled, and install a `serial-getty@ttymxc3.service.d` drop-in using `/sbin/agetty --autologin root`.
+- Recovery SSH remains secondary and should require an explicit isolated `wpa_supplicant.conf` injection if used; the open profile should not be relied on.
+
+Script status:
+
+- `scripts/prepare_recovery_sd_first_root.sh` now includes the recovery-only `ttymxc3` root autologin path by default.
+- `bash -n` passed for the host script and the embedded recovery-backup template.
+- Dry-run against `/dev/sdb` with sentinel token `20260701T084019Z_2a1b2995` passed and wrote nothing.
+- `/mnt/podA` and `/mnt/podCage` remained read-only after dry-run validation.
+- `prepare_recovery_sd_first_root.sh --execute` was run against `/dev/sdb` after review.
+- Execution manifest: `/mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt`.
+- Written state verified: factory reset masked, `pod3-recovery-backup.service` installed/enabled, `disable-serialgetty.service` masked, `serial-getty@ttymxc3.service` enabled, and `serial-getty@ttymxc3.service.d/override.conf` installed for root autologin.
+- Installed `/mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh` passed `bash -n`.
+- `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage` were read-only after execution and verification.
+- Next gate is physical: do not boot the modified recovery SD until UART and an external ext4 `POD3BACKUP` target with `POD3_BACKUP_TARGET_OK` are ready.
+- Post-write cross-check was repeated independently after Claude review: factory reset and `disable-serialgetty` are masked, the recovery backup unit and `ttymxc3` root autologin are installed/enabled, the installed script is the hardened rendered version, all mounts remain read-only, and cage contents are unchanged after the 09:00 partition-A write.
+
+## Privacy / Egress Surfaces
+
+Evidence:
+
+- `logs/rootfs_privacy_network.txt`
+- `logs/rootfs_network_domains_broad.txt`
+- `/home/dac/app/config/default.json`
+- `/etc/swupdate.cfg`
+- `/etc/default/swupdate`
+- `/etc/journalbeat/journalbeat.yml`
+- `/etc/systemd/resolved.conf`
+- `/etc/systemd/timesyncd.conf`
+- `/etc/wpa_supplicant.conf`
+- `/opt/eight/bin/defibrillator.sh`
+- `/opt/eight/bin/burrow.sh`
+
+Key facts:
+
+- DAC/device-api client targets `device-api.8slp.net`.
+- SWUpdate targets `update-api.8slp.net`.
+- Journalbeat targets `nrl.8slp.net:5044`.
+- `systemd-timesyncd` has public Google fallback NTP in commented defaults.
+- `systemd-resolved` has public DNS fallback defaults in commented config.
+- `wpa_supplicant.conf` contains an open `key_mgmt=NONE` network block.
+- No NetworkManager system-connections files were present in the extracted rootfs.
+- No WireGuard config file was present in the extracted rootfs, but `burrow.sh` can install one from `/cage/provisions.tgz`.
+- `burrow.sh` can also copy `/cage/*.nmconnection` into NetworkManager, copy `/cage/ssh_host*` into `/etc/ssh`, and personalize `swupdate.cfg`.
+- The mounted SD `/cage` only showed `8s.txt`, but that does not prove the live eMMC `/cage` is empty. Live eMMC `/cage` must be inspected for `provisions.tgz`, `wg0.conf`, `*.nmconnection`, SSH host keys, and persistent identity state.
+
+Decision impact:
+
+- Firewall remains the primary privacy boundary.
+- Offline edits should remove/open-disable the open wpa_supplicant profile before Wi-Fi boot.
+- If local DNS/NTP are used, set them explicitly rather than relying on default fallback behavior.
+- Review `/cage` before assuming no customer Wi-Fi/provisioning exists there; current mounted SD cage had only `8s.txt`, but live eMMC cage may differ.
+
+## Thermal / Sidecar Decision
+
+Evidence:
+
+- `/home/dac/app/src/*`
+- `/home/dac/app/build/*`
+- `/home/dac/app/config/*`
+- `/opt/eight/bin/frank.sh`
+- `/opt/eight/bin/frankenfirmware`
+- `logs/rootfs_dac_frank_deadman.txt`
+
+Key facts:
+
+- `dac.service` runs Node code from `/home/dac/app`.
+- DAC connects to `device-api.8slp.net`.
+- DAC opens `/deviceinfo/dac.sock` and proxies cloud function calls to Frank.
+- Frank runs `/opt/eight/bin/frankenfirmware` via `frank.sh`.
+- `frank.sh` sets `DAC_SOCKET=/deviceinfo/dac.sock`.
+- DAC source maps `leftHeat` and `rightHeat` to Frank command numbers `9` and `10`.
+- DAC source forwards function arguments to Frank without an obvious local clamp or duration substitution.
+- A tester file calls `HEAT_LEFT` with argument `7200`.
+- No `43200` duration was found in this rootfs pass.
+- Frank binary contains `/dev/ttymxc0` and `/dev/ttymxc2`.
+- This pass did not prove which UART is Frozen versus Sensor.
+- No `/opt/eight/config/machine.json` was found in the extracted rootfs, so the mapping cannot be resolved from that file in this report.
+
+Decision impact:
+
+- Sidecar/MITM-first remains the safest controller direction.
+- Do not choose full opensleep-style replacement yet; we have not proven STM32-enforced duration/deadman behavior independent of Frank.
+- A minimal `dac.sock` sidecar or ninesleep-go-style MITM should preserve Frank for first local control.
+- Serial mapping remains `Must confirm locally` before any UART-owning/full-replacement controller.
+
+## Recovery-SD-As-Tool Viability
+
+Likely viable, but only after editing the cloned SD first.
+
+Required changes for a recovery-SD shell/oneshot concept:
+
+- Disable or replace `factory-reset.service` on cloned SD partition A before button boot.
+- Ensure no boot path calls `install_yocto.sh`.
+- Boot into a controlled oneshot that images eMMC read-only before any eMMC write, then gives the operator a shell or SSH path.
+- Require the backup destination to be an explicitly marked external ext4 mount so the eMMC image is not accidentally written to the SD rootfs or truncated by a filesystem with small file limits.
+- After backup verification, apply first-boot privacy hardening offline against the eMMC rootfs and `/cage`; the unmodified stock eMMC should not do a normal networked boot first.
+- The generated recovery backup oneshot should select only a non-root, non-removable MMC A/B/cage candidate, require ext4 for the backup target, and fail closed with `pipefail` if `dd` or `gzip` fails.
+- Before booting a modified recovery SD, prove the operator access path after backup completion: UART/serial getty preferred, or recovery-env SSH plus known network bring-up.
+- Keep the pod thermally safe: bed unoccupied, thermal state idle/off, upstream power kill available.
+
+First write checkpoint:
+
+- `mark_clone_sentinel.sh` is ready for the first clone-only write after human confirmation that the original SD is physically stored elsewhere and exactly one A/B/cage card is attached.
+- Before the sentinel exists, software cannot prove the single attached byte-identical card is the clone. This is intentionally a human-owned gate.
+- Latest no-write preflight: `/dev/sdb` was the only visible `A`/`B`/`cage` triad, size `63864569856` bytes, all three pod mounts were read-only, and `mark_clone_sentinel.sh` dry-run with token `REVIEW_DRY_RUN` passed without writing.
+
+Sentinel write result:
+
+- First intentional clone write completed after owner physical confirmation.
+- Sentinel path: `/mnt/podCage/CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- Sentinel records target `/dev/sdb`, size `63864569856` bytes, and expected A/B/cage partition UUIDs.
+- `/mnt/podCage` was read-only after the write.
+- `prepare_recovery_sd_first_root.sh` dry-run with sentinel token `20260701T084019Z_2a1b2995` passed and wrote nothing.
+- Stop here for review before running `prepare_recovery_sd_first_root.sh --execute`.
+
+Open questions for Claude / second review:
+
+- What is the safest minimal SD-partition-A modification to prevent `factory-reset.service` from running while still reaching a usable shell/network/USB storage?
+- Should the recovery SD oneshot merely enable shell/SSH, or should it perform a scripted eMMC backup to attached USB/network?
+- For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should the boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the current env?
+- Can Frank binary context or public source identify `/dev/ttymxc0` vs `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
+- For thermal duration, what non-heating or low-risk test can distinguish Frank-enforced versus STM32-enforced duration without unsafe overnight operation?
+- Review `scripts/mark_clone_sentinel.sh` and `scripts/prepare_recovery_sd_first_root.sh` before either is run. `prepare_recovery_sd_first_root.sh` has a dry-run-only `--review-allow-missing-sentinel` flag for pre-sentinel host-side review; it is invalid with `--execute`.
+- Before modified-SD boot: does partition A reliably provide serial getty or SSH/network access after `pod3-recovery-backup.service` completes?
