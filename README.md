@@ -2,6 +2,8 @@
 
 This repository is a sanitized handoff bundle for the Eight Sleep Pod 3 SD-card local-control project. It is intended to survive the current Linux live session going away.
 
+Start with [START_HERE.md](START_HERE.md). It is the primary resume guide for a new agent or a fresh Linux session.
+
 ## Current Status
 
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
@@ -47,8 +49,13 @@ Sensitive local report path that should remain uncommitted:
 /home/ubuntu/eight-pod3-forensics-20260701-074825Z
 ```
 
+If that report is lost with the live session, regenerate it read-only with `scripts/inspect_pod3_clone.sh` after mounting the clone read-only. Do not commit the regenerated report.
+
 ## Included Files
 
+- `START_HERE.md` - primary resume guide and fresh-session procedure.
+- `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
+- `PUSH_SCOPE.md` - intended GitHub commit scope and exclusions.
 - `docs/eight-sleep-pod3-local-control-plan.md` - main plan and current state.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
 - `scripts/inspect_pod3_clone.sh` - read-only clone forensics collector.

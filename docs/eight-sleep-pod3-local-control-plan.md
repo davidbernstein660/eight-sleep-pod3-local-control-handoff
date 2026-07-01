@@ -381,6 +381,7 @@ Confirmed locally:
 - No `/opt/eight/config/machine.json` was found in this extracted rootfs. Serial mapping remains unresolved.
 - Partition `A` boots to `multi-user.target` in the recovery environment and has `sshd.socket`, `systemd-networkd`, `systemd-networkd-wait-online`, and `variscite-wifi.service` enabled.
 - Partition `A` has `serial-getty@ttymxc3.service` enabled, but `disable-serialgetty.service` runs at sysinit when `/etc` is read-write and can disable `ttymxc3` on DART-MX8M-MINI boards while enabling `ttymxc0`.
+- Offline console evidence supports `ttymxc3` for this unit: U-Boot initial env sets `fdt_file=imx8mm-var-som-symphony-eight.dtb`, the recovery image already enabled `serial-getty@ttymxc3.service`, and `ttymxc3` is distinct from Frank's observed thermal UART candidates `/dev/ttymxc0` and `/dev/ttymxc2`. First recovery boot should still confirm `/sys/devices/soc0/machine`.
 - Recovery SSH is possible in principle on port `8822`, but the current `wpa_supplicant.conf` only contains an open `key_mgmt=NONE` profile, so SSH is not deterministic without injecting an isolated SSID configuration.
 - Recovery console login is not usable by default: `root` is locked and `rewt` has an unknown MD5 password hash. `rewt` also has password-required sudo, so a `rewt` login alone is not a root-capable recovery path.
 - `/etc/securetty` includes `ttymxc3`, and the recovery image's `/sbin/agetty` contains `--autologin` support, so a recovery-only root serial autologin on `ttymxc3` is the current deterministic access plan.
@@ -858,7 +859,7 @@ Verified at reviewed commit:
 - It is a Rust full replacement for stock DAC/Frank/Capybara-style userland.
 - It uses MQTT and manual Home Assistant YAML examples.
 - Setup docs tell users to disable `dac`, `frank`, `capybara`, `swupdate-progress`, `swupdate`, and `defibrillator`.
-- Public opensleep source/docs are not clean enough to hardcode serial mapping: manager constants show Frozen `/dev/ttymxc2` and Sensor `/dev/ttymxc0`, while background docs contain conflicting wording. Treat Frozen/Sensor device paths as `Must confirm locally` from `/opt/eight/config/machine.json`, stock config, and live device discovery before any UART-owning controller runs.
+- Public opensleep source/docs are not clean enough to hardcode Frozen/Sensor mapping: manager constants show Frozen `/dev/ttymxc2` and Sensor `/dev/ttymxc0`, while background docs contain conflicting wording. This clone did not contain `/opt/eight/config/machine.json`; treat Frozen/Sensor device paths as `Must confirm locally` from live device config if present, stronger stock binary/source evidence, and safe live device discovery before any UART-owning controller runs.
 - It publishes MQTT availability `online` retained, but the Last Will `offline` is not retained at the reviewed commit. That can leave stale retained availability.
 - Temperature profile values are read from `config.ron` and converted to centidegrees without an obvious hard clamp in the reviewed source.
 

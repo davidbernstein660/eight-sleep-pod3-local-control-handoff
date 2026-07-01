@@ -2,6 +2,8 @@
 
 This repo preserves the sanitized state before any physical Pod recovery boot.
 
+For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contains the resume procedure and the commands to re-identify the clone and regenerate volatile artifacts.
+
 ## GitHub Remote
 
 - Repository: `davidbernstein660/eight-sleep-pod3-local-control-handoff`
@@ -16,6 +18,19 @@ This repo preserves the sanitized state before any physical Pod recovery boot.
 - Internal pod eMMC remains stock and has not been imaged or modified yet.
 - Physical recovery boot has not been attempted.
 - User does not yet have the required 3.3 V UART adapter, so the project is paused before hardware testing.
+
+## What Survives A Live-Session Loss
+
+- Original SD card: physical golden master, stored away.
+- Modified clone: physical working media with sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- On-clone manifest: `/mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt`.
+- This private GitHub repository: sanitized docs and scripts.
+
+## What Is Regenerable
+
+- Full forensics report: regenerate with `scripts/inspect_pod3_clone.sh` after mounting the clone read-only.
+- GitHub CLI auth: rerun `gh auth login` in a future live session if needed.
+- Local working copies under `/home/ubuntu`: reclone this repo if needed.
 
 ## Prepared Clone Summary
 
@@ -47,3 +62,13 @@ Manifest on the clone:
 
 Do not boot the modified recovery SD until UART and the `POD3BACKUP` drive are ready.
 Do not mount eMMC read-write until the first recovery backup completes and hashes verify.
+
+## Quick Resume Order
+
+1. Clone this repo.
+2. Read `START_HERE.md`.
+3. Attach only the working clone, not the original.
+4. Mount `A`, `B`, and `cage` read-only.
+5. Confirm sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+6. Regenerate forensics if needed.
+7. Follow `NEXT_PHYSICAL_STEPS.md` only after UART and `POD3BACKUP` are ready.

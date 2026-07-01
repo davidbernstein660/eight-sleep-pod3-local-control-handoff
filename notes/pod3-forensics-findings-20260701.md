@@ -174,6 +174,7 @@ Key facts:
 - `systemd-networkd`, `systemd-networkd-wait-online`, and `variscite-wifi.service` are enabled, but the current `wpa_supplicant.conf` contains only an open `key_mgmt=NONE` profile.
 - `serial-getty@ttymxc3.service` is enabled in `getty.target.wants`.
 - `disable-serialgetty.service` runs at sysinit when `/etc` is read-write and its script disables `serial-getty@ttymxc3.service` on DART-MX8M-MINI boards, enabling `ttymxc0` instead.
+- U-Boot initial env sets `fdt_file=imx8mm-var-som-symphony-eight.dtb`, which supports the VAR-SOM/`ttymxc3` console path for this unit. The DART/`ttymxc0` branch appears to be multi-board image logic, not the expected path for this Pod.
 - `root` is locked and `rewt` has an unknown MD5 password hash.
 - `rewt` has sudo configured as `rewt ALL=(ALL) ALL`, which still requires a password.
 - `/etc/securetty` includes `ttymxc3`.
@@ -183,6 +184,7 @@ Decision impact:
 
 - A default recovery login prompt is not enough, because no known password is available and `rewt` cannot sudo without one.
 - The deterministic recovery access path is a physical root serial console on `ttymxc3`, limited to the cloned recovery SD.
+- Confirm `/sys/devices/soc0/machine` during the first recovery boot as a runtime check of the offline VAR-SOM evidence.
 - The recovery SD prep script should mask `disable-serialgetty.service`, ensure `serial-getty@ttymxc3.service` is enabled, and install a `serial-getty@ttymxc3.service.d` drop-in using `/sbin/agetty --autologin root`.
 - Recovery SSH remains secondary and should require an explicit isolated `wpa_supplicant.conf` injection if used; the open profile should not be relied on.
 

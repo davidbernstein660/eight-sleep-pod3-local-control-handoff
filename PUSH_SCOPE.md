@@ -5,7 +5,7 @@ Intended commit scope for preserving this live-session work:
 Include:
 
 - Sanitized plan and redacted findings.
-- Handoff README and physical next-step checklist.
+- Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
 - The three helper scripts in `scripts/`.
 - `MANIFEST.sha256`.
 

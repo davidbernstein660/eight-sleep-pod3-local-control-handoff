@@ -2,6 +2,8 @@
 
 Stop here until hardware is ready. The clone is prepared; the pod eMMC is still untouched.
 
+Read `START_HERE.md` before using this checklist in a fresh session.
+
 ## Parts / Setup
 
 - 3.3 V USB-UART adapter, not 5 V.
@@ -20,6 +22,8 @@ Stop here until hardware is ready. The clone is prepared; the pod eMMC is still 
 5. Expect root autologin on `ttymxc3`.
 6. Expect `pod3-recovery-backup.service` to image eMMC read-only to the external backup target.
 
+Offline evidence says this unit boots the VAR-SOM Symphony DTB (`fdt_file=imx8mm-var-som-symphony-eight.dtb`), and partition A already enabled `serial-getty@ttymxc3.service`. Still confirm the runtime machine string during first recovery boot.
+
 ## Runtime Checks Over Serial
 
 Run these after the recovery shell appears:
@@ -30,6 +34,7 @@ cat /proc/cmdline
 findmnt /
 lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS
 systemctl status pod3-recovery-backup.service --no-pager
+systemctl is-enabled factory-reset.service disable-serialgetty.service pod3-recovery-backup.service serial-getty@ttymxc3.service
 ls -lah /run/pod3-recovery-backup
 sed -n '1,240p' /run/pod3-recovery-backup/run.log
 ```
