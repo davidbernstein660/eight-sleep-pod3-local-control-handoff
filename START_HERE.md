@@ -129,7 +129,7 @@ Do not boot the modified recovery SD until all of these are ready:
 
 - 3.3 V USB-UART adapter, not 5 V.
 - UART connected to the confirmed recovery console header at 115200 8N1.
-- External USB storage with an ext4 partition labeled `POD3BACKUP`.
+- External USB storage with an ext4 partition labeled `POD3BACKUP`. In this live session it was prepared as `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
 - Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
 - Bed unoccupied, thermal state idle/off, upstream power kill reachable.
 

@@ -54,11 +54,11 @@ Manifest on the clone:
 
 ## Next Required Physical Items
 
-- 3.3 V USB-UART adapter, not 5 V.
+- 3.3 V USB-UART adapter, not 5 V. User has an Adafruit CP2102N Friend.
 - Jumper leads for GND/TX/RX. Do not connect VCC/5 V.
-- External USB backup media with an ext4 partition labeled `POD3BACKUP`.
-- Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
-- Enough free space for the compressed eMMC image and cage tar.
+- External USB backup media is prepared: `/dev/sdc1` was formatted ext4 with label `POD3BACKUP`, UUID `426feb3a-3556-4579-875c-9604ca35f604`, and marker file `POD3_BACKUP_TARGET_OK`.
+- The backup USB also contains an offline sanitized handoff copy under `handoff-copy/eight-sleep-pod3-local-control-handoff/`; `sha256sum -c MANIFEST.sha256` passed in that copy.
+- Enough free space remains for the compressed eMMC image and cage tar.
 
 ## Hard Stop
 

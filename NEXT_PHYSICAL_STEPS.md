@@ -6,12 +6,11 @@ Read `START_HERE.md` before using this checklist in a fresh session.
 
 ## Parts / Setup
 
-- 3.3 V USB-UART adapter, not 5 V.
+- 3.3 V USB-UART adapter, not 5 V. User has an Adafruit CP2102N Friend.
 - Jumper leads for GND, TX, RX. Do not connect 5 V/VCC to the pod.
-- External USB storage with an ext4 partition labeled `POD3BACKUP`.
-- Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
+- External USB storage is prepared as ext4 label `POD3BACKUP` with marker `POD3_BACKUP_TARGET_OK`. Current live-session identity: `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`. Re-identify it in any future session before trusting device names.
 - Enough free space for an approximately 8 GB eMMC image, compressed, plus cage archive/logs.
-- Optional: a copy of this sanitized handoff repo on the USB drive for offline recovery. Keep full forensics reports, images, and secrets out of that handoff copy.
+- Offline sanitized handoff copy is present on the USB drive under `handoff-copy/eight-sleep-pod3-local-control-handoff/`; keep full forensics reports, images, and secrets out of that handoff copy.
 - Upstream power kill reachable. Bed unoccupied and thermal state idle/off.
 
 ## First Recovery Boot Expected Behavior
