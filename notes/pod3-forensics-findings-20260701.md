@@ -183,10 +183,11 @@ Key facts:
 Decision impact:
 
 - A default recovery login prompt is not enough, because no known password is available and `rewt` cannot sudo without one.
-- The deterministic recovery access path is a physical root serial console on `ttymxc3`, limited to the cloned recovery SD.
+- The clone is configured for a logical root-autologin console on `ttymxc3`, limited to the recovery SD. Offline software evidence does not identify a physical connector carrying that UART.
 - Confirm `/sys/devices/soc0/machine` during the first recovery boot as a runtime check of the offline VAR-SOM evidence.
 - The recovery SD prep script should mask `disable-serialgetty.service`, ensure `serial-getty@ttymxc3.service` is enabled, and install a `serial-getty@ttymxc3.service.d` drop-in using `/sbin/agetty --autologin root`.
-- Recovery SSH remains secondary and should require an explicit isolated `wpa_supplicant.conf` injection if used; the open profile should not be relied on.
+- Recovery SSH remains possible but requires more than a `wpa_supplicant.conf` edit: an enabled supplicant instance, active networkd station configuration, deterministic addressing, and a deliberate owner-only root-capable SSH policy. The open profile must be removed.
+- Before recovery boot, prove either an interactive physical console path or an independently reviewed isolated-Wi-Fi SSH path.
 
 Script status:
 
@@ -199,8 +200,33 @@ Script status:
 - Written state verified: factory reset masked, `pod3-recovery-backup.service` installed/enabled, `disable-serialgetty.service` masked, `serial-getty@ttymxc3.service` enabled, and `serial-getty@ttymxc3.service.d/override.conf` installed for root autologin.
 - Installed `/mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh` passed `bash -n`.
 - `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage` were read-only after execution and verification.
-- Next gate is physical: do not boot the modified recovery SD until UART and an external ext4 `POD3BACKUP` target with `POD3_BACKUP_TARGET_OK` are ready.
+- Next gate is physical/access-related: do not boot the modified recovery SD until one post-backup root access path is proven and an external ext4 `POD3BACKUP` target with `POD3_BACKUP_TARGET_OK` is ready.
 - Post-write cross-check was repeated independently after Claude review: factory reset and `disable-serialgetty` are masked, the recovery backup unit and `ttymxc3` root autologin are installed/enabled, the installed script is the hardened rendered version, all mounts remain read-only, and cage contents are unchanged after the 09:00 partition-A write.
+
+## J10 And Recovery Access Update - 2026-07-14
+
+See `notes/j10-physical-access-20260714.md` for the full audited record.
+
+Confirmed local measurements:
+
+- Board: `CONTROL BOARD 230-00030 Rev-10.7-PRD`.
+- J10 uses two columns by five contacts. In the documented component-side coordinate system, A is left, B is right, row 1 is nearest U19/J10, and row 5 is nearest R132/R80.
+- A4 measured about 0.1 ohm to labeled board ground and protective earth while unpowered.
+- With the removable SoM installed and the board powered, A3/A5/B1/B3/B4/B5 idled around 3.41-3.46 V; A1/A2/B2 were near zero. These values do not assign signal function.
+- No J10 pad is identified as TX or RX, and no evidence yet ties J10 to `ttymxc3`.
+
+Reference and fixture conclusions:
+
+- Free Sleep's public J7 mapping belongs to a different `625-00022 REV 1.4` board and cannot be applied to this J10.
+- The ordered standard `TC2050-IDC` matches the reported geometry and 1.6 mm PCB thickness, but compatibility remains pending an unpowered no-force fit test.
+- The complete probe-to-IDC-to-breakout chain must be continuity-mapped before power.
+- Initial characterization is receive-only at the evidence-backed `115200 8N1`; CP2102N TX, 3V, and 5V remain physically unwired.
+
+Recovery Wi-Fi conclusions:
+
+- The current image has no enabled wpa_supplicant instance and no active WLAN station `.network` file.
+- `sshd.socket` listens on 8822, but `AllowUsers rewt` and the current account policy do not provide deterministic owner-key root access.
+- Isolated-Wi-Fi SSH is viable only after a separate dry-run-first modifier is written and reviewed.
 
 ## Privacy / Egress Surfaces
 
@@ -283,12 +309,12 @@ Required changes for a recovery-SD shell/oneshot concept:
 - Require the backup destination to be an explicitly marked external ext4 mount so the eMMC image is not accidentally written to the SD rootfs or truncated by a filesystem with small file limits.
 - After backup verification, apply first-boot privacy hardening offline against the eMMC rootfs and `/cage`; the unmodified stock eMMC should not do a normal networked boot first.
 - The generated recovery backup oneshot should select only a non-root, non-removable MMC A/B/cage candidate, require ext4 for the backup target, and fail closed with `pipefail` if `dd` or `gzip` fails.
-- Before booting a modified recovery SD, prove the operator access path after backup completion: UART/serial getty preferred, or recovery-env SSH plus known network bring-up.
+- Before booting a modified recovery SD, prove the operator access path after backup completion: an electrically mapped interactive console, or independently reviewed recovery-env SSH with deterministic isolated network bring-up and owner-only root-capable key policy.
 - Keep the pod thermally safe: bed unoccupied, thermal state idle/off, upstream power kill available.
 
-First write checkpoint:
+Historical first-write checkpoint, now completed:
 
-- `mark_clone_sentinel.sh` is ready for the first clone-only write after human confirmation that the original SD is physically stored elsewhere and exactly one A/B/cage card is attached.
+- `mark_clone_sentinel.sh` was used for the first clone-only write after human confirmation that the original SD was physically stored elsewhere and exactly one A/B/cage card was attached.
 - Before the sentinel exists, software cannot prove the single attached byte-identical card is the clone. This is intentionally a human-owned gate.
 - Latest no-write preflight: `/dev/sdb` was the only visible `A`/`B`/`cage` triad, size `63864569856` bytes, all three pod mounts were read-only, and `mark_clone_sentinel.sh` dry-run with token `REVIEW_DRY_RUN` passed without writing.
 
@@ -299,14 +325,12 @@ Sentinel write result:
 - Sentinel records target `/dev/sdb`, size `63864569856` bytes, and expected A/B/cage partition UUIDs.
 - `/mnt/podCage` was read-only after the write.
 - `prepare_recovery_sd_first_root.sh` dry-run with sentinel token `20260701T084019Z_2a1b2995` passed and wrote nothing.
-- Stop here for review before running `prepare_recovery_sd_first_root.sh --execute`.
 
-Open questions for Claude / second review:
+Current questions for independent review:
 
-- What is the safest minimal SD-partition-A modification to prevent `factory-reset.service` from running while still reaching a usable shell/network/USB storage?
-- Should the recovery SD oneshot merely enable shell/SSH, or should it perform a scripted eMMC backup to attached USB/network?
+- Does any primary or local evidence tie this revision's J10 to SoM `ttymxc3`, or should receive-only characterization remain mandatory?
+- Is a measured 4.7 kOhm series resistor appropriate for CP2102N receive-only capture at 115200 through the TC2050 cable?
+- If isolated-Wi-Fi SSH is selected, does the proposed dedicated no-WAN SSID, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy preserve the read-only eMMC-backup boundary?
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should the boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the current env?
 - Can Frank binary context or public source identify `/dev/ttymxc0` vs `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
 - For thermal duration, what non-heating or low-risk test can distinguish Frank-enforced versus STM32-enforced duration without unsafe overnight operation?
-- Review `scripts/mark_clone_sentinel.sh` and `scripts/prepare_recovery_sd_first_root.sh` before either is run. `prepare_recovery_sd_first_root.sh` has a dry-run-only `--review-allow-missing-sentinel` flag for pre-sentinel host-side review; it is invalid with `--execute`.
-- Before modified-SD boot: does partition A reliably provide serial getty or SSH/network access after `pod3-recovery-backup.service` completes?

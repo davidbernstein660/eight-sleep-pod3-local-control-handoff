@@ -13,7 +13,7 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Pod internal eMMC: still stock, not imaged yet, not modified yet.
-- First-root path: modified recovery SD boots a recovery Linux environment, disables factory reset, backs up eMMC read-only to external storage, then provides a physical root serial shell.
+- First-root path: modified recovery SD boots a recovery Linux environment, disables factory reset, and backs up eMMC read-only to external storage. Post-backup operator access is still gated on either a proven physical serial path or a separately reviewed isolated-Wi-Fi SSH configuration.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 
 ## Durable State That Survives The Live Session
@@ -127,8 +127,11 @@ Expected:
 
 Do not boot the modified recovery SD until all of these are ready:
 
-- 3.3 V USB-UART adapter, not 5 V.
-- UART connected to the confirmed recovery console header at 115200 8N1.
+- Read `notes/j10-physical-access-20260714.md` in full.
+- Do not treat logical `ttymxc3` at 115200 as proof that physical J10 carries that console.
+- Choose and prove one post-backup access path:
+  - Physical serial: ordered TC2050 fixture passes an unpowered no-force fit test, the complete probe/IDC/breakout chain is continuity-mapped, A4 ground is re-verified through that chain, receive-only capture establishes a real console signal, and device RX is separately identified and reviewed before any adapter TX connection.
+  - Isolated-Wi-Fi SSH: a dry-run-first recovery-SD modifier explicitly starts wpa_supplicant/networkd for a dedicated WAN-blocked SSID, installs an owner-only root-capable key path, and has been independently reviewed.
 - External USB storage with an ext4 partition labeled `POD3BACKUP`. In this live session it was prepared as `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
 - Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
 - Bed unoccupied, thermal state idle/off, upstream power kill reachable.
@@ -137,8 +140,7 @@ Then follow `NEXT_PHYSICAL_STEPS.md`.
 
 ## First Recovery Boot Success Criteria
 
-- Boot output appears on `ttymxc3`.
-- Root autologin shell appears.
+- The selected and reviewed access path works. If physical serial is selected, boot output and the root autologin shell appear on logical `ttymxc3`; if SSH is selected, owner-key login reaches a deliberately configured root-capable recovery account on the isolated network.
 - `cat /sys/devices/soc0/machine` confirms the board identity.
 - `pod3-recovery-backup.service` completes.
 - The backup selected the internal eMMC, expected to be about 8 GB, not the 64 GB SD.
@@ -151,6 +153,7 @@ Do not mount eMMC read-write until these are true and reviewed.
 - `README.md` - high-level summary and file map.
 - `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
 - `NEXT_PHYSICAL_STEPS.md` - physical first-boot checklist.
+- `notes/j10-physical-access-20260714.md` - audited J10 evidence, ordered fixture, continuity-map gate, and isolated-Wi-Fi SSH findings.
 - `docs/eight-sleep-pod3-local-control-plan.md` - full plan and reasoning.
 - `notes/pod3-forensics-findings-20260701.md` - redacted local forensics findings.
 - `PUSH_SCOPE.md` - what may and may not be committed.

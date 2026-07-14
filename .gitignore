@@ -10,6 +10,15 @@ eight-pod3-forensics-*/
 *.nmconnection
 provisions.tgz
 wg0.conf
+/hardware-photos/
+/raw-photos/
+/serial-captures/
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.heic
+*.HEIC
 /mnt/
 /media/
 /run/

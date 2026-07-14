@@ -1,4 +1,4 @@
-# Session Pause Status - 2026-07-01
+# Session Pause Status - Updated 2026-07-14
 
 This repo preserves the sanitized state before any physical Pod recovery boot.
 
@@ -18,7 +18,9 @@ For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contain
 - Working clone has sentinel and partition-A recovery modifications.
 - Internal pod eMMC remains stock and has not been imaged or modified yet.
 - Physical recovery boot has not been attempted.
-- User does not yet have the required 3.3 V UART adapter, so the project is paused before hardware testing.
+- User has an Adafruit CP2102N Friend. J10 is not yet identified as the recovery console and no UART connection has been made.
+- J10 ground coordinate A4 and powered idle voltages are documented in `notes/j10-physical-access-20260714.md`; no pad has been assigned TX or RX.
+- TC2050-IDC probe, IDC breakout, and resistor assortment are ordered. The project is paused for an unpowered fit/continuity test or, alternatively, a reviewed isolated-Wi-Fi SSH modifier.
 
 ## What Survives A Live-Session Loss
 
@@ -54,15 +56,17 @@ Manifest on the clone:
 
 ## Next Required Physical Items
 
-- 3.3 V USB-UART adapter, not 5 V. User has an Adafruit CP2102N Friend.
-- Jumper leads for GND/TX/RX. Do not connect VCC/5 V.
+- Perform a no-force fit test with the ordered `TC2050-IDC` and continuity-map all ten paths through the `ST-HDR-2-5-FT` breakout before any powered connection.
+- Initial serial characterization is receive-only: CP2102N `TX`, `3V`, and `5V` remain physically unwired; candidate signal reaches RX only through a measured 4.7 kOhm resistor.
+- Alternatively, build and independently review a dry-run-first isolated-Wi-Fi SSH modifier; the current recovery image is not network-ready by itself.
 - External USB backup media is prepared: `/dev/sdc1` was formatted ext4 with label `POD3BACKUP`, UUID `426feb3a-3556-4579-875c-9604ca35f604`, and marker file `POD3_BACKUP_TARGET_OK`.
 - The backup USB also contains an offline sanitized handoff copy under `handoff-copy/eight-sleep-pod3-local-control-handoff/`; `sha256sum -c MANIFEST.sha256` passed in that copy.
 - Enough free space remains for the compressed eMMC image and cage tar.
 
 ## Hard Stop
 
-Do not boot the modified recovery SD until UART and the `POD3BACKUP` drive are ready.
+Do not boot the modified recovery SD until one root-capable post-backup access path is physically proven or separately scripted and reviewed, and the `POD3BACKUP` drive is ready.
+Do not infer that J10 carries `ttymxc3` from the recovery image's logical console configuration.
 Do not mount eMMC read-write until the first recovery backup completes and hashes verify.
 
 ## Quick Resume Order
@@ -74,4 +78,5 @@ Do not mount eMMC read-write until the first recovery backup completes and hashe
 5. Mount `A`, `B`, and `cage` read-only.
 6. Confirm sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
 7. Regenerate forensics if needed.
-8. Follow `NEXT_PHYSICAL_STEPS.md` only after UART and `POD3BACKUP` are ready.
+8. Read `notes/j10-physical-access-20260714.md` and choose the proven-serial or reviewed-Wi-Fi access gate.
+9. Follow `NEXT_PHYSICAL_STEPS.md` only after that access gate and `POD3BACKUP` are ready.

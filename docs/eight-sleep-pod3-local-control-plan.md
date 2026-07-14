@@ -154,7 +154,7 @@ Persistence decision:
 
 Current working path:
 
-- First root: non-destructive recovery-SD eMMC-backup oneshot plus a recovery-only physical root serial console on `ttymxc3`; UART single-user on live eMMC remains the next safest fallback.
+- First root: non-destructive recovery-SD eMMC-backup oneshot plus one separately proven root-capable access path. Candidates are a physically mapped interactive console or reviewed isolated-Wi-Fi SSH; UART single-user on live eMMC remains the next safest fallback.
 - First controller: sidecar/MITM custom blend, preserving the stock thermal bridge.
 - Primary code candidates: ninesleep-go MITM fork or a minimal `dac.sock` bridge.
 - Reference projects: opensleep for Pod 3 protocol/full-replacement design, Lunaris for HA discovery ideas, Free Sleep for `dac.sock`/UI patterns and comparison. None should be installed unreviewed.
@@ -182,9 +182,9 @@ These are hard stop gates:
 3. Establish a rollback plan that accounts for internal eMMC, not only the SD card.
 4. Understand `defibrillator` and bootcount/rollback behavior enough to avoid a reboot loop.
 5. Have the isolated network ready before first pod power-on with modified media.
-6. Have a physical recovery path: UART console strongly preferred.
+6. Have a root-capable recovery path whose physical or network transport is proven, not inferred from logical console configuration.
 7. Bake any required defibrillator/offline-reboot and bootcount neutralization into the first modified image before it ever boots on an isolated network.
-8. Before booting a modified recovery SD, prove the operator access path after the backup completes: recovery-only physical root serial console preferred, or SSH plus known network configuration.
+8. Before booting a modified recovery SD, prove the operator access path after the backup completes: an electrically mapped interactive console, or independently reviewed SSH with deterministic isolated network configuration and owner-only root-capable key policy.
 
 ## Phase 0: Preserve Evidence And Avoid Accidental Writes
 
@@ -381,20 +381,22 @@ Confirmed locally:
 - No `/opt/eight/config/machine.json` was found in this extracted rootfs. Serial mapping remains unresolved.
 - Partition `A` boots to `multi-user.target` in the recovery environment and has `sshd.socket`, `systemd-networkd`, `systemd-networkd-wait-online`, and `variscite-wifi.service` enabled.
 - Partition `A` has `serial-getty@ttymxc3.service` enabled, but `disable-serialgetty.service` runs at sysinit when `/etc` is read-write and can disable `ttymxc3` on DART-MX8M-MINI boards while enabling `ttymxc0`.
-- Offline console evidence supports `ttymxc3` for this unit: U-Boot initial env sets `fdt_file=imx8mm-var-som-symphony-eight.dtb`, the recovery image already enabled `serial-getty@ttymxc3.service`, and `ttymxc3` is distinct from Frank's observed thermal UART candidates `/dev/ttymxc0` and `/dev/ttymxc2`. First recovery boot should still confirm `/sys/devices/soc0/machine`.
-- Recovery SSH is possible in principle on port `8822`, but the current `wpa_supplicant.conf` only contains an open `key_mgmt=NONE` profile, so SSH is not deterministic without injecting an isolated SSID configuration.
+- Offline console evidence supports logical `ttymxc3` at 115200 for this unit: U-Boot initial env sets `fdt_file=imx8mm-var-som-symphony-eight.dtb`, the recovery image already enabled `serial-getty@ttymxc3.service`, and `ttymxc3` is distinct from Frank's observed thermal UART candidates `/dev/ttymxc0` and `/dev/ttymxc2`. This does not identify a physical console connector. First recovery boot should still confirm `/sys/devices/soc0/machine`.
+- Recovery SSH is possible in principle on port `8822`, but the current `wpa_supplicant.conf` only contains an open `key_mgmt=NONE` profile, no wpa_supplicant instance is enabled, and no active WLAN station `.network` file exists.
+- `sshd_config` uses `AllowUsers rewt`; the current unknown-password/password-required-sudo policy is not deterministic owner-key root access.
+- A Wi-Fi route therefore needs a dedicated dry-run-first modifier for supplicant startup, networkd configuration, deterministic addressing, removal of the open profile, and owner-only root-capable key policy.
 - Recovery console login is not usable by default: `root` is locked and `rewt` has an unknown MD5 password hash. `rewt` also has password-required sudo, so a `rewt` login alone is not a root-capable recovery path.
-- `/etc/securetty` includes `ttymxc3`, and the recovery image's `/sbin/agetty` contains `--autologin` support, so a recovery-only root serial autologin on `ttymxc3` is the current deterministic access plan.
+- `/etc/securetty` includes `ttymxc3`, and the recovery image's `/sbin/agetty` contains `--autologin` support, so the clone's logical recovery console is correctly prepared. Physical transport remains unresolved.
 
 Decision updates:
 
 - Do not press the stock button-reset path before eMMC imaging.
 - Recovery-SD-as-tool remains the preferred first-root path, but only after cloned partition A is modified so `factory-reset.service` cannot run `install_yocto.sh`.
-- The preferred recovery-SD flow is: disable factory reset on the clone, force a recovery-only root serial console on `ttymxc3`, boot recovery, image eMMC read-only to a marked external ext4 backup target, verify hashes, then apply offline eMMC hardening before first normal networked boot.
-- The recovery backup oneshot is not enough by itself; after the backup completes, the operator still needs a root-capable shell. The current script plan masks `disable-serialgetty.service`, enables `serial-getty@ttymxc3`, and installs a `root` autologin drop-in for that recovery SD only.
+- The preferred recovery-SD flow is: disable factory reset on the clone, prove either an interactive physical console or reviewed isolated-Wi-Fi SSH path, boot recovery, image eMMC read-only to a marked external ext4 backup target, verify hashes, then apply offline eMMC hardening before first normal networked boot.
+- The recovery backup oneshot is not enough by itself; after the backup completes, the operator still needs a root-capable shell. The current clone prepares logical `ttymxc3` root autologin, but no physical connector is yet proven to carry it. Wi-Fi SSH also remains unprepared.
 - If recovery-SD-as-tool is not chosen, UART single-user remains the next safest first-root path.
 - Sidecar/MITM-first remains the controller direction. Full replacement is still blocked on serial mapping and safety/deadman proof.
-- First SSH edit should add the owner key to `/etc/ssh/authorized_keys` and preserve `AllowUsers rewt` unless deliberately changed.
+- Recovery Wi-Fi SSH must deliberately add the selected root-capable account to `AllowUsers` and use an owner-only key file that cannot make the existing global vendor keys valid for root. Runtime eMMC SSH policy is a later, separate hardening decision.
 - Do not remove existing/vendor keys until owner SSH is proven working, ideally with serial/recovery access available.
 - First privacy neutralization should focus on firewall first, then local changes for `journalbeat`, `swupdate`, open Wi-Fi profile, public DNS/NTP fallbacks, and defibrillator offline-reboot behavior while preserving boot-success env handling.
 
@@ -457,7 +459,7 @@ Validation:
 Stop condition:
 
 - Send the revised script and access-path evidence for review before `prepare_recovery_sd_first_root.sh --execute`.
-- Before the modified SD is ever booted in the pod, have UART/serial hardware connected and an external ext4 `POD3BACKUP` target prepared with marker `POD3_BACKUP_TARGET_OK`.
+- Before the modified SD is ever booted in the pod, prove a physical interactive console or reviewed isolated-Wi-Fi SSH path and have an external ext4 `POD3BACKUP` target prepared with marker `POD3_BACKUP_TARGET_OK`.
 
 ## Recovery SD Prepared - 2026-07-01
 
@@ -509,8 +511,8 @@ e905f7b8924f06c6ff9578d5568e74fdde1957f51ac644c22d8b76d77d2a0c92  /mnt/podA/opt/
 
 Stop condition:
 
-- Do not boot the modified recovery SD until the owner has a 3.3 V UART adapter connected to the confirmed recovery console header and an external ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
-- The first recovery boot is now a real-world test. Expected behavior: no factory reset; recovery OS boots; root serial autologin appears on `ttymxc3`; `pod3-recovery-backup.service` writes the read-only eMMC image and cage archive to the external backup target.
+- Do not boot the modified recovery SD until an interactive console has been physically mapped and proven or a deterministic isolated-Wi-Fi SSH path has been independently reviewed, and an external ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK` is ready.
+- The first recovery boot remains a real-world test. Expected behavior: no factory reset; recovery OS boots; the selected root-capable access path works; `pod3-recovery-backup.service` writes the read-only eMMC image and cage archive to the external backup target.
 - After first recovery boot, verify backup hashes before mounting eMMC read-write or making eMMC changes.
 
 ## Recovery SD Cross-Check - 2026-07-01
@@ -532,6 +534,36 @@ Confirmed:
 - Original rollback symlink artifacts are present under `/mnt/podA/opt/eight-local/backups/20260701T090039Z`.
 
 No additional media writes were made during this cross-check.
+
+## J10 Physical Access Audit - 2026-07-14
+
+The complete sanitized record is `notes/j10-physical-access-20260714.md`.
+
+Confirmed:
+
+- The user's board is `CONTROL BOARD 230-00030 Rev-10.7-PRD`; Free Sleep's public J7 mapping is from a different `625-00022 REV 1.4` board and does not map this J10.
+- In the documented component-side coordinates, A is the left column, B is the right column, row 1 is nearest U19/J10, and row 5 is nearest R132/R80.
+- A4 is the only direct-ground contact found and measured about 0.1 ohm to labeled ground and protective earth while unpowered.
+- With the removable SoM installed, several pads idle around 3.41-3.46 V while A1/A2/B2 are near zero. Idle level does not assign TX, RX, supply, reset, or debug function.
+- The recovery image proves logical `ttymxc3` at 115200. It does not prove that J10 carries that console.
+- No custom firmware has been flashed; eMMC and STM32 remain stock.
+
+Fixture state:
+
+- Standard `TC2050-IDC`, `ST-HDR-2-5-FT`, and axial resistor assortment are ordered.
+- Reported dimensions support TC2050 compatibility, but final status is pending an unpowered no-force fit test.
+- Map all ten pogo/IDC/breakout paths by continuity and re-confirm A4 through the assembled fixture before power.
+- Initial electrical characterization is receive-only through a measured 4.7 kOhm series resistor to CP2102N RX. CP2102N TX, 3V, and 5V remain physically unwired.
+- Use only the locally evidenced `115200 8N1` initially. Do not adopt the unrelated Free Sleep J7 guide's 921600 setting without new signal evidence.
+
+Alternative recovery access:
+
+- Isolated-Wi-Fi SSH can avoid J10, but the current clone is not ready: it has no enabled wpa_supplicant instance, no active WLAN station `.network` file, and only `rewt` is allowed by SSH policy.
+- A Wi-Fi path requires a separate dry-run-first and independently reviewed modifier for the dedicated no-WAN SSID, supplicant ordering, networkd, deterministic addressing, and owner-only root-capable SSH access.
+
+Hard stop:
+
+- Do not boot the modified recovery SD until one interactive post-backup access path is proven.
 
 ## Phase 0.6: Recovery Path And eMMC Backup
 
@@ -1110,28 +1142,29 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Still valid: opensleep remains valuable, but unattended full replacement requires clamp, deadman, retained availability fix, off-on-exit, time-sync gate, and external kill integration.
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
-- Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. The next step is a physical recovery boot only after UART and `POD3BACKUP` media are ready.
+- Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. `POD3BACKUP` media is ready. The recovery boot is blocked only on proving an interactive console or independently reviewed isolated-Wi-Fi SSH path.
+- Latest physical review status: J10 ground/idle voltages and orientation are documented; no TX/RX function or connection to `ttymxc3` is proven. TC2050 fixture parts are ordered and pending fit/continuity testing.
 
 Remaining questions for a second opinion after local forensics:
 
-- Review the written clone state from `Recovery SD Prepared - 2026-07-01`: are the factory-reset mask, recovery backup unit, and `ttymxc3` root autologin enough for the first recovery boot?
-- During first recovery boot, what exact commands should be run over serial to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
+- Review `notes/j10-physical-access-20260714.md`: is there any primary/local evidence tying this revision's J10 to SoM `ttymxc3`, or should the project retain the receive-only characterization gate?
+- Is a measured 4.7 kOhm series resistor to CP2102N RX appropriate for first capture at 115200 through the TC2050 cable, with TX/3V/5V physically absent?
+- Review the alternative isolated-Wi-Fi SSH requirements: dedicated no-WAN SSID, no open profile, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy without enabling vendor keys for root.
+- During first recovery boot, what exact commands should be run over the selected root path to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?
 - Given no `machine.json` was found in the extracted rootfs, can Frank binary context or public source identify `/dev/ttymxc0` versus `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
 - If ESPHome-native/Gosthome is used, what is the cleanest auth/encryption configuration and does Home Assistant support it reliably for this implementation?
 - What is the least risky way to obtain an eMMC image if the recovery SD environment does not expose network or USB storage cleanly?
-- Review `scripts/mark_clone_sentinel.sh` and `scripts/prepare_recovery_sd_first_root.sh` before either is run. `prepare_recovery_sd_first_root.sh` now has a dry-run-only `--review-allow-missing-sentinel` flag so host-side checks can be reviewed before the sentinel write; it is invalid with `--execute`.
-- Before modified-SD boot: does partition A reliably provide serial getty or SSH/network access after `pod3-recovery-backup.service` completes?
 
 ## Open Questions For The Owner
 
 These are not blockers for offline documentation, but they matter before writes:
 
 - What SSH public key should be installed?
-- Is UART console hardware available and connected?
-- Is the isolated network wired Ethernet or Wi-Fi-only?
+- After the ordered fixture arrives, does it pass the unpowered no-force fit and ten-path continuity map?
+- Should the first access route prioritize receive-only J10 characterization or a separately reviewed isolated-Wi-Fi SSH modifier?
 - What isolated SSID and PSK should be installed, if any?
 - What local DNS and NTP servers should the pod use?
 - What Home Assistant IP and MQTT broker IP will be used?
