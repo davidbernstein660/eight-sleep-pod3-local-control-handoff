@@ -7,9 +7,9 @@ and physical signal assignment. None of those facts implies the others.
 
 ## 2026-07-22 Update
 
-The fixture has now been fitted and continuity-mapped, and powered receive-only
-characterization has started. Terminal 3/B3 is locally confirmed to carry valid
-Linux-to-Frozen-MCU command frames at 38400 baud. It is not the Linux console.
+The fixture has now been fitted and continuity-mapped. Terminal 3/B3 carries
+Linux-to-Frozen commands and terminal 5/B1 carries CRC-valid Frozen-to-Linux
+responses and diagnostics at 38400 baud. J10 is not the Linux console.
 See `hardware-bringup-and-j10-findings-20260722.md` for the current mapping,
 capture matrix, CRC evidence, and power-up troubleshooting. This older note
 remains the baseline audit; where statuses differ, the dated 2026-07-22 note is
@@ -23,8 +23,8 @@ authoritative.
 - Internal eMMC remains stock, un-imaged, and unmodified.
 - The STM32 firmware remains untouched.
 - The TC2050 fixture has been fitted and all ten paths continuity-mapped.
-- Receive-only captures have identified terminal 3/B3 as a 38400-baud Frozen
-  command-direction line; no interactive console has been found yet.
+- Receive-only captures identify terminals 3/B3 and 5/B1 as the two directions
+  of the 38400-baud Frozen link; no interactive console is present there.
 - Do not boot the modified recovery SD until either physical serial is proven or
   a separately reviewed, deterministic isolated-Wi-Fi SSH path is prepared.
 
@@ -285,13 +285,12 @@ principle. That path needs a dry-run-first script and independent review.
 
 ## Unresolved Questions After Receive-Only Testing
 
-- Which J10 pad, if any, exposes logical recovery console `ttymxc3`?
-- Which pad is the corresponding device-RX path for an interactive console?
-- Which pad carries the Frozen return direction, and which pads carry Sensor
-  traffic?
-- Is `ttymxc3` physically routed to J10?
-- Which access route will gate the first recovery boot: proven receive-only
-  serial followed by later TX enablement, or reviewed isolated-Wi-Fi SSH?
+- Where does the custom carrier expose SoM pins 83/85 for logical recovery
+  console `ttymxc3`?
+- Which pins carry Sensor traffic, and which Linux device node owns the
+  confirmed Frozen pair?
+- Will reviewed isolated-Wi-Fi SSH gate the first recovery boot, or can UART4
+  be traced safely by unpowered continuity from the SoM connector?
 
 ## Prohibited Shortcuts
 

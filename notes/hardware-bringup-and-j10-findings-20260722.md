@@ -87,12 +87,14 @@ transmitted to the Pod.
 | 3 | B3 | 115200 | structured nonzero data decoded at the wrong rate |
 | 3 | B3 | 921600 | 310 zero-valued bytes |
 | 3 | B3 | 38400 | clean, repeating framed binary protocol |
+| 5 | B1 | 115200 | 3763 bytes with the same three-times-baud alias pattern |
+| 5 | B1 | 38400 | 1394 bytes; 52 CRC-valid frames, no invalid or partial frames |
 
 Terminal 8 producing an identical fixed count of null bytes at an 8x baud-rate
 change is evidence of a low/static or non-UART interaction, not valid serial
 content. It is not assigned a function.
 
-## Confirmed 38400-Baud Link
+## Confirmed 38400-Baud Frozen Link
 
 Terminal 3 produced valid frames at `38400 8N1`. Representative bytes:
 
@@ -121,32 +123,88 @@ Linux console.
 This observation does not yet prove whether the corresponding Linux device is
 `/dev/ttymxc0` or `/dev/ttymxc2`, and it does not identify the return wire.
 
+Terminal 5 supplies that return direction. Its valid frames include binary
+status opcodes and CRC-protected firmware diagnostics such as:
+
+```text
+FW: pump[left] off @ 0.002495V 0.000000A
+FW: pump[right] off @ 0.002499V 0.000000A
+FW: [top-fan] 0.00 @ 0 rpm
+FW: [bottom-fan] 0.20 @ 312 rpm
+FW: [solenoid] solenoid_current @ 0.000862A
+```
+
+The same capture includes `0xc0` response-shaped payloads for sides 0 and 1
+with target `0x0a8c`, matching the commands observed on terminal 3. Parsing the
+entire capture as `0x7e`, length, payload, and two-byte CRC produced 52 valid
+frames with zero invalid candidates and zero trailing partial frames.
+
+The retained local evidence hashes are:
+
+```text
+524d2803439f63d64e98d3a3c9c4eed16bcf3d7f80c857050870a3f68db14b71  pod3-j10-terminal3-38400-live-20260722.log
+eb08742a528080e95807e3ed28ce671823ba86b75bae5070860f8deb9cc3add9  pod3-j10-terminal5-38400-live-20260722.log
+```
+
+Raw captures remain outside Git.
+
+## Recovery Console Route From The Local DTB
+
+The exact DTB extracted from this unit's recovery rootfs has SHA-256:
+
+```text
+1db8e4cc7f7a01eeda9da236b533535b4c1d5964a27501d017122e0e078533ad  imx8mm-var-som-symphony-eight.dtb
+```
+
+Decompilation establishes:
+
+- Model: `Variscite VAR-SOM-MX8M-MINI on EightSleep New-Rat 0.8`.
+- `serial3` and `/chosen/stdout-path` both select i.MX8 UART4 at
+  `serial@30a60000`, which Linux names `ttymxc3`.
+- Its pinctrl group uses native `UART4_RXD` and `UART4_TXD` pads.
+
+The upstream Linux i.MX8MM pin-function header identifies the two mux entries
+as `MX8MM_IOMUXC_UART4_RXD_UART4_DCE_RX` and
+`MX8MM_IOMUXC_UART4_TXD_UART4_DCE_TX`. Variscite's VAR-SOM-MX8M-MINI
+datasheet maps those debug-UART signals to SoM connector pins 83 and 85.
+
+Primary references:
+
+- <https://github.com/torvalds/linux/blob/master/arch/arm64/boot/dts/freescale/imx8mm-pinfunc.h>
+- <https://variscite.com/wp-content/uploads/2020/01/VAR-SOM-MX8M-MINI_Datasheet.pdf>
+
+This proves the logical and SoM-level console route, but not where Eight Sleep's
+custom carrier exposes pins 83 and 85. No local evidence connects them to J10.
+
 ## Current Conclusions
 
 Confirmed locally:
 
 - The TC2050 fixture fits and all ten paths are continuity-mapped.
 - A4/terminal 9 is ground.
-- Terminal 3/B3 carries valid Linux-to-Frozen command traffic at 38400 baud.
+- Terminal 3/B3 carries Linux-to-Frozen command traffic at 38400 baud.
+- Terminal 5/B1 carries the CRC-valid Frozen-to-Linux return traffic at 38400.
 - Normal board power/boot behavior is restored after reseating the loose SD.
 
 Still unresolved:
 
-- The physical J10 location, if any, of logical recovery console `ttymxc3` at
-  115200 baud.
-- The physical device-RX line needed for an interactive console.
-- The return direction of the Frozen link and the Sensor UART mapping.
+- The custom-carrier location of SoM UART4 pins 83/85 for logical recovery
+  console `ttymxc3` at 115200 baud.
+- The Sensor UART mapping and the Linux device node used by the Frozen link.
 - Functions of the remaining J10 contacts.
 
-## Next Safe Characterization Step
+## Recommended Next Step
 
-Terminal 5/B1 is the only remaining untested high-idle candidate from the
-recorded voltage pass. The next test, if J10 characterization continues, is a
-receive-only `115200 8N1` capture on terminal 5 using the same ground and
-measured series resistor. Preserve and classify any output before trying a
-different baud rate.
+Do not continue powered trial-and-error on the low-idle J10 contacts. The useful
+J10 result is now complete: terminals 3 and 5 are the Frozen serial pair, not an
+interactive Linux console.
 
-Do not connect CP2102N TX merely because the 38400 command line was found. The
-interactive recovery-access gate remains open until a real console receive
-path and its corresponding device-RX path are separately proven, or a reviewed
-isolated-Wi-Fi SSH path is prepared.
+The recommended first-root path is now the separately reviewed isolated-Wi-Fi
+SSH recovery route. A physical-console route should only resume if unpowered
+continuity tracing from SoM pins 83/85 identifies an accessible carrier pad or
+connector.
+
+Do not connect CP2102N TX to terminal 3 or 5. Doing so would contend with one of
+the actively driven Linux/Frozen endpoints. The interactive recovery-access
+gate remains open until a reviewed isolated-Wi-Fi SSH path is prepared or the
+actual UART4 carrier route is traced without powered guessing.

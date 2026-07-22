@@ -11,9 +11,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal pod eMMC: still pristine stock; not yet imaged and not yet modified.
-- J10 hardware: TC2050 fixture fitted and continuity-mapped; terminal 3/B3 is
-  confirmed as a 38400-baud Linux-to-Frozen command line, not a console.
-- Current path: prove either physical serial or reviewed isolated-Wi-Fi SSH access -> modified recovery SD -> read-only eMMC backup -> root-capable recovery shell -> offline eMMC hardening -> sidecar/MITM local control.
+- J10 hardware: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
+  Frozen-to-Linux, both at 38400 baud. J10 is not the recovery console.
+- Console evidence: the local DTB maps `ttymxc3` to i.MX8 UART4 on SoM pins
+  83/85; the custom carrier breakout is unidentified.
+- Current path: reviewed isolated-Wi-Fi SSH access -> modified recovery SD -> read-only eMMC backup -> root-capable recovery shell -> offline eMMC hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 
 ## Prepared Clone State
@@ -38,9 +40,10 @@ Manifest on the clone:
 
 Do not boot the modified recovery SD until all are ready:
 
-- One proven post-backup access path: either a physically mapped interactive console or an independently reviewed isolated-Wi-Fi SSH configuration.
-- Do not assume the confirmed 38400 Frozen command line is logical `ttymxc3`.
-  A recovery-console signal and its device-RX path are still unproven.
+- One proven post-backup access path: preferably an independently reviewed
+  isolated-Wi-Fi SSH configuration, or a UART4 carrier route established by
+  unpowered continuity from SoM pins 83/85.
+- Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
 
 The first recovery boot is a real-world test. It should be treated as read-only with respect to eMMC. Do not mount eMMC read-write until the backup image and cage archive are verified.

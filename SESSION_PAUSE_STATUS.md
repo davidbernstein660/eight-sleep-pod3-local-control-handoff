@@ -21,7 +21,8 @@ first.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
 - The TC2050 fixture is fitted. At the pause, its last characterized signal was
-  breakout terminal 3/B3; re-check all physical wiring before a later power-up.
+  breakout terminal 5/B1; the Pod is off and no further powered J10 sweep is
+  recommended.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 
 ## New Hardware Findings
@@ -35,8 +36,11 @@ first.
 - Terminal 3/B3 carries valid Linux-to-Frozen-MCU command frames at
   `38400 8N1`. CRCs validate and `0x40` frames match set-target-temperature
   commands for both sides.
-- Terminal 3 is not the Linux recovery console. Logical `ttymxc3` at 115200 and
-  the interactive device-RX path remain physically unresolved.
+- Terminal 5/B1 carries the Frozen-to-Linux return direction at 38400. The
+  1394-byte capture contains 52 valid frames and no invalid or partial frames.
+- The exact local DTB routes logical `ttymxc3` through i.MX8 UART4; Variscite's
+  datasheet maps UART4 RX/TX to SoM pins 83/85. Their carrier-board breakout is
+  physically unresolved, and J10 is not the Linux recovery console.
 
 Full sanitized evidence and the test matrix are in
 `notes/hardware-bringup-and-j10-findings-20260722.md`.
@@ -66,6 +70,8 @@ Durable:
 - This private GitHub repository: sanitized docs and scripts.
 - Prepared `POD3BACKUP` USB: ext4 label plus marker, and an offline sanitized
   handoff copy from the earlier checkpoint.
+- Raw J10 captures plus the exact DTB/DTS are preserved on `POD3BACKUP` under
+  `evidence/j10-20260722/`; its `SHA256SUMS` verification passes.
 
 Regenerable and intentionally not committed:
 
@@ -75,15 +81,18 @@ Regenerable and intentionally not committed:
 
 ## Next Step
 
-If physical J10 characterization continues, terminal 5/B1 is the only remaining
-untested high-idle candidate from the recorded voltage pass. Start with a
-receive-only `115200 8N1` capture using terminal 9 ground and the measured
-series resistor. Do not connect CP2102N TX.
+Prepare a dry-run-first isolated-Wi-Fi SSH modifier for the recovery SD and have
+it independently reviewed before execution. Do not probe the remaining low-idle
+J10 contacts merely to search for a conventional UART console.
+
+A physical-console path is still possible if an unpowered continuity trace from
+SoM pins 83/85 identifies an accessible carrier pad. Do not infer or power-probe
+that route.
 
 The recovery boot remains blocked until one root-capable post-backup access path
 is proven:
 
-- a real physical console receive path plus separately verified device-RX path;
+- an unpowered-traced UART4 route from SoM pins 83/85;
   or
 - an independently reviewed isolated-Wi-Fi SSH modifier.
 
@@ -92,8 +101,10 @@ recovery boot and read-only eMMC backup.
 
 ## Hard Stops
 
-- Do not infer that the 38400 Frozen command line is an interactive console.
-- Do not connect CP2102N TX, 3V, or 5V during signal characterization.
+- Do not infer that either side of the 38400 Frozen link is an interactive
+  console.
+- Do not connect CP2102N TX to J10 terminals 3 or 5; both link endpoints are
+  actively driven in normal operation.
 - Do not button-boot the modified recovery SD without a proven post-backup root
   access path and the prepared `POD3BACKUP` drive.
 - Do not mount eMMC read-write until the stock backup completes and all hashes

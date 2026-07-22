@@ -13,9 +13,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Pod internal eMMC: still stock, not imaged yet, not modified yet.
-- J10 fixture: fitted and continuity-mapped. Terminal 3/B3 is locally confirmed
-  as a 38400-baud Linux-to-Frozen command line, not the Linux console.
-- First-root path: modified recovery SD boots a recovery Linux environment, disables factory reset, and backs up eMMC read-only to external storage. Post-backup operator access is still gated on either a proven interactive physical console or a separately reviewed isolated-Wi-Fi SSH configuration.
+- J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
+  Frozen-to-Linux at 38400. J10 is not the Linux console.
+- Exact DTB evidence routes `ttymxc3` through i.MX8 UART4 on SoM pins 83/85;
+  their custom-carrier breakout is not identified.
+- First-root path: modified recovery SD boots a recovery Linux environment, disables factory reset, and backs up eMMC read-only to external storage. Post-backup operator access is now expected to use a separately reviewed isolated-Wi-Fi SSH configuration unless UART4 is traced unpowered from the SoM connector.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 
 ## Durable State That Survives The Live Session
@@ -130,11 +132,10 @@ Expected:
 Do not boot the modified recovery SD until all of these are ready:
 
 - Read `notes/hardware-bringup-and-j10-findings-20260722.md` in full.
-- Do not treat terminal 3's confirmed 38400 Frozen command stream as an
-  interactive console. Logical `ttymxc3` at 115200 is still not physically
-  located.
+- Do not treat either direction of the confirmed 38400 Frozen link as an
+  interactive console or connect CP2102N TX to it.
 - Choose and prove one post-backup access path:
-  - Physical serial: receive-only capture establishes a real recovery console signal, and device RX is separately identified and reviewed before any adapter TX connection. The fit, continuity map, and A4/terminal-9 ground checks are already complete.
+  - Physical serial: unpowered continuity establishes the UART4 carrier route from SoM pins 83/85 before any adapter TX connection.
   - Isolated-Wi-Fi SSH: a dry-run-first recovery-SD modifier explicitly starts wpa_supplicant/networkd for a dedicated WAN-blocked SSID, installs an owner-only root-capable key path, and has been independently reviewed.
 - External USB storage with an ext4 partition labeled `POD3BACKUP`. In this live session it was prepared as `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
 - Marker file on that partition: `POD3_BACKUP_TARGET_OK`.

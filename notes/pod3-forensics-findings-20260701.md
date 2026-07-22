@@ -333,9 +333,9 @@ Sentinel write result:
 
 Current questions for independent review:
 
-- After terminal 5/B1 is tested receive-only at 115200, is there enough evidence
-  to continue physical console discovery or should recovery access switch to
-  isolated-Wi-Fi SSH?
+- Given that terminal 5/B1 completed the 38400-baud Frozen pair and the local
+  DTB routes `ttymxc3` separately through SoM pins 83/85, should recovery access
+  now switch to isolated-Wi-Fi SSH?
 - Does the valid terminal-3 protocol evidence support any mapping stronger than
   Linux-to-Frozen command direction without a live Linux device-node check?
 - If isolated-Wi-Fi SSH is selected, does the proposed dedicated no-WAN SSID, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy preserve the read-only eMMC-backup boundary?

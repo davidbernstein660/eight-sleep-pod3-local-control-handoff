@@ -12,43 +12,43 @@ has not been imaged. Read `START_HERE.md` and
 - The series resistor measures `5.07 kOhm`.
 - CP2102N receive-only wiring has been exercised with `TXD`, `3V`, and `5V`
   physically disconnected.
-- Terminal 3/B3 is confirmed as a 38400-baud Linux-to-Frozen command line. It
-  is not the recovery console.
+- Terminal 3/B3 is the 38400-baud Linux-to-Frozen command direction.
+- Terminal 5/B1 is the 38400-baud Frozen-to-Linux return direction; all 52
+  captured frames passed CRC validation.
+- The local DTB routes logical recovery console `ttymxc3` through i.MX8 UART4
+  on SoM pins 83/85, whose custom carrier breakout remains unidentified.
 - The earlier no-boot/clicking condition was resolved by fully reseating the SD
   in the board slot. Normal board LED behavior returned.
 
-## Optional Next J10 Characterization
+## Next Access Work
 
-The physical-console access gate is still open. If continuing J10 discovery:
+Stop powered J10 probing. Do not connect CP2102N TX to terminal 3 or 5; it would
+contend with an actively driven endpoint of the Frozen link.
 
-1. Keep the Pod powered off while changing any fixture connection.
-2. Re-check terminal 9 to CP2102N ground.
-3. Move the resistor-protected CP2102N RX lead to terminal 5/B1, the remaining
-   untested high-idle candidate.
-4. Confirm CP2102N `TXD`, `3V`, and `5V` have no wires attached.
-5. Start a receive-only `115200 8N1` raw capture before applying normal Pod
-   power. Disable hardware and software flow control.
-6. Preserve and classify any output before changing baud rate or terminals.
-7. Power the Pod off before any physical move.
+The recommended path is a dry-run-first isolated-Wi-Fi SSH modifier for the
+recovery SD. It must be independently reviewed before execution and must:
 
-Do not connect adapter TX even if readable output appears. A candidate console
-TX must first be distinguished from another MCU or factory-test stream, then
-the corresponding device-RX path must be identified and reviewed separately.
+- remove the open `key_mgmt=NONE` profile;
+- configure only a dedicated WAN-blocked SSID, treating its PSK as secret;
+- explicitly start the correct wpa_supplicant instance and networkd WLAN file;
+- provide deterministic addressing or a DHCP reservation;
+- install an owner-only key for root-capable SSH on TCP 8822; and
+- preserve the existing read-only eMMC-backup behavior.
 
-If J10 does not yield a console, the alternative remains a dry-run-first,
-independently reviewed isolated-Wi-Fi SSH modifier for the recovery SD. The
-current recovery image is not network-ready by itself.
+The only evidence-based physical-console alternative is unpowered continuity
+tracing from VAR-SOM connector pins 83/85 to an accessible carrier pad. Do not
+guess that path from voltage or connector proximity.
 
 ## Access Gate Before First Recovery Boot
 
 Prove one root-capable post-backup operator-access path:
 
-- Physical serial: readable recovery console plus separately proven device-RX
-  path before CP2102N TX is ever connected.
+- Physical serial: UART4 carrier routing from SoM pins 83/85 is identified by
+  unpowered continuity before any adapter TX connection.
 - Isolated Wi-Fi: dedicated WAN-blocked SSID, no open profile, deterministic
   network configuration, and owner-key root-capable SSH on TCP 8822.
 
-The discovered 38400 Frozen line does not satisfy this gate.
+The discovered bidirectional 38400 Frozen link does not satisfy this gate.
 
 Also confirm:
 
