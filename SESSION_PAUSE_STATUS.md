@@ -1,8 +1,8 @@
-# Session Pause Status - Updated 2026-07-14
+# Session Pause Status - Updated 2026-07-22
 
-This repo preserves the sanitized state before any physical Pod recovery boot.
-
-For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contains the resume procedure and the commands to re-identify the clone and regenerate volatile artifacts.
+This repository preserves the sanitized state after the first powered J10
+characterization. For a fresh agent or Linux session, read `START_HERE.md`
+first.
 
 ## GitHub Remote
 
@@ -10,73 +10,91 @@ For a fresh agent or fresh Linux session, read `START_HERE.md` first. It contain
 - URL: https://github.com/davidbernstein660/eight-sleep-pod3-local-control-handoff
 - Visibility: private
 - Default branch: `main`
-- Fresh sessions must authenticate to GitHub before cloning this private repo.
+- Fresh sessions must authenticate before cloning.
 
-## Current Project State
+## Physical Pause State
 
-- Original Eight Sleep SD card is not to be touched.
-- Working clone has sentinel and partition-A recovery modifications.
-- Internal pod eMMC remains stock and has not been imaged or modified yet.
-- Physical recovery boot has not been attempted.
-- User has an Adafruit CP2102N Friend. J10 is not yet identified as the recovery console and no UART connection has been made.
-- J10 ground coordinate A4 and powered idle voltages are documented in `notes/j10-physical-access-20260714.md`; no pad has been assigned TX or RX.
-- TC2050-IDC probe, IDC breakout, and resistor assortment are ordered. The project is paused for an unpowered fit/continuity test or, alternatively, a reviewed isolated-Wi-Fi SSH modifier.
+- Pod is powered off. No serial capture process needs to be resumed.
+- Original Eight Sleep SD card remains physically stored and untouched.
+- Prepared 64 GB recovery clone remains the only working SD.
+- Pod eMMC is still stock, un-imaged, and unmodified.
+- STM32 firmware is untouched.
+- Modified recovery SD has not been button-booted.
+- The TC2050 fixture is fitted. At the pause, its last characterized signal was
+  breakout terminal 3/B3; re-check all physical wiring before a later power-up.
+- CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 
-## What Survives A Live-Session Loss
+## New Hardware Findings
 
-- Original SD card: physical golden master, stored away.
-- Modified clone: physical working media with sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
-- On-clone manifest: `/mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt`.
-- This private GitHub repository: sanitized docs and scripts.
-- Optional extra insurance: an offline USB copy of this sanitized repo, excluding reports/images/secrets.
+- A loose SD card in the control-board slot caused the observed no-boot state:
+  repeated clicking, stable `12.10 V`, and no normal board LED. Reseating it
+  restored the normal LED sequence and stopped the clicking.
+- The TC2050-IDC and ST-HDR-2-5-FT fit and all ten contact paths are continuity-
+  mapped. A4 maps to terminal 9 and is confirmed ground.
+- The nominal 5.1 kOhm receive-only series resistor measured `5.07 kOhm`.
+- Terminal 3/B3 carries valid Linux-to-Frozen-MCU command frames at
+  `38400 8N1`. CRCs validate and `0x40` frames match set-target-temperature
+  commands for both sides.
+- Terminal 3 is not the Linux recovery console. Logical `ttymxc3` at 115200 and
+  the interactive device-RX path remain physically unresolved.
 
-## What Is Regenerable
-
-- Full forensics report: regenerate with `scripts/inspect_pod3_clone.sh` after mounting the clone read-only.
-- GitHub CLI auth: rerun `gh auth login` in a future live session if needed.
-- Local working copies under `/home/ubuntu`: reclone this repo if needed.
+Full sanitized evidence and the test matrix are in
+`notes/hardware-bringup-and-j10-findings-20260722.md`.
 
 ## Prepared Clone Summary
 
 Partition A changes already written to the working clone:
 
-- `factory-reset.service` masked to `/dev/null`.
-- `multi-user.target.wants/factory-reset.service` removed.
+- `factory-reset.service` masked and its multi-user wants link removed.
 - `pod3-recovery-backup.service` installed and enabled.
-- `disable-serialgetty.service` masked to `/dev/null`.
-- `sysinit.target.wants/disable-serialgetty.service` removed.
-- `serial-getty@ttymxc3.service` enabled.
-- `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
+- `disable-serialgetty.service` masked and its sysinit wants link removed.
+- `serial-getty@ttymxc3.service` enabled with recovery-only root autologin.
 
-Manifest on the clone:
+Clone identity:
 
 ```text
+CLONE_TOKEN_20260701T084019Z_2a1b2995
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
 ```
 
-## Next Required Physical Items
+## Durable And Regenerable State
 
-- Perform a no-force fit test with the ordered `TC2050-IDC` and continuity-map all ten paths through the `ST-HDR-2-5-FT` breakout before any powered connection.
-- Initial serial characterization is receive-only: CP2102N `TX`, `3V`, and `5V` remain physically unwired; candidate signal reaches RX only through a measured 4.7 kOhm resistor.
-- Alternatively, build and independently review a dry-run-first isolated-Wi-Fi SSH modifier; the current recovery image is not network-ready by itself.
-- External USB backup media is prepared: `/dev/sdc1` was formatted ext4 with label `POD3BACKUP`, UUID `426feb3a-3556-4579-875c-9604ca35f604`, and marker file `POD3_BACKUP_TARGET_OK`.
-- The backup USB also contains an offline sanitized handoff copy under `handoff-copy/eight-sleep-pod3-local-control-handoff/`; `sha256sum -c MANIFEST.sha256` passed in that copy.
-- Enough free space remains for the compressed eMMC image and cage tar.
+Durable:
 
-## Hard Stop
+- Original SD: physical golden master.
+- Modified clone: sentinel plus partition-A recovery changes.
+- This private GitHub repository: sanitized docs and scripts.
+- Prepared `POD3BACKUP` USB: ext4 label plus marker, and an offline sanitized
+  handoff copy from the earlier checkpoint.
 
-Do not boot the modified recovery SD until one root-capable post-backup access path is physically proven or separately scripted and reviewed, and the `POD3BACKUP` drive is ready.
-Do not infer that J10 carries `ttymxc3` from the recovery image's logical console configuration.
-Do not mount eMMC read-write until the first recovery backup completes and hashes verify.
+Regenerable and intentionally not committed:
 
-## Quick Resume Order
+- Full SD forensics report via `scripts/inspect_pod3_clone.sh`.
+- Raw J10 captures and board photographs.
+- GitHub CLI credentials via `gh auth login`.
 
-1. Clone this repo.
-2. If cloning from a fresh machine, authenticate first with `gh auth login`, a PAT, or an authorized SSH key.
-3. Read `START_HERE.md`.
-4. Attach only the working clone, not the original.
-5. Mount `A`, `B`, and `cage` read-only.
-6. Confirm sentinel `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
-7. Regenerate forensics if needed.
-8. Read `notes/j10-physical-access-20260714.md` and choose the proven-serial or reviewed-Wi-Fi access gate.
-9. Follow `NEXT_PHYSICAL_STEPS.md` only after that access gate and `POD3BACKUP` are ready.
+## Next Step
+
+If physical J10 characterization continues, terminal 5/B1 is the only remaining
+untested high-idle candidate from the recorded voltage pass. Start with a
+receive-only `115200 8N1` capture using terminal 9 ground and the measured
+series resistor. Do not connect CP2102N TX.
+
+The recovery boot remains blocked until one root-capable post-backup access path
+is proven:
+
+- a real physical console receive path plus separately verified device-RX path;
+  or
+- an independently reviewed isolated-Wi-Fi SSH modifier.
+
+After that gate closes, follow `NEXT_PHYSICAL_STEPS.md` to perform the first
+recovery boot and read-only eMMC backup.
+
+## Hard Stops
+
+- Do not infer that the 38400 Frozen command line is an interactive console.
+- Do not connect CP2102N TX, 3V, or 5V during signal characterization.
+- Do not button-boot the modified recovery SD without a proven post-backup root
+  access path and the prepared `POD3BACKUP` drive.
+- Do not mount eMMC read-write until the stock backup completes and all hashes
+  verify.

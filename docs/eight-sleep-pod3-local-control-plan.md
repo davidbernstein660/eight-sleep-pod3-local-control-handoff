@@ -550,11 +550,10 @@ Confirmed:
 
 Fixture state:
 
-- Standard `TC2050-IDC`, `ST-HDR-2-5-FT`, and axial resistor assortment are ordered.
-- Reported dimensions support TC2050 compatibility, but final status is pending an unpowered no-force fit test.
-- Map all ten pogo/IDC/breakout paths by continuity and re-confirm A4 through the assembled fixture before power.
-- Initial electrical characterization is receive-only through a measured 4.7 kOhm series resistor to CP2102N RX. CP2102N TX, 3V, and 5V remain physically unwired.
-- Use only the locally evidenced `115200 8N1` initially. Do not adopt the unrelated Free Sleep J7 guide's 921600 setting without new signal evidence.
+- Standard `TC2050-IDC` fits J10 and all ten paths through the `ST-HDR-2-5-FT` are continuity-mapped.
+- A4 maps to breakout terminal 9 and is re-confirmed as ground through the assembled fixture.
+- Electrical characterization remains receive-only through a measured `5.07 kOhm` series resistor to CP2102N RX. CP2102N TX, 3V, and 5V remain physically unwired.
+- Terminal 3/B3 is locally confirmed as a 38400-baud Linux-to-Frozen command-direction line. It is not logical recovery console `ttymxc3`.
 
 Alternative recovery access:
 
@@ -564,6 +563,20 @@ Alternative recovery access:
 Hard stop:
 
 - Do not boot the modified recovery SD until one interactive post-backup access path is proven.
+
+## Hardware Bring-Up And J10 Capture - 2026-07-22
+
+The complete sanitized record is
+`notes/hardware-bringup-and-j10-findings-20260722.md`.
+
+Key local results:
+
+- A no-boot state with repeated clicking, stable `12.10 V`, and no board blue LED was resolved by fully reseating a loose SD card in the control-board slot. Normal LED behavior returned and clicking stopped.
+- Breakout mapping is B5/B4/B3/B2/B1 -> terminals 1/2/3/4/5 and A1/A2/A3/A4/A5 -> terminals 6/7/8/9/10.
+- Receive-only tests found no valid console on terminals 1, 2, 8, or 10 at the tested 115200/921600 rates.
+- Terminal 3 produced valid frames at 38400. Representative payloads `40 00 00 0a 8c` and `40 01 00 0a 8c` have valid CRC-CCITT values and match documented set-target-temperature commands for sides 0 and 1.
+- This functionally identifies terminal 3 as Linux-to-Frozen command traffic, but does not resolve `/dev/ttymxc0` versus `/dev/ttymxc2`, the return wire, Sensor mapping, or physical `ttymxc3` console location.
+- Terminal 5/B1 is the remaining untested high-idle candidate. Any next test remains receive-only, beginning at 115200.
 
 ## Phase 0.6: Recovery Path And eMMC Backup
 
@@ -1135,20 +1148,20 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Confirmed: the SD U-Boot initial env includes `bootlimit=3` and an `altbootcmd` that toggles `mmcpart` between `1` and `2`.
 - Confirmed in extracted rootfs: `defibrillator.sh` writes `upgrade_available=0`; `factory-reset.sh` writes `bootcount=0`; `globals.sh` writes `bootcount=0` in the update-success path. Live `fw_printenv` is still required before writing any bootcount replacement logic.
 - Still unresolved: whether stock duration/deadman behavior is enforced in Linux/Frank or independently in the Frozen STM32. This remains the main controller-architecture safety gate.
-- Still unresolved: Frozen versus Sensor UART mapping. Do not run any UART-owning/full-replacement controller until this is confirmed locally.
-- Still unresolved: no `machine.json` was present in the extracted rootfs, so serial mapping must come from live device config, stronger binary/source evidence, or a direct safe observation.
+- Partially resolved: J10 terminal 3/B3 is the 38400-baud Linux-to-Frozen command direction. The associated Linux device node, Frozen return wire, Sensor link, and physical recovery console remain unresolved. Do not run any UART-owning/full-replacement controller until the complete mapping is confirmed locally.
+- Still unresolved: no `machine.json` was present in the extracted rootfs, so remaining serial mapping must come from live device config, stronger binary/source evidence, or direct safe observation.
 - Still unresolved: Free Sleep frontend Sentry behavior in normal installs must be verified from its build config and shipped bundle before use.
 - Still preferred: sidecar/MITM-first for basic private Home Assistant control with stock safety preserved. Leading candidates are a hardened ninesleep-go-style MITM fork or a minimal `dac.sock` bridge; Free Sleep is faster but has a larger audit surface.
 - Still valid: opensleep remains valuable, but unattended full replacement requires clamp, deadman, retained availability fix, off-on-exit, time-sync gate, and external kill integration.
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
 - Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. `POD3BACKUP` media is ready. The recovery boot is blocked only on proving an interactive console or independently reviewed isolated-Wi-Fi SSH path.
-- Latest physical review status: J10 ground/idle voltages and orientation are documented; no TX/RX function or connection to `ttymxc3` is proven. TC2050 fixture parts are ordered and pending fit/continuity testing.
+- Latest physical review status: the TC2050 fixture fits and all ten paths are continuity-mapped. Terminal 3/B3 is confirmed as Linux-to-Frozen command traffic at 38400; no physical `ttymxc3` console or interactive device-RX path is proven.
 
 Remaining questions for a second opinion after local forensics:
 
-- Review `notes/j10-physical-access-20260714.md`: is there any primary/local evidence tying this revision's J10 to SoM `ttymxc3`, or should the project retain the receive-only characterization gate?
-- Is a measured 4.7 kOhm series resistor to CP2102N RX appropriate for first capture at 115200 through the TC2050 cable, with TX/3V/5V physically absent?
+- Review the locally captured terminal-3 frames in `notes/hardware-bringup-and-j10-findings-20260722.md`: do they support any stronger mapping than Linux-to-Frozen command direction at 38400 without overclaiming the Linux device node?
+- After terminal 5/B1 is tested receive-only at 115200, is there any evidence-based reason to test low-idle terminals for a conventional non-inverted UART console, or should the project switch to isolated-Wi-Fi recovery access?
 - Review the alternative isolated-Wi-Fi SSH requirements: dedicated no-WAN SSID, no open profile, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy without enabling vendor keys for root.
 - During first recovery boot, what exact commands should be run over the selected root path to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
@@ -1163,8 +1176,7 @@ Remaining questions for a second opinion after local forensics:
 These are not blockers for offline documentation, but they matter before writes:
 
 - What SSH public key should be installed?
-- After the ordered fixture arrives, does it pass the unpowered no-force fit and ten-path continuity map?
-- Should the first access route prioritize receive-only J10 characterization or a separately reviewed isolated-Wi-Fi SSH modifier?
+- After the remaining terminal-5 receive-only test, should the first access route continue J10 characterization or switch to a separately reviewed isolated-Wi-Fi SSH modifier?
 - What isolated SSID and PSK should be installed, if any?
 - What local DNS and NTP servers should the pod use?
 - What Home Assistant IP and MQTT broker IP will be used?

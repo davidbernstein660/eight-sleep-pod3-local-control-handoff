@@ -5,6 +5,16 @@ This note records the current evidence for temporary, receive-only access to the
 mechanical compatibility, measured voltage, logical Linux console configuration,
 and physical signal assignment. None of those facts implies the others.
 
+## 2026-07-22 Update
+
+The fixture has now been fitted and continuity-mapped, and powered receive-only
+characterization has started. Terminal 3/B3 is locally confirmed to carry valid
+Linux-to-Frozen-MCU command frames at 38400 baud. It is not the Linux console.
+See `hardware-bringup-and-j10-findings-20260722.md` for the current mapping,
+capture matrix, CRC evidence, and power-up troubleshooting. This older note
+remains the baseline audit; where statuses differ, the dated 2026-07-22 note is
+authoritative.
+
 ## Current Stop Point
 
 - No custom firmware has been flashed.
@@ -12,8 +22,9 @@ and physical signal assignment. None of those facts implies the others.
 - The prepared clone has not yet been booted in recovery mode.
 - Internal eMMC remains stock, un-imaged, and unmodified.
 - The STM32 firmware remains untouched.
-- Do not connect the CP2102N to J10 until the ordered fixture has been fitted and
-  continuity-mapped while everything is unpowered.
+- The TC2050 fixture has been fitted and all ten paths continuity-mapped.
+- Receive-only captures have identified terminal 3/B3 as a 38400-baud Frozen
+  command-direction line; no interactive console has been found yet.
 - Do not boot the modified recovery SD until either physical serial is proven or
   a separately reviewed, deterministic isolated-Wi-Fi SSH path is prepared.
 
@@ -23,8 +34,7 @@ and physical signal assignment. None of those facts implies the others.
 - **Local measurement:** reported by the owner using a DMM on the physical board.
 - **Local image read:** read directly from the mounted recovery clone.
 - **Primary source:** read from the manufacturer or upstream project.
-- **Pending fit test:** plausible and supported, but not yet physically proven by
-  the ordered part seating on this exact PCB.
+- **Local continuity map:** physically fitted and checked end-to-end with a DMM.
 
 ## Board And Reference Separation
 
@@ -141,17 +151,11 @@ web-assisted measurement review, including:
 - Nominal latch-hole diameter: `2.3749 mm`.
 - Nominal contact diameter: `0.7874 mm`.
 
-The owner reports that J10 matches those dimensions and that the PCB is
-`1.6 mm` thick. Official Tag-Connect guidance reserves the long-leg version for
-boards **over** 1.6 mm. This makes the ordered standard `TC2050-IDC` the correct
-candidate.
-
-Evidence grade remains **pending fit test**. When it arrives:
-
-- Fit it only with the Pod and all adapters unpowered and disconnected.
-- Confirm all three alignment pins and four latch legs align naturally.
-- Apply no force if any hole does not align or a leg does not latch cleanly.
-- Do not treat a successful fit as electrical pinout evidence.
+The owner measured J10 against those dimensions and measured the PCB at
+`1.6 mm`. The standard `TC2050-IDC` has since fitted without force, and the full
+passive chain has been continuity-mapped. Mechanical compatibility is now a
+local result, not a pending inference. A successful fit alone did not establish
+electrical function.
 
 Primary references:
 
@@ -159,9 +163,9 @@ Primary references:
 - <https://www.tag-connect.com/wp-content/uploads/bsk-pdf-manager/TC2050-IDC_Datasheet_7.pdf>
 - <https://www.tag-connect.com/product/tc2050-idc-longlegs>
 
-## Ordered And Available Parts
+## Parts Used
 
-User-reported ordered parts:
+The following parts are now present and were used for the passive fixture:
 
 1. Tag-Connect `TC2050-IDC`
    - Ten-contact, legged Plug-of-Nails cable.
@@ -175,7 +179,7 @@ User-reported ordered parts:
 3. BOJACK `B07P3MFG5D` resistor assortment
    - 1/4 W, 1%, axial metal-film assortment.
    - Listing includes 1 kOhm, 2.2 kOhm, 4.7 kOhm, 5.1 kOhm, and 10 kOhm.
-   - Measure the selected resistor before use.
+   - The selected nominal 5.1 kOhm resistor measured `5.07 kOhm`.
    - <https://www.amazon.com/dp/B07P3MFG5D>
 
 Already owned:
@@ -191,12 +195,12 @@ Optional part arriving for another project:
 - Electrically suitable but mechanically inconvenient for this temporary setup;
   prefer the axial resistor.
 
-Order quantity and delivery status are operational details and should be checked
-against receipts when the parts arrive.
+The CP2102N was used only as a receiver. Its `TXD`, `3V`, and `5V` pins remained
+physically disconnected.
 
-## Required Continuity Map
+## Completed Continuity Map
 
-Before any powered connection:
+Before powered characterization, the following controls were completed:
 
 1. Keep the Pod, CP2102N, and all USB cables unpowered and disconnected.
 2. Dry-fit the TC2050-IDC without force.
@@ -209,21 +213,20 @@ Before any powered connection:
    to coordinate A4 measures near zero ohms to a labeled board-ground point.
 7. Remove the probe and resolve any mismatch before continuing.
 
-Required table when parts arrive:
+Verified coordinate-to-breakout map:
 
-```text
-J10 coordinate | TC2050 pin | IDC conductor | breakout terminal | verified
-A1             |             |               |                   |
-A2             |             |               |                   |
-A3             |             |               |                   |
-A4             |             |               |                   |
-A5             |             |               |                   |
-B1             |             |               |                   |
-B2             |             |               |                   |
-B3             |             |               |                   |
-B4             |             |               |                   |
-B5             |             |               |                   |
-```
+| J10 coordinate | Breakout terminal | Result |
+|---|---:|---|
+| A1 | 6 | continuity verified |
+| A2 | 7 | continuity verified |
+| A3 | 8 | continuity verified |
+| A4 | 9 | continuity verified; ground |
+| A5 | 10 | continuity verified |
+| B1 | 5 | continuity verified |
+| B2 | 4 | continuity verified |
+| B3 | 3 | continuity verified |
+| B4 | 2 | continuity verified |
+| B5 | 1 | continuity verified |
 
 ## Receive-Only Policy
 
@@ -241,11 +244,11 @@ The following CP2102N pins must remain physically unwired:
 - `5V`
 - all modem-control and GPIO pins
 
-Use a measured 4.7 kOhm axial resistor for the first `115200` receive-only test.
+The powered tests used a measured `5.07 kOhm` axial resistor.
 It is defense in depth against a mapping mistake or unexpected clamp current; it
 does not make an unknown voltage safe and cannot protect against a probe short.
-If a materially higher baud rate is ever justified, reassess the resistor value
-and cable/input capacitance before testing because 4.7 kOhm may degrade edges.
+If a materially higher baud rate is justified, reassess the resistor value and
+cable/input capacitance because the series resistance may degrade edges.
 
 Start serial logging before applying normal Pod power. Use `115200 8N1`, no
 hardware flow control, and no software flow control. Do not type into the
@@ -280,14 +283,13 @@ A future reviewed recovery-Wi-Fi preparation must, at minimum:
 Do not boot the modified recovery SD merely because Wi-Fi SSH is possible in
 principle. That path needs a dry-run-first script and independent review.
 
-## Unresolved Questions
+## Unresolved Questions After Receive-Only Testing
 
-- Does J10 expose any asynchronous UART?
-- Does J10 connect to the Linux SoM, U19/STM32, or another factory-test path?
-- Which pad, if any, is device TX?
+- Which J10 pad, if any, exposes logical recovery console `ttymxc3`?
+- Which pad is the corresponding device-RX path for an interactive console?
+- Which pad carries the Frozen return direction, and which pads carry Sensor
+  traffic?
 - Is `ttymxc3` physically routed to J10?
-- Will the standard TC2050-IDC pass the no-force fit test on this exact PCB?
-- Which TC2050/IDC/breakout terminal maps to each J10 coordinate?
 - Which access route will gate the first recovery boot: proven receive-only
   serial followed by later TX enablement, or reviewed isolated-Wi-Fi SSH?
 

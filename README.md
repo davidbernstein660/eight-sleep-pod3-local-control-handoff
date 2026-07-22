@@ -11,6 +11,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal pod eMMC: still pristine stock; not yet imaged and not yet modified.
+- J10 hardware: TC2050 fixture fitted and continuity-mapped; terminal 3/B3 is
+  confirmed as a 38400-baud Linux-to-Frozen command line, not a console.
 - Current path: prove either physical serial or reviewed isolated-Wi-Fi SSH access -> modified recovery SD -> read-only eMMC backup -> root-capable recovery shell -> offline eMMC hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 
@@ -37,7 +39,8 @@ Manifest on the clone:
 Do not boot the modified recovery SD until all are ready:
 
 - One proven post-backup access path: either a physically mapped interactive console or an independently reviewed isolated-Wi-Fi SSH configuration.
-- Do not assume J10 exposes logical `ttymxc3`; its electrical purpose and TX/RX mapping are still unknown.
+- Do not assume the confirmed 38400 Frozen command line is logical `ttymxc3`.
+  A recovery-console signal and its device-RX path are still unproven.
 - External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
 
 The first recovery boot is a real-world test. It should be treated as read-only with respect to eMMC. Do not mount eMMC read-write until the backup image and cage archive are verified.
@@ -63,7 +66,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `PUSH_SCOPE.md` - intended GitHub commit scope and exclusions.
 - `docs/eight-sleep-pod3-local-control-plan.md` - main plan and current state.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
-- `notes/j10-physical-access-20260714.md` - audited physical-access evidence, J10 coordinate system, ordered fixture, and Wi-Fi alternative.
+- `notes/j10-physical-access-20260714.md` - baseline physical-access evidence,
+  J10 coordinate system, and Wi-Fi alternative.
+- `notes/hardware-bringup-and-j10-findings-20260722.md` - current hardware
+  troubleshooting, verified fixture map, capture matrix, and protocol finding.
 - `scripts/inspect_pod3_clone.sh` - read-only clone forensics collector.
 - `scripts/mark_clone_sentinel.sh` - first clone-only sentinel writer.
 - `scripts/prepare_recovery_sd_first_root.sh` - recovery SD preparation script already executed against the clone.

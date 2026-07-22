@@ -206,6 +206,8 @@ Script status:
 ## J10 And Recovery Access Update - 2026-07-14
 
 See `notes/j10-physical-access-20260714.md` for the full audited record.
+This section records the 2026-07-14 baseline. Current powered findings are in
+`notes/hardware-bringup-and-j10-findings-20260722.md`.
 
 Confirmed local measurements:
 
@@ -213,14 +215,17 @@ Confirmed local measurements:
 - J10 uses two columns by five contacts. In the documented component-side coordinate system, A is left, B is right, row 1 is nearest U19/J10, and row 5 is nearest R132/R80.
 - A4 measured about 0.1 ohm to labeled board ground and protective earth while unpowered.
 - With the removable SoM installed and the board powered, A3/A5/B1/B3/B4/B5 idled around 3.41-3.46 V; A1/A2/B2 were near zero. These values do not assign signal function.
-- No J10 pad is identified as TX or RX, and no evidence yet ties J10 to `ttymxc3`.
+- At this baseline no J10 pad was identified as TX or RX. Later receive-only
+  testing confirmed terminal 3/B3 as 38400-baud Linux-to-Frozen command traffic,
+  but still found no physical `ttymxc3` console.
 
 Reference and fixture conclusions:
 
 - Free Sleep's public J7 mapping belongs to a different `625-00022 REV 1.4` board and cannot be applied to this J10.
-- The ordered standard `TC2050-IDC` matches the reported geometry and 1.6 mm PCB thickness, but compatibility remains pending an unpowered no-force fit test.
-- The complete probe-to-IDC-to-breakout chain must be continuity-mapped before power.
-- Initial characterization is receive-only at the evidence-backed `115200 8N1`; CP2102N TX, 3V, and 5V remain physically unwired.
+- The standard `TC2050-IDC` subsequently passed the no-force fit test and the
+  complete probe-to-IDC-to-breakout chain was continuity-mapped.
+- Powered characterization remains receive-only; CP2102N TX, 3V, and 5V remain
+  physically unwired.
 
 Recovery Wi-Fi conclusions:
 
@@ -328,8 +333,11 @@ Sentinel write result:
 
 Current questions for independent review:
 
-- Does any primary or local evidence tie this revision's J10 to SoM `ttymxc3`, or should receive-only characterization remain mandatory?
-- Is a measured 4.7 kOhm series resistor appropriate for CP2102N receive-only capture at 115200 through the TC2050 cable?
+- After terminal 5/B1 is tested receive-only at 115200, is there enough evidence
+  to continue physical console discovery or should recovery access switch to
+  isolated-Wi-Fi SSH?
+- Does the valid terminal-3 protocol evidence support any mapping stronger than
+  Linux-to-Frozen command direction without a live Linux device-node check?
 - If isolated-Wi-Fi SSH is selected, does the proposed dedicated no-WAN SSID, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy preserve the read-only eMMC-backup boundary?
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should the boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the current env?
 - Can Frank binary context or public source identify `/dev/ttymxc0` vs `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?

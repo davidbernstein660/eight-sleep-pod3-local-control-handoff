@@ -13,6 +13,7 @@ wg0.conf
 /hardware-photos/
 /raw-photos/
 /serial-captures/
+pod3-j10-*.log
 *.jpg
 *.jpeg
 *.JPG

@@ -1,60 +1,83 @@
 # Next Physical Steps
 
-Stop here until hardware is ready. The clone is prepared; the pod eMMC is still untouched.
+The Pod is powered off. The clone is prepared, but pod eMMC remains stock and
+has not been imaged. Read `START_HERE.md` and
+`notes/hardware-bringup-and-j10-findings-20260722.md` before continuing.
 
-Read `START_HERE.md` and `notes/j10-physical-access-20260714.md` before using this checklist in a fresh session.
+## Completed Hardware Work
 
-## Parts / Setup
+- TC2050-IDC fits J10 without force.
+- Every J10 path through the IDC cable and breakout is continuity-mapped.
+- A4 maps to breakout terminal 9 and is confirmed ground.
+- The series resistor measures `5.07 kOhm`.
+- CP2102N receive-only wiring has been exercised with `TXD`, `3V`, and `5V`
+  physically disconnected.
+- Terminal 3/B3 is confirmed as a 38400-baud Linux-to-Frozen command line. It
+  is not the recovery console.
+- The earlier no-boot/clicking condition was resolved by fully reseating the SD
+  in the board slot. Normal board LED behavior returned.
 
-- Adafruit CP2102N Friend is available but must not yet be connected to J10.
-- Tag-Connect `TC2050-IDC`, SchmalzTech `ST-HDR-2-5-FT`, and an axial resistor assortment are ordered. They have not yet passed the physical fit and continuity-map gates.
-- Initial characterization is receive-only. CP2102N `TX`, `3V`, and `5V` remain physically unwired; only confirmed ground and one candidate signal through a measured 4.7 kOhm resistor may reach `GND` and `RX`.
-- J10 mechanical fit, complete cable mapping, and electrical purpose remain unproven until the ordered fixture is tested unpowered.
-- External USB storage is prepared as ext4 label `POD3BACKUP` with marker `POD3_BACKUP_TARGET_OK`. Current live-session identity: `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`. Re-identify it in any future session before trusting device names.
-- Enough free space for an approximately 8 GB eMMC image, compressed, plus cage archive/logs.
-- Offline sanitized handoff copy is present on the USB drive under `handoff-copy/eight-sleep-pod3-local-control-handoff/`; keep full forensics reports, images, and secrets out of that handoff copy.
-- Upstream power kill reachable. Bed unoccupied and thermal state idle/off.
+## Optional Next J10 Characterization
+
+The physical-console access gate is still open. If continuing J10 discovery:
+
+1. Keep the Pod powered off while changing any fixture connection.
+2. Re-check terminal 9 to CP2102N ground.
+3. Move the resistor-protected CP2102N RX lead to terminal 5/B1, the remaining
+   untested high-idle candidate.
+4. Confirm CP2102N `TXD`, `3V`, and `5V` have no wires attached.
+5. Start a receive-only `115200 8N1` raw capture before applying normal Pod
+   power. Disable hardware and software flow control.
+6. Preserve and classify any output before changing baud rate or terminals.
+7. Power the Pod off before any physical move.
+
+Do not connect adapter TX even if readable output appears. A candidate console
+TX must first be distinguished from another MCU or factory-test stream, then
+the corresponding device-RX path must be identified and reviewed separately.
+
+If J10 does not yield a console, the alternative remains a dry-run-first,
+independently reviewed isolated-Wi-Fi SSH modifier for the recovery SD. The
+current recovery image is not network-ready by itself.
 
 ## Access Gate Before First Recovery Boot
 
-Prove one post-backup operator-access path before booting the modified recovery SD:
+Prove one root-capable post-backup operator-access path:
 
-### Physical serial path
+- Physical serial: readable recovery console plus separately proven device-RX
+  path before CP2102N TX is ever connected.
+- Isolated Wi-Fi: dedicated WAN-blocked SSID, no open profile, deterministic
+  network configuration, and owner-key root-capable SSH on TCP 8822.
 
-1. Perform a no-force, unpowered TC2050 fit test.
-2. Continuity-map all ten J10 contacts through the pogo probe, ribbon cable, and breakout.
-3. Re-confirm A4 ground through the assembled fixture.
-4. With CP2102N `TX`, `3V`, and `5V` physically unwired, use receive-only captures to establish whether J10 carries the logical `ttymxc3` console at `115200 8N1`.
-5. Identify and review any device-RX connection separately before enabling adapter TX. A receive-only signal is not enough to prove an interactive shell path.
+The discovered 38400 Frozen line does not satisfy this gate.
 
-### Isolated-Wi-Fi SSH path
+Also confirm:
 
-Prepare and independently review a dry-run-first recovery-SD modifier that:
+- The original SD remains physically stored elsewhere.
+- The inserted card is the prepared recovery clone identified by
+  `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- External USB storage is ext4 label `POD3BACKUP` and contains marker
+  `POD3_BACKUP_TARGET_OK`; re-identify it rather than trusting an old `/dev/sdX`.
+- Bed is unoccupied, thermal state is idle/off, and upstream power kill is
+  reachable.
 
-- removes the open `key_mgmt=NONE` profile;
-- installs a temporary dedicated WAN-blocked SSID and treats its PSK as secret;
-- explicitly starts the correct wpa_supplicant instance after `variscite-wifi.service`;
-- installs an active networkd WLAN configuration with a deterministic address or DHCP reservation;
-- enables owner-key, root-capable recovery access on TCP 8822 without making the vendor keys root-capable.
+## First Recovery Boot
 
-The current image is not sufficient for this path: it powers the Wi-Fi radio but has no enabled wpa_supplicant instance or active station `.network` file, and SSH currently permits only user `rewt`.
+Only continue after the access gate is proven and reviewed.
 
-## First Recovery Boot Expected Behavior
+1. Insert the prepared recovery clone, never the original.
+2. Attach the verified `POD3BACKUP` drive.
+3. Establish the reviewed serial or isolated-Wi-Fi access path.
+4. Hold the rear factory-reset button while applying power to force SD recovery
+   boot. Partition A has already been modified so the destructive factory-reset
+   service is masked.
+5. Confirm the selected root-capable recovery access works.
+6. Let `pod3-recovery-backup.service` image eMMC read-only to external storage.
 
-Only continue after one access path above has been proven and reviewed.
-
-1. Insert the modified cloned SD, not the original.
-2. Attach the external `POD3BACKUP` drive.
-3. Establish the reviewed physical-serial or isolated-Wi-Fi SSH access path.
-4. Hold the rear button on power-on to force SD recovery boot.
-5. Expect the selected root-capable recovery access path to become available.
-6. Expect `pod3-recovery-backup.service` to image eMMC read-only to the external backup target.
-
-Offline evidence says this unit boots the VAR-SOM Symphony DTB (`fdt_file=imx8mm-var-som-symphony-eight.dtb`), and partition A already enables a logical root-autologin console on `ttymxc3` at 115200. That does not establish which physical connector, if any, exposes `ttymxc3`. Still confirm the runtime machine string during first recovery boot.
+Offline evidence says this unit uses the VAR-SOM Symphony DTB and configures
+logical `ttymxc3` at 115200. Confirm the runtime machine identity rather than
+assuming the physical transport.
 
 ## Runtime Checks After Root Access
-
-Run these after a serial shell or root-capable recovery SSH session appears:
 
 ```bash
 cat /sys/devices/soc0/machine
@@ -62,12 +85,13 @@ cat /proc/cmdline
 findmnt /
 lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS
 systemctl status pod3-recovery-backup.service --no-pager
-systemctl is-enabled factory-reset.service disable-serialgetty.service pod3-recovery-backup.service serial-getty@ttymxc3.service
+systemctl is-enabled factory-reset.service disable-serialgetty.service \
+  pod3-recovery-backup.service serial-getty@ttymxc3.service
 ls -lah /run/pod3-recovery-backup
 sed -n '1,240p' /run/pod3-recovery-backup/run.log
 ```
 
-Find the backup output directory on the mounted `POD3BACKUP` drive, then verify hashes before any eMMC write:
+Find the timestamped backup directory on `POD3BACKUP`, then verify every hash:
 
 ```bash
 find /mnt/pod3-backup/eight-pod3-backup -maxdepth 2 -type f -print
@@ -76,10 +100,12 @@ sha256sum -c *.sha256
 ls -lh emmc-stock-*.img.gz emmc-cage-*.tar.gz
 ```
 
-Also capture boot-env evidence before relying on any future bootcount edits:
+Capture boot-environment evidence before any future bootcount write:
 
 ```bash
-fw_printenv | grep -E '^(mmcdev|mmcblk|mmcpart|bootcount|bootlimit|upgrade_available|altbootcmd|bootcmd)='
+fw_printenv | grep -E \
+  '^(mmcdev|mmcblk|mmcpart|bootcount|bootlimit|upgrade_available|altbootcmd|bootcmd)='
 ```
 
-Do not run any `mount -o rw`, `dd of=`, `mkfs`, `fdisk`, `parted`, `fw_setenv`, or service masking against eMMC until the backup hashes pass and the logs are reviewed.
+Do not run `mount -o rw`, `dd of=`, `mkfs`, `fdisk`, `parted`, `fw_setenv`, or
+service masking against eMMC until backup hashes and logs have been reviewed.
