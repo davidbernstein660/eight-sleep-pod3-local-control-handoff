@@ -20,13 +20,13 @@ The backup-only recovery boot is complete:
   pre-run state.
 
 Do not repeat p4 creation, payload refresh, or the backup boot. Independent
-review of `notes/oncard-emmc-backup-result-20260726.md` passed. The next step
-is a verified copy to reliable second storage, followed by read-only
-stock-image inspection and a separately reviewed owner-access decision.
+review of `notes/oncard-emmc-backup-result-20260726.md` passed. A second copy
+of the complete compressed run now exists on `POD3BACKUP` and passed hashes,
+gzip tests, and full file-by-file comparison before and after reconnect.
 
-Pause state: the owner is acquiring reliable second storage. Do not begin
-copy-off, image extraction, stock-image inspection, another Pod boot, or any
-network/eMMC change before the new device is attached and identified.
+Pause state: two-device custody is complete. The next work is minimal
+read-only stock-image inspection and a separately reviewed owner-access
+decision. Do not begin a normal Pod boot or any network/eMMC change.
 
 ## Completed Hardware Work
 
@@ -85,12 +85,16 @@ provisioning data, and device identity. Keep p4 read-only and do not commit or
 paste their contents. Inspect only the minimum files required to compare
 owner-access paths.
 
-Use a new reliable 64 GB-or-larger external SSD or quality flash device for
-the second copy and decompression workspace. The historical small SanDisk
-disconnected twice and may be used only as optional tertiary storage, never as
-the sole second copy or active inspection workspace. Do not format or copy to
-a new device until its exact identity, capacity, filesystem, and proposed
-commands receive a separate dry-run review.
+The bounded 619 MB copy to the historical SanDisk completed and independently
+reverified after reconnect, satisfying the immediate second-device custody
+gate. It does not rehabilitate that device for sustained writes: it
+disconnected twice during much larger operations. Never use it as the sole
+long-term copy or active decompression workspace.
+
+Use a reliable 64 GB-or-larger external SSD or quality flash device for
+general decompression and as a preferred additional long-term copy. Do not
+format or copy to a new device until its exact identity, capacity, filesystem,
+and proposed commands receive a separate dry-run review.
 
 Prefer an encrypted destination because the backup contains credentials,
 keys, device identity, and private operational data. Encryption layout,

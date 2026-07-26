@@ -239,6 +239,8 @@ contents have not been printed, committed, or used. The archive did not contain
 a top-level `provisions.tgz` or `wg0.conf` under those names; do not assume
 another Pod's cage layout applies to this unit.
 
-Acquire a reliable second storage device and make a verified second copy before
-opening sensitive configuration or decompressing the image for general
-inspection.
+A verified second compressed copy now exists on `POD3BACKUP`, satisfying the
+immediate two-device custody gate before sensitive inspection. Keep clone p4
+as an independent source. Because the SanDisk previously disconnected during
+larger sustained operations, do not use it as the only long-term copy or as a
+general decompression workspace; use a reliable SSD for that later role.

@@ -356,12 +356,17 @@ button path, as previously documented.
 Do not commit the image, cage archive, run directory, Wi-Fi material, SSH
 keys, provisioning state, or other stock contents. Keep p4 read-only.
 
+The second-device custody step is complete. The entire 20-file,
+`619434776`-byte compressed run was copied to `POD3BACKUP` and passed both
+artifact hashes, both gzip tests, and an all-file source/destination hash
+comparison before and after physical reconnect. See
+`notes/sandisk-secondary-backup-copy-result-20260726.md`.
+
 Next:
 
-1. preserve p4 as the current primary copy until a verified second copy is
-   made to a more reliable external device;
-2. inspect the stock image read-only to choose the least invasive owner-access
-   path; and
+1. preserve both p4 and the secondary compressed copy read-only;
+2. inspect the stock image minimally and read-only to choose the least
+   invasive owner-access path; and
 3. do not mount or modify live eMMC, boot the Pod normally, install owner SSH,
    configure Wi-Fi, or begin Home Assistant work until that path is separately
    reviewed and authorized.

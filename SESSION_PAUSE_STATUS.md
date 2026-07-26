@@ -32,11 +32,13 @@ retry language retained later as chronology.
   `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
   small superblock-header follow-up checks also pass with the limits recorded
   there.
-- Next: make a verified second copy on reliable storage, then perform minimal
-  read-only image inspection to select the owner-access path. Do not repeat the
-  backup boot or boot the Pod normally yet.
-- Owner is acquiring reliable second storage. This is the explicit pause
-  point; no copy-off, decompression, environment extraction, normal boot, or
+- The complete successful run now has a verified second physical copy at
+  `POD3BACKUP/eight-pod3-emmc-backup-copy-20260726`. Exact 20-file and
+  619,434,776-byte counts, both portable hashes, both gzip tests, and every
+  source/destination file hash passed before and after physical reconnect.
+- Next: perform minimal read-only image inspection to select the owner-access
+  path. Do not repeat the backup boot or boot the Pod normally yet.
+- Two-device custody is complete. No general decompression, normal boot, or
   network/eMMC change is in progress.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
@@ -275,9 +277,11 @@ retry language retained later as chronology.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is not attached. Its historical failed Phase-1 artifact is not
-  the successful eMMC backup. Do not use that SanDisk device as sole custody
-  of the verified p4 artifacts.
+- `POD3BACKUP` is attached as `/dev/sdb`, kernel read-only, and mounted at
+  `/mnt/pod3backup` with `ro,norecovery,nosuid,nodev,noexec`. Its historical
+  failed Phase-1 artifact remains incomplete and distinct from the new
+  verified copy. Do not use the SanDisk as the only long-term custody
+  location or as a sustained decompression workspace.
 
 ## New Hardware Findings
 
@@ -364,17 +368,13 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Do not retry the SanDisk hash or write completion evidence.
-2. Read `notes/oncard-backup-payload-refresh-result-20260726.md`.
-3. Give `notes/pod3-oncard-backup-physical-runbook-20260726.md` final
-   independent review.
-4. Obtain explicit owner authorization for the attended physical boot.
-5. Follow the runbook for the
-   second backup-only recovery boot.
-6. Verify persistent status, logs, device selection, both portable checksums,
-   and both gzip streams on the laptop.
-7. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
-   with an offline owner-key injection, or another root-access route.
+1. Read `notes/sandisk-secondary-backup-copy-result-20260726.md`.
+2. Keep clone p4 and `POD3BACKUP` read-only.
+3. Inspect the smallest necessary image regions and files to recover the
+   normal-boot environment and audit automatic STM32-update behavior.
+4. Compare recovery-network and normal-boot owner-key access paths.
+5. Review and authorize the chosen access path separately before any Pod boot
+   or eMMC change.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No
 Home Assistant, MQTT, or local-controller software is installed yet.

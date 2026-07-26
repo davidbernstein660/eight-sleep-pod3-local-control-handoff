@@ -28,9 +28,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   evidence identifies the 15.6 GB non-removable eMMC; kernel read-only evidence
   covers the disk and p1-p3; both artifact checksums and gzip tests pass; and
   complete decompression is exactly `15634268160` bytes. Independent review
-  passed. Next, make a verified second copy on reliable storage and inspect
-  the image read-only before selecting an owner-access path. The owner is
-  acquiring that storage; this is the current pause point.
+  passed. The complete 20-file/619,434,776-byte compressed backup set now has
+  a second physical copy on `POD3BACKUP`; hashes and gzip tests passed before
+  and after a physical reconnect. Next, inspect the image minimally and
+  read-only before selecting an owner-access path.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
@@ -92,10 +93,14 @@ or eMMC change:
   byte-correct. The authorized journal recovery later succeeded, but the
   mandatory post-repair full hash triggered a second USB disconnect under
   active cooling. The owner accepted proceeding without that full-prefix gate.
-  The SanDisk is no longer required. Exact p4 creation, audit preservation,
+  The SanDisk was not required for the Pod boot. It was later reused under a
+  separate bounded authorization for a 619 MB second copy, which passed all
+  checks before and after reconnect. Exact p4 creation, audit preservation,
   and the fixed partition-A payload refresh are complete and verified.
-- Preserve a verified second copy on reliable storage, then require a
-  separately reviewed owner-access plan based on read-only image inspection.
+- The immediate two-device custody gate is complete. Require a separately
+  reviewed owner-access plan based on minimal read-only image inspection.
+  Keep the historical SanDisk reliability limitation in force for sustained
+  decompression or workspace use.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -107,6 +112,10 @@ The corrected second boot then wrote the read-only eMMC backup to clone p4 and
 passed laptop-side verification. See
 `notes/oncard-emmc-backup-result-20260726.md`. Keep p4 read-only and do not
 commit or paste its sensitive contents.
+
+The complete compressed run was subsequently copied to `POD3BACKUP` and
+independently reverified after reconnect. See
+`notes/sandisk-secondary-backup-copy-result-20260726.md`.
 
 ## Sensitive Data Warning
 

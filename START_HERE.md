@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md, notes/oncard-emmc-backup-result-20260726.md, notes/oncard-recovery-boot-led-observations-20260726.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. The backup-only recovery boot is complete; do not repeat it, boot the Pod normally, or write eMMC until the post-backup access path is reviewed. The final system must satisfy docs/privacy-and-update-policy.md.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md, notes/sandisk-secondary-backup-copy-result-20260726.md, notes/oncard-emmc-backup-result-20260726.md, notes/oncard-recovery-boot-led-observations-20260726.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. The backup-only recovery boot and verified second physical copy are complete; do not repeat the boot, boot the Pod normally, or write eMMC until the post-backup access path is reviewed. The final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -34,12 +34,14 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `/dev/mmcblk2` as the non-removable eMMC source. Review
   `notes/oncard-emmc-backup-result-20260726.md`.
 - First-root path: the backup evidence passed independent review. Preserve p4
-  read-only, make a verified copy to a reliable second device, then inspect
-  the stock image read-only to choose between normal-boot network/key
+  read-only. A verified second compressed copy now exists on `POD3BACKUP`;
+  all 20 files matched before and after physical reconnect. Inspect the stock
+  image minimally and read-only to choose between normal-boot network/key
   injection and a recovery-network modifier. No access path has been selected
   or installed yet.
-- Pause point: the owner is acquiring reliable second storage. Do not begin
-  copy-off, decompression, eMMC-environment extraction, or another Pod boot.
+- Pause point: two-device custody is complete. Minimal read-only environment
+  and startup inspection may proceed. Do not perform general decompression on
+  the historical SanDisk, boot the Pod, or modify eMMC.
 - The later offline image pass must read the normal-eMMC U-Boot environment
   from the captured pre-partition gap and determine whether stock startup can
   automatically flash either STM32 from its bundled firmware images.
@@ -177,7 +179,8 @@ normal or recovery boot:
 - The corrected calibrated J10 sweep is complete. Do not repeat or extend it,
   use MM420 diode mode, or probe U19/SoM contacts with alligator clips.
 - Do not choose or execute the post-backup root-access path until a verified
-  second backup copy exists and the image is inspected read-only.
+  second backup copy exists and the image is inspected read-only. The copy
+  gate is now satisfied; the inspection and access-plan review remain.
 - Exact p4 creation and the updated clone-only payload refresh are complete.
   Do not rerun either host write.
 - Treat `notes/pod3-oncard-backup-physical-runbook-20260726.md` as completed
@@ -193,6 +196,9 @@ normal or recovery boot:
   `POD3_ONCARD_STAGE_TARGET_OK`.
 - The modified clone is currently attached to the laptop, kernel read-only,
   with p3 and p4 mounted `ro,norecovery`.
+- `POD3BACKUP` is also attached, kernel read-only, and mounted
+  `ro,norecovery,nosuid,nodev,noexec`. Its verified second copy is documented
+  in `notes/sandisk-secondary-backup-copy-result-20260726.md`.
 
 Then follow the post-backup gate in `NEXT_PHYSICAL_STEPS.md`.
 
