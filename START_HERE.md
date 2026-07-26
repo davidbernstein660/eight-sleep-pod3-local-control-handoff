@@ -3,7 +3,18 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md, notes/sandisk-secondary-backup-copy-result-20260726.md, notes/oncard-emmc-backup-result-20260726.md, notes/oncard-recovery-boot-led-observations-20260726.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. The backup-only recovery boot and verified second physical copy are complete; do not repeat the boot, boot the Pod normally, or write eMMC until the post-backup access path is reviewed. The final system must satisfy docs/privacy-and-update-policy.md.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md,
+NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md,
+notes/offline-stock-image-inspection-plan-20260726.md,
+notes/offline-stock-image-inspection-results-20260726.md,
+notes/emmc-restore-design-20260726.md, and
+notes/isolated-network-validation-checklist-20260726.md. Use the older backup,
+J10, and recovery notes linked from START_HERE.md only when their history is
+needed. The backup-only boot, verified second copy, and bounded read-only stock
+inspection are complete. Do not repeat the boot, boot the Pod normally, or
+write either eMMC slot until an access-only hardening payload for both A and B
+has been independently reviewed and explicitly authorized. The final system
+must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -33,25 +44,28 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `15634268160` bytes; and saved selection/read-only evidence identifies
   `/dev/mmcblk2` as the non-removable eMMC source. Review
   `notes/oncard-emmc-backup-result-20260726.md`.
-- First-root path: the backup evidence passed independent review. Preserve p4
-  read-only. A verified second compressed copy now exists on `POD3BACKUP`;
-  all 20 files matched before and after physical reconnect. Inspect the stock
-  image minimally and read-only to choose between normal-boot network/key
-  injection and a recovery-network modifier. No access path has been selected
-  or installed yet.
-- Pause point: two-device custody is complete. Minimal read-only environment
-  and startup inspection may proceed. Do not perform general decompression on
-  the historical SanDisk, boot the Pod, or modify eMMC.
-- The later offline image pass must read the normal-eMMC U-Boot environment
-  from the captured pre-partition gap and determine whether stock startup can
-  automatically flash either STM32 from its bundled firmware images.
-- Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
+- First-root path: two-device custody and bounded read-only stock inspection
+  are complete. Both A/p1 and B/p2 are bootable stock systems; A was active at
+  capture time with high confidence. The named decision is to harden both
+  slots and retain rollback. No owner-access change is installed yet.
+- Pause point: the next persistent milestone is a separately reviewed
+  access-only hardening payload followed by an attended isolated-network boot.
+  Do not perform general decompression on the historical SanDisk, boot the
+  Pod, or modify eMMC before that review and explicit authorization.
+- Offline inspection confirms stock `frankenfirmware` can flash Frozen or
+  Sensor from bundled local payloads on a version mismatch. Suppress that path
+  before any normal boot.
+- Controller direction: retain stock Frank/Frozen/Sensor hardware logic and
+  replace cloud DAC with a narrow local `dac.sock` bridge first. Full
+  opensleep-style replacement remains a later reference path after safety
+  proof.
 - Privacy requirement: fully functional with WAN blocked, no vendor telemetry,
   cloud authentication, remote-access tunnel, external data sharing, or
-  automatic update polling. Public time fallbacks and all existing non-owner
-  keys must be neutralized. Vendor updates are disabled by default; any local
-  software update must use a manually approved, locally transferred,
-  hash-pinned workflow. See
+  automatic update polling. Public time fallbacks must be neutralized. The
+  recovery SD's vendor keys must never become an accepted network login; the
+  stock A/B slots currently contain no authorized-key file. Vendor updates
+  are disabled by default; any local software update must use a manually
+  approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
   owner-SSH software is installed yet.
@@ -178,9 +192,16 @@ normal or recovery boot:
   interactive console or connect CP2102N TX to it.
 - The corrected calibrated J10 sweep is complete. Do not repeat or extend it,
   use MM420 diode mode, or probe U19/SoM contacts with alligator clips.
-- Do not choose or execute the post-backup root-access path until a verified
-  second backup copy exists and the image is inspected read-only. The copy
-  gate is now satisfied; the inspection and access-plan review remain.
+- The verified second-copy and read-only inspection gates are complete. Read
+  `notes/offline-stock-image-inspection-results-20260726.md` before designing
+  access.
+- Do not execute a post-backup root-access path until equivalent A/B changes,
+  the safe p3 first-access policy, vendor-service suppression, local-time
+  policy, and owner-only access have been independently reviewed.
+- The first modified normal boot is Tier 3: it requires explicit owner
+  authorization, the owner-managed isolated network to pass
+  `notes/isolated-network-validation-checklist-20260726.md`, and an attended
+  physical runbook.
 - Exact p4 creation and the updated clone-only payload refresh are complete.
   Do not rerun either host write.
 - Treat `notes/pod3-oncard-backup-physical-runbook-20260726.md` as completed
@@ -229,6 +250,14 @@ Do not mount eMMC or its image read-write. See
 - `NEXT_PHYSICAL_STEPS.md` - physical first-boot checklist.
 - `docs/privacy-and-update-policy.md` - non-negotiable local-only network,
   data, authentication, update, and acceptance-test requirements.
+- `notes/offline-stock-image-inspection-plan-20260726.md` - bounded questions,
+  evidence rules, and risk tiers for the completed offline phase.
+- `notes/offline-stock-image-inspection-results-20260726.md` - authoritative
+  A/B, access, network, MCU-update, mapping, and local-control findings.
+- `notes/emmc-restore-design-20260726.md` - non-executed whole-device restore
+  design and SD-environment boundary.
+- `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate
+  for the owner-managed WAN-blocked network.
 - `notes/oncard-emmc-backup-result-20260726.md` - authoritative completed
   backup evidence, exact artifact verification, and next safety boundary.
 - `notes/backup-first-recovery-procedure-review-20260726.md` - independent

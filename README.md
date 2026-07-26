@@ -30,15 +30,25 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   complete decompression is exactly `15634268160` bytes. Independent review
   passed. The complete 20-file/619,434,776-byte compressed backup set now has
   a second physical copy on `POD3BACKUP`; hashes and gzip tests passed before
-  and after a physical reconnect. Next, inspect the image minimally and
-  read-only before selecting an owner-access path.
-- Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
+  and after a physical reconnect. Bounded read-only image inspection is now
+  complete.
+- Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
+  The selected policy is to harden both slots and retain rollback. Stock Frank
+  can locally update Frozen/Sensor firmware on a version mismatch, so that
+  path must be suppressed before a normal boot.
+- Access direction: install only the owner's key for `rewt` in both slots,
+  preserve direct-root denial, and add a reviewed owner-only privilege path.
+  No access change has been made.
+- Controller direction later: retain stock Frank/Frozen/Sensor logic and
+  replace cloud DAC with a narrow local `dac.sock` bridge. Opensleep/full
+  replacement remains a reference path after safety proof.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
-  Local NTP replaces public time sources, all non-owner login keys are removed
-  after owner access is proven, and vendor updates are disabled by default.
-  Local-software updates, when chosen, are fetched and verified on a separate
-  workstation and transferred locally. See
+  Local NTP replaces public time sources. The recovery SD's vendor keys must
+  never become an accepted network path; captured stock A/B currently have no
+  authorized-key file. Vendor updates are disabled by default. Local-software
+  updates, when chosen, are fetched and verified on a separate workstation
+  and transferred locally. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -97,10 +107,10 @@ or eMMC change:
   separate bounded authorization for a 619 MB second copy, which passed all
   checks before and after reconnect. Exact p4 creation, audit preservation,
   and the fixed partition-A payload refresh are complete and verified.
-- The immediate two-device custody gate is complete. Require a separately
-  reviewed owner-access plan based on minimal read-only image inspection.
-  Keep the historical SanDisk reliability limitation in force for sustained
-  decompression or workspace use.
+- Two-device custody and bounded read-only image inspection are complete.
+  Require independent review of the access-only A/B hardening payload and
+  attended first-boot runbook. Keep the historical SanDisk reliability
+  limitation in force for sustained decompression or workspace use.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -143,6 +153,15 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `docs/privacy-and-update-policy.md` - mandatory WAN isolation, telemetry and
   remote-access removal, secrets handling, offline update flow, and acceptance
   tests.
+- `notes/offline-stock-image-inspection-plan-20260726.md` - bounded questions,
+  source-handling rules, and risk tiers for offline analysis.
+- `notes/offline-stock-image-inspection-results-20260726.md` - authoritative
+  stock A/B, owner-access, network, MCU-update, subsystem-map, and local bridge
+  findings.
+- `notes/emmc-restore-design-20260726.md` - non-executed whole-device restore
+  design with strict source/target verification.
+- `notes/isolated-network-validation-checklist-20260726.md` - owner-run
+  firewall/VLAN acceptance gate before the first modified normal boot.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
 - `notes/j10-physical-access-20260714.md` - baseline physical-access evidence,
   J10 coordinate system, and Wi-Fi alternative.

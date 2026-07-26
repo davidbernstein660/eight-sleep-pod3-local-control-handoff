@@ -36,21 +36,34 @@ retry language retained later as chronology.
   `POD3BACKUP/eight-pod3-emmc-backup-copy-20260726`. Exact 20-file and
   619,434,776-byte counts, both portable hashes, both gzip tests, and every
   source/destination file hash passed before and after physical reconnect.
-- Next: perform minimal read-only image inspection to select the owner-access
-  path. Do not repeat the backup boot or boot the Pod normally yet.
-- Two-device custody is complete. No general decompression, normal boot, or
-  network/eMMC change is in progress.
+- Bounded read-only image inspection is complete. It is documented in
+  `notes/offline-stock-image-inspection-results-20260726.md`; no source media
+  was modified.
+- A/p1 was active at capture time with high confidence. B/p2 is a complete
+  bootable stock fallback. The named privacy decision is to harden both slots
+  equivalently and retain rollback.
+- The likely first access path is offline owner-key injection for `rewt` into
+  both normal-boot slots, with direct root login still disabled and a
+  separately reviewed owner-only privilege path. No access change has been
+  installed.
+- Stock `frankenfirmware` has confirmed version-dependent local update paths
+  for Frozen and Sensor. Prevent it from reaching that path before any normal
+  boot.
+- The future controller direction is a narrow local bridge to Frank's
+  `/persistent/deviceinfo/dac.sock`, retaining stock subsystem logic while
+  disabling cloud DAC. No bridge or actuation code has run.
+- No general decompression, normal boot, network/eMMC change, or thermal
+  action is in progress.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and
   manually approved locally transferred updates.
-- The privacy gate now explicitly requires local-only NTP with public
-  fallbacks neutralized, removal of all three existing non-owner SSH keys
-  after owner access is proven, secret/encrypted handling of backup artifacts,
-  and a default of no vendor updates.
-- Before a normal eMMC boot, offline inspection must determine whether
-  `frankenfirmware` or another stock path automatically flashes the confirmed
-  `firmware-frozen.bbin` or `firmware-sensor.bbin` payloads.
+- The privacy gate requires local-only NTP with public fallbacks neutralized,
+  secret handling of backup artifacts, and a default of no vendor updates.
+  Scope correction: the three existing vendor SSH keys are in the recovery
+  SD rootfs; neither captured stock eMMC slot has an authorized-key file.
+- Before a normal eMMC boot, suppress the now-confirmed
+  `frankenfirmware` version-dependent local Frozen/Sensor update path.
 - The owner waived the unreliable full-prefix prerequisite and accepted the
   committed exact 512-byte sector-0 rollback basis.
 - The first authorized p4 attempt stopped before `mkfs` when physical-device
@@ -368,16 +381,21 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Read `notes/sandisk-secondary-backup-copy-result-20260726.md`.
+1. Read `notes/offline-stock-image-inspection-results-20260726.md`,
+   `notes/emmc-restore-design-20260726.md`, and
+   `notes/isolated-network-validation-checklist-20260726.md`.
 2. Keep clone p4 and `POD3BACKUP` read-only.
-3. Inspect the smallest necessary image regions and files to recover the
-   normal-boot environment and audit automatic STM32-update behavior.
-4. Compare recovery-network and normal-boot owner-key access paths.
-5. Review and authorize the chosen access path separately before any Pod boot
-   or eMMC change.
+3. Design an access-only payload that applies equivalent privacy hardening to
+   both A/B slots, installs only the owner's `rewt` key, preserves direct-root
+   denial, mounts p3 safely for first access, suppresses vendor egress and
+   MCU-update paths, and uses local-only time.
+4. Independently review that Tier-2 payload and the Tier-3 attended boot
+   runbook.
+5. Obtain new explicit authorization before any clone/eMMC write, Pod power,
+   network admission, or thermal action.
 
-Wi-Fi remains a later access option, not a prerequisite for the backup. No
-Home Assistant, MQTT, or local-controller software is installed yet.
+The owner will provide and validate the isolated network. No Home Assistant,
+MQTT, local bridge, or owner SSH access is installed yet.
 
 Do not substitute a generic resistance “UART signature” or a
 “most console-looking” carrier pad for direct pin-85 continuity. If the
@@ -402,10 +420,7 @@ unchanged.
 - Do not probe U19 or the SoM socket with alligator clips.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
-- Do not repeat the external-USB button-boot procedure. Both USB controller
-  nodes are disabled in the active DTB. Do not retry the SanDisk hash or
-  finalize Phase 1. Durable replacement custody and the disproven Phase-2
-  read-only sequencing require correction and independent review. Phase 2 and
-  the second physical boot remain prohibited.
-- Do not mount eMMC read-write until the stock backup completes and all hashes
-  verify.
+- Do not repeat either recovery-button backup procedure. Both backup copies
+  are verified and the historical SanDisk/USB route is closed.
+- Do not mount eMMC or either image read-write. The next persistent work must
+  be a separately reviewed, explicitly authorized access-only payload.

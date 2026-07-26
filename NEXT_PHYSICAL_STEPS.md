@@ -24,9 +24,9 @@ review of `notes/oncard-emmc-backup-result-20260726.md` passed. A second copy
 of the complete compressed run now exists on `POD3BACKUP` and passed hashes,
 gzip tests, and full file-by-file comparison before and after reconnect.
 
-Pause state: two-device custody is complete. The next work is minimal
-read-only stock-image inspection and a separately reviewed owner-access
-decision. Do not begin a normal Pod boot or any network/eMMC change.
+Pause state: two-device custody and bounded read-only stock-image inspection
+are complete. The next work is an offline access-only hardening design for
+both A/B slots. Do not begin a normal Pod boot or any network/eMMC change.
 
 ## Completed Hardware Work
 
@@ -58,7 +58,7 @@ decision. Do not begin a normal Pod boot or any network/eMMC change.
   and ordinary UART logic as 3.3 V. This improves a future direct-continuity
   fallback but does not make visual carrier-pad guessing safe.
 
-## Next Work: Access Decision After Backup
+## Next Work: Access-Only Hardened Boot Design
 
 The corrected procedure completed on 2026-07-25. It closed the missing-terminal
 gap under a calibrated, metadata-preserving process. J10 did not expose
@@ -80,10 +80,9 @@ on-card replacement completed at `20260726T081635Z` and passed offline
 verification. See
 `notes/oncard-backup-payload-refresh-result-20260726.md`.
 
-The image and cage archive may contain Wi-Fi credentials, SSH keys,
-provisioning data, and device identity. Keep p4 read-only and do not commit or
-paste their contents. Inspect only the minimum files required to compare
-owner-access paths.
+The image and cage archive contain secret material. Keep both verified copies
+read-only and do not commit or paste their contents. The bounded inspection is
+complete; see `notes/offline-stock-image-inspection-results-20260726.md`.
 
 The bounded 619 MB copy to the historical SanDisk completed and independently
 reverified after reconnect, satisfying the immediate second-device custody
@@ -91,27 +90,50 @@ gate. It does not rehabilitate that device for sustained writes: it
 disconnected twice during much larger operations. Never use it as the sole
 long-term copy or active decompression workspace.
 
-Use a reliable 64 GB-or-larger external SSD or quality flash device for
-general decompression and as a preferred additional long-term copy. Do not
-format or copy to a new device until its exact identity, capacity, filesystem,
-and proposed commands receive a separate dry-run review.
+Use a reliable 64 GB-or-larger external SSD or quality flash device for any
+future general decompression and as a preferred additional long-term copy.
+Do not format or copy to a new device until its exact identity, capacity,
+filesystem, and proposed commands receive a separate dry-run review.
 
 Prefer an encrypted destination because the backup contains credentials,
 keys, device identity, and private operational data. Encryption layout,
 recovery-secret custody, and filesystem creation must be part of the reviewed
 copy-off runbook rather than improvised at attachment time.
 
-The first 8 MiB of the raw eMMC image precedes p1 and is already captured.
-After the verified second copy exists, extract and decode the candidate U-Boot
-environment range from that pre-partition area. Use it to determine the
-normal-eMMC bootargs and console policy directly; do not infer normal-boot
-settings from the recovery cmdline.
+The read-only inspection established:
 
-The same offline inspection must answer whether stock boot logic can
-automatically flash either STM32. The recovery rootfs contains
-`frankenfirmware`, `firmware-frozen.bbin`, and `firmware-sensor.bbin`; their
-presence is not proof of auto-flashing, but it creates a boot-safety gate that
-must close before a normal eMMC boot.
+- the saved U-Boot environment is on removable SD, not at the zeroed candidate
+  eMMC range;
+- A/p1 was active at capture time and B/p2 is a bootable stock fallback;
+- both slots must receive equivalent privacy hardening while retaining
+  rollback;
+- both stock slots have no authorized-key file, use SSH TCP 8822, allow only
+  `rewt`, and deny direct root login;
+- the p3 profile is WPA-PSK with automatic addressing and must remain secret;
+- stock p3 startup can fsck, mount with `discard`, or reformat after an
+  unaccepted fsck result;
+- stock `frankenfirmware` can locally flash Frozen or Sensor on a version
+  mismatch;
+- Frozen is `/dev/ttymxc2` and Sensor is `/dev/ttymxc0`; and
+- cloud DAC can be replaced later by a narrow local bridge to Frank's
+  `/persistent/deviceinfo/dac.sock`.
+
+Before the first modified normal boot, the Tier-2 payload must:
+
+- apply the same access and privacy changes to A and B;
+- install only the owner's public key for `rewt`, retain
+  `PermitRootLogin no`, and add a reviewed owner-only privilege path;
+- replace the p3 fsck/format/discard startup path with a safe read-only
+  first-access policy;
+- prevent automatic subsystem-firmware writes;
+- neutralize DAC, Capybara, defibrillator, swupdate, Vector,
+  jetstream-uploader, public DNS/NTP fallbacks, and any other vendor egress or
+  actuation path needed for access-only commissioning;
+- use the owner-validated isolated network and local NTP; and
+- preserve A/B rollback without permitting fallback to unhardened stock.
+
+Then independently review the payload and an attended Tier-3 boot runbook.
+Obtain new explicit authorization before any media write or Pod power.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
@@ -127,21 +149,11 @@ accessible carrier pad to SoM pin 85. Ground pin 89 is a useful local
 cross-check after connector orientation is known, but it is not unique among
 the connector's many ground contacts.
 
-Any later Wi-Fi modifier must still be independently reviewed and must:
-
-- remove the open `key_mgmt=NONE` profile;
-- configure only a dedicated WAN-blocked SSID, treating its PSK as secret;
-- explicitly start the correct wpa_supplicant instance and networkd WLAN file;
-- provide deterministic addressing;
-- install an owner-only key for root-capable SSH on TCP 8822 without granting
-  root access to existing vendor keys; and
-- preserve the existing read-only eMMC-backup behavior.
-
-Wi-Fi is viable but not guaranteed: a bad supplicant unit, service ordering,
-networkd file, address, or SSH policy can fail silently without a console.
-Use the verified stock image to determine whether normal-boot Wi-Fi plus
-offline owner-key injection is simpler before choosing or implementing a
-recovery-network modifier.
+Normal-boot owner-key injection is now preferred over a blind recovery-Wi-Fi
+modifier because the saved p3 NetworkManager profile already describes the
+unit's working radio path. The owner will handle the isolated network and must
+pass `notes/isolated-network-validation-checklist-20260726.md` with a laptop
+before the Pod joins it.
 
 ## Offline On-Card Target Gate
 

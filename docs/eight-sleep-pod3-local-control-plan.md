@@ -13,6 +13,35 @@ Treat claims with these grades:
 
 Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
 
+## Authoritative Offline-Image Update - 2026-07-26
+
+The backup-only recovery run, second physical copy, and bounded read-only
+inspection are complete. This section supersedes older unresolved/root-path
+language retained later as chronology. Read
+`notes/offline-stock-image-inspection-results-20260726.md` before designing
+access.
+
+- A/p1 was active at capture time with high confidence. B/p2 is a complete,
+  bootable stock fallback. Harden both slots equivalently and retain rollback.
+- Saved U-Boot environment state is on removable SD; the candidate eMMC range
+  at `0x400000` is zero.
+- Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
+  `PermitRootLogin no`, but neither contains an authorized-key file. The three
+  vendor keys previously discussed belong to the recovery SD rootfs.
+- Both slots enable `frankenfirmware`, whose version-dependent branches can
+  locally flash Frozen or Sensor. Suppress that path before a normal boot.
+- Both stock configurations map Frozen to `/dev/ttymxc2` and Sensor to
+  `/dev/ttymxc0`.
+- Stock persistent startup can fsck, mount with `discard`, or reformat p3
+  after an unaccepted fsck result. The first modified access boot must use a
+  reviewed safe p3 policy.
+- The preferred controller direction is a narrow local replacement for
+  cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
+  the stock subsystem/hardware layer.
+- The next persistent milestone is an access-only A/B hardening payload.
+  Media writes and Pod power require independent review and new explicit owner
+  authorization.
+
 ## Post-Review Access Update - 2026-07-25
 
 The corrected operational procedure in
@@ -467,7 +496,9 @@ Confirmed locally:
 - `defibrillator.sh` writes `upgrade_available=0`; `bootcount=0` appears in factory reset and update-success paths, not every normal defibrillator startup path.
 - Runtime rootfs enables `dac`, `frank`, `capybara`, `defibrillator`, `burrow`, `cagekeeper`, `journalbeat`, `NetworkManager`, `systemd-resolved`, `systemd-timesyncd`, `NetworkManager-wait-online`, `systemd-networkd-wait-online`, and `sshd.socket`.
 - SSH uses port `8822`, `PasswordAuthentication no`, `AllowUsers rewt`, and `/etc/ssh/authorized_keys`.
-- `/etc/ssh/authorized_keys` contains three existing keys by comment, including `eng@eightsleep.com`.
+- The recovery rootfs `/etc/ssh/authorized_keys` contains three existing keys
+  by comment, including `eng@eightsleep.com`; later inspection found none of
+  these files in captured stock eMMC A/B.
 - The read-only-rootfs hook only overlays `/var/lib` in this image; no evidence that `/etc/ssh` is volatile.
 - Privacy surfaces confirmed: `device-api.8slp.net`, `update-api.8slp.net`, `nrl.8slp.net:5044`, public DNS/NTP fallback defaults, WireGuard/VPN logic, and an open `key_mgmt=NONE` wpa_supplicant profile.
 - `burrow.sh` is a high-priority privacy/provisioning path: it can unpack `/cage/provisions.tgz`, install `wg0.conf` into `/etc/wireguard`, copy Wi-Fi profiles and SSH host keys from `/cage`, and personalize `swupdate.cfg`.
@@ -502,8 +533,11 @@ Decision updates:
   carry it. Recovery Wi-Fi SSH is also unprepared.
 - If recovery-SD-as-tool is not chosen, UART single-user remains the next safest first-root path.
 - Sidecar/MITM-first remains the controller direction. Full replacement is still blocked on serial mapping and safety/deadman proof.
-- Recovery Wi-Fi SSH must deliberately add the selected root-capable account to `AllowUsers` and use an owner-only key file that cannot make the existing global vendor keys valid for root. Runtime eMMC SSH policy is a later, separate hardening decision.
-- Do not remove existing/vendor keys until owner SSH is proven working, ideally with serial/recovery access available.
+- Recovery Wi-Fi SSH, if ever used, must deliberately add the selected
+  root-capable account to `AllowUsers` and use an owner-only key file that
+  cannot make the recovery rootfs vendor keys valid for root.
+- Normal eMMC access should install only the owner's `rewt` key in both slots,
+  retain direct-root denial, and add a separately reviewed privilege path.
 - First privacy neutralization should focus on firewall first, then local changes for `journalbeat`, `swupdate`, open Wi-Fi profile, public DNS/NTP fallbacks, and defibrillator offline-reboot behavior while preserving boot-success env handling.
 
 ## Sentinel Preflight - 2026-07-01
@@ -1078,7 +1112,10 @@ Verified at reviewed commit:
 - It is a Rust full replacement for stock DAC/Frank/Capybara-style userland.
 - It uses MQTT and manual Home Assistant YAML examples.
 - Setup docs tell users to disable `dac`, `frank`, `capybara`, `swupdate-progress`, `swupdate`, and `defibrillator`.
-- Public opensleep source/docs are not clean enough to hardcode Frozen/Sensor mapping: manager constants show Frozen `/dev/ttymxc2` and Sensor `/dev/ttymxc0`, while background docs contain conflicting wording. This clone did not contain `/opt/eight/config/machine.json`; treat Frozen/Sensor device paths as `Must confirm locally` from live device config if present, stronger stock binary/source evidence, and safe live device discovery before any UART-owning controller runs.
+- Public opensleep source/docs contain conflicting mapping wording, but both
+  captured stock configurations independently resolve Frozen to
+  `/dev/ttymxc2` and Sensor to `/dev/ttymxc0`. Use the local stock evidence
+  for this unit.
 - It publishes MQTT availability `online` retained, but the Last Will `offline` is not retained at the reviewed commit. That can leave stale retained availability.
 - Temperature profile values are read from `config.ron` and converted to centidegrees without an obvious hard clamp in the reviewed source.
 
@@ -1335,15 +1372,17 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Confirmed: `defibrillator.sh` uses an approximately 5-minute offline failure threshold and probes `1.1.1.1`, `8.8.8.8`, and a VPN endpoint when Wi-Fi is configured.
 - Confirmed: the SD U-Boot initial env includes `bootlimit=3` and an `altbootcmd` that toggles `mmcpart` between `1` and `2`.
 - Confirmed in extracted rootfs: `defibrillator.sh` writes `upgrade_available=0`; `factory-reset.sh` writes `bootcount=0`; `globals.sh` writes `bootcount=0` in the update-success path. Live `fw_printenv` is still required before writing any bootcount replacement logic.
-- Still unresolved: whether stock duration/deadman behavior is enforced in Linux/Frank or independently in the Frozen STM32. This remains the main controller-architecture safety gate.
+- Partially resolved: Frank exposes `heatTimeL/heatTimeR`, a
+  `TemperatureScheduler`, and a timeout-off path; the vendor tester uses a
+  finite `7200` argument. The exact maximum and any independent Frozen-side
+  enforcement remain unresolved and require safe dynamic acceptance tests.
 - Partially resolved: J10 terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The completed calibrated sweep found no credible
   115200 UART4 console output on any other J10 contact. The associated Linux
-  device node, Sensor link, non-UART J10 assignments, and physical carrier
-  breakout of UART4 SoM pins 83/85 remain unresolved. Do not run any
-  UART-owning full-replacement controller until the relevant mapping is
-  confirmed locally.
-- Still unresolved: no `machine.json` was present in the extracted rootfs, so remaining serial mapping must come from live device config, stronger binary/source evidence, or direct safe observation.
+  physical carrier breakout of UART4 SoM pins 83/85 remain unresolved. Stock
+  image evidence now maps Frozen to `/dev/ttymxc2` and Sensor to
+  `/dev/ttymxc0`. Do not run any UART-owning full-replacement controller until
+  its ownership and safety behavior are separately validated.
 - Still unresolved: Free Sleep frontend Sentry behavior in normal installs must be verified from its build config and shipped bundle before use.
 - Still preferred: sidecar/MITM-first for basic private Home Assistant control with stock safety preserved. Leading candidates are a hardened ninesleep-go-style MITM fork or a minimal `dac.sock` bridge; Free Sleep is faster but has a larger audit surface.
 - Still valid: opensleep remains valuable, but unattended full replacement requires clamp, deadman, retained availability fix, off-on-exit, time-sync gate, and external kill integration.
@@ -1403,14 +1442,14 @@ Remaining questions for a second opinion after local forensics:
   `notes/oncard-backup-partition-procedure-review-20260726.md`, especially
   prefix-restore admissibility, MBR byte scope, exact pre-mkfs identity,
   cleanup read-only state, and runtime eMMC-p4 exclusion.
-- After verified backup inspection, review the alternative isolated-Wi-Fi SSH
-  requirements: dedicated no-WAN SSID, no open profile, explicit
-  supplicant/networkd ordering, deterministic address, and owner-only
-  root-capable key policy without enabling vendor keys for root.
+- Review the proposed normal-boot owner-key path and equivalent A/B
+  hardening: owner-only `rewt` key, direct-root denial, explicit privilege
+  path, safe p3 mount, local NTP, and vendor/MCU-update suppression.
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?
-- Given no `machine.json` was found in the extracted rootfs, can Frank binary context or public source identify `/dev/ttymxc0` versus `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
+- Review the local Frozen `/dev/ttymxc2` and Sensor `/dev/ttymxc0` mapping
+  evidence before any component takes exclusive ownership of either UART.
 - If ESPHome-native/Gosthome is used, what is the cleanest auth/encryption configuration and does Home Assistant support it reliably for this implementation?
 - Review the leading replacement for disabled recovery USB: a dedicated
   fourth ext4 partition in the clone's verified 46.85 GiB unallocated range,

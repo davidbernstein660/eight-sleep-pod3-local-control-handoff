@@ -3,10 +3,11 @@
 ## Status
 
 This document is a project requirement and acceptance gate. It does not claim
-the current stock Pod satisfies the policy. The verified stock image may still
-contain vendor network profiles, credentials, telemetry agents, remote-access
-services, and cloud dependencies; it must remain offline until those are
-inventoried and a reviewed neutralization plan exists.
+the current stock Pod satisfies the policy. Bounded read-only inspection has
+confirmed vendor network configuration, credentials, telemetry agents, update
+services, public-connectivity checks, and cloud dependencies. The Pod must
+remain offline until reviewed neutralization is applied to both stock rootfs
+slots.
 
 ## Required Outcome
 
@@ -88,11 +89,33 @@ Prefer disabling and isolating a component over deleting it until a tested
 rollback exists. Remove it later only when its dependencies and safety role
 are understood.
 
-The extracted stock rootfs has a global `/etc/ssh/authorized_keys` containing
-three existing keys by comment, including `eng@eightsleep.com`. The final
-system must not accept any of those keys. Ordering is mandatory: first install
-and prove the owner's key through the intended local path, preserve a separate
-recovery route, and only then disable or remove every pre-existing key.
+Scope correction: the recovery SD rootfs has a global
+`/etc/ssh/authorized_keys` containing three existing vendor keys by comment,
+including `eng@eightsleep.com`. Neither captured stock eMMC slot has an
+authorized-key file at any configured path. A normal-boot access plan should
+therefore install only the owner's public key for `rewt`, retain
+`PermitRootLogin no`, and add a separately reviewed owner-only privilege path.
+If recovery networking is ever enabled, its three existing keys must not
+become an accepted login or root path.
+
+## A/B Privacy Boundary
+
+Both eMMC rootfs slots are complete bootable stock systems. U-Boot has
+`bootlimit=3` and an alternate boot path that changes `mmcpart` between slots.
+At capture time A/p1 was active with high confidence; B/p2 was a lightly used
+but bootable fallback.
+
+The selected policy is **harden both slots and retain rollback**:
+
+- apply equivalent access, network, telemetry, update, MCU-write, and safety
+  controls to A and B before either can boot on a network;
+- do not make B unbootable merely to simplify privacy;
+- do not allow a stock or newly updated slot to become the automatic fallback
+  until the same hardening has been applied and verified offline; and
+- include a rollback boot in privacy acceptance testing.
+
+Hardening only the active slot is prohibited because automatic rollback could
+silently restore cloud-capable stock behavior.
 
 ## Home Assistant Boundary
 
@@ -114,9 +137,12 @@ three.
 
 ## Update Policy
 
-The fact that the Pod has been offline for more than a year justifies a version
-and vulnerability inventory; it does not justify reconnecting stock firmware
-to the internet or blindly applying a vendor image.
+The owner's observation that the Pod has had no Internet access for more than
+a year justifies a version and vulnerability inventory; it does not justify
+reconnecting stock firmware or blindly applying a vendor image. The captured
+slots report build epochs in February and March 2026. Those filesystem values
+must be inventoried, but they do not by themselves prove when or how the unit
+last contacted a vendor service.
 
 The default decision is **do not install vendor updates**. This platform uses
 an A/B rootfs and SWUpdate-style system images; a vendor update must be treated
@@ -188,7 +214,7 @@ unredacted logs may not.
 
 ## MCU Firmware Safety Gate
 
-Read-only inspection of the stock recovery rootfs archive confirms:
+Read-only inspection of both stock eMMC rootfs slots confirms:
 
 ```text
 /opt/eight/bin/frankenfirmware
@@ -196,19 +222,18 @@ Read-only inspection of the stock recovery rootfs archive confirms:
 /opt/eight/lib/subsystem_updates/firmware-sensor.bbin
 ```
 
-This proves update payloads and an updater/bridge binary exist; it does not
-prove an automatic flash occurs. Before any normal eMMC boot, determine
-offline:
+Both slots enable `frank.service` with
+`ExecStart=/opt/eight/bin/frankenfirmware`. Targeted binary inspection found
+current-version queries, local Frozen/Sensor payload paths, and explicit
+version-dependent firmware-update branches. Therefore a normal boot can flash
+either subsystem MCU on a detected version mismatch without WAN access.
 
-- whether `frank`, `frank.sh`, `frankenfirmware`, a service, or another boot
-  path compares STM32 versions;
-- whether a mismatch automatically flashes Frozen or Sensor;
-- which files, flags, or command-line options trigger that path;
-- whether local rootfs changes could accidentally create a mismatch; and
-- how to prevent an unreviewed MCU write without disabling required thermal
-  safety behavior.
-
-No STM32 write is authorized merely because the vendor payload is present.
+The current MCU versions are not present in the filesystem backup, so a
+no-write normal boot cannot be established offline. Before the next normal
+boot, reversibly prevent stock Frank from entering the update path while
+preserving a later route for read-only version discovery and reviewed thermal
+operation. No STM32 write is authorized merely because the vendor payload is
+present.
 
 ## Acceptance Tests
 
@@ -232,15 +257,22 @@ Before calling the project privacy-complete:
 
 ## Current Evidence Boundary
 
-The completed eMMC backup and cage archive have passed integrity review. A
-filename-only archive check found an existing
-`system-connections/customer-wifi.nmconnection` and SSH host-key files. Their
-contents have not been printed, committed, or used. The archive did not contain
-a top-level `provisions.tgz` or `wg0.conf` under those names; do not assume
-another Pod's cage layout applies to this unit.
+The completed eMMC backup and cage archive have passed integrity review.
+Bounded read-only inspection found one saved WPA-PSK NetworkManager profile
+for `wlan0`, with DHCP/automatic addressing, plus three SSH host-key pairs.
+Secret values were suppressed and were not printed, committed, or used. The
+archive did not contain `provisions.tgz`, `wg0.conf`, or `machine.json` under
+the checked paths; do not assume another Pod's cage layout applies to this
+unit.
 
 A verified second compressed copy now exists on `POD3BACKUP`, satisfying the
-immediate two-device custody gate before sensitive inspection. Keep clone p4
-as an independent source. Because the SanDisk previously disconnected during
-larger sustained operations, do not use it as the only long-term copy or as a
-general decompression workspace; use a reliable SSD for that later role.
+two-device custody gate. Keep clone p4 as an independent source. Because the
+SanDisk previously disconnected during larger sustained operations, do not use
+it as the only long-term copy or as a general decompression workspace; use a
+reliable SSD for that later role.
+
+The full sanitized inspection result is
+`notes/offline-stock-image-inspection-results-20260726.md`. The owner-managed
+network must pass
+`notes/isolated-network-validation-checklist-20260726.md` before the first
+modified normal boot.

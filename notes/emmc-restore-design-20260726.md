@@ -1,0 +1,156 @@
+# eMMC Restore Design
+
+## Status
+
+**DESIGN ONLY — NOT IMPLEMENTED OR AUTHORIZED.**
+
+This note demonstrates a feasible recovery path for the verified stock eMMC
+backup. It deliberately does not contain a ready-to-paste destructive command.
+Any implementation is Tier 2; any physical restore is Tier 3 and requires
+independent review, an attended runbook, and explicit owner authorization.
+
+## Authoritative Source
+
+Compressed stock image:
+
+```text
+emmc-stock-20210324T102521Z.img.gz
+compressed bytes: 587616174
+compressed SHA-256:
+6d38ab90499de5e144d5bc1d4839bb5a675791010bf49670c5c2ab0863e46783
+```
+
+Decompressed device:
+
+```text
+raw bytes: 15634268160
+raw SHA-256:
+34538fa7351760729967dee2575fecd779faba0560269b033b630a43d8c7d00d
+```
+
+The raw MBR contains:
+
+```text
+p1 start 16384     size 14235648 sectors
+p2 start 14252032  size 14235648 sectors
+p3 start 28487680  size 2048000 sectors
+device end          30535680 sectors
+```
+
+The preferred source is clone p4. The verified SanDisk copy is an independent
+fallback source, not a sustained decompression workspace.
+
+## Restore Scope
+
+The default recovery operation should restore the complete
+`15634268160`-byte eMMC image from byte zero through the exact device end.
+That restores the MBR, boot gap, both rootfs slots, and persistent partition as
+one internally consistent snapshot.
+
+Per-partition recovery may be designed later for a known single-slot failure,
+but it should not be the first restore implementation. Whole-device restore
+has fewer state-consistency assumptions.
+
+## Recovery-Media Boundary
+
+Use the modified recovery clone as the boot medium. A future restore payload
+must:
+
+- retain the clone sentinel and exact p4 identity gates;
+- keep `factory-reset.service` masked;
+- remain disabled by default;
+- require a new restore-specific marker/token that is absent from ordinary
+  backup media;
+- never infer authorization merely from holding the rear button;
+- never select the current root disk as the restore target; and
+- never write the source p4 or its backup files.
+
+The existing backup service is intentionally read-only and must not be
+silently transformed into an automatic restore service.
+
+## Required Preflight
+
+Before making any target writable, a restore implementation must verify:
+
+1. the running machine identity matches the captured Eight Sleep carrier;
+2. the root disk is the exact modified clone;
+3. source p4 has its fixed UUID, PARTUUID, byte size, and marker;
+4. the selected source file passes its portable SHA-256 and `gzip -t`;
+5. decompression produces exactly `15634268160` bytes;
+6. exactly one non-root, non-removable MMC candidate has exact byte size
+   `15634268160` and the expected current three-partition shape;
+7. the candidate is not mounted and has no holder;
+8. no automatic fsck, mount, update, network, or thermal service can race the
+   operation;
+9. stable power and physical thermal/hydraulic containment are ready; and
+10. a separately generated one-time operator confirmation matches the target
+    device identity.
+
+The observed Linux name `/dev/mmcblk2` is evidence, not a hardcoded identity.
+
+## Write Window
+
+The reviewed implementation should:
+
+1. start with the target disk and every target partition kernel read-only;
+2. record current target geometry and sector 0 as failure evidence;
+3. verify the source completely before opening the write window;
+4. make only the selected target eMMC writable;
+5. stream-decompress the image from the read-only source into the whole target
+   with exact-length semantics and no error-skipping or zero-padding;
+6. issue a final media flush;
+7. return the target disk and discovered partitions to kernel read-only;
+8. reread the partition table; and
+9. perform a complete target reread and require raw SHA-256
+   `34538fa7351760729967dee2575fecd779faba0560269b033b630a43d8c7d00d`.
+
+Success must be recorded persistently on source p4 only after the complete
+target reread passes. A status marker is evidence, not a substitute for the
+hash.
+
+## Interrupted Restore
+
+A power or target-I/O failure can leave eMMC unbootable. It does not destroy
+the recovery clone or either verified source copy.
+
+Recovery policy:
+
+- do not attempt an offset resume;
+- boot the modified recovery clone again;
+- re-identify the partial target from immutable hardware/size evidence rather
+  than filesystem labels that may be half-written;
+- rerun the complete restore from byte zero; and
+- require the same full target reread.
+
+Stable upstream power and an attended run are mandatory because the full
+write plus reread is a long operation.
+
+## U-Boot Environment Is Separate
+
+The normal saved U-Boot environment resides on the removable SD, not in the
+eMMC image's zeroed `0x400000` range. A whole-eMMC restore therefore does not
+restore normal boot selection.
+
+After a successful eMMC restore, choose one separately reviewed SD action:
+
+1. inspect and use the untouched original SD for an ordinary no-button boot;
+   or
+2. restore validated normal-boot variables to the modified clone's raw
+   environment sector.
+
+Never press the rear recovery/factory-reset button with the untouched original
+SD inserted. Its stock destructive Linux service is not masked.
+
+The untouched original SD must be read and checksum-validated before either
+choice is finalized.
+
+## Acceptance Gate
+
+A future restore tool is acceptable only after:
+
+- static destructive-primitive review;
+- mocked exact-size success and every handled-failure path;
+- proof that source and root disks are structurally excluded as targets;
+- cleanup verification after simulated errors;
+- independent review; and
+- explicit owner authorization for the exact physical run.
