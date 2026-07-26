@@ -10,8 +10,10 @@ cleanup_test() {
   rm -f "$TEST_DIR/disk.img" "$TEST_DIR/pre.sfdisk" \
     "$TEST_DIR/post.sfdisk" "$TEST_DIR/mbr-before.bin" \
     "$TEST_DIR/mbr-after.bin" "$TEST_DIR/mbr-bad.bin" \
+    "$TEST_DIR/mbr-bad-chs.bin" \
     "$TEST_DIR/mbr-wrong-start.bin" "$TEST_DIR/diff.txt" \
-    "$TEST_DIR/bad-diff.txt" "$TEST_DIR/wrong-start-diff.txt" \
+    "$TEST_DIR/bad-diff.txt" "$TEST_DIR/bad-chs-diff.txt" \
+    "$TEST_DIR/wrong-start-diff.txt" \
     "$TEST_DIR/cleanup-failure.txt"
   rmdir "$TEST_DIR"
 }
@@ -69,16 +71,13 @@ nonzero_before="$(
 [[ "$nonzero_before" == "440" ]] \
   || fail_test "synthetic MBR bootstrap was not seeded with non-zero bytes"
 
-sfdisk -d "$TARGET" > "$TEST_DIR/post.sfdisk"
-printf '%s\n' \
-  "$TEST_DIR/disk.img4 : start=$P4_START_SECTORS, size=$P4_SIZE_SECTORS, type=83" \
-  >> "$TEST_DIR/post.sfdisk"
-sfdisk "$TARGET" < "$TEST_DIR/post.sfdisk" >/dev/null
+build_exact_post_p4_mbr "$TEST_DIR/mbr-before.bin" \
+  "$TEST_DIR/mbr-after.bin" "$TEST_DIR/diff.txt"
+dd if="$TEST_DIR/mbr-after.bin" of="$TARGET" bs=512 count=1 \
+  iflag=fullblock conv=notrunc status=none
 
 validate_mbr_header
 validate_partition_table_shape post
-dd if="$TARGET" of="$TEST_DIR/mbr-after.bin" bs=512 count=1 \
-  iflag=fullblock status=none
 verify_mbr_change_scope "$TEST_DIR/mbr-before.bin" \
   "$TEST_DIR/mbr-after.bin" "$TEST_DIR/diff.txt"
 bootstrap_after="$(
@@ -98,6 +97,15 @@ printf '\001' | dd of="$TEST_DIR/mbr-bad.bin" bs=1 seek=100 \
 if (verify_mbr_change_scope "$TEST_DIR/mbr-before.bin" \
   "$TEST_DIR/mbr-bad.bin" "$TEST_DIR/bad-diff.txt" >/dev/null 2>&1); then
   fail_test "out-of-scope MBR mutation was accepted"
+fi
+
+cp "$TEST_DIR/mbr-after.bin" "$TEST_DIR/mbr-bad-chs.bin"
+printf '\001' | dd of="$TEST_DIR/mbr-bad-chs.bin" bs=1 seek=447 \
+  conv=notrunc status=none
+if (verify_mbr_change_scope "$TEST_DIR/mbr-before.bin" \
+  "$TEST_DIR/mbr-bad-chs.bin" "$TEST_DIR/bad-chs-diff.txt" \
+  >/dev/null 2>&1); then
+  fail_test "legacy CHS mutation in protected partition entries was accepted"
 fi
 
 cp "$TEST_DIR/mbr-after.bin" "$TEST_DIR/mbr-wrong-start.bin"
@@ -127,6 +135,16 @@ grep -Fq -- '--i-accept-sector0-only-recovery' \
 grep -Fq 'verify_protected_clone_partitions_readonly' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
   || fail_test "protected p1-p3 read-only gate is missing"
+grep -Fq 'build_exact_post_p4_mbr "$mbr_before" "$desired_mbr" "$diff_file"' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+  || fail_test "exact post-p4 sector construction is missing"
+grep -Fq 'dd if="$desired_mbr" of="$TARGET" bs="$SECTOR_BYTES" count=1' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+  || fail_test "bounded exact sector-0 write is missing"
+if grep -Fq 'sfdisk "$TARGET" < "$desired_table"' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh"; then
+  fail_test "create-stage still rewrites the table through sfdisk"
+fi
 grep -Fq '[[ "$CONFIRM_PARTITION_BYTES" == "$stage_bytes" ]]' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
   || fail_test "pre-mkfs operator byte confirmation is missing"

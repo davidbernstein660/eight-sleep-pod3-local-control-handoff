@@ -21,6 +21,9 @@ P3_SIZE_SECTORS=909312
 P4_START_SECTORS=26505216
 P4_SIZE_SECTORS=98230272
 P4_BYTES=50293899264
+# Exact 16-byte MBR entry produced for the reviewed p4 geometry. The CHS
+# fields are saturated legacy values; the LBA start and size are authoritative.
+P4_MBR_ENTRY_HEX="003fe0ff833fe0ff0070940100e0da05"
 
 PREFIX_BYTES=13570670592
 PREFIX_BLOCK_BYTES=524288
@@ -688,6 +691,24 @@ verify_mbr_change_scope() {
   [[ "$signature" == "55aa" ]] || die "MBR signature is not 0x55aa"
 }
 
+build_exact_post_p4_mbr() {
+  local before="$1"
+  local after="$2"
+  local diff_file="$3"
+  local entry_hex
+
+  [[ "$(stat -c %s "$before")" == "$SECTOR_BYTES" ]] \
+    || die "pre-p4 MBR must be exactly $SECTOR_BYTES bytes"
+  cp "$before" "$after"
+  printf '\000\077\340\377\203\077\340\377\000\160\224\001\000\340\332\005' |
+    dd of="$after" bs=1 seek=494 count=16 iflag=fullblock \
+      conv=notrunc status=none
+  entry_hex="$(od -An -tx1 -j 494 -N 16 "$after" | tr -d '[:space:]')"
+  [[ "$entry_hex" == "$P4_MBR_ENTRY_HEX" ]] \
+    || die "constructed partition-4 MBR entry does not match the reviewed bytes"
+  verify_mbr_change_scope "$before" "$after" "$diff_file"
+}
+
 run_prefix_backup() {
   local rescue_dir image source_hash image_hash mbr_hash available_bytes
   local p1 p2 p3
@@ -790,7 +811,7 @@ write_partition_audit_to_stage() {
 }
 
 run_create_stage() {
-  local temp_dir desired_table mbr_before mbr_after diff_file stage_part
+  local temp_dir desired_mbr mbr_before mbr_after diff_file stage_part
   local stage_bytes
 
   validate_pre_p4_state
@@ -813,7 +834,7 @@ run_create_stage() {
 
   unmount_clone_partitions
   temp_dir="$(mktemp -d)"
-  desired_table="$temp_dir/sfdisk-desired.txt"
+  desired_mbr="$temp_dir/mbr-desired.bin"
   mbr_before="$temp_dir/mbr-before.bin"
   mbr_after="$temp_dir/mbr-after.bin"
   diff_file="$temp_dir/mbr-byte-differences.txt"
@@ -822,24 +843,24 @@ run_create_stage() {
   cmp "$mbr_before" <(base64 --decode "$RECOVERY_MBR_B64") \
     || die "last-moment MBR does not match the committed recovery artifact"
   sfdisk -d "$TARGET" > "$temp_dir/sfdisk-before.txt"
-  cp "$temp_dir/sfdisk-before.txt" "$desired_table"
-  printf '%s\n' \
-    "$(part_path "$TARGET" 4) : start=$P4_START_SECTORS, size=$P4_SIZE_SECTORS, type=83" \
-    >> "$desired_table"
+  build_exact_post_p4_mbr "$mbr_before" "$desired_mbr" "$diff_file"
 
   TARGET_WRITE_ENABLED=1
   blockdev --setrw "$TARGET" || die "failed to enable writes on exact clone disk"
   [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "0" ]] \
     || die "whole clone disk did not become writable for the bounded create-stage window"
   verify_protected_clone_partitions_readonly
-  log "writing reviewed MBR table with only primary partition 4 appended"
-  sfdisk "$TARGET" < "$desired_table" \
-    || die "sfdisk failed; stop and use the committed sector-0 recovery artifact before any retry"
+  log "writing exact reviewed sector 0 with only primary partition 4 appended"
+  dd if="$desired_mbr" of="$TARGET" bs="$SECTOR_BYTES" count=1 \
+    iflag=fullblock conv=notrunc,fsync status=none \
+    || die "exact sector-0 write failed; stop and use the committed recovery artifact before any retry"
   blockdev --rereadpt "$TARGET" 2>/dev/null || true
   udevadm settle
   set_protected_clone_partitions_readonly
 
   dd if="$TARGET" of="$mbr_after" bs=512 count=1 iflag=fullblock status=none
+  cmp "$desired_mbr" "$mbr_after" \
+    || die "live sector 0 does not exactly match the reviewed post-p4 image"
   verify_mbr_change_scope "$mbr_before" "$mbr_after" "$diff_file"
   validate_mbr_header
   validate_partition_table_shape post
@@ -919,7 +940,7 @@ run_create_stage() {
   e2fsck -fn "$stage_part" \
     || die "new stage filesystem failed read-only e2fsck"
 
-  rm -f "$temp_dir/sfdisk-desired.txt" "$temp_dir/sfdisk-before.txt" \
+  rm -f "$temp_dir/mbr-desired.bin" "$temp_dir/sfdisk-before.txt" \
     "$temp_dir/mbr-before.bin" \
     "$temp_dir/mbr-after.bin" "$temp_dir/mbr-byte-differences.txt" \
     "$temp_dir/sfdisk-after.txt"

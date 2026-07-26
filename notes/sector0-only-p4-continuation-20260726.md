@@ -10,7 +10,9 @@ This supersedes the full-prefix prerequisite for creating clone partition 4.
 It does not relax target identity, geometry, MBR byte-scope, protected
 partition, or exact-format-target gates.
 
-No partition-table or filesystem write described here has executed yet.
+The first authorized create-stage attempt reached the partition-table write
+and then stopped at the immediate byte-scope gate, before `mkfs` or any p4
+filesystem write. The card was returned unmounted and kernel read-only.
 
 ## Why This Is an Informed Trade
 
@@ -56,7 +58,8 @@ The revised create-stage implementation therefore:
 3. unmounts only clone partitions 1–3;
 4. verifies p1–p3 are individually kernel read-only;
 5. temporarily makes the exact parent clone disk writable;
-6. appends only primary MBR entry 4 with fixed geometry;
+6. constructs an exact 512-byte post-p4 sector from the committed pre-p4
+   sector, replacing only bytes 494–509 with the reviewed primary-p4 entry;
 7. reasserts and verifies p1–p3 read-only after the partition-table reread;
 8. proves bytes 0–493 and 510–511 remain unchanged and all differences are
    confined to the fourth entry;
@@ -91,6 +94,34 @@ repository safety suites:        PASS
 ```
 
 The actual device name is ephemeral and is not an identity assertion.
+
+## First Authorized Attempt and Safe Stop
+
+The 2026-07-26 attempt used `sfdisk` to restore the reviewed table plus p4.
+On the physical USB card reader, this `sfdisk` invocation normalized legacy
+CHS fields in entries 1–3 in addition to creating p4. The safety gate rejected
+that broader byte change and stopped before formatting p4.
+
+Exact inspection showed:
+
+- bytes 0–445, including bootstrap code and disk ID, unchanged;
+- boot flags, partition types, LBA starts, and sector counts for p1–p3
+  unchanged;
+- bytes 510–511 (`55 aa`) unchanged;
+- only legacy CHS bytes within p1–p3 changed outside the intended p4 entry;
+- p4 geometry itself exactly matched the reviewed start and size; and
+- the clone disk plus p1–p4 were unmounted and kernel read-only after cleanup.
+
+Although CHS normalization is nonfunctional on this LBA-addressed media, it
+violated the stronger byte-identity gate. The retry implementation therefore
+does not use `sfdisk` for the write. It builds the complete desired 512-byte
+sector from the committed recovery artifact, injects the fixed reviewed
+16-byte p4 entry, validates that image before writing, writes exactly one
+sector, and then requires the live sector to equal that image byte-for-byte.
+
+Before a retry, the committed 512-byte pre-p4 sector must first be restored
+under the separately approved recovery procedure, returning the clone to the
+exact three-partition precondition.
 
 ## Pending Exact Operation
 
@@ -130,4 +161,3 @@ After execution, do not boot the Pod yet. First:
 2. inspect and copy the p4 MBR/table audit into the repository;
 3. confirm the clone and all four partitions are kernel read-only; and
 4. independently review and refresh only the fixed on-card recovery payload.
-
