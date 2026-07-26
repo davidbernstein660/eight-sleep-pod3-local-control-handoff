@@ -1,33 +1,40 @@
 # Isolated Network Validation Checklist
 
-## Purpose
+## Current Status
 
-The owner will build and manage the Pod's isolated network. This checklist
-defines the acceptance boundary before the Pod is ever admitted.
+The owner selected and configured Firewalla device/group isolation keyed to
+the Pod's long-lived Wi-Fi MAC. The rules have reportedly blocked millions of
+Eight Sleep requests for more than a year. This replaces the earlier proposed
+VLAN requirement with an equivalently strict per-device boundary.
+
+See `notes/firewalla-network-state-and-device-gates-20260726.md` for the
+reported rule set and the device-side consequences.
 
 DNS filtering alone is insufficient. The Pod must be unable to reach the WAN
 by hostname, direct IPv4 address, direct IPv6 address, alternate DNS server,
 or router fallback.
 
-## Required Topology
+## Selected Boundary
 
-- Dedicated SSID/VLAN or an equivalently strict per-device policy.
-- Default deny from the Pod VLAN to WAN.
-- Default deny from the Pod VLAN to other LAN segments.
+- Firewalla `IoT` group containing only the existing Pod identity.
+- Default deny from the Pod to WAN.
+- Default deny from the Pod to/from other local networks.
 - Explicit administration/HA-to-Pod rules only.
 - No inbound forwarding from WAN.
 - No UPnP, NAT-PMP, automatic port forwarding, or captive-portal bypass.
-- IPv6 either disabled on the Pod VLAN or filtered with the same default-deny
+- IPv6 either disabled for the Pod or filtered by the same default-deny
   policy as IPv4.
 - Router/firewall rules persist across reboot and WAN failover.
+- The Pod must present its permanent hardware MAC; a cloned/randomized MAC
+  creates a new unmanaged identity and invalidates the boundary.
 
 ## Minimal Local Services
 
 Allow only what the selected design requires:
 
-- DHCP from the local router, if static addressing is not used;
-- local DNS, with no external recursion available directly to the Pod;
-- local NTP from a named LAN host;
+- DHCP from the local router, using the existing reservation;
+- no DNS for the selected by-IP-only design;
+- local NTP from a named LAN host by IP;
 - SSH TCP 8822 from the owner administration host only;
 - future local bridge/API or MQTT traffic only between the Pod and its
   explicitly named HA/broker hosts; and
@@ -35,27 +42,26 @@ Allow only what the selected design requires:
 
 Do not open the Pod broadly to the main LAN merely because WAN is blocked.
 
-## Test With a Laptop First
+The temporary laptop-to-Pod TCP 8822 rule may expire before the device payload
+is ready. Recreate it shortly before the attended boot rather than rushing.
 
-Before connecting the Pod, place a test laptop on the exact SSID/VLAN and
-confirm:
+## Pre-Boot Firewalla Check
 
-1. it receives the intended address, prefix, gateway, and local DNS/NTP;
-2. it cannot ping or connect to public IPv4 addresses such as `1.1.1.1` or
-   `8.8.8.8`;
-3. it cannot connect to public TCP 53, 80, 443, 5684, or other arbitrary
-   ports by direct IP;
-4. it cannot resolve vendor or arbitrary public names through an external DNS
-   server;
-5. any permitted local DNS response does not create a usable WAN path;
-6. it has no usable IPv6 default route to the Internet;
-7. it cannot reach unrelated LAN clients;
-8. the administration/HA host can reach only the explicitly allowed test
-   ports on the isolated client;
-9. local NTP succeeds while public time servers fail; and
-10. firewall logs show the denied attempts on the expected interface/policy.
+Immediately before the first networked boot, confirm:
 
-Repeat the tests after router reboot and, if applicable, WAN failover.
+1. the historical Pod entry remains the only member of Firewalla `IoT`;
+2. its private MAC matches the existing DHCP reservation and group identity;
+3. Internet and local-network block rules are active;
+4. no WAN port forward exists;
+5. the temporary admin-laptop-to-Pod TCP 8822 allow is active;
+6. the Pod-to-local-NTP UDP 123 allow is active;
+7. no DNS allow exists; and
+8. the device-side profile explicitly says
+   `cloned-mac-address=permanent`.
+
+The stock p3 profile currently contains no MAC policy. It must be made
+explicit before boot. Retain exactly one intended WPA-PSK profile and remove
+the SSID-less `key_mgmt=NONE` block from both A/B rootfs slots.
 
 ## Pod-Specific Deny Targets
 
@@ -65,6 +71,9 @@ use it to confirm logging:
 ```text
 device-api.8slp.net:5684
 update-api.8slp.net
+remote-connectivity-api.8slp.net
+nrl.8slp.net
+raw-api-upload.8slp.net
 public DNS including 1.1.1.1 and 8.8.8.8
 public NTP including time1.google.com through time4.google.com
 AWS/Kinesis telemetry destinations
@@ -72,24 +81,34 @@ AWS/Kinesis telemetry destinations
 
 ## Credential Handling
 
-- Do not paste the isolated SSID or PSK into Git, chat, or review notes.
+- Do not paste the intended SSID, PSK, permanent MAC, or reserved address into
+  Git, chat, or review notes.
 - Supply it only during the separately reviewed media-write step.
 - Store the resulting modified media and images as secret material.
 - Use a dedicated credential that can be revoked without changing the main
-  home network.
+  home network when practical.
 
 ## First-Pod-Boot Gate
 
 Before the first modified normal boot:
 
-- validate this checklist with the laptop;
-- ensure the Pod's existing saved Wi-Fi profile cannot join a WAN-capable
-  network;
+- verify the Firewalla state above;
+- ensure the Pod uses the permanent MAC and exactly one intended
+  Firewalla-managed WPA-PSK profile;
+- remove the SSID-less open wpa_supplicant block from both slots;
 - install the owner-only SSH key offline;
 - neutralize vendor egress, automatic updates, defibrillator, and MCU-write
   paths in both A/B slots;
 - configure local NTP and remove public fallbacks; and
-- capture firewall logs during the attended boot.
+- prepare the reviewed bounded access-repair path; and
+- capture Firewalla flows during the attended boot.
+
+After association, confirm the Pod appears under its existing Firewalla entry
+and receives the reserved address before attempting SSH. An empty flow log is
+not proof of silence; first verify the group still matches the presented MAC.
+
+Optionally disconnect the modem/ONT while proving local association and SSH,
+then reconnect it only after the MAC, group, and reserved address match.
 
 Any successful outbound WAN packet is a failed privacy test. Power down,
 preserve logs, and correct the network or image before retrying.

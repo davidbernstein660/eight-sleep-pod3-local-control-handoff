@@ -28,6 +28,11 @@ Pause state: two-device custody and bounded read-only stock-image inspection
 are complete. The next work is an offline access-only hardening design for
 both A/B slots. Do not begin a normal Pod boot or any network/eMMC change.
 
+The owner reports that the Firewalla MAC-scoped Pod policy is already built
+and has more than a year of successful block history. Read
+`notes/firewalla-network-state-and-device-gates-20260726.md`. Network readiness
+does not remove the device-side gates or authorize a boot.
+
 ## Completed Hardware Work
 
 - TC2050-IDC fits J10 without force.
@@ -109,7 +114,9 @@ The read-only inspection established:
   rollback;
 - both stock slots have no authorized-key file, use SSH TCP 8822, allow only
   `rewt`, and deny direct root login;
-- the p3 profile is WPA-PSK with automatic addressing and must remain secret;
+- the p3 profile is WPA-PSK with automatic addressing, has no explicit MAC
+  policy, and must remain secret;
+- both rootfs slots retain an SSID-less open wpa_supplicant block;
 - stock p3 startup can fsck, mount with `discard`, or reformat after an
   unaccepted fsck result;
 - stock `frankenfirmware` can locally flash Frozen or Sensor on a version
@@ -121,15 +128,19 @@ The read-only inspection established:
 Before the first modified normal boot, the Tier-2 payload must:
 
 - apply the same access and privacy changes to A and B;
-- install only the owner's public key for `rewt`, retain
-  `PermitRootLogin no`, and add a reviewed owner-only privilege path;
+- install an owner-only per-user key and the independently reviewed
+  root-capable policy without accepting a global key path;
 - replace the p3 fsck/format/discard startup path with a safe read-only
   first-access policy;
+- set `cloned-mac-address=permanent`, retain exactly one intended WPA-PSK
+  profile, and remove the SSID-less open block from both slots;
 - prevent automatic subsystem-firmware writes;
 - neutralize DAC, Capybara, defibrillator, swupdate, Vector,
   jetstream-uploader, public DNS/NTP fallbacks, and any other vendor egress or
   actuation path needed for access-only commissioning;
-- use the owner-validated isolated network and local NTP; and
+- use the owner-validated Firewalla policy and local NTP;
+- include a reviewed, disabled-by-default bounded recovery action capable of
+  repairing only the A/B access/network files if first SSH fails; and
 - preserve A/B rollback without permitting fallback to unhardened stock.
 
 Then independently review the payload and an attended Tier-3 boot runbook.
@@ -151,9 +162,11 @@ the connector's many ground contacts.
 
 Normal-boot owner-key injection is now preferred over a blind recovery-Wi-Fi
 modifier because the saved p3 NetworkManager profile already describes the
-unit's working radio path. The owner will handle the isolated network and must
-pass `notes/isolated-network-validation-checklist-20260726.md` with a laptop
-before the Pod joins it.
+unit's working radio path. The owner has implemented Firewalla device/group
+isolation. Before the Pod joins it, recheck
+`notes/isolated-network-validation-checklist-20260726.md`, explicitly preserve
+the permanent MAC, and recreate the temporary TCP 8822 administration allow
+if it has expired.
 
 ## Offline On-Card Target Gate
 

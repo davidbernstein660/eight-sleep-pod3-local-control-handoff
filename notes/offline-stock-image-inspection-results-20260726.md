@@ -177,14 +177,27 @@ This corrects an earlier scope error: three vendor keys exist in the recovery
 SD rootfs, but not in either captured stock eMMC slot. A normal-boot access
 plan therefore does not need to remove those three keys from stock eMMC.
 
-The least invasive stock access design is likely:
+Follow-up resolved the `sshd_config_readonly` question:
 
-1. install the owner's public key only for `rewt` in both slots;
-2. preserve `PermitRootLogin no`;
-3. provide a deliberate owner-only privilege path, reviewed separately; and
-4. keep port 8822 reachable only from the administration/HA trust boundary.
+- `sshd.socket` listens on 8822 and invokes socket-activated `sshd -i`;
+- no `-f` option is present and `/etc/default/ssh` is absent;
+- normal `/etc/ssh/sshd_config` is therefore authoritative; and
+- `sshd_config_readonly` has the same access policy and differs only by
+  selecting host keys under `/var/run/ssh`.
 
-No such change has been made.
+The access design remains a reviewed choice between:
+
+- owner key for `rewt` in both slots, retaining `PermitRootLogin no` and
+  adding a deliberate owner-only privilege path; or
+- key-only direct root with a per-user-only key lookup and no global
+  authorized-key path.
+
+Either choice must keep port 8822 reachable only from the administration
+trust boundary and must remove the global authorized-key path from effective
+policy. No such change has been made.
+
+Do not ignore an SSH host-key mismatch. Record the intended final host-key
+fingerprints privately before first connection.
 
 ## Q4 — Network and Privacy
 
@@ -202,6 +215,21 @@ IPv6 method=auto
 
 The profile omits an explicit `autoconnect` setting, so normal NetworkManager
 default behavior must be treated as autoconnect enabled.
+
+Both slots contain NetworkManager 1.30.4 with empty NetworkManager `conf.d`
+directories. The saved profile has no `mac-address`, `cloned-mac-address`,
+`assigned-mac-address`, or MAC-randomization setting. Because the owner's
+Firewalla isolation is keyed to the historically observed device MAC, the
+future payload must explicitly set:
+
+```text
+cloned-mac-address=permanent
+```
+
+Both slots also contain an SSID-less `key_mgmt=NONE` network block in
+`/etc/wpa_supplicant.conf`, with no `mac_addr` setting. Its current use by
+normal startup was not proven, but it must be removed before a networked boot
+because it is an association path outside the Firewalla boundary.
 
 The rootfs config directs NetworkManager to:
 
@@ -257,7 +285,14 @@ The persistent archive contains three SSH host-key pairs but no WireGuard
 configuration or provisioning archive. Treat all six host-key files and the
 Wi-Fi profile as secret.
 
-See `notes/isolated-network-validation-checklist-20260726.md`.
+The owner reports that existing Firewalla MAC-scoped rules have produced
+millions of blocked Eight Sleep-domain flows over more than a year. That
+history validates the firewall behavior, not the future modified profile. The
+first boot must prove that the permanent MAC still maps to the same Firewalla
+group and DHCP reservation.
+
+See `notes/firewalla-network-state-and-device-gates-20260726.md` and
+`notes/isolated-network-validation-checklist-20260726.md`.
 
 ## Q5 — Automatic STM32 Writes
 
@@ -385,8 +420,10 @@ Home Assistant actuation:
    mount;
 5. disable Frank, DAC, Capybara, defibrillator, swupdate, Vector,
    jetstream-uploader, and other vendor egress/actuation services;
-6. use only the owner's validated isolated network and local NTP; and
-7. boot attended with hydraulics contained and no thermal daemon running.
+6. explicitly preserve the permanent Wi-Fi MAC, remove the open profile, and
+   use only the owner's validated Firewalla-managed path and local NTP;
+7. prepare a disabled-by-default, bounded access-repair recovery path; and
+8. boot attended with hydraulics contained and no thermal daemon running.
 
 That future work is Tier 2/Tier 3. It requires a bounded implementation,
 independent review, and new explicit authorization.

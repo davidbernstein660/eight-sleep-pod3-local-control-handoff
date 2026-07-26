@@ -144,6 +144,33 @@ SD inserted. Its stock destructive Linux service is not masked.
 The untouched original SD must be read and checksum-validated before either
 choice is finalized.
 
+## Access-Repair Recovery Is Separate
+
+The first networked boot has no proven physical console. A syntactically valid
+but ineffective SSH/network change could therefore leave the normal system
+unreachable even when eMMC remains healthy.
+
+Before that boot, prepare a much narrower recovery path than whole-device
+restore: a disabled-by-default action on the modified recovery clone that can
+restore only the reviewed access/network files on both A/B slots after an
+explicit one-time activation.
+
+That path must:
+
+- use the same strict recovery-clone and eMMC identity gates;
+- retain the factory-reset mask;
+- require a distinct repair marker/token;
+- save exact before files and hashes to clone p4;
+- touch only a predeclared allowlist of access/network files;
+- apply equivalent repairs to both bootable slots unless the reviewed incident
+  procedure states otherwise;
+- sync, unmount, and re-lock every target; and
+- persist success/failure evidence.
+
+It must not expose a generic command channel or automatically run merely
+because the rear recovery button is held. Design and tests are still pending;
+this paragraph is not authorization or a ready recovery procedure.
+
 ## Acceptance Gate
 
 A future restore tool is acceptable only after:

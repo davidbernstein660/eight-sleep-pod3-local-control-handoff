@@ -42,10 +42,20 @@ retry language retained later as chronology.
 - A/p1 was active at capture time with high confidence. B/p2 is a complete
   bootable stock fallback. The named privacy decision is to harden both slots
   equivalently and retain rollback.
-- The likely first access path is offline owner-key injection for `rewt` into
-  both normal-boot slots, with direct root login still disabled and a
-  separately reviewed owner-only privilege path. No access change has been
-  installed.
+- The likely first access path is offline owner-key injection into both
+  normal-boot slots. The exact root-capable policy—`rewt` plus escalation or
+  key-only direct root with a per-user-only lookup—is awaiting independent
+  review. No access change has been installed.
+- The owner reports that existing Firewalla MAC-scoped rules have blocked
+  millions of Eight Sleep-domain requests for more than a year. The Pod group
+  blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
+  an existing DHCP reservation support first access.
+- The saved p3 NetworkManager profile has no MAC override. The future payload
+  must explicitly set `cloned-mac-address=permanent` so Firewalla continues to
+  recognize the same device. Both A/B also contain an SSID-less
+  `key_mgmt=NONE` block that must be removed.
+- Before first networked boot, prepare a reviewed disabled-by-default recovery
+  action that can repair only the A/B access/network files if SSH fails.
 - Stock `frankenfirmware` has confirmed version-dependent local update paths
   for Frozen and Sensor. Prevent it from reaching that path before any normal
   boot.
@@ -386,11 +396,12 @@ Next:
    `notes/isolated-network-validation-checklist-20260726.md`.
 2. Keep clone p4 and `POD3BACKUP` read-only.
 3. Design an access-only payload that applies equivalent privacy hardening to
-   both A/B slots, installs only the owner's `rewt` key, preserves direct-root
-   denial, mounts p3 safely for first access, suppresses vendor egress and
-   MCU-update paths, and uses local-only time.
+   both A/B slots, implements the independently selected owner-only
+   root-capable SSH policy, pins the permanent MAC, removes the open profile,
+   mounts p3 safely for first access, suppresses vendor egress and MCU-update
+   paths, and uses local-only time.
 4. Independently review that Tier-2 payload and the Tier-3 attended boot
-   runbook.
+   runbook, including the bounded access-repair path.
 5. Obtain new explicit authorization before any clone/eMMC write, Pod power,
    network admission, or thermal action.
 

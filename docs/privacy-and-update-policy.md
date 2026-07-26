@@ -54,7 +54,8 @@ source, the Pod reused an incorrect 2021 clock.
 Privacy must not depend only on modifying closed vendor software. Use defense
 in depth:
 
-1. Put the Pod or replacement controller on a dedicated local VLAN/SSID.
+1. Enforce isolation with either a dedicated VLAN/SSID or a proven,
+   equivalently strict per-device firewall policy.
 2. Deny WAN egress by default at the router/firewall.
 3. Do not configure port forwarding, UPnP exposure, or cloud relay access.
 4. Allow only named local destinations and ports required for Home Assistant,
@@ -64,8 +65,19 @@ in depth:
 6. Keep the network block in place even after vendor services are disabled, so
    a restored file, failed update, or overlooked daemon cannot exfiltrate.
 
-The Pod must not be placed temporarily on an unrestricted home network merely
-to make initial setup easier.
+The selected implementation is the owner's existing Firewalla device/group
+policy keyed to the Pod's permanent Wi-Fi MAC. Its long-lived flow history
+reportedly shows millions of blocked Eight Sleep requests. This is accepted in
+place of a VLAN, subject to two load-bearing device requirements:
+
+- explicitly use `cloned-mac-address=permanent`, because a randomized or
+  stable-cloned MAC would create an unmanaged Firewalla identity; and
+- remove every open or unintended Wi-Fi profile, because an association whose
+  traffic does not cross the owner's Firewalla is outside its protection.
+
+The Pod must not be placed temporarily on an unrestricted path merely to make
+initial setup easier. See
+`notes/firewalla-network-state-and-device-gates-20260726.md`.
 
 ## On-Device Neutralization
 
@@ -93,8 +105,12 @@ Scope correction: the recovery SD rootfs has a global
 `/etc/ssh/authorized_keys` containing three existing vendor keys by comment,
 including `eng@eightsleep.com`. Neither captured stock eMMC slot has an
 authorized-key file at any configured path. A normal-boot access plan should
-therefore install only the owner's public key for `rewt`, retain
-`PermitRootLogin no`, and add a separately reviewed owner-only privilege path.
+therefore use only an owner-controlled per-user key path and remove the global
+key path from the effective policy. The current preferred option is an owner
+key for `rewt`, retaining `PermitRootLogin no`, plus a separately reviewed
+owner-only privilege path. Key-only direct root has been proposed as an
+operationally simpler alternative but is not adopted without independent
+review.
 If recovery networking is ever enabled, its three existing keys must not
 become an accepted login or root path.
 

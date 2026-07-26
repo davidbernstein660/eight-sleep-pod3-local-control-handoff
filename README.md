@@ -36,9 +36,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, so that
   path must be suppressed before a normal boot.
-- Access direction: install only the owner's key for `rewt` in both slots,
-  preserve direct-root denial, and add a reviewed owner-only privilege path.
-  No access change has been made.
+- Access direction: install an owner-only per-user key in both slots. The
+  exact root-capable policy—`rewt` plus escalation or per-user-only key-based
+  root—is awaiting independent review. No access change has been made.
+- Network state: the owner reports more than a year of successful
+  MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
+  the permanent MAC, remove the A/B SSID-less open profiles, and preserve
+  exactly one intended WPA-PSK profile. A bounded access-repair recovery path
+  must be ready before first SSH.
 - Controller direction later: retain stock Frank/Frozen/Sensor logic and
   replace cloud DAC with a narrow local `dac.sock` bridge. Opensleep/full
   replacement remains a reference path after safety proof.
@@ -161,7 +166,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-restore-design-20260726.md` - non-executed whole-device restore
   design with strict source/target verification.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
-  firewall/VLAN acceptance gate before the first modified normal boot.
+  firewall acceptance gate before the first modified normal boot.
+- `notes/firewalla-network-state-and-device-gates-20260726.md` - selected
+  MAC-scoped Firewalla boundary and the resulting permanent-MAC, profile, SSH,
+  repair, and first-boot requirements.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
 - `notes/j10-physical-access-20260714.md` - baseline physical-access evidence,
   J10 coordinate system, and Wi-Fi alternative.

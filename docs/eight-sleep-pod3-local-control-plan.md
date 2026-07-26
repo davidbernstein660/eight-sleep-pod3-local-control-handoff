@@ -28,6 +28,15 @@ access.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
+- The owner reports a proven Firewalla MAC-scoped block policy with more than
+  a year of Eight Sleep-domain denials. The stock p3 profile has no MAC policy,
+  so set `cloned-mac-address=permanent`; remove the SSID-less open
+  wpa_supplicant block from both slots.
+- The exact root-capable owner policy remains under independent review.
+  Whichever option wins must use only a per-user owner key, remove the global
+  key lookup, and match the Firewalla TCP 8822 administration allow.
+- Because no physical console is proven, prepare a reviewed
+  disabled-by-default access-repair recovery action before first SSH boot.
 - Both slots enable `frankenfirmware`, whose version-dependent branches can
   locally flash Frozen or Sensor. Suppress that path before a normal boot.
 - Both stock configurations map Frozen to `/dev/ttymxc2` and Sensor to
@@ -536,8 +545,9 @@ Decision updates:
 - Recovery Wi-Fi SSH, if ever used, must deliberately add the selected
   root-capable account to `AllowUsers` and use an owner-only key file that
   cannot make the recovery rootfs vendor keys valid for root.
-- Normal eMMC access should install only the owner's `rewt` key in both slots,
-  retain direct-root denial, and add a separately reviewed privilege path.
+- Normal eMMC access must install only an owner-controlled per-user key in
+  both slots. Choose `rewt` plus escalation or key-only direct root only after
+  independent review; do not retain a global authorized-key lookup.
 - First privacy neutralization should focus on firewall first, then local changes for `journalbeat`, `swupdate`, open Wi-Fi profile, public DNS/NTP fallbacks, and defibrillator offline-reboot behavior while preserving boot-success env handling.
 
 ## Sentinel Preflight - 2026-07-01
@@ -1443,8 +1453,9 @@ Remaining questions for a second opinion after local forensics:
   prefix-restore admissibility, MBR byte scope, exact pre-mkfs identity,
   cleanup read-only state, and runtime eMMC-p4 exclusion.
 - Review the proposed normal-boot owner-key path and equivalent A/B
-  hardening: owner-only `rewt` key, direct-root denial, explicit privilege
-  path, safe p3 mount, local NTP, and vendor/MCU-update suppression.
+  hardening: per-user-only key lookup, chosen root-capable policy, safe p3
+  mount, explicit permanent MAC, open-profile removal, local NTP, bounded
+  access repair, and vendor/MCU-update suppression.
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?

@@ -8,13 +8,14 @@ NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md,
 notes/offline-stock-image-inspection-plan-20260726.md,
 notes/offline-stock-image-inspection-results-20260726.md,
 notes/emmc-restore-design-20260726.md, and
-notes/isolated-network-validation-checklist-20260726.md. Use the older backup,
-J10, and recovery notes linked from START_HERE.md only when their history is
-needed. The backup-only boot, verified second copy, and bounded read-only stock
-inspection are complete. Do not repeat the boot, boot the Pod normally, or
-write either eMMC slot until an access-only hardening payload for both A and B
-has been independently reviewed and explicitly authorized. The final system
-must satisfy docs/privacy-and-update-policy.md.
+notes/isolated-network-validation-checklist-20260726.md, and
+notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
+backup, J10, and recovery notes linked from START_HERE.md only when their
+history is needed. The backup-only boot, verified second copy, and bounded
+read-only stock inspection are complete. Do not repeat the boot, boot the Pod
+normally, or write either eMMC slot until an access-only hardening payload for
+both A and B has been independently reviewed and explicitly authorized. The
+final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -52,6 +53,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   access-only hardening payload followed by an attended isolated-network boot.
   Do not perform general decompression on the historical SanDisk, boot the
   Pod, or modify eMMC before that review and explicit authorization.
+- Network state: the owner reports that existing Firewalla MAC-scoped rules
+  have blocked millions of Eight Sleep requests for more than a year. The
+  future profile must explicitly use the permanent hardware MAC, remove both
+  A/B open-network blocks, and retain exactly one intended WPA-PSK profile.
+- Because there is no proven physical console, a reviewed
+  disabled-by-default access-repair action must be ready before first SSH
+  boot.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. Suppress that path
   before any normal boot.
@@ -258,6 +266,9 @@ Do not mount eMMC or its image read-write. See
   design and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate
   for the owner-managed WAN-blocked network.
+- `notes/firewalla-network-state-and-device-gates-20260726.md` - reported
+  existing Firewalla policy, permanent-MAC dependency, open-profile removal,
+  SSH boundary, and first-networked-boot checks.
 - `notes/oncard-emmc-backup-result-20260726.md` - authoritative completed
   backup evidence, exact artifact verification, and next safety boundary.
 - `notes/backup-first-recovery-procedure-review-20260726.md` - independent
