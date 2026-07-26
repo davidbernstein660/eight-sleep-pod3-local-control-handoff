@@ -95,8 +95,8 @@ first.
   `/opt/eight-local/backups/20260726T030546Z-backup-refresh/`.
 - The clone is attached to the laptop as `/dev/sdc`, kernel-locked read-only,
   with A/B/cage mounted `ro,norecovery`.
-- `POD3BACKUP` is attached as `/dev/sdb`, kernel-locked read-only, and mounted
-  `ro,norecovery`.
+- Before the authorized attempt, `POD3BACKUP` was attached as `/dev/sdb`,
+  kernel-locked read-only, and mounted `ro,norecovery`.
 - The first recovery-button boot completed a clean early-failure shutdown;
   see `notes/first-recovery-boot-result-20260726.md`.
 - The active DTB disables both USB controllers, so the external target cannot
@@ -106,10 +106,10 @@ first.
   `prefix-backup` dry runs pass without changing either disk.
 - Sparse-MBR byte-scope/arithmetic tests and rendered-runtime identity/
   no-eMMC-write tests pass.
-- No prefix rescue, p4 table entry, p4 filesystem, or on-card payload refresh
-  has been executed.
-- Independent follow-up review approved Phase 1. Its execution still requires
-  explicit owner authorization.
+- No **verified** prefix rescue, p4 table entry, p4 filesystem, or on-card
+  payload refresh exists.
+- Independent follow-up review approved Phase 1; the owner later authorized
+  its first execution.
 - The same review found two Phase-2 code-path issues: handled cleanup failures
   were not promoted to a non-zero result, and whole-disk write access lasted
   longer than the one `sfdisk` command required. Both are corrected and covered
@@ -120,6 +120,19 @@ first.
 - Read-only actual-device plan and Phase-1 dry runs still pass; the Phase-2
   dry run still fails closed because no prefix rescue exists. Clone and
   archive remain kernel read-only, and the clone retains only p1/p2/p3.
+- The owner then authorized Phase 1 only. Its exact 13,570,670,592-byte copy
+  completed, but the SanDisk `POD3BACKUP` device electrically disconnected
+  during the first archive hash and automatically re-enumerated one second
+  later.
+- The script failed non-zero before any checksum, MBR/table evidence, or
+  `PREFIX_BACKUP_VERIFIED` marker. The full-length file is unverified failed
+  evidence.
+- The archive was re-locked read-only and left unmounted. A read-only,
+  no-journal-replay check found stale free-space counters after the interrupted
+  journal; no repair was performed.
+- A fresh exact read of the kernel-read-only clone produced source SHA-256
+  `18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea`
+  without error. See `notes/phase1-prefix-backup-attempt-20260726.md`.
 
 ## GitHub Remote
 
@@ -154,9 +167,11 @@ first.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is attached to the laptop, kernel-locked read-only, and mounted
-  `ro,norecovery`; its marker is verified, it has about 26.6 GiB available, and
-  it has no eMMC backup run or partial artifact.
+- `POD3BACKUP` is attached to the laptop as `/dev/sdb`, unmounted, and
+  kernel-locked read-only. Its failed full-length Phase-1 artifact remains in
+  place without a checksum or completion marker. Its free-space counters are
+  stale because journal recovery was deliberately skipped; do not trust a
+  capacity reading or mount it read-write.
 
 ## New Hardware Findings
 
@@ -243,19 +258,19 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Obtain explicit owner authorization, then execute and verify the already
-   independently approved exact 13,570,670,592-byte clone-prefix rescue on
-   `POD3BACKUP`.
-2. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
-3. Separately dry-run and execute exact p4 creation with the
+1. Follow the bounded read-only USB-reconnect and failed-file hash gate in
+   `notes/phase1-prefix-backup-attempt-20260726.md`.
+2. Complete and independently verify Phase 1 on a stable target.
+3. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
+4. Separately dry-run and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
-4. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
+5. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
    refresh.
-5. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+6. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
    second backup-only recovery boot.
-6. Verify persistent status, logs, device selection, both portable checksums,
+7. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-7. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+8. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No
@@ -285,8 +300,8 @@ unchanged.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
 - Do not repeat the external-USB button-boot procedure. Both USB controller
-  nodes are disabled in the active DTB. The replacement implementation and
-  no-write dry run are complete, but neither execute phase nor the second
-  physical boot is authorized before independent review.
+  nodes are disabled in the active DTB. Do not retry Phase 1 until the
+  read-only failed-file gate is reviewed and completed. Phase 2 and the second
+  physical boot remain prohibited.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

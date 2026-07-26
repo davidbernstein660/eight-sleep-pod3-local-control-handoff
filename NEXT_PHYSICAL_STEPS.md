@@ -104,6 +104,10 @@ Before any recovery-button boot:
   multi-user wants link is absent.
 - Independently review
   `notes/oncard-backup-partition-procedure-review-20260726.md`.
+- The first authorized Phase-1 execution failed when `POD3BACKUP` disconnected
+  during archive hashing. Do not rerun the command below yet. First complete
+  the read-only reconnect/hash gate in
+  `notes/phase1-prefix-backup-attempt-20260726.md`.
 - Complete and verify Phase 1 before any clone MBR write:
 
 ```bash
@@ -116,7 +120,8 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --phase prefix-backup
 ```
 
-- Only after the dry run and independent review, add:
+- Only after the failed-target gate, a new explicit authorization, and any
+  required follow-up review, add:
 
 ```text
 --execute --i-understand-this-writes-to-archive

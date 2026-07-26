@@ -22,13 +22,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
   header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
   unpopulated carrier footprints remain unidentified.
-- Current path: Phase 1 has passed independent review but awaits explicit
-  owner authorization -> create and verify the exact clone-prefix rescue on
-  `POD3BACKUP` -> obtain follow-up approval of the Phase-2 corrections -> add
-  and verify exact clone partition 4 -> refresh only the existing recovery
-  payload -> one backup-only recovery boot -> verify and inspect the eMMC
-  image -> choose the simplest evidence-backed root/network path -> offline
-  eMMC hardening -> sidecar/MITM local control.
+- Current path: the authorized Phase-1 copy reached exact length, but
+  `POD3BACKUP` disconnected during its first hash, so no verified rescue
+  exists -> diagnose the failed file read-only or replace the unstable target
+  -> complete Phase 1 -> obtain follow-up approval of the Phase-2 corrections
+  -> add and verify exact clone partition 4 -> refresh only the existing
+  recovery payload -> one backup-only recovery boot -> verify and inspect the
+  eMMC image -> choose the simplest evidence-backed root/network path ->
+  offline eMMC hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -74,10 +75,10 @@ Do not boot the modified recovery SD until all are ready:
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - The external `POD3BACKUP` volume remains a laptop-side evidence/archive
   target, but cannot enumerate under the current recovery DTB. The replacement
-  on-card partition implementation and no-write dry run are complete. Phase 1
-  passed independent review but has not been authorized for execution; Phase 2
-  remains blocked on review of its cleanup/relock corrections and pre-written
-  MBR recovery procedure.
+  on-card partition implementation and no-write dry run are complete. The
+  authorized Phase-1 attempt failed at archive hashing after a real USB
+  disconnect; its full-length file is unverified and has no completion marker.
+  Phase 2 remains blocked.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -130,6 +131,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   two-phase clone-prefix rescue and partition-4 implementation, runtime
   identity gates, no-write results, Phase-1 approval state, and current
   Phase-2 follow-up review questions.
+- `notes/phase1-prefix-backup-attempt-20260726.md` - exact authorized Phase-1
+  attempt, USB-disconnect evidence, failed-artifact state, independent source
+  hash, and bounded read-only next gate.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
   recovery-boot physical gates, proven button path, 25–70 minute expectation,
   120-minute intervention threshold, and post-halt verification.

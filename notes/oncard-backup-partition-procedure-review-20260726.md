@@ -2,9 +2,13 @@
 
 ## Disposition
 
-**Phase 1 independently approved; physical execution still requires explicit
-owner authorization. Phase 2 remains withheld pending review of the follow-up
-corrections recorded below.**
+**Phase 1 was independently approved and explicitly authorized, but its first
+execution failed when `POD3BACKUP` disconnected during archive hashing. No
+verified rescue exists. Phase 2 remains prohibited.**
+
+See `notes/phase1-prefix-backup-attempt-20260726.md` for the exact failure,
+source reference hash, and read-only next gate. Do not rerun either execute
+command from this document while that failure remains unresolved.
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
@@ -412,8 +416,10 @@ mock no longer depends on that external empirical test.
 
 ## Command authorization state
 
-Phase 1 passed independent review but has not been authorized by the owner.
-Do not run it merely because the command is recorded here:
+Phase 1 passed independent review and its first execution was authorized. That
+attempt failed at archive hashing after a USB disconnect. The command remains
+recorded for audit, but must not be rerun until the failed artifact and target
+reliability are resolved:
 
 ```bash
 # Phase 1: writes only the exact rescue archive volume.
