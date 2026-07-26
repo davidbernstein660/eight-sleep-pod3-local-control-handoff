@@ -28,9 +28,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   sector 0 and partition geometry are durably captured in this private repo ->
   bounded ext4 journal recovery and structural verification succeed -> the
   mandatory post-repair image hash triggers a second physical USB disconnect
-  -> stop using this SanDisk as a reliable workflow target -> independently
-  review replacement custody and the newly disproven Phase-2 read-only-device
-  assumption -> only then reconsider Phase-1 finalization and p4 creation.
+  -> owner waives the full-prefix prerequisite -> corrected sector0-only p4
+  workflow passes repository tests, exact-clone dry run, and live kernel
+  protection probe -> obtain final authorization -> create and verify p4 ->
+  refresh only the on-card backup payload -> perform the backup-only boot.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -81,8 +82,9 @@ Do not boot the modified recovery SD until all are ready:
   disconnect. A later cooled full-speed read proves its full-length file is
   byte-correct. The authorized journal recovery later succeeded, but the
   mandatory post-repair full hash triggered a second USB disconnect under
-  active cooling. Completion evidence is absent, the SanDisk is rejected as a
-  reliable continued target, and Phase 2 remains blocked.
+  active cooling. The owner accepted proceeding without that full-prefix gate.
+  The SanDisk is no longer required by p4 creation or verification. Actual p4
+  creation remains pending final authorization.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -142,6 +144,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   attempt, USB-disconnect evidence, failed-artifact state, independent source
   hash, cooled full-speed verification, accepted journal recovery, second USB
   disconnect, and current hard stop.
+- `notes/sector0-only-p4-continuation-20260726.md` - authoritative owner-
+  accepted continuation, revised write-window invariants, completed no-write
+  verification, and pending exact p4 operation.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
   recovery-boot physical gates, proven button path, 25–70 minute expectation,
   120-minute intervention threshold, and post-halt verification.

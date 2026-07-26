@@ -1350,11 +1350,13 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   second-boot runbook are implemented in
   `notes/oncard-backup-partition-procedure-review-20260726.md`.
 - Current storage hard stop: the SanDisk has now disappeared from USB twice
-  during sustained reads/writes and is not a reliable workflow target.
-  Separately, a live-kernel guard proved that a child partition cannot become
-  effectively writable while its parent disk is read-only, invalidating the
-  current Phase-2 p4 write-window ordering. Obtain durable replacement custody
-  and correct/review that sequencing before any further execute phase.
+  during sustained reads/writes. The owner decided the full-prefix rescue will
+  not block progress and accepted the exact committed sector-0 artifact as the
+  rollback basis. The corrected p4 workflow no longer uses `POD3BACKUP`, keeps
+  p1–p3 individually read-only while the parent/p4 write window is open, and
+  persists its audit inside p4. Repository tests, actual-clone dry runs, and a
+  live kernel protection probe pass. The actual p4 write awaits final explicit
+  authorization; see `notes/sector0-only-p4-continuation-20260726.md`.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible

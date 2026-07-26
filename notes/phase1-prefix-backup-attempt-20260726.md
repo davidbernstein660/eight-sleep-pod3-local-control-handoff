@@ -351,20 +351,19 @@ At the pause:
 
 ## Next Gate
 
-Do not run a third hash attempt, write completion metadata, remove the failed
-directory, finalize Phase 1, or run Phase 2.
+Do not run a third SanDisk hash attempt or write completion metadata to it.
 
-The next plan must be independently reviewed and address both:
+The owner subsequently decided that the full 13.57 GB prefix rescue will no
+longer block the project. The accepted recovery basis is now the exact
+committed sector 0, the separately stored original SD, reproducible clone
+changes, and individual p1–p3 read-only protection.
 
-1. **Archive custody:** acquire a more reliable external drive and connection,
-   then design a resumable read-only transfer from the SanDisk with final
-   verification against the known exact hash. The SanDisk must not remain the
-   sole home of future eMMC backup data.
-2. **Kernel read-only semantics:** correct and test the Phase-2 code now that
-   this kernel has proven p4 cannot be made effectively writable while its
-   parent disk is read-only.
+The parent/child read-only sequencing has been corrected, repository tests
+pass, an actual-clone dry run passes, and a live kernel-flag probe proved the
+new protection model without media writes. The authoritative continuation is:
 
-The exact pre-p4 sector-0 recovery artifact already committed under
-`recovery/` remains the durable primary insurance against the only intended
-whole-disk write in Phase 2. That fact may change the best continuation, but
-it does not itself authorize proceeding.
+```text
+notes/sector0-only-p4-continuation-20260726.md
+```
+
+The actual p4 creation still requires a final explicit authorization.

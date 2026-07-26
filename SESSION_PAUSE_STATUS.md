@@ -116,11 +116,11 @@ first.
   by the strengthened mock test.
 - A later live-kernel guard test exposed a further Phase-2 defect not modeled
   by that mock: setting a child partition writable is ineffective while its
-  parent disk remains read-only. Phase 2 remains withheld pending a correction
-  and fresh review, in addition to resolving archive custody.
-- Read-only actual-device plan and Phase-1 dry runs still pass; the Phase-2
-  dry run still fails closed because no prefix rescue exists. Clone and
-  archive remain kernel read-only, and the clone retains only p1/p2/p3.
+  parent disk remains read-only. At that point Phase 2 was withheld pending a
+  correction.
+- The historical pre-correction Phase-2 dry run failed closed because no
+  prefix rescue existed. Clone and archive remained kernel read-only, and the
+  clone retained only p1/p2/p3.
 - The owner then authorized Phase 1 only. Its exact 13,570,670,592-byte copy
   completed, but the SanDisk `POD3BACKUP` device electrically disconnected
   during the first archive hash and automatically re-enumerated one second
@@ -158,8 +158,20 @@ first.
   cooling. It re-enumerated and was immediately returned to unmounted,
   kernel-read-only state.
 - No Phase-1 finalization ran. The second disconnect rejects the SanDisk as a
-  reliable continued workflow target. It also proves the current Phase-2
-  parent/child read-only sequencing must be corrected before execution.
+  reliable continued workflow target. It also proved the then-current Phase-2
+  parent/child read-only sequencing required correction.
+- The owner then explicitly waived the full 13.57 GB prefix prerequisite and
+  accepted the committed exact sector-0 artifact as the recovery basis.
+- The p4 implementation now removes `POD3BACKUP` from plan/create/verify,
+  keeps the parent writable through the exact p4 operation while preserving
+  p1–p3 as individually read-only, and stores before/after audit evidence
+  inside p4.
+- Both repository safety suites pass. Actual-clone `plan` and `create-stage`
+  dry runs pass. A kernel-flag-only actual-clone probe proved the parent can
+  be writable while p1–p3 remain individually and mount-level read-only, and
+  cleanup returned all devices read-only.
+- No clone MBR or p4 write has run. The exact operation awaits final owner
+  authorization.
 
 ## GitHub Remote
 
@@ -286,22 +298,17 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Do not retry the SanDisk hash or write completion evidence.
-2. Obtain a more reliable external drive/connection and independently review
-   a resumable transfer-and-verification plan.
-3. Correct and test the now-disproven Phase-2 parent/child read-only
-   assumption.
-4. Reassess and separately authorize Phase-1 evidence finalization only after
-   durable custody and the exact content hash are restored.
-5. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
-6. Separately dry-run and execute exact p4 creation with the
+2. Read `notes/sector0-only-p4-continuation-20260726.md`.
+3. Obtain final explicit authorization and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
-7. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
+4. Run the separate read-only p4 verification and preserve its on-card audit.
+5. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
    refresh.
-8. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+6. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
    second backup-only recovery boot.
-9. Verify persistent status, logs, device selection, both portable checksums,
+7. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-10. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+8. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No

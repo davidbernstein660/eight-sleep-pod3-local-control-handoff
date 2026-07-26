@@ -4,14 +4,16 @@
 
 **The archive journal recovery and structural check succeeded, but the
 mandatory post-repair image hash caused `POD3BACKUP` to disconnect for a
-second time. No admissible Phase-1 rescue exists. A live-kernel test also
-disproved the implementation's parent/child read-only assumption. Do not
-retry the archive, finalize Phase 1, or execute Phase 2.**
+second time. The owner later accepted sector0-only recovery and waived the
+full-prefix prerequisite. The parent/child read-only sequencing is corrected
+and its no-write gates pass. See
+`notes/sector0-only-p4-continuation-20260726.md` for the authoritative pending
+operation.**
 
 See `notes/phase1-prefix-backup-attempt-20260726.md` for the exact failure,
 source reference hash, successful journal recovery, failed post-repair hash,
-and current safe state. Do not rerun either execute command from this document
-while the storage and Phase-2 kernel-semantics failures remain unresolved.
+and current safe state. Do not rerun the historical prefix command. The
+sector0-only continuation supersedes the old create-stage command below.
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
@@ -164,20 +166,18 @@ partition unmounted
 
 Only then does it format that resolved partition with the fixed label and
 UUID, write the unique marker, sync, unmount, run read-only `e2fsck -fn`,
-persist MBR/table audit evidence to `POD3BACKUP`, and return the clone and all
+persist MBR/table audit evidence inside p4, and return the clone and all
 partitions to kernel read-only.
 
-The intended design made the whole clone disk writable only for the single
-`sfdisk` restore, re-locked it, and later attempted to enable writes only on
-partition 4. A live test on this kernel has now shown that `blockdev --setrw`
-on a child partition can return success while the child remains effectively
-read-only when its parent disk is read-only. Therefore the present Phase-2
-sequence cannot reach a valid p4 `mkfs` write window and must be corrected and
-reviewed before execution.
+A live test showed that p4 cannot become effectively writable while its
+parent disk is read-only. The corrected sequence keeps the exact parent disk
+writable through the bounded p4 operation while independently keeping p1–p3
+read-only and unmounted. An actual-clone kernel-flag probe verified that
+protection model without media writes.
 
 There is no automatic rollback after an unexpected MBR comparison. The
-script stops and leaves the disk read-only so the verified prefix rescue can
-be assessed deliberately.
+script stops and leaves the disk read-only so the committed sector-0 recovery
+artifact can be assessed deliberately.
 
 ### Pre-written MBR-only recovery action
 
@@ -444,10 +444,9 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --execute --i-understand-this-writes-to-archive
 ```
 
-Phase 2 remains withheld. In addition to the failed archive gate, the live
-kernel disproved the assumption that p4 can become effectively writable after
-the parent clone disk is re-locked. Correct that sequencing and obtain fresh
-review before considering this command:
+The owner waived the failed full-prefix archive gate. The corrected
+sector0-only operation remains withheld only pending final explicit
+authorization:
 
 ```bash
 # Phase 2: changes the clone table and formats exact partition 4.
@@ -455,10 +454,11 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --target /dev/sdX \
   --mount-a /mnt/podA \
   --cage-mount /mnt/podCage \
-  --archive-mount /mnt/pod3backup \
   --sentinel-token 20260701T084019Z_2a1b2995 \
   --phase create-stage \
-  --execute --i-understand-this-writes-to-clone \
+  --execute \
+  --i-understand-this-writes-to-clone \
+  --i-accept-sector0-only-recovery \
   --confirm-partition-bytes 50293899264
 ```
 
@@ -469,12 +469,12 @@ remembered device name.
 
 1. Does `cleanup()` now attempt both relock paths, report either failure
    loudly, and force a non-zero exit when the original status was zero?
-2. Does Phase 2 now return the whole clone disk to verified kernel read-only
-   immediately after the sole `sfdisk` write and before partition-4 write
-   access?
+2. Does the corrected write window keep p1–p3 individually read-only while
+   the parent and exact p4 are writable, then re-lock every clone device
+   before read-only filesystem verification?
 3. Is the pre-written 512-byte MBR recovery sequence correctly limited,
    fail-closed, and sufficient for an MBR-only anomaly before `mkfs`?
-4. Are the roughly 27.14 GB/10–20 minute pre-write read and post-backup
-   copy-capacity gate now clear enough for the operator?
+4. Does the exact sector-0 validation finish before any whole-disk write, and
+   is the before/after audit persisted inside p4 without `POD3BACKUP`?
 5. Is Phase 2 safe to authorize after the updated synthetic and repository
    tests pass?

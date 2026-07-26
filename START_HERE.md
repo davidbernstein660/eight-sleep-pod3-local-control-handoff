@@ -39,8 +39,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   caused a second physical USB disconnect under active cooling. Read
   `notes/phase1-prefix-backup-attempt-20260726.md` before touching that drive.
   The critical pre-p4 sector-0 and partition-table insurance is now committed
-  under `recovery/`. Do not retry the SanDisk, finalize Phase 1, or run Phase
-  2.
+  under `recovery/`. The owner waived the full-prefix prerequisite; the
+  corrected no-SanDisk p4 workflow passes tests, actual-clone dry run, and a
+  live kernel protection probe. Continue only from
+  `notes/sector0-only-p4-continuation-20260726.md`.
 - First-root path: use the modified recovery SD to back up eMMC read-only
   without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
   rescue and on-card target are created. Inspect that image before selecting

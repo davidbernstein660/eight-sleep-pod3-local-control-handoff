@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# This script is intentionally specific to the one verified modified clone and
-# the one verified external rescue volume in this project. The literal sizes,
-# UUIDs, partition geometry, label, and marker are safety controls.
+# This script is intentionally specific to the one verified modified clone.
+# The literal sizes, UUIDs, partition geometry, labels, markers, and committed
+# pre-p4 sector-0 hash are safety controls.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CLONE_DISK_BYTES=63864569856
 CLONE_MBR_ID="0x51a45943"
@@ -34,6 +37,11 @@ ARCHIVE_DISK_BYTES=30784094208
 ARCHIVE_MARKER="POD3_BACKUP_TARGET_OK"
 ARCHIVE_SUBDIR="pod3-clone-prefix-rescue-20260726"
 
+RECOVERY_MBR_B64="$REPO_ROOT/recovery/clone-sector0-before-p4-20260726.b64"
+RECOVERY_SFDISK="$REPO_ROOT/recovery/clone-sfdisk-before-p4-20260726.txt"
+RECOVERY_MBR_SHA256="b1a8bbfbcfa5f342cd06ac2e77ab64d0958f29d502571b7a35d80c11f78c542b"
+RECOVERY_SFDISK_SHA256="a9f56102ca395b6d4de8b8af2cef39b8c52240aa7b082cc05edab92145a5d4b2"
+
 TARGET=""
 MOUNT_A="/mnt/podA"
 CAGE_MOUNT="/mnt/podCage"
@@ -43,6 +51,7 @@ PHASE="plan"
 EXECUTE=0
 ACK_ARCHIVE=0
 ACK_CLONE=0
+ACK_SECTOR0_ONLY=0
 CONFIRM_PARTITION_BYTES=""
 
 ARCHIVE_PART=""
@@ -59,27 +68,31 @@ Usage:
     --target /dev/sdX \
     --mount-a /mnt/podA \
     --cage-mount /mnt/podCage \
-    --archive-mount /mnt/pod3backup \
-    --sentinel-token 20260701T084019Z_2a1b2995
+    --sentinel-token 20260701T084019Z_2a1b2995 \
+    [--archive-mount /mnt/pod3backup]
 
 Phases:
   --phase plan
-      Default. Validate exact clone and external-archive identities and print
-      both pending write phases. Makes no media writes.
+      Default. Validate the exact clone and committed pre-p4 sector-0
+      recovery artifact. Makes no media writes.
 
   --phase prefix-backup
       Create and independently verify the exact 13,570,670,592-byte clone
-      prefix rescue image on POD3BACKUP. The clone remains read-only.
+      prefix rescue image on POD3BACKUP. This legacy optional phase is not a
+      prerequisite for the owner-accepted create-stage path. The clone remains
+      read-only.
       Execution additionally requires:
         --execute --i-understand-this-writes-to-archive
 
   --phase create-stage
-      Require the verified prefix rescue, add only MBR primary partition 4,
-      prove all MBR changes are confined to bytes 494-509, verify the exact
-      partition identity and byte size, then format only partition 4 as the
-      fixed POD3STAGE ext4 filesystem.
+      Use the owner's explicitly accepted sector-0-only recovery basis, add
+      only MBR primary partition 4, prove all MBR changes are confined to
+      bytes 494-509, keep partitions 1-3 individually read-only, verify the
+      exact partition identity and byte size, then format only partition 4 as
+      the fixed POD3STAGE ext4 filesystem.
       Execution additionally requires:
         --execute --i-understand-this-writes-to-clone
+        --i-accept-sector0-only-recovery
         --confirm-partition-bytes 50293899264
 
   --phase verify
@@ -338,6 +351,68 @@ validate_pre_p4_state() {
   if p4="$(partition_on_disk_by_number "$TARGET" 4)"; then
     die "target already has partition 4: $p4"
   fi
+}
+
+validate_sector0_recovery_artifact() {
+  local decoded_bytes decoded_hash saved_table_hash live_hash
+
+  [[ -f "$RECOVERY_MBR_B64" ]] \
+    || die "committed sector-0 recovery artifact is missing: $RECOVERY_MBR_B64"
+  [[ -f "$RECOVERY_SFDISK" ]] \
+    || die "committed pre-p4 sfdisk evidence is missing: $RECOVERY_SFDISK"
+
+  decoded_bytes="$(base64 --decode "$RECOVERY_MBR_B64" | wc -c)"
+  [[ "$decoded_bytes" == "$SECTOR_BYTES" ]] \
+    || die "decoded sector-0 recovery artifact is $decoded_bytes bytes, expected $SECTOR_BYTES"
+  decoded_hash="$(
+    base64 --decode "$RECOVERY_MBR_B64" |
+      sha256sum |
+      awk '{ print $1 }'
+  )"
+  [[ "$decoded_hash" == "$RECOVERY_MBR_SHA256" ]] \
+    || die "decoded sector-0 recovery artifact hash mismatch"
+  saved_table_hash="$(sha256sum "$RECOVERY_SFDISK" | awk '{ print $1 }')"
+  [[ "$saved_table_hash" == "$RECOVERY_SFDISK_SHA256" ]] \
+    || die "committed pre-p4 sfdisk evidence hash mismatch"
+
+  live_hash="$(
+    dd if="$TARGET" bs="$SECTOR_BYTES" count=1 iflag=fullblock status=none |
+      sha256sum |
+      awk '{ print $1 }'
+  )"
+  [[ "$live_hash" == "$RECOVERY_MBR_SHA256" ]] \
+    || die "live clone sector 0 no longer matches the committed recovery artifact"
+  cmp \
+    <(base64 --decode "$RECOVERY_MBR_B64") \
+    <(dd if="$TARGET" bs="$SECTOR_BYTES" count=1 iflag=fullblock status=none) \
+    || die "live clone sector 0 differs from the committed recovery artifact"
+
+  log "exact live sector 0 matches committed recovery artifact: $live_hash"
+}
+
+verify_protected_clone_partitions_readonly() {
+  local number part
+
+  for number in 1 2 3; do
+    part="$(partition_on_disk_by_number "$TARGET" "$number")" \
+      || die "protected clone partition $number disappeared"
+    [[ "$(blockdev --getro "$part" 2>/dev/null || true)" == "1" ]] \
+      || die "protected clone partition $number is not kernel read-only: $part"
+    [[ -z "$(findmnt -rn -S "$part" -o TARGET 2>/dev/null || true)" ]] \
+      || die "protected clone partition $number is unexpectedly mounted: $part"
+  done
+}
+
+set_protected_clone_partitions_readonly() {
+  local number part
+
+  for number in 1 2 3; do
+    part="$(partition_on_disk_by_number "$TARGET" "$number")" \
+      || die "protected clone partition $number disappeared"
+    blockdev --setro "$part" \
+      || die "failed to set protected clone partition $number read-only"
+  done
+  verify_protected_clone_partitions_readonly
 }
 
 validate_stage_partition_identity() {
@@ -680,21 +755,27 @@ run_prefix_backup() {
   log "prefix rescue completed and independently verified: $rescue_dir"
 }
 
-write_partition_audit_to_archive() {
+write_partition_audit_to_stage() {
   local temp_dir="$1"
-  local rescue_dir="$ARCHIVE_MOUNT/$ARCHIVE_SUBDIR"
+  local stage_mount="$2"
+  local audit_dir="$stage_mount/pod3-stage-audit"
 
-  archive_begin_write
-  [[ -f "$rescue_dir/PREFIX_BACKUP_VERIFIED" ]] \
-    || die "prefix verification marker disappeared before audit write"
-  install -m 0444 "$temp_dir/mbr-after.bin" "$rescue_dir/mbr-after.bin"
-  install -m 0444 "$temp_dir/sfdisk-after.txt" "$rescue_dir/sfdisk-after.txt"
+  mkdir "$audit_dir"
+  install -m 0444 "$temp_dir/mbr-before.bin" "$audit_dir/mbr-before.bin"
+  install -m 0444 "$temp_dir/sfdisk-before.txt" "$audit_dir/sfdisk-before.txt"
+  install -m 0444 "$temp_dir/mbr-after.bin" "$audit_dir/mbr-after.bin"
+  install -m 0444 "$temp_dir/sfdisk-after.txt" "$audit_dir/sfdisk-after.txt"
   install -m 0444 "$temp_dir/mbr-byte-differences.txt" \
-    "$rescue_dir/mbr-byte-differences.txt"
-  write_portable_sha256 "$rescue_dir/mbr-after.bin"
-  write_portable_sha256 "$rescue_dir/sfdisk-after.txt"
+    "$audit_dir/mbr-byte-differences.txt"
+  write_portable_sha256 "$audit_dir/mbr-before.bin"
+  write_portable_sha256 "$audit_dir/sfdisk-before.txt"
+  write_portable_sha256 "$audit_dir/mbr-after.bin"
+  write_portable_sha256 "$audit_dir/sfdisk-after.txt"
   {
     printf 'status=created-and-verified\n'
+    printf 'recovery_basis=committed-sector0-only\n'
+    printf 'recovery_mbr_sha256=%s\n' "$RECOVERY_MBR_SHA256"
+    printf 'recovery_sfdisk_sha256=%s\n' "$RECOVERY_SFDISK_SHA256"
     printf 'partition_number=4\n'
     printf 'partition_bytes=%s\n' "$P4_BYTES"
     printf 'partition_start_sectors=%s\n' "$P4_START_SECTORS"
@@ -705,9 +786,7 @@ write_partition_audit_to_archive() {
     printf 'partuuid=%s\n' "$STAGE_PARTUUID"
     printf 'marker=%s\n' "$STAGE_MARKER"
     printf 'created_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  } > "$rescue_dir/PARTITION_STAGE_CREATED"
-  sync
-  archive_end_write || die "failed to return archive to read-only state"
+  } > "$audit_dir/PARTITION_STAGE_CREATED"
 }
 
 run_create_stage() {
@@ -715,17 +794,20 @@ run_create_stage() {
   local stage_bytes
 
   validate_pre_p4_state
-  validate_prefix_rescue
+  validate_sector0_recovery_artifact
 
   if [[ "$EXECUTE" -eq 0 ]]; then
-    log "dry-run passed: verified rescue matches the exact live clone prefix"
+    log "dry-run passed: exact clone and committed sector-0 recovery artifact verified"
     log "would unmount only clone partitions 1-3, append only primary partition 4, and verify MBR byte scope"
+    log "would keep partitions 1-3 read-only while the parent and exact p4 write window are open"
     log "would require exact pre-mkfs partition size confirmation: $P4_BYTES"
     return 0
   fi
 
   [[ "$ACK_CLONE" -eq 1 ]] \
     || die "create-stage execution requires --i-understand-this-writes-to-clone"
+  [[ "$ACK_SECTOR0_ONLY" -eq 1 ]] \
+    || die "create-stage execution requires --i-accept-sector0-only-recovery"
   [[ "$CONFIRM_PARTITION_BYTES" == "$P4_BYTES" ]] \
     || die "type --confirm-partition-bytes $P4_BYTES to authorize formatting only exact partition 4"
 
@@ -737,30 +819,33 @@ run_create_stage() {
   diff_file="$temp_dir/mbr-byte-differences.txt"
 
   dd if="$TARGET" of="$mbr_before" bs=512 count=1 iflag=fullblock status=none
-  cmp "$mbr_before" "$ARCHIVE_MOUNT/$ARCHIVE_SUBDIR/mbr-before.bin" \
-    || die "last-moment MBR does not match the verified rescue"
-  sfdisk -d "$TARGET" > "$desired_table"
+  cmp "$mbr_before" <(base64 --decode "$RECOVERY_MBR_B64") \
+    || die "last-moment MBR does not match the committed recovery artifact"
+  sfdisk -d "$TARGET" > "$temp_dir/sfdisk-before.txt"
+  cp "$temp_dir/sfdisk-before.txt" "$desired_table"
   printf '%s\n' \
     "$(part_path "$TARGET" 4) : start=$P4_START_SECTORS, size=$P4_SIZE_SECTORS, type=83" \
     >> "$desired_table"
 
-  blockdev --setrw "$TARGET" || die "failed to enable writes on exact clone disk"
   TARGET_WRITE_ENABLED=1
+  blockdev --setrw "$TARGET" || die "failed to enable writes on exact clone disk"
+  [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "0" ]] \
+    || die "whole clone disk did not become writable for the bounded create-stage window"
+  verify_protected_clone_partitions_readonly
   log "writing reviewed MBR table with only primary partition 4 appended"
   sfdisk "$TARGET" < "$desired_table" \
-    || die "sfdisk failed; stop and use the verified prefix rescue before any retry"
+    || die "sfdisk failed; stop and use the committed sector-0 recovery artifact before any retry"
   blockdev --rereadpt "$TARGET" 2>/dev/null || true
   udevadm settle
+  set_protected_clone_partitions_readonly
 
   dd if="$TARGET" of="$mbr_after" bs=512 count=1 iflag=fullblock status=none
   verify_mbr_change_scope "$mbr_before" "$mbr_after" "$diff_file"
   validate_mbr_header
   validate_partition_table_shape post
-  blockdev --setro "$TARGET" \
-    || die "failed to re-lock the whole clone disk after the partition-table write"
-  [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "1" ]] \
-    || die "whole clone disk did not become kernel read-only after the partition-table write"
-  log "whole clone disk re-locked read-only after the single sfdisk write"
+  [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "0" ]] \
+    || die "whole clone disk unexpectedly left the bounded write window"
+  verify_protected_clone_partitions_readonly
   sfdisk -d "$TARGET" > "$temp_dir/sfdisk-after.txt"
 
   stage_part="$(partition_on_disk_by_number "$TARGET" 4)" \
@@ -785,6 +870,11 @@ run_create_stage() {
 
   log "pre-mkfs hard gate passed: target=$stage_part bytes=$stage_bytes parent=$TARGET partition=4"
   blockdev --setrw "$stage_part" || die "failed to enable writes on exact partition 4"
+  [[ "$(blockdev --getro "$stage_part" 2>/dev/null || true)" == "0" ]] \
+    || die "partition 4 did not become effectively writable"
+  [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "0" ]] \
+    || die "parent clone disk is not writable for the exact partition-4 operation"
+  verify_protected_clone_partitions_readonly
   mkfs.ext4 -F -L "$STAGE_LABEL" -U "$STAGE_UUID" "$stage_part"
   udevadm settle
   [[ "$(blockdev --getsize64 "$stage_part")" == "$P4_BYTES" ]] \
@@ -798,6 +888,11 @@ run_create_stage() {
   STAGE_TEMP_MOUNT="$(mktemp -d)"
   mount -o rw "$stage_part" "$STAGE_TEMP_MOUNT"
   STAGE_TEMP_MOUNTED=1
+  [[ "$(readlink -f "$(findmnt -n -o SOURCE --target "$STAGE_TEMP_MOUNT")")" \
+    == "$stage_part" ]] \
+    || die "stage mount source is not the exact partition 4"
+  [[ ",$(findmnt -n -o OPTIONS --target "$STAGE_TEMP_MOUNT")," == *,rw,* ]] \
+    || die "stage partition did not mount read-write"
   {
     printf 'purpose=pod3-oncard-temporary-emmc-backup-target\n'
     printf 'partition_number=4\n'
@@ -805,27 +900,35 @@ run_create_stage() {
     printf 'label=%s\n' "$STAGE_LABEL"
     printf 'uuid=%s\n' "$STAGE_UUID"
     printf 'partuuid=%s\n' "$STAGE_PARTUUID"
+    printf 'recovery_basis=committed-sector0-only\n'
+    printf 'recovery_mbr_sha256=%s\n' "$RECOVERY_MBR_SHA256"
     printf 'created_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } > "$STAGE_TEMP_MOUNT/$STAGE_MARKER"
+  write_partition_audit_to_stage "$temp_dir" "$STAGE_TEMP_MOUNT"
   sync
   umount "$STAGE_TEMP_MOUNT"
   STAGE_TEMP_MOUNTED=0
   rmdir "$STAGE_TEMP_MOUNT"
   STAGE_TEMP_MOUNT=""
+  blockdev --setro "$stage_part" \
+    || die "failed to return exact partition 4 to read-only before verification"
+  [[ "$(blockdev --getro "$stage_part" 2>/dev/null || true)" == "1" ]] \
+    || die "partition 4 did not become kernel read-only before verification"
+  set_clone_readonly \
+    || die "failed to close the bounded clone write window before verification"
   e2fsck -fn "$stage_part" \
     || die "new stage filesystem failed read-only e2fsck"
 
-  write_partition_audit_to_archive "$temp_dir"
-  set_clone_readonly || die "failed to return clone and partitions to verified kernel read-only state"
-  rm -f "$temp_dir/sfdisk-desired.txt" "$temp_dir/mbr-before.bin" \
+  rm -f "$temp_dir/sfdisk-desired.txt" "$temp_dir/sfdisk-before.txt" \
+    "$temp_dir/mbr-before.bin" \
     "$temp_dir/mbr-after.bin" "$temp_dir/mbr-byte-differences.txt" \
     "$temp_dir/sfdisk-after.txt"
   rmdir "$temp_dir"
-  log "partition 4 created, formatted, marked, audited, and returned read-only"
+  log "partition 4 created, formatted, marked, self-audited, and returned read-only"
 }
 
 run_verify() {
-  local stage_part
+  local stage_part audit_dir current_mbr_hash
   validate_mbr_header
   validate_partition_table_shape post
   stage_part="$(validate_stage_partition_identity)"
@@ -839,6 +942,34 @@ run_verify() {
     || die "stage marker byte-size gate failed"
   grep -qx "uuid=$STAGE_UUID" "$STAGE_TEMP_MOUNT/$STAGE_MARKER" \
     || die "stage marker UUID gate failed"
+  grep -qx 'recovery_basis=committed-sector0-only' \
+    "$STAGE_TEMP_MOUNT/$STAGE_MARKER" \
+    || die "stage marker recovery-basis gate failed"
+  grep -qx "recovery_mbr_sha256=$RECOVERY_MBR_SHA256" \
+    "$STAGE_TEMP_MOUNT/$STAGE_MARKER" \
+    || die "stage marker recovery hash gate failed"
+  audit_dir="$STAGE_TEMP_MOUNT/pod3-stage-audit"
+  [[ -f "$audit_dir/PARTITION_STAGE_CREATED" ]] \
+    || die "stage audit completion marker is missing"
+  (
+    cd "$audit_dir"
+    sha256sum -c \
+      mbr-before.bin.sha256 \
+      sfdisk-before.txt.sha256 \
+      mbr-after.bin.sha256 \
+      sfdisk-after.txt.sha256
+  ) || die "stage audit checksum verification failed"
+  [[ "$(sha256sum "$audit_dir/mbr-before.bin" | awk '{ print $1 }')" \
+    == "$RECOVERY_MBR_SHA256" ]] \
+    || die "stage audit pre-p4 MBR does not match committed recovery hash"
+  current_mbr_hash="$(
+    dd if="$TARGET" bs="$SECTOR_BYTES" count=1 iflag=fullblock status=none |
+      sha256sum |
+      awk '{ print $1 }'
+  )"
+  [[ "$current_mbr_hash" \
+    == "$(sha256sum "$audit_dir/mbr-after.bin" | awk '{ print $1 }')" ]] \
+    || die "stage audit post-p4 MBR does not match live sector 0"
   umount "$STAGE_TEMP_MOUNT"
   STAGE_TEMP_MOUNTED=0
   rmdir "$STAGE_TEMP_MOUNT"
@@ -889,6 +1020,10 @@ while [[ $# -gt 0 ]]; do
       ACK_CLONE=1
       shift
       ;;
+    --i-accept-sector0-only-recovery)
+      ACK_SECTOR0_ONLY=1
+      shift
+      ;;
     --confirm-partition-bytes)
       CONFIRM_PARTITION_BYTES="${2:-}"
       shift 2
@@ -915,30 +1050,38 @@ esac
   || die "archive-write acknowledgment is invalid without --execute"
 [[ "$EXECUTE" -eq 1 || "$ACK_CLONE" -eq 0 ]] \
   || die "clone-write acknowledgment is invalid without --execute"
+[[ "$EXECUTE" -eq 1 || "$ACK_SECTOR0_ONLY" -eq 0 ]] \
+  || die "sector0-only acknowledgment is invalid without --execute"
 [[ "$PHASE" == "prefix-backup" || "$ACK_ARCHIVE" -eq 0 ]] \
   || die "archive-write acknowledgment is valid only for prefix-backup"
 [[ "$PHASE" == "create-stage" || "$ACK_CLONE" -eq 0 ]] \
   || die "clone-write acknowledgment is valid only for create-stage"
+[[ "$PHASE" == "create-stage" || "$ACK_SECTOR0_ONLY" -eq 0 ]] \
+  || die "sector0-only acknowledgment is valid only for create-stage"
 [[ "$PHASE" == "create-stage" || -z "$CONFIRM_PARTITION_BYTES" ]] \
   || die "--confirm-partition-bytes is valid only for create-stage"
 
 TARGET="$(readlink -f "$TARGET")"
 [[ -b "$TARGET" ]] || die "target is not a block device: $TARGET"
 [[ "$(lsblk -ndo TYPE "$TARGET")" == "disk" ]] || die "target must be a whole disk"
-[[ -d "$MOUNT_A" && -d "$CAGE_MOUNT" && -d "$ARCHIVE_MOUNT" ]] \
-  || die "all three supplied mount directories must exist"
+[[ -d "$MOUNT_A" && -d "$CAGE_MOUNT" ]] \
+  || die "partition-A and cage mount directories must exist"
+if [[ "$PHASE" == "prefix-backup" ]]; then
+  [[ -d "$ARCHIVE_MOUNT" ]] || die "archive mount directory must exist for prefix-backup"
+fi
 
 validate_clone_identity_and_mounts
-validate_archive_identity
 
 case "$PHASE" in
   plan)
     validate_pre_p4_state
+    validate_sector0_recovery_artifact
     log "plan gate passed; no writes performed"
-    log "phase 1: exact $PREFIX_BYTES-byte prefix rescue to fixed archive $ARCHIVE_UUID"
-    log "phase 2: exact partition-4 geometry, MBR byte-scope proof, and $P4_BYTES-byte mkfs gate"
+    log "owner-selected basis: committed exact sector-0 recovery artifact; no full-prefix gate"
+    log "pending write: exact partition-4 geometry, protected p1-p3, MBR byte-scope proof, and $P4_BYTES-byte mkfs gate"
     ;;
   prefix-backup)
+    validate_archive_identity
     run_prefix_backup
     ;;
   create-stage)

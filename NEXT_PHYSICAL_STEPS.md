@@ -108,18 +108,18 @@ Before any recovery-button boot:
   during archive hashing. A cooled full-speed read later proved that the image
   bytes exactly match the clone-prefix hash. The authorized journal recovery
   later succeeded, but the mandatory post-repair hash caused a second USB
-  disconnect under active cooling. Do not rerun the command below or retry
-  that hash. Obtain a more reliable storage path and a new independent review.
-- Complete and verify Phase 1 before any clone MBR write:
+  disconnect under active cooling. Do not retry that hash. The owner waived
+  the full-prefix prerequisite and accepted the committed sector-0 recovery
+  basis. Follow `notes/sector0-only-p4-continuation-20260726.md`.
+- Dry-run the corrected no-SanDisk p4 operation before any clone MBR write:
 
 ```bash
 sudo scripts/prepare_oncard_backup_partition.sh \
   --target /dev/sdX \
   --mount-a /mnt/podA \
   --cage-mount /mnt/podCage \
-  --archive-mount /mnt/pod3backup \
   --sentinel-token 20260701T084019Z_2a1b2995 \
-  --phase prefix-backup
+  --phase create-stage
 ```
 
 - Only after the failed-target gate, a new explicit authorization, and any

@@ -109,9 +109,24 @@ if (verify_mbr_change_scope "$TEST_DIR/mbr-before.bin" \
   fail_test "wrong partition-4 start LBA was accepted"
 fi
 
-grep -Fq 'validate_prefix_rescue' \
+[[ "$(
+  base64 --decode "$RECOVERY_MBR_B64" |
+    sha256sum |
+    awk '{ print $1 }'
+)" == "$RECOVERY_MBR_SHA256" ]] \
+  || fail_test "committed sector-0 recovery artifact hash"
+[[ "$(sha256sum "$RECOVERY_SFDISK" | awk '{ print $1 }')" \
+  == "$RECOVERY_SFDISK_SHA256" ]] \
+  || fail_test "committed pre-p4 sfdisk evidence hash"
+grep -Fq 'validate_sector0_recovery_artifact' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
-  || fail_test "create-stage no longer requires prefix validation"
+  || fail_test "create-stage no longer requires sector-0 recovery validation"
+grep -Fq -- '--i-accept-sector0-only-recovery' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+  || fail_test "sector0-only execution acknowledgment is missing"
+grep -Fq 'verify_protected_clone_partitions_readonly' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+  || fail_test "protected p1-p3 read-only gate is missing"
 grep -Fq '[[ "$CONFIRM_PARTITION_BYTES" == "$stage_bytes" ]]' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
   || fail_test "pre-mkfs operator byte confirmation is missing"
@@ -123,30 +138,38 @@ if grep -Eq 'mkfs\.ext4.*"\$TARGET"' \
   fail_test "mkfs can target the whole clone disk"
 fi
 
-target_relock_line="$(
-  grep -nF 'blockdev --setro "$TARGET"' \
+target_write_line="$(
+  grep -nF 'blockdev --setrw "$TARGET"' \
     "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
     | tail -n 1 | cut -d: -f1
 )"
-post_table_gate_line="$(
-  grep -nF 'validate_partition_table_shape post' \
+first_protected_gate_line="$(
+  grep -nF 'verify_protected_clone_partitions_readonly' \
     "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
-    | head -n 1 | cut -d: -f1
+    | awk -F: -v start="$target_write_line" '$1 > start { print $1; exit }'
 )"
 stage_write_line="$(
   grep -nF 'blockdev --setrw "$stage_part"' \
     "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
     | cut -d: -f1
 )"
-[[ -n "$target_relock_line" && -n "$post_table_gate_line" \
-  && "$target_relock_line" -eq "$((post_table_gate_line + 1))" ]] \
-  || fail_test "whole clone disk is not re-locked immediately after the table gate"
-[[ -n "$stage_write_line" \
-  && "$target_relock_line" -lt "$stage_write_line" ]] \
-  || fail_test "whole clone disk is not re-locked before partition-4 write access"
-grep -Fq 'whole clone disk did not become kernel read-only after the partition-table write' \
+close_window_line="$(
+  grep -nF 'failed to close the bounded clone write window before verification' \
+    "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+    | cut -d: -f1
+)"
+[[ -n "$target_write_line" && -n "$first_protected_gate_line" \
+  && -n "$stage_write_line" && -n "$close_window_line" \
+  && "$target_write_line" -lt "$first_protected_gate_line" \
+  && "$first_protected_gate_line" -lt "$stage_write_line" \
+  && "$stage_write_line" -lt "$close_window_line" ]] \
+  || fail_test "parent/p1-p3/p4 write-window ordering is incorrect"
+grep -Fq 'partition 4 did not become effectively writable' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
-  || fail_test "whole clone disk read-only verification is missing"
+  || fail_test "effective p4 writable verification is missing"
+grep -Fq 'write_partition_audit_to_stage "$temp_dir" "$STAGE_TEMP_MOUNT"' \
+  "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
+  || fail_test "partition audit is not persisted inside p4"
 
 set +e
 (
