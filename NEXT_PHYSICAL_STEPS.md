@@ -145,7 +145,9 @@ Only continue after the clone-refresh gate and
 1. Insert the prepared recovery clone, never the original.
 2. Attach the verified `POD3BACKUP` drive.
 3. Hold the smaller rear button next to the power connector, apply power while
-   holding it, continue holding for 20 seconds, and then release. Partition A
+   holding it, continue holding for 10 seconds, and then release. Twenty
+   seconds is the absolute maximum; release immediately if the board powers
+   down while it is held. Partition A
    has already been modified so the destructive factory-reset service is
    masked.
 4. Let `pod3-recovery-backup.service` image eMMC read-only, integrity-check both

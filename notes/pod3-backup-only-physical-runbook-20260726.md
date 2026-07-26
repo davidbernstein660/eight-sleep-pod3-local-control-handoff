@@ -27,9 +27,20 @@ exactly one new run directory.
   `POD3_BACKUP_TARGET_OK`.
 - Clone and `POD3BACKUP` cleanly unmounted from the laptop.
 - TC2050/Schmalz/CP2102N fixture completely removed.
-- Bed/cover unoccupied; water and thermal hardware undisturbed.
+- Bed/cover unoccupied.
+- Hydraulic state explicitly checked:
+  - if fully assembled, reservoir level is normal; or
+  - if open on the bench, hoses/ports are closed or secured so no water can
+    move into an open path.
 - Upstream power disconnect within reach.
 - No unattended run.
+
+The recovery partition does not run the normal thermal-control daemons.
+Frozen is expected to idle pumps and valves safely, but the hydraulic check
+above is still required. The partition also retains an open-network Wi-Fi
+profile. The backup unit runs before networking, so this is not part of the
+successful backup path; a brief association window is possible after an early
+failure while poweroff is being requested.
 
 ## Exact button
 
@@ -55,14 +66,17 @@ Do not substitute any exposed board switch labeled `SD`/`SW4`, `RST`, or
 1. Confirm Pod power remains disconnected and all LEDs are dark.
 2. Press and hold the smaller rear button next to the power connector.
 3. While continuing to hold it, apply Pod power.
-4. Continue holding for 20 seconds after power application, then release.
+4. Continue holding for 10 seconds after power application, then release.
+   Twenty seconds is the absolute maximum. If the board powers down while the
+   button is held, release it immediately.
 5. Do not touch the Pod, SD card, USB drive, or cables while the run is active.
 
-U-Boot samples the rear input early. Holding it before power and through the
-first 20 seconds covers that sample. The modified recovery image masks the
-stock userspace factory-reset service. Do not depend on seeing the stock green
-factory-reset indication before releasing; the modified path may not reproduce
-that stock userspace behavior.
+U-Boot samples the rear input early. Holding it before power and for 10 seconds
+covers that sample while limiting exposure to uncharacterized long-press
+behavior. The modified recovery image masks the stock userspace factory-reset
+service. Do not depend on seeing the stock green factory-reset indication
+before releasing; the modified path may not reproduce that stock userspace
+behavior.
 
 ## Observation and shutdown
 
@@ -78,6 +92,8 @@ actual duration.
 - USB activity supports that recovery work is occurring, but silence does not
   prove a missed boot, completion, or clean unmount.
 - Do not cut power at five minutes merely because the USB indicator is quiet.
+- If nothing has visibly changed by approximately 40 minutes, report the
+  elapsed time and Pod LED state, but do not intervene solely for that reason.
 - If the Pod has not automatically powered off by 90 minutes, report the
   elapsed time, Pod LED state, and USB-drive activity before intervening.
   If the drive is active, do not unplug it merely because the timer expired.
