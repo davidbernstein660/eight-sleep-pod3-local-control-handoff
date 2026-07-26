@@ -95,7 +95,9 @@ eMMC and the destination is microSD partition 4.
   overrides data preservation: remove upstream power immediately.
 
 There is no USB activity light or external-target activity signal in this
-design.
+design. Live board-indicator observations and the conservative comparison
+protocol are recorded in
+`notes/oncard-recovery-boot-led-observations-20260726.md`.
 
 ## After halt
 
