@@ -137,12 +137,22 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --phase create-stage
 ```
 
+- Expect this Phase-2 dry run—and the execute form when later authorized—to
+  spend roughly 10–20 minutes reading about 27.14 GB before any table write:
+  one complete hash of the archived 13.57 GB prefix plus one fresh hash of the
+  same live-clone range. `sha256sum` has no progress display during the first
+  read; this is not evidence of a hang.
 - The Phase-2 execute command additionally requires the exact literal:
 
 ```text
 --execute --i-understand-this-writes-to-clone --confirm-partition-bytes 50293899264
 ```
 
+- If `sfdisk` succeeds but the immediate MBR/table gate fails, stop before
+  `mkfs` and report the output. Do not improvise a retry. The separately
+  reviewed 512-byte MBR-only recovery sequence is pre-written under
+  “Pre-written MBR-only recovery action” in
+  `notes/oncard-backup-partition-procedure-review-20260726.md`.
 - Verify p4 as exact index 4, byte size `50293899264`, ext4 label
   `POD3STAGE`, UUID `400554cb-10ab-446c-9100-cfcf327df0d9`, PARTUUID
   `51a45943-04`, and marker `POD3_ONCARD_STAGE_TARGET_OK`.
@@ -242,6 +252,12 @@ gzip -t emmc-stock-*.img.gz
 gzip -t emmc-cage-*.tar.gz
 ls -lh emmc-stock-*.img.gz emmc-cage-*.tar.gz
 ```
+
+Before copying this directory to `POD3BACKUP`, compare its actual `du -sb`
+size with `df -B1 --output=avail /mnt/pod3backup` and require at least 1 GiB
+additional margin. Phase 1 is expected to leave only about 13.4 GB free, so
+keep a second external volume available rather than assuming the compressed
+backup fits.
 
 Review `proc-cmdline.txt`, `soc-machine.txt`, `dmesg.txt`,
 `fw_printenv-recovery-config.txt`, and the raw eMMC image before choosing an

@@ -31,8 +31,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   Recovery Linux booted, factory reset did not run, eMMC was not mounted, and
   clean shutdown completed at about 6.9 seconds. Review
   `notes/first-recovery-boot-result-20260726.md`. The dedicated partition-4
-  implementation and no-write dry run are complete, but both execute phases
-  await independent review.
+  implementation and no-write dry run are complete. Phase 1 passed independent
+  review but still awaits explicit owner authorization. Phase 2 awaits
+  follow-up review of the cleanup/relock corrections and MBR recovery
+  procedure.
 - First-root path: use the modified recovery SD to back up eMMC read-only
   without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
   rescue and on-card target are created. Inspect that image before selecting
@@ -166,10 +168,11 @@ Do not boot the modified recovery SD until all of these are ready:
   prerequisite for the backup-only recovery boot; choose it after the verified
   eMMC image reveals the live normal-boot network, provisioning, and
   boot-environment state.
-- Before the backup-only boot, independently review and complete the two host
-  phases in
-  `notes/oncard-backup-partition-procedure-review-20260726.md`: exact
-  clone-prefix rescue first, then exact partition-4 creation.
+- Before the backup-only boot, complete the two host phases in
+  `notes/oncard-backup-partition-procedure-review-20260726.md`: the exact
+  clone-prefix rescue has passed independent review but still needs explicit
+  owner authorization; exact partition-4 creation needs follow-up approval
+  before execution.
 - After p4 exists, run and review the updated clone-only payload refresh from
   `scripts/prepare_recovery_sd_first_root.sh`.
 - The refresh must replace the recovery SD's old automatic

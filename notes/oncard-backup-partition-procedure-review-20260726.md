@@ -2,18 +2,31 @@
 
 ## Disposition
 
-**Repository implementation complete; physical execution not authorized yet.**
+**Phase 1 independently approved; physical execution still requires explicit
+owner authorization. Phase 2 remains withheld pending review of the follow-up
+corrections recorded below.**
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
 fourth partition in the verified unused tail of the 64 GB modified recovery
 clone.
 
-No partition table, filesystem, mounted media, or Pod was changed while
-preparing this revision. Both attached disks remained kernel read-only and
-mounted `ro,norecovery`.
+No attached physical-media partition table, filesystem, mount state, or Pod
+was changed while preparing this revision. Both attached disks remained
+kernel read-only and mounted `ro,norecovery`.
 
-Independent review is required before either `--execute` phase.
+The 2026-07-26 independent follow-up review approved Phase 1. It found two
+Phase-2 code-path issues and three documentation gaps:
+
+- handled cleanup failures did not force a non-zero exit or loud warning;
+- the whole clone disk remained kernel-writable longer than the one `sfdisk`
+  command required;
+- the manual 512-byte MBR-only recovery action was not pre-written;
+- the roughly 27 GB Phase-2 prerequisite read had no operator expectation; and
+- copy-off capacity must be decided from the actual compressed artifacts.
+
+The first two implementation issues are corrected in this revision. Phase 2
+still requires independent review of those corrections before execution.
 
 ## Fixed geometry and arithmetic
 
@@ -147,9 +160,90 @@ UUID, write the unique marker, sync, unmount, run read-only `e2fsck -fn`,
 persist MBR/table audit evidence to `POD3BACKUP`, and return the clone and all
 partitions to kernel read-only.
 
+The whole clone disk is writable only for the single `sfdisk` restore. After
+the MBR byte-scope and exact table gates pass, the script immediately applies
+and verifies `blockdev --setro` on the whole disk. It later enables writes only
+on the independently resolved and gated partition 4 for `mkfs`, the marker,
+and filesystem verification.
+
 There is no automatic rollback after an unexpected MBR comparison. The
 script stops and leaves the disk read-only so the verified prefix rescue can
 be assessed deliberately.
+
+### Pre-written MBR-only recovery action
+
+If `sfdisk` succeeds but the immediate MBR byte-scope or table check fails,
+stop before `mkfs`, preserve the terminal output, and obtain review. If the
+failure is confirmed to be confined to the 512-byte MBR, restore the archived
+`mbr-before.bin`; a 13.57 GB prefix restore is not required for that
+MBR-only case.
+
+The following is the pre-written laptop-side recovery sequence. It is a raw
+whole-disk write and is **not automatic**. Run it only after separately
+re-identifying the modified clone, confirming all clone partitions are
+unmounted, replacing `/dev/sdX` with that newly observed whole-disk path, and
+receiving approval for the recovery:
+
+```bash
+(
+  set -Eeuo pipefail
+  clone_dev=/dev/sdX
+  mbr_file=/mnt/pod3backup/pod3-clone-prefix-rescue-20260726/mbr-before.bin
+
+  test "$clone_dev" != /dev/sdX
+  test "$(sudo blockdev --getsize64 "$clone_dev")" = 63864569856
+  test "$(stat -c %s "$mbr_file")" = 512
+  (
+    cd "$(dirname "$mbr_file")"
+    sha256sum -c mbr-before.bin.sha256
+  )
+  test -z "$(
+    findmnt -rn -S "$clone_dev" -o TARGET 2>/dev/null || true
+  )"
+  while read -r clone_part; do
+    test -z "$(
+      findmnt -rn -S "$clone_part" -o TARGET 2>/dev/null || true
+    )"
+  done < <(
+    lsblk -nrpo NAME,TYPE "$clone_dev" |
+      awk '$2 == "part" { print $1 }'
+  )
+
+  relock_clone() {
+    sudo blockdev --setro "$clone_dev" >/dev/null 2>&1 || true
+  }
+  trap relock_clone EXIT
+  sudo blockdev --setrw "$clone_dev"
+  sudo dd if="$mbr_file" of="$clone_dev" bs=512 count=1 \
+    iflag=fullblock conv=notrunc,fsync status=progress
+  sudo blockdev --setro "$clone_dev"
+  test "$(sudo blockdev --getro "$clone_dev")" = 1
+  sudo cmp -n 512 "$mbr_file" "$clone_dev"
+  sudo blockdev --rereadpt "$clone_dev"
+  sudo udevadm settle
+  sudo sfdisk -d "$clone_dev"
+  trap - EXIT
+)
+```
+
+The final dump must reproduce the reviewed three-partition pre-p4 table.
+Broader corruption, any write beyond the first 512 bytes, or a failed exact
+comparison requires a separately designed full-prefix restore instead.
+
+### Phase-2 pre-write validation time
+
+Both dry-run and execute forms of `--phase create-stage` first read about
+27.14 GB without writing the clone:
+
+```text
+13,570,670,592 bytes: hash the complete archived prefix image
+13,570,670,592 bytes: freshly read and hash the live clone prefix
+```
+
+At card-reader speed this can appear inactive for roughly 10–20 minutes.
+`sha256sum` emits no progress while hashing the archive; the script now logs
+before that wait. This is expected prerequisite validation, not a hang, and
+it occurs before `sfdisk`.
 
 ## Recovery runtime identity gates
 
@@ -205,6 +299,13 @@ estimated requirement for:
 - the runtime 512 MiB safety reserve.
 
 No `mkfs.ext4 -m 0` optimization is needed.
+
+After the recovery backup, do not assume its compressed output fits in the
+space remaining on `POD3BACKUP`. Phase 1 is expected to leave only about
+13.4 GB free there, while worst-case compressed eMMC output can be larger.
+Measure the actual run-directory size and current destination availability,
+retain at least a 1 GiB margin, and use a second external volume if the gate
+does not pass.
 
 ## Button and timing for the second recovery boot
 
@@ -299,12 +400,20 @@ PASS: rendered recovery backup identity and no-eMMC-write invariants
 ```
 
 The MBR test uses a sparse 63,864,569,856-byte temporary image, constructs the
-exact current three-entry table, appends p4 through `sfdisk`, accepts the exact
-reviewed change, and rejects an injected change outside bytes 494–509.
+exact current three-entry table, seeds all 440 bootstrap bytes with non-zero
+data, appends p4 through `sfdisk`, requires the bootstrap to remain
+byte-identical, accepts the exact reviewed table-entry change, and rejects an
+injected change outside bytes 494–509.
 
-## Commands withheld pending review
+The independent reviewer separately seeded a loop device with the clone's real
+512-byte MBR and observed all 62 non-zero bootstrap bytes preserved, with
+changes confined to zero-based offsets 495–509. The strengthened repository
+mock no longer depends on that external empirical test.
 
-Do **not** run either command yet:
+## Command authorization state
+
+Phase 1 passed independent review but has not been authorized by the owner.
+Do not run it merely because the command is recorded here:
 
 ```bash
 # Phase 1: writes only the exact rescue archive volume.
@@ -316,7 +425,12 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --sentinel-token 20260701T084019Z_2a1b2995 \
   --phase prefix-backup \
   --execute --i-understand-this-writes-to-archive
+```
 
+Phase 2 remains withheld until the cleanup, shortened whole-disk write window,
+and this recovery procedure receive follow-up review:
+
+```bash
 # Phase 2: changes the clone table and formats exact partition 4.
 sudo scripts/prepare_oncard_backup_partition.sh \
   --target /dev/sdX \
@@ -332,23 +446,16 @@ sudo scripts/prepare_oncard_backup_partition.sh \
 Re-identify `/dev/sdX` immediately before each command. Never substitute a
 remembered device name.
 
-## Independent review questions
+## Follow-up independent review questions
 
-1. Does Phase 1 provide minimal complete clone restore coverage before any MBR
-   write, and does its independent source re-read make the rescue admissible?
-2. Can any Phase-2 path reach `sfdisk` before the prefix image, file hash,
-   marker, current MBR, and fresh live-prefix hash all verify?
-3. Does the MBR comparison correctly preserve bytes 0–493 and 510–511 while
-   constraining all changes to p4 entry bytes 494–509?
-4. Can any path pass the pre-`mkfs` gate with the whole clone disk or a
-   partition other than exact parent/index-4/50,293,899,264 bytes?
-5. Are archive and clone cleanup paths reliably returned to kernel read-only
-   on success and handled failure?
-6. Are runtime parent/index checks independent of device-name suffixes?
-7. Does the runtime eMMC search fail closed if eMMC has partition 4 while
-   retaining exactly-one-candidate and `EMMC != BACKUP_DISK`?
-8. Is the explicit trade from an external non-MMC target to a fixed
-   recovery-root p4 accurately bounded and documented?
-9. Are the 25–70 minute expectation and 120-minute report-before-intervention
-   threshold conservative for a 14.6 GiB source and microSD destination?
-10. Is any additional blocking gate required before Phase 1 execution?
+1. Does `cleanup()` now attempt both relock paths, report either failure
+   loudly, and force a non-zero exit when the original status was zero?
+2. Does Phase 2 now return the whole clone disk to verified kernel read-only
+   immediately after the sole `sfdisk` write and before partition-4 write
+   access?
+3. Is the pre-written 512-byte MBR recovery sequence correctly limited,
+   fail-closed, and sufficient for an MBR-only anomaly before `mkfs`?
+4. Are the roughly 27.14 GB/10–20 minute pre-write read and post-backup
+   copy-capacity gate now clear enough for the operator?
+5. Is Phase 2 safe to authorize after the updated synthetic and repository
+   tests pass?

@@ -107,7 +107,19 @@ first.
 - Sparse-MBR byte-scope/arithmetic tests and rendered-runtime identity/
   no-eMMC-write tests pass.
 - No prefix rescue, p4 table entry, p4 filesystem, or on-card payload refresh
-  has been executed. Independent review remains the next gate.
+  has been executed.
+- Independent follow-up review approved Phase 1. Its execution still requires
+  explicit owner authorization.
+- The same review found two Phase-2 code-path issues: handled cleanup failures
+  were not promoted to a non-zero result, and whole-disk write access lasted
+  longer than the one `sfdisk` command required. Both are corrected and covered
+  by the strengthened mock test.
+- Phase 2 remains withheld pending review of those corrections, the
+  pre-written 512-byte MBR-only recovery action, the documented 27.14 GB
+  pre-write validation wait, and the post-backup copy-capacity gate.
+- Read-only actual-device plan and Phase-1 dry runs still pass; the Phase-2
+  dry run still fails closed because no prefix rescue exists. Clone and
+  archive remain kernel read-only, and the clone retains only p1/p2/p3.
 
 ## GitHub Remote
 
@@ -231,11 +243,11 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Independently review
-   `notes/oncard-backup-partition-procedure-review-20260726.md`.
-2. Execute and verify the exact 13,570,670,592-byte clone-prefix rescue on
+1. Obtain explicit owner authorization, then execute and verify the already
+   independently approved exact 13,570,670,592-byte clone-prefix rescue on
    `POD3BACKUP`.
-3. Separately dry-run/review and execute exact p4 creation with the
+2. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
+3. Separately dry-run and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
 4. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
    refresh.

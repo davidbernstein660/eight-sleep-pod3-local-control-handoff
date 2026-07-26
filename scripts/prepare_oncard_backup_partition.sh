@@ -428,19 +428,36 @@ set_clone_readonly() {
 
 cleanup() {
   local rc="$?"
+  local cleanup_failed=0
   set +e
   if [[ "$STAGE_TEMP_MOUNTED" -eq 1 && -n "$STAGE_TEMP_MOUNT" ]]; then
-    sync
-    umount "$STAGE_TEMP_MOUNT"
-    STAGE_TEMP_MOUNTED=0
+    if ! sync; then
+      log "CRITICAL: sync failed while cleaning up the stage filesystem" >&2
+      cleanup_failed=1
+    fi
+    if umount "$STAGE_TEMP_MOUNT"; then
+      STAGE_TEMP_MOUNTED=0
+    else
+      log "CRITICAL: failed to unmount stage filesystem during cleanup: $STAGE_TEMP_MOUNT" >&2
+      cleanup_failed=1
+    fi
   fi
   if [[ "$ARCHIVE_WRITABLE" -eq 1 ]]; then
-    archive_end_write
+    if ! archive_end_write; then
+      log "CRITICAL: archive cleanup did not return $ARCHIVE_DISK and $ARCHIVE_PART to verified read-only state" >&2
+      cleanup_failed=1
+    fi
   fi
   if [[ "$TARGET_WRITE_ENABLED" -eq 1 ]]; then
-    set_clone_readonly
+    if ! set_clone_readonly; then
+      log "CRITICAL: clone cleanup did not return $TARGET and its partitions to verified read-only state" >&2
+      cleanup_failed=1
+    fi
   fi
   [[ -z "$STAGE_TEMP_MOUNT" ]] || rmdir "$STAGE_TEMP_MOUNT" 2>/dev/null || true
+  if [[ "$cleanup_failed" -eq 1 && "$rc" -eq 0 ]]; then
+    rc=1
+  fi
   exit "$rc"
 }
 
@@ -483,6 +500,7 @@ validate_prefix_rescue() {
     || die "verified prefix-rescue payload is incomplete"
   [[ "$(stat -c %s "$image")" == "$PREFIX_BYTES" ]] \
     || die "prefix-rescue image does not have exact size $PREFIX_BYTES"
+  log "checking the complete $PREFIX_BYTES-byte archived prefix; no progress output is expected until sha256sum finishes"
   (
     cd "$rescue_dir"
     sha256sum -c \
@@ -738,6 +756,11 @@ run_create_stage() {
   verify_mbr_change_scope "$mbr_before" "$mbr_after" "$diff_file"
   validate_mbr_header
   validate_partition_table_shape post
+  blockdev --setro "$TARGET" \
+    || die "failed to re-lock the whole clone disk after the partition-table write"
+  [[ "$(blockdev --getro "$TARGET" 2>/dev/null || true)" == "1" ]] \
+    || die "whole clone disk did not become kernel read-only after the partition-table write"
+  log "whole clone disk re-locked read-only after the single sfdisk write"
   sfdisk -d "$TARGET" > "$temp_dir/sfdisk-after.txt"
 
   stage_part="$(partition_on_disk_by_number "$TARGET" 4)" \

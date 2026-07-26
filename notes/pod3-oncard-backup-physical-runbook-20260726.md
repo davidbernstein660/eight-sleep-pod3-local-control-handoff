@@ -125,3 +125,31 @@ Require:
 Only after this evidence receives review may the verified artifacts be copied
 from p4 to `POD3BACKUP`. Do not mount eMMC read-write or choose the SSH/Wi-Fi
 access path before the raw image and cage archive pass review.
+
+## Copy-Off Capacity Gate
+
+Phase 1 is expected to leave only about 13.4 GB free on `POD3BACKUP`. A
+poorly compressing 14.6 GiB eMMC image can exceed that. Before copying
+anything, measure the actual completed run directory and the destination's
+current available bytes:
+
+```bash
+run_dir=/mnt/podStage/eight-pod3-backup/<timestamp-and-random-suffix>
+run_bytes="$(du -sb "$run_dir" | awk '{print $1}')"
+archive_available="$(df -B1 --output=avail /mnt/pod3backup | awk 'NR == 2 {print $1}')"
+printf 'run_bytes=%s\narchive_available=%s\n' \
+  "$run_bytes" "$archive_available"
+test "$archive_available" -ge "$((run_bytes + 1073741824))"
+```
+
+Also record the individual compressed file sizes:
+
+```bash
+ls -l --block-size=1 \
+  "$run_dir"/emmc-stock-*.img.gz \
+  "$run_dir"/emmc-cage-*.tar.gz
+```
+
+The final `test` requires a 1 GiB margin. If it fails, do not partially copy
+the run; use a second independently identified external volume with enough
+space.
