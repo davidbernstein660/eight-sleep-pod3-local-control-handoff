@@ -82,6 +82,11 @@ eMMC and the destination is microSD partition 4.
   sound, heat, smell, and hydraulic state if nothing has visibly changed.
 - At 70 minutes, continued operation is outside the expected center but still
   below the intervention limit.
+- A sustained-write microSD or reader failure can remove both the recovery
+  root and p4 during the run. The likely symptom is a hang rather than clean
+  poweroff; this does not imply eMMC damage because the runtime locks eMMC
+  read-only before imaging. Keep following the 120-minute
+  report-before-intervening rule unless a physical-safety event occurs.
 - At **120 minutes**, report the same state before intervening. Do not cut
   power solely because the timer reached 120 minutes until that report is
   assessed.
@@ -130,10 +135,9 @@ access path before the raw image and cage archive pass review.
 
 ## Copy-Off Capacity Gate
 
-Phase 1 is expected to leave only about 13.4 GB free on `POD3BACKUP`. A
-poorly compressing 14.6 GiB eMMC image can exceed that. Before copying
-anything, measure the actual completed run directory and the destination's
-current available bytes:
+Do not assume how much space remains on any copy-off destination. Before
+copying anything, measure the actual completed run directory and the
+destination's current available bytes:
 
 ```bash
 run_dir=/mnt/podStage/eight-pod3-backup/<timestamp-and-random-suffix>
@@ -155,3 +159,9 @@ ls -l --block-size=1 \
 The final `test` requires a 1 GiB margin. If it fails, do not partially copy
 the run; use a second independently identified external volume with enough
 space.
+
+Capacity is not a reliability check. The small SanDisk target disconnected
+twice during sustained I/O and must not become the sole off-card copy of the
+eMMC image. Obtain a better independently identified external drive before
+copy-off; keep the verified p4 copy intact until a second copy and its hashes
+verify.
