@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -14,10 +14,24 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Pod internal eMMC: still stock, not imaged yet, not modified yet.
 - J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
-  Frozen-to-Linux at 38400. J10 is not the Linux console.
+  Frozen-to-Linux at 38400. A corrected, calibrated sweep completed on
+  2026-07-25 and found no credible 115200-baud normal-boot console output on
+  any unresolved J10 contact. U19's identity and location make an
+  STM32/Frozen debug-test role a strong hypothesis, not a completed pin
+  assignment.
 - Exact DTB evidence routes `ttymxc3` through i.MX8 UART4 on SoM pins 83/85;
   their custom-carrier breakout is not identified.
-- First-root path: modified recovery SD boots a recovery Linux environment, disables factory reset, and backs up eMMC read-only to external storage. Post-backup operator access is now expected to use a separately reviewed isolated-Wi-Fi SSH configuration unless UART4 is traced unpowered from the SoM connector.
+- The photographed ten-pin `J7` on the removable Variscite SoM is officially
+  documented processor JTAG, not UART. Free Sleep's TC2070 procedure targets a
+  different 14-contact J7 on a different carrier revision.
+- Photos show two four-hole groups near `RST`/`SD`/`SW4`/`BOOT` and J150 on
+  the i.MX8 side. They are console candidates, not assigned pinouts.
+- Immediate path: write, dry-run, and independently review the isolated-Wi-Fi
+  SSH modifier for the prepared recovery clone. The physical UART4 path remains
+  unlocated and should not be pursued with the available alligator-clip probes.
+- First-root path after that decision: modified recovery SD boots a recovery
+  Linux environment, disables factory reset, and backs up eMMC read-only to
+  external storage.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 
 ## Durable State That Survives The Live Session
@@ -132,12 +146,24 @@ Expected:
 Do not boot the modified recovery SD until all of these are ready:
 
 - Read `notes/hardware-bringup-and-j10-findings-20260722.md` in full.
+- Read the post-review procedure and unpowered worksheet:
+  - `notes/j10-corrected-receive-sweep-results-20260725.md`
+  - `notes/j10-powered-receive-sweep-procedure-20260725.md`
+  - `notes/j10-measurement-procedure-review-20260725.md`
+  - `notes/unpowered-dmm-characterization-worksheet-20260725.md`
 - Do not treat either direction of the confirmed 38400 Frozen link as an
   interactive console or connect CP2102N TX to it.
+- The corrected calibrated J10 sweep is complete. Do not repeat or extend it,
+  use MM420 diode mode, or probe U19/SoM contacts with alligator clips.
 - Choose and prove one post-backup access path:
-  - Physical serial: unpowered continuity establishes the UART4 carrier route from SoM pins 83/85 before any adapter TX connection.
-  - Isolated-Wi-Fi SSH: a dry-run-first recovery-SD modifier explicitly starts wpa_supplicant/networkd for a dedicated WAN-blocked SSID, installs an owner-only root-capable key path, and has been independently reviewed.
-- External USB storage with an ext4 partition labeled `POD3BACKUP`. In this live session it was prepared as `/dev/sdc1`, UUID `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
+  - Current practical route: a dry-run-first recovery-SD modifier explicitly
+    starts wpa_supplicant/networkd for a dedicated WAN-blocked SSID, installs
+    an owner-only root-capable key path, and has been independently reviewed.
+  - Physical serial remains an alternative only if suitable fine probing later
+    establishes the UART4 carrier route without guessing.
+- External USB storage with an ext4 partition labeled `POD3BACKUP`. In this
+  live session it enumerated as `/dev/sdb1`, UUID
+  `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
 - Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
 - Bed unoccupied, thermal state idle/off, upstream power kill reachable.
 
@@ -162,6 +188,14 @@ Do not mount eMMC read-write until these are true and reviewed.
   voltage measurements, and Wi-Fi alternative.
 - `notes/hardware-bringup-and-j10-findings-20260722.md` - current fixture map,
   power troubleshooting, receive-only capture matrix, and confirmed Frozen link.
+- `notes/j10-corrected-receive-sweep-results-20260725.md` - calibrated sweep
+  result, evidence limits, safe end state, and next-path decision.
+- `notes/j7-variscite-jtag-identification-20260726.md` - conclusive SoM J7
+  identification and the board-revision distinction from Free Sleep.
+- `notes/j10-measurement-procedure-review-20260725.md` - post-review evidence
+  gates, photo findings, retired powered work, and console-versus-Wi-Fi decision.
+- `notes/unpowered-dmm-characterization-worksheet-20260725.md` - bounded
+  no-power resistance worksheet for J10 and the console-candidate footprints.
 - `docs/eight-sleep-pod3-local-control-plan.md` - full plan and reasoning.
 - `notes/pod3-forensics-findings-20260701.md` - redacted local forensics findings.
 - `PUSH_SCOPE.md` - what may and may not be committed.

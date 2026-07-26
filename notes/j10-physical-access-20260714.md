@@ -5,15 +5,23 @@ This note records the current evidence for temporary, receive-only access to the
 mechanical compatibility, measured voltage, logical Linux console configuration,
 and physical signal assignment. None of those facts implies the others.
 
-## 2026-07-22 Update
+## 2026-07-22 And 2026-07-25 Updates
 
 The fixture has now been fitted and continuity-mapped. Terminal 3/B3 carries
 Linux-to-Frozen commands and terminal 5/B1 carries CRC-valid Frozen-to-Linux
-responses and diagnostics at 38400 baud. J10 is not the Linux console.
+responses and diagnostics at 38400 baud. Those two terminals are not the Linux
+console. The old sweep did not capture terminals 4, 6, or 7.
+
+That gap was closed on 2026-07-25 using calibrated, protected, receive-only
+captures with preserved metadata. No unresolved J10 contact produced credible
+115200-baud normal-boot console output. See
+`j10-corrected-receive-sweep-results-20260725.md`.
+
 See `hardware-bringup-and-j10-findings-20260722.md` for the current mapping,
 capture matrix, CRC evidence, and power-up troubleshooting. This older note
 remains the baseline audit; where statuses differ, the dated 2026-07-22 note is
-authoritative.
+historical record. The corrected current procedure is
+`j10-powered-receive-sweep-procedure-20260725.md`.
 
 ## Current Stop Point
 
@@ -25,6 +33,8 @@ authoritative.
 - The TC2050 fixture has been fitted and all ten paths continuity-mapped.
 - Receive-only captures identify terminals 3/B3 and 5/B1 as the two directions
   of the 38400-baud Frozen link; no interactive console is present there.
+- A complete corrected sweep found no credible 115200 console transmit stream
+  on any remaining J10 contact.
 - Do not boot the modified recovery SD until either physical serial is proven or
   a separately reviewed, deterministic isolated-Wi-Fi SSH path is prepared.
 
@@ -283,14 +293,17 @@ A future reviewed recovery-Wi-Fi preparation must, at minimum:
 Do not boot the modified recovery SD merely because Wi-Fi SSH is possible in
 principle. That path needs a dry-run-first script and independent review.
 
-## Unresolved Questions After Receive-Only Testing
+## Unresolved Questions After Corrected Receive-Only Testing
 
 - Where does the custom carrier expose SoM pins 83/85 for logical recovery
   console `ttymxc3`?
 - Which pins carry Sensor traffic, and which Linux device node owns the
   confirmed Frozen pair?
-- Will reviewed isolated-Wi-Fi SSH gate the first recovery boot, or can UART4
-  be traced safely by unpowered continuity from the SoM connector?
+- What are the exact non-UART functions of the unresolved J10 contacts?
+
+The current practical decision is to prepare reviewed isolated-Wi-Fi SSH.
+UART4 tracing remains an alternative only if suitable fine probes and an exact
+SoM connector procedure become available.
 
 ## Prohibited Shortcuts
 

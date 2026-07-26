@@ -13,6 +13,40 @@ Treat claims with these grades:
 
 Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
 
+## Post-Review Access Update - 2026-07-25
+
+The corrected operational procedure in
+`notes/j10-powered-receive-sweep-procedure-20260725.md` completed successfully.
+Its full results are in
+`notes/j10-corrected-receive-sweep-results-20260725.md`:
+
+1. The preserved terminal-3/5 evidence was audited read-only and verifies.
+2. The unpowered J10 resistance-to-ground matrix was completed.
+   Photo-dependent candidate-pad probing was stopped rather than guessing.
+3. The CP2102N passed exact 1024-byte loopback at 38400, 115200, and 921600.
+4. The assembled terminal-5 positive control captured 6,405 bytes containing
+   215 CRC-valid Frozen frames with no invalid or trailing bytes.
+5. Protected 180-second receive-only captures covered every unresolved J10
+   contact at 115200 with normal power-up, no recovery button, and no CP2102N
+   TX or power connection.
+6. No unresolved J10 contact produced a credible U-Boot or Linux console
+   stream. The J10 console sweep is closed.
+
+Photo evidence identifies U19 beside J10 as an `STM32F030CCT6`, making an
+STM32/Frozen factory-debug/test role for J10 a strong hypothesis rather than a
+proved pinout. The photos also show two four-hole groups near
+`RST`/`SD`/`SW4`/`BOOT` and J150 on the i.MX8 side. Those remain candidate
+footprints, not assigned UART headers, and must not be probed by guesswork with
+the available alligator-clip leads.
+
+The practical next path is the dry-run-first isolated-Wi-Fi SSH modifier.
+Wi-Fi is not simply “join a network” and is not guaranteed without console
+feedback. The recovery-SD modifier must remove the open profile, configure the
+dedicated isolated SSID, correctly order supplicant startup, provide
+deterministic networkd addressing, install an owner-only root-capable SSH key
+path that does not inherit vendor keys, and preserve read-only eMMC backup
+behavior.
+
 ## Public Source Review Log
 
 Public source review was performed without touching the SD card. Git was not installed, so GitHub archives/API were used.
@@ -154,7 +188,10 @@ Persistence decision:
 
 Current working path:
 
-- First root: non-destructive recovery-SD eMMC-backup oneshot plus one separately proven root-capable access path. Candidates are a physically mapped interactive console or reviewed isolated-Wi-Fi SSH; UART single-user on live eMMC remains the next safest fallback.
+- First root: non-destructive recovery-SD eMMC-backup oneshot plus a reviewed
+  isolated-Wi-Fi SSH path. A physically mapped UART4 console remains an
+  alternative only if later established safely with suitable fine probes;
+  UART single-user on live eMMC remains a later fallback.
 - First controller: sidecar/MITM custom blend, preserving the stock thermal bridge.
 - Primary code candidates: ninesleep-go MITM fork or a minimal `dac.sock` bridge.
 - Reference projects: opensleep for Pod 3 protocol/full-replacement design, Lunaris for HA discovery ideas, Free Sleep for `dac.sock`/UI patterns and comparison. None should be installed unreviewed.
@@ -434,8 +471,10 @@ Verification:
 
 Stop condition:
 
-- Do not run `prepare_recovery_sd_first_root.sh --execute` until the access-path revision is reviewed.
-- Do not boot a modified recovery SD until serial console hardware and the external `POD3BACKUP` target are physically ready.
+- Historical gate satisfied: the access-path revision was reviewed and
+  `prepare_recovery_sd_first_root.sh --execute` completed against the clone.
+- Do not boot a modified recovery SD until a root-capable serial or reviewed
+  isolated-Wi-Fi access path and the external `POD3BACKUP` target are ready.
 
 ## Recovery Access Revision - 2026-07-01
 
@@ -559,6 +598,27 @@ Alternative recovery access:
 
 - Isolated-Wi-Fi SSH can avoid J10, but the current clone is not ready: it has no enabled wpa_supplicant instance, no active WLAN station `.network` file, and only `rewt` is allowed by SSH policy.
 - A Wi-Fi path requires a separate dry-run-first and independently reviewed modifier for the dedicated no-WAN SSID, supplicant ordering, networkd, deterministic addressing, and owner-only root-capable SSH access.
+
+Later J7 identification:
+
+- Two 2026-07-26 photographs show a ten-contact `J7` on the removable
+  `VAR-SOM-MX8M-MINI/NANO V1.3`.
+- The official Variscite datasheet identifies that exact top-left footprint as
+  the SoM's unassembled processor JTAG header. Its signals include JTAG VREF,
+  TMS/TCK/TDO/TDI, three grounds, TRST, and POR; it contains no UART.
+- This is not Free Sleep's 14-contact TC2070 carrier-board J7 on
+  `625-00022 REV 1.4`. No matching 14-contact footprint is visible in the
+  complete component-side photographs of this project's carrier.
+- Do not connect the CP2102N, meter, or TC2070 to SoM J7. Full evidence is in
+  `notes/j7-variscite-jtag-identification-20260726.md`.
+- The same datasheet independently confirms SoM pin 83 as UART4 RX, pin 85 as
+  UART4 TX, and ordinary UART logic as 3.3 V LVCMOS. Nearby pins 89 and 95 are
+  ground, but the connector contains many ground contacts; continuity to
+  ground alone does not uniquely locate pin 89.
+- This makes direct, unpowered pin-85 continuity a stronger future fallback
+  once suitable fine probes are available. It does not validate a generic
+  four-hole resistance signature or a powered test on the “most
+  console-looking” pad.
 
 Hard stop:
 
@@ -1157,10 +1217,12 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Confirmed in extracted rootfs: `defibrillator.sh` writes `upgrade_available=0`; `factory-reset.sh` writes `bootcount=0`; `globals.sh` writes `bootcount=0` in the update-success path. Live `fw_printenv` is still required before writing any bootcount replacement logic.
 - Still unresolved: whether stock duration/deadman behavior is enforced in Linux/Frank or independently in the Frozen STM32. This remains the main controller-architecture safety gate.
 - Partially resolved: J10 terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
-  Frozen-to-Linux at 38400. The associated Linux device node and Sensor link
-  remain unresolved. Logical recovery console UART4 is mapped to SoM pins
-  83/85, but the custom-carrier breakout is unknown. Do not run any UART-owning
-  full-replacement controller until the complete mapping is confirmed locally.
+  Frozen-to-Linux at 38400. The completed calibrated sweep found no credible
+  115200 UART4 console output on any other J10 contact. The associated Linux
+  device node, Sensor link, non-UART J10 assignments, and physical carrier
+  breakout of UART4 SoM pins 83/85 remain unresolved. Do not run any
+  UART-owning full-replacement controller until the relevant mapping is
+  confirmed locally.
 - Still unresolved: no `machine.json` was present in the extracted rootfs, so remaining serial mapping must come from live device config, stronger binary/source evidence, or direct safe observation.
 - Still unresolved: Free Sleep frontend Sentry behavior in normal installs must be verified from its build config and shipped bundle before use.
 - Still preferred: sidecar/MITM-first for basic private Home Assistant control with stock safety preserved. Leading candidates are a hardened ninesleep-go-style MITM fork or a minimal `dac.sock` bridge; Free Sleep is faster but has a larger audit surface.
@@ -1168,14 +1230,21 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
 - Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. `POD3BACKUP` media is ready. The recovery boot is blocked only on proving an interactive console or independently reviewed isolated-Wi-Fi SSH path.
-- Latest physical review status: the TC2050 fixture fits and all ten paths are continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is Frozen-to-Linux at 38400. Exact DTB and Variscite evidence place `ttymxc3` UART4 on SoM pins 83/85, but their carrier breakout is not proven.
+- Latest physical review status: the TC2050 fixture fits and all ten paths are
+  continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
+  Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible
+  normal-boot console output on J10. Exact DTB and Variscite evidence place
+  `ttymxc3` UART4 on SoM pins 83/85, but their carrier breakout is not proven.
+  At pause, Pod power and CP2102N USB are disconnected and every Pod LED is
+  dark.
 
 Remaining questions for a second opinion after local forensics:
 
 - Review the locally captured terminal-3 frames in `notes/hardware-bringup-and-j10-findings-20260722.md`: do they support any stronger mapping than Linux-to-Frozen command direction at 38400 without overclaiming the Linux device node?
-- Given the complete J10 Frozen pair and the DTB's separate UART4 route, is
-  there any evidence-based reason to continue J10 probing, or should recovery
-  access now use the isolated-Wi-Fi modifier?
+- Review the completed corrected sweep in
+  `notes/j10-corrected-receive-sweep-results-20260725.md`: does any result
+  justify a narrower conclusion than “no accessible normal-boot UART4 console
+  on J10,” or any further powered J10 test?
 - Review the alternative isolated-Wi-Fi SSH requirements: dedicated no-WAN SSID, no open profile, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy without enabling vendor keys for root.
 - During first recovery boot, what exact commands should be run over the selected root path to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
@@ -1190,8 +1259,8 @@ Remaining questions for a second opinion after local forensics:
 These are not blockers for offline documentation, but they matter before writes:
 
 - What SSH public key should be installed?
-- Should first access use the separately reviewed isolated-Wi-Fi SSH modifier,
-  or is there a practical unpowered way to trace SoM pins 83/85 on this carrier?
+- Is a dedicated WAN-blocked SSID with deterministic static addressing ready
+  for the isolated-Wi-Fi recovery path?
 - What isolated SSID and PSK should be installed, if any?
 - What local DNS and NTP servers should the pod use?
 - What Home Assistant IP and MQTT broker IP will be used?

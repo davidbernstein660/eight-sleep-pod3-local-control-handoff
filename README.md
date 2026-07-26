@@ -12,10 +12,20 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal pod eMMC: still pristine stock; not yet imaged and not yet modified.
 - J10 hardware: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
-  Frozen-to-Linux, both at 38400 baud. J10 is not the recovery console.
+  Frozen-to-Linux, both at 38400 baud. U19 beside J10 is an
+  `STM32F030CCT6`; J10 is now strongly suspected to be its factory/debug/test
+  header, but the remaining exact pin functions are unproven. The corrected,
+  calibrated 2026-07-25 receive-only sweep covered every unresolved contact
+  and found no credible 115200-baud normal-boot console output on J10.
 - Console evidence: the local DTB maps `ttymxc3` to i.MX8 UART4 on SoM pins
-  83/85; the custom carrier breakout is unidentified.
-- Current path: reviewed isolated-Wi-Fi SSH access -> modified recovery SD -> read-only eMMC backup -> root-capable recovery shell -> offline eMMC hardening -> sidecar/MITM local control.
+  83/85. The newly photographed ten-contact `J7` on the removable
+  `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
+  header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
+  unpopulated carrier footprints remain unidentified.
+- Current path: build and independently review a dry-run-first isolated-Wi-Fi
+  SSH modifier -> verify the modified recovery clone -> one recovery boot ->
+  read-only eMMC backup -> root-capable recovery shell -> offline eMMC
+  hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 
 ## Prepared Clone State
@@ -40,9 +50,12 @@ Manifest on the clone:
 
 Do not boot the modified recovery SD until all are ready:
 
-- One proven post-backup access path: preferably an independently reviewed
-  isolated-Wi-Fi SSH configuration, or a UART4 carrier route established by
-  unpowered continuity from SoM pins 83/85.
+- The completed corrected receive-only results have been reviewed; J10 is not
+  the accessible UART4 console under the tested normal-boot conditions.
+- One proven post-backup access path: the current practical route is an
+  independently reviewed isolated-Wi-Fi SSH configuration. A physical UART4
+  route remains possible only if later established with suitable fine probes
+  and deterministic continuity from SoM pins 83/85.
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
 
@@ -73,6 +86,21 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   J10 coordinate system, and Wi-Fi alternative.
 - `notes/hardware-bringup-and-j10-findings-20260722.md` - current hardware
   troubleshooting, verified fixture map, capture matrix, and protocol finding.
+- `notes/j10-measurement-procedure-review-20260725.md` - post-review measurement
+  and evidence gates, including the console-versus-Wi-Fi decision.
+- `notes/unpowered-dmm-characterization-worksheet-20260725.md` - bounded
+  externally unpowered resistance worksheet.
+- `notes/j10-powered-receive-sweep-procedure-20260725.md` - corrected,
+  calibrated receive-only J10 sweep and recovery-button separation.
+- `notes/j10-corrected-receive-sweep-results-20260725.md` - completed sweep
+  evidence, capture matrix, limits, and isolated-Wi-Fi next-path decision.
+- `notes/j7-variscite-jtag-identification-20260726.md` - official
+  identification of the removable SoM's ten-pin J7 as processor JTAG and
+  comparison with Free Sleep's different 14-contact carrier-board J7.
+- `scripts/calibrate_cp2102n_loopback.py` - off-board byte-for-byte adapter
+  loopback calibration.
+- `scripts/capture_uart_rx.py` - raw receive-only capture with metadata and no
+  serial transmission.
 - `scripts/inspect_pod3_clone.sh` - read-only clone forensics collector.
 - `scripts/mark_clone_sentinel.sh` - first clone-only sentinel writer.
 - `scripts/prepare_recovery_sd_first_root.sh` - recovery SD preparation script already executed against the clone.

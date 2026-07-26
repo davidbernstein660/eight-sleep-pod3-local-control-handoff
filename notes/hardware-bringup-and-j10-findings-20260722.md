@@ -94,6 +94,38 @@ Terminal 8 producing an identical fixed count of null bytes at an 8x baud-rate
 change is evidence of a low/static or non-UART interaction, not valid serial
 content. It is not assigned a function.
 
+## Corrected Completion Sweep - 2026-07-25
+
+The original missing-terminal gap was closed under the calibrated procedure in
+`notes/j10-powered-receive-sweep-procedure-20260725.md`. Full results are in
+`notes/j10-corrected-receive-sweep-results-20260725.md`.
+
+Controls:
+
+- direct CP2102N loopback passed 1024/1024 bytes at 38400, 115200, and 921600;
+- the assembled terminal-5 positive control captured 6,405 bytes containing
+  215 CRC-valid Frozen frames, zero invalid candidates or noise bytes, and zero
+  trailing bytes; and
+- each 180-second Pod capture preserved JSON metadata with
+  `transmitted_bytes: 0`.
+
+Corrected candidate results:
+
+| Terminal | J10 pad | Baud | Result |
+|---:|---|---:|---|
+| 1 | B5 | 115200 | 0 bytes |
+| 2 | B4 | 115200 | 0 bytes |
+| 4 | B2 | 115200 | one isolated `0x00` |
+| 6 | A1 | 115200 | 0 bytes |
+| 7 | A2 | 115200 | 0 bytes |
+| 8 | A3 | 115200 | 841 `0x00` bytes; exact historical reproduction |
+| 10 | A5 | 115200 | one isolated `0x00`; exact historical reproduction |
+
+No unresolved J10 contact produced a credible 115200-baud U-Boot or Linux
+console stream. The completed sweep therefore excludes J10 as the accessible
+normal-boot UART4/`ttymxc3` console under the tested conditions. It does not
+assign the inactive/debug contacts or identify a J10 programming protocol.
+
 ## Confirmed 38400-Baud Frozen Link
 
 Terminal 3 produced valid frames at `38400 8N1`. Representative bytes:
@@ -122,6 +154,10 @@ Linux console.
 
 This observation does not yet prove whether the corresponding Linux device is
 `/dev/ttymxc0` or `/dev/ttymxc2`, and it does not identify the return wire.
+OpenSleep independently corroborates the Frozen MCU part, function, and
+38400-baud link, but its current background document contradicts itself about
+the two device-node assignments. It therefore does not close this local
+evidence gap.
 
 Terminal 5 supplies that return direction. Its valid frames include binary
 status opcodes and CRC-protected firmware diagnostics such as:
@@ -184,6 +220,8 @@ Confirmed locally:
 - A4/terminal 9 is ground.
 - Terminal 3/B3 carries Linux-to-Frozen command traffic at 38400 baud.
 - Terminal 5/B1 carries the CRC-valid Frozen-to-Linux return traffic at 38400.
+- Every unresolved J10 contact has now been captured under a calibrated,
+  protected, receive-only procedure, with no credible 115200 console output.
 - Normal board power/boot behavior is restored after reseating the loose SD.
 
 Still unresolved:
@@ -195,16 +233,21 @@ Still unresolved:
 
 ## Recommended Next Step
 
-Do not continue powered trial-and-error on the low-idle J10 contacts. The useful
-J10 result is now complete: terminals 3 and 5 are the Frozen serial pair, not an
-interactive Linux console.
+The incomplete 2026-07-22 recommendation was superseded by the completed
+2026-07-25 calibrated sweep. No credible J10 console TX was found.
 
-The recommended first-root path is now the separately reviewed isolated-Wi-Fi
-SSH recovery route. A physical-console route should only resume if unpowered
-continuity tracing from SoM pins 83/85 identifies an accessible carrier pad or
-connector.
+The current next step is a dry-run-first, independently reviewed isolated-Wi-Fi
+SSH modifier for the prepared recovery clone. Physical UART4 tracing is
+deferred unless suitable fine probes and a deterministic SoM pin-numbering
+procedure become available.
+
+The ten-contact `J7` later photographed on the removable Variscite SoM is not
+that UART route. Official Variscite documentation identifies it as processor
+JTAG and reset. See
+`notes/j7-variscite-jtag-identification-20260726.md`.
 
 Do not connect CP2102N TX to terminal 3 or 5. Doing so would contend with one of
 the actively driven Linux/Frozen endpoints. The interactive recovery-access
 gate remains open until a reviewed isolated-Wi-Fi SSH path is prepared or the
-actual UART4 carrier route is traced without powered guessing.
+actual UART4 carrier route is traced with suitable equipment and without
+powered guessing.

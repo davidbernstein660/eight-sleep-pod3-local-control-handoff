@@ -1,8 +1,57 @@
-# Session Pause Status - Updated 2026-07-22
+# Session Pause Status - Updated 2026-07-26
 
 This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
 first.
+
+## 2026-07-25 Review Update
+
+- Claude independently reviewed the first proposed procedure with disposition
+  `APPROVE WITH CHANGES`. Its STM32-header interpretation remains a hypothesis.
+- A later first-principles audit corrected the resulting overreach: because
+  the old sweep omitted terminals 4, 6, and 7, that evidence alone could not
+  exclude a J10 console.
+- Gate 0 has now run read-only. Every retained J10 evidence hash verifies, and
+  the missing-terminal gap is confirmed.
+- The resulting corrected procedure,
+  `notes/j10-powered-receive-sweep-procedure-20260725.md`, completed
+  successfully; its conclusions are in
+  `notes/j10-corrected-receive-sweep-results-20260725.md`.
+- Photographs identify U19 beside J10 as an `STM32F030CCT6`. J10 is now treated
+  as likely to be the STM32/Frozen factory-debug/test header, but its unassigned
+  pins remain unproven.
+- Photographs show two unpopulated four-hole groups near
+  `RST`/`SD`/`SW4`/`BOOT` and a four-pad J150 footprint on the i.MX8 side.
+  These are physical-console candidates, not assigned UART headers.
+- The J10 resistance-to-ground matrix is complete. Photo-dependent probing of
+  other candidate footprints was stopped rather than guessing pad locations.
+- The Klein MM420 diode mode is excluded because the official manual specifies
+  up to 3.9 V open-circuit and 1.8 mA test current.
+- Direct continuity to SoM pins 83/85 is deferred until suitable fine probes,
+  exact connector orientation, and a separate reviewed procedure are available.
+- The corrected receive-only sweep is complete. Off-board loopback passed at
+  all three tested baud rates, the terminal-5 end-to-end positive control
+  produced 215 CRC-valid frames, and every unresolved J10 contact was captured.
+- No credible 115200-baud normal-boot console stream was found on J10. The
+  practical next access path is the independently reviewed isolated-Wi-Fi SSH
+  modifier.
+- Two new photographs show a ten-contact `J7` on the removable
+  `VAR-SOM-MX8M-MINI/NANO V1.3`. The official Variscite datasheet identifies
+  that exact top-left footprint as processor JTAG: VREF, TMS, three grounds,
+  TCK, TDO, TDI, TRST, and POR. It contains no UART signals.
+- Free Sleep's TC2070/921600 path uses a different 14-contact carrier-board
+  `J7` on photographed board `625-00022 Rev-1.4`. No matching footprint is
+  visible on the complete component-side photographs of this project's
+  `230-00030 Rev-10.7-PRD` board.
+- OpenSleep independently corroborates the Frozen MCU part, function, and
+  38400-baud link, but its own background file contradicts itself about
+  `/dev/ttymxc0` versus `/dev/ttymxc2`; the local node assignment remains
+  unresolved.
+- The Variscite connector table independently confirms SoM pin 83 as
+  `UART4_RXD`, pin 85 as `UART4_TXD`, and UART logic as 3.3 V LVCMOS. Pins
+  89 and 95 are nearby grounds useful for checking a correctly oriented pin
+  count, but ground continuity alone cannot uniquely identify pin 89 because
+  the connector contains many ground contacts.
 
 ## GitHub Remote
 
@@ -11,19 +60,25 @@ first.
 - Visibility: private
 - Default branch: `main`
 - Fresh sessions must authenticate before cloning.
+- The 2026-07-25 documentation and capture-tool changes are local working-tree
+  changes and have not been committed or pushed pending review.
 
 ## Physical Pause State
 
-- Pod is powered off. No serial capture process needs to be resumed.
+- Pod is powered off. No Pod serial capture is running.
 - Original Eight Sleep SD card remains physically stored and untouched.
 - Prepared 64 GB recovery clone remains the only working SD.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
-- The TC2050 fixture is fitted. At the pause, its last characterized signal was
-  breakout terminal 5/B1; the Pod is off and no further powered J10 sweep is
-  recommended.
+- The TC2050 fixture remains fitted. The resistor-protected signal ferrule is
+  on Schmalz terminal 8 and direct ground remains on terminal 9.
+- The corrected receive-only sweep is complete. No Pod serial capture is
+  running, normal Pod power is disconnected, every Pod LED is dark, and the
+  CP2102N USB cable is unplugged.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
+- In the current live Linux session, the CP2102N enumerates by stable USB
+  serial; ModemManager is runtime-masked so it cannot probe the adapter.
 
 ## New Hardware Findings
 
@@ -37,13 +92,24 @@ first.
   `38400 8N1`. CRCs validate and `0x40` frames match set-target-temperature
   commands for both sides.
 - Terminal 5/B1 carries the Frozen-to-Linux return direction at 38400. The
-  1394-byte capture contains 52 valid frames and no invalid or partial frames.
+  corrected 6,405-byte positive control contains 215 valid frames and no
+  invalid or trailing bytes.
+- Corrected 115200 captures found zero bytes on terminals 1, 2, 6, and 7; one
+  isolated `0x00` on terminals 4 and 10; and the reproducible 841-`0x00`
+  terminal-8 artifact. None is credible console output.
+- Terminal 8 reproduced the historical count of 841 zero bytes, including at
+  the old 921600 decoder rate. Identical hashes merely confirm that equal-size
+  all-zero files have the same content; they add no timing evidence. Its
+  measured 6.7-ohm unpowered resistance to ground strongly excludes an
+  ordinary UART TX and suggests a low-impedance or rail-related net, but does
+  not assign its exact function.
 - The exact local DTB routes logical `ttymxc3` through i.MX8 UART4; Variscite's
   datasheet maps UART4 RX/TX to SoM pins 83/85. Their carrier-board breakout is
-  physically unresolved, and J10 is not the Linux recovery console.
+  physically unresolved, but the completed calibrated sweep found no UART4
+  console transmit stream on J10.
 
 Full sanitized evidence and the test matrix are in
-`notes/hardware-bringup-and-j10-findings-20260722.md`.
+`notes/j10-corrected-receive-sweep-results-20260725.md`.
 
 ## Prepared Clone Summary
 
@@ -72,6 +138,11 @@ Durable:
   handoff copy from the earlier checkpoint.
 - Raw J10 captures plus the exact DTB/DTS are preserved on `POD3BACKUP` under
   `evidence/j10-20260722/`; its `SHA256SUMS` verification passes.
+- Corrected loopback, raw captures, JSON metadata, and checksums are preserved
+  under `POD3BACKUP/evidence/j10-20260725-corrected/`.
+- A separate sanitized current handoff copy is preserved at
+  `POD3BACKUP/handoff-copy/eight-sleep-pod3-local-control-handoff-20260725-corrected/`;
+  every entry in its `MANIFEST.sha256` verifies.
 
 Regenerable and intentionally not committed:
 
@@ -81,20 +152,34 @@ Regenerable and intentionally not committed:
 
 ## Next Step
 
-Prepare a dry-run-first isolated-Wi-Fi SSH modifier for the recovery SD and have
-it independently reviewed before execution. Do not probe the remaining low-idle
-J10 contacts merely to search for a conventional UART console.
+The corrected J10 sweep is closed. Do not repeat it merely to reconfirm the
+negative result.
 
-A physical-console path is still possible if an unpowered continuity trace from
-SoM pins 83/85 identifies an accessible carrier pad. Do not infer or power-probe
-that route.
+1. Write a dry-run-first isolated-Wi-Fi SSH modifier for recovery partition A.
+2. Inspect the clone read-only first and derive exact unit names and file paths
+   from this recovery image rather than assumptions.
+3. Have the plan and generated changes independently reviewed.
+4. Re-identify and verify the modified clone and `POD3BACKUP`.
+5. Only after those gates pass, perform the first recovery-button boot and
+   allow the read-only eMMC backup to finish.
+
+Wi-Fi requires offline recovery-SD changes for the SSID/PSK, supplicant service
+ordering, deterministic networkd addressing, an owner-only root-capable SSH key
+path that excludes vendor keys, and preservation of the read-only backup unit.
+It is viable but not a guaranteed or self-debugging access path.
 
 The recovery boot remains blocked until one root-capable post-backup access path
 is proven:
 
-- an unpowered-traced UART4 route from SoM pins 83/85;
-  or
-- an independently reviewed isolated-Wi-Fi SSH modifier.
+- an independently reviewed isolated-Wi-Fi SSH modifier; or
+- a UART4 route established later with suitable fine probes and deterministic
+  continuity from SoM pins 83/85.
+
+Do not substitute a generic resistance “UART signature” or a
+“most console-looking” carrier pad for direct pin-85 continuity. If the
+physical route is resumed with suitable equipment, this unit's local
+`baudrate=115200` evidence takes precedence over the different Free Sleep
+carrier's public 921600 setting.
 
 After that gate closes, follow `NEXT_PHYSICAL_STEPS.md` to perform the first
 recovery boot and read-only eMMC backup.
@@ -105,6 +190,12 @@ recovery boot and read-only eMMC backup.
   console.
 - Do not connect CP2102N TX to J10 terminals 3 or 5; both link endpoints are
   actively driven in normal operation.
+- Do not repeat or extend the powered J10 sweep without a new evidence-based
+  question and separately reviewed procedure.
+- Do not apply MM420 diode mode to J10 or unknown console-candidate pads.
+- Do not probe U19 or the SoM socket with alligator clips.
+- Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
+  a processor JTAG/reset header, not UART.
 - Do not button-boot the modified recovery SD without a proven post-backup root
   access path and the prepared `POD3BACKUP` drive.
 - Do not mount eMMC read-write until the stock backup completes and all hashes

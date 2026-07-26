@@ -333,9 +333,9 @@ Sentinel write result:
 
 Current questions for independent review:
 
-- Given that terminal 5/B1 completed the 38400-baud Frozen pair and the local
-  DTB routes `ttymxc3` separately through SoM pins 83/85, should recovery access
-  now switch to isolated-Wi-Fi SSH?
+- The corrected calibrated sweep later found no credible normal-boot UART4
+  console output on J10. Review the isolated-Wi-Fi SSH modifier as the current
+  practical recovery-access path.
 - Does the valid terminal-3 protocol evidence support any mapping stronger than
   Linux-to-Frozen command direction without a live Linux device-node check?
 - If isolated-Wi-Fi SSH is selected, does the proposed dedicated no-WAN SSID, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy preserve the read-only eMMC-backup boundary?
