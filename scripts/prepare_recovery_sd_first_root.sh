@@ -430,7 +430,7 @@ mkdir -p "$LOG_DIR"
 : > "$LOG_DIR/run.log"
 exec 3>&1 4>&2
 exec > >(tee -a "$LOG_DIR/run.log" >&3) 2>&1
-LOG_TEE_PID="$!"
+LOG_TEE_PID="${!:-}"
 LOG_CAPTURE_ACTIVE=1
 
 log() {
@@ -890,7 +890,7 @@ recovery_backup_unit_template() {
 Description=Pod3 recovery eMMC backup before local-control edits
 Documentation=man:dd(1)
 After=local-fs.target systemd-udev-settle.service
-Wants=systemd-udev-settle.service
+Wants=systemd-udev-settle.service network-pre.target
 Before=network-pre.target network.target factory-reset.service
 
 [Service]
@@ -1123,6 +1123,8 @@ apply_prepared_backup_refresh() {
     || die "installed refreshed recovery backup script fails bash syntax validation"
   grep -qx 'TimeoutStartSec=infinity' "$unit" \
     || die "refreshed recovery backup unit is missing TimeoutStartSec=infinity"
+  grep -qx 'Wants=systemd-udev-settle.service network-pre.target' "$unit" \
+    || die "refreshed recovery backup unit is missing the network-pre target dependency"
   grep -qx 'Before=network-pre.target network.target factory-reset.service' "$unit" \
     || die "refreshed recovery backup unit is missing pre-network ordering"
   [[ -L "$factory_mask" && "$(readlink "$factory_mask")" == "/dev/null" ]] \

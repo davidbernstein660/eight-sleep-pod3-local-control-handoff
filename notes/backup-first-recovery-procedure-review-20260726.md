@@ -196,6 +196,41 @@ Repo-side checks:
 
 Tests have not accessed a real Pod block device.
 
+## External Review Disposition And Blocking Checks
+
+The 2026-07-26 external review disposition was `APPROVE WITH ONE BLOCKING
+FIX`.
+
+The blocking early-logging defect has now been corrected:
+
+```bash
+LOG_TEE_PID="${!:-}"
+```
+
+Under `set -u`, a bare `LOG_TEE_PID="$!"` can terminate before the `EXIT`
+trap is installed if a Bash version does not populate `$!` for process
+substitution. The default expansion prevents that untrapped exit. The
+read-only clone session must still establish the recovery image's Bash version
+and behavior: if that Bash does not expose the process-substitution PID, the
+empty guard prevents the early crash but cannot wait for `tee` to flush. In
+that case the asynchronous logger must be replaced before `--execute`.
+
+The same read-only session must confirm that every command and option used by
+the rendered payload is present in the recovery rootfs. In particular, do not
+run `--execute` until native GNU/util-linux implementations or compatible
+behavior have been established for `dd iflag=fullblock`, `gzip -t`,
+`blockdev --setro/--getro`, `mountpoint`, `findmnt`, and
+`systemctl --no-block`.
+
+The service now both wants and orders itself before `network-pre.target`.
+Merely declaring `Before=network-pre.target` would be conditional on another
+unit pulling that passive target into the transaction.
+
+The kernel `BLKROSET` state is a verified software read-only barrier, not
+hardware write protection. A privileged process could deliberately clear it;
+the purpose here is to fail ordinary or accidental concurrent write opens
+during the backup.
+
 ## Review Questions
 
 An independent reviewer should answer all of these before a clone write:
@@ -213,7 +248,8 @@ An independent reviewer should answer all of these before a clone write:
 7. Is requesting clean poweroff after either finalized success or handled
    failure preferable to leaving recovery Linux and its filesystems running?
 8. Does `--refresh-prepared-backup` validate enough of the already-prepared
-   state and remain strictly limited to the two intended partition-A files?
+   state and remain strictly limited to the two intended payload files plus
+   its partition-A audit directory?
 9. Are any commands assumed by the new template absent from the recovery
    image (`gzip -t`, `df -Pk`, `blockdev`, `mountpoint`, or
    `systemctl --no-block`)?

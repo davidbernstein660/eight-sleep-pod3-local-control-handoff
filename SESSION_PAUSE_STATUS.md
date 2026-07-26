@@ -74,7 +74,8 @@ first.
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:
   `notes/backup-first-recovery-procedure-review-20260726.md`.
-- The physical clone still contains the older payload. It has not been removed,
+- The physical clone still contains the older payload. It has now been removed
+  from the powered-off Pod, but has not been inserted into the laptop,
   refreshed, or recovery-button booted.
 - `POD3BACKUP` is currently mounted read-only on the laptop at
   `/mnt/pod3backup`.
@@ -86,23 +87,22 @@ first.
 - Visibility: private
 - Default branch: `main`
 - Fresh sessions must authenticate before cloning.
-- Commit `a63b931` containing the corrected J10/J7 checkpoint is pushed to
-  `origin/main`.
-- The 2026-07-26 backup-first hardening and documentation are local
-  working-tree changes pending independent review.
+- Commit `a63b931` contains the corrected J10/J7 checkpoint.
+- The backup-first hardening checkpoint beginning at commit `8cacf84` is
+  pushed to `origin/main`; use `git log -1` for the latest follow-up commit.
 
 ## Physical Pause State
 
 - Pod is powered off. No Pod serial capture is running.
 - Original Eight Sleep SD card remains physically stored and untouched.
-- Prepared 64 GB recovery clone remains the only working SD.
+- Prepared 64 GB recovery clone remains the only working SD. It is currently
+  outside the Pod and has not yet been inserted into the laptop.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
 - The physical clone has not yet received the 2026-07-26 backup-first
   reliability refresh.
-- The TC2050 fixture remains fitted. The resistor-protected signal ferrule is
-  on Schmalz terminal 8 and direct ground remains on terminal 9.
+- The complete TC2050/Schmalz/CP2102N fixture has been removed from the Pod.
 - The corrected receive-only sweep is complete. No Pod serial capture is
   running, normal Pod power is disconnected, every Pod LED is dark, and the
   CP2102N USB cable is unplugged.
