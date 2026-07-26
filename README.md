@@ -30,8 +30,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   mandatory post-repair image hash triggers a second physical USB disconnect
   -> owner waives the full-prefix prerequisite -> corrected sector0-only p4
   workflow passes repository tests, exact-clone dry run, and live kernel
-  protection probe -> obtain final authorization -> create and verify p4 ->
-  refresh only the on-card backup payload -> perform the backup-only boot.
+  protection probe -> exact p4 creation safely stops on CHS normalization ->
+  exact 512-byte rollback -> corrected bounded-sector retry creates and
+  verifies p4 -> fixed on-card payload refresh passes offline verification.
+  The next action is final runbook review and explicit authorization for the
+  attended backup-only recovery boot.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -50,16 +53,17 @@ The clone has been modified on partition A only:
 
 Read-only audit found that recovery `/etc/fstab` automatically fscked/mounted
 eMMC cage before the old backup unit started. The independently reviewed
-clone-only refresh completed at `20260726T030546Z`: the hardened payload and
-safe fstab entry are installed, rollback copies and before/after hashes are
-preserved, and the card is again kernel-locked read-only and cleanly
-unmounted. That installed payload is the now-closed external-USB version; the
-new fixed on-card payload has not yet been written.
+clone-only refresh completed at `20260726T030546Z`. The fixed on-card
+replacement then completed at `20260726T081635Z`: rollback copies and
+before/after hashes are preserved, the runtime is bound to exact clone p4,
+and the card is again kernel-locked read-only. See
+`notes/oncard-backup-payload-refresh-result-20260726.md`.
 
 Manifest on the clone:
 
 ```text
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
+/mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
 ```
 
 ## Hard Stop
@@ -83,8 +87,8 @@ Do not boot the modified recovery SD until all are ready:
   byte-correct. The authorized journal recovery later succeeded, but the
   mandatory post-repair full hash triggered a second USB disconnect under
   active cooling. The owner accepted proceeding without that full-prefix gate.
-  The SanDisk is no longer required by p4 creation or verification. Actual p4
-  creation remains pending final authorization.
+  The SanDisk is no longer required. Exact p4 creation, audit preservation,
+  and the fixed partition-A payload refresh are complete and verified.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -145,9 +149,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   hash, cooled full-speed verification, accepted journal recovery, second USB
   disconnect, and current hard stop.
 - `notes/sector0-only-p4-continuation-20260726.md` - authoritative owner-
-  accepted continuation, revised write-window invariants, completed no-write
-  verification, and pending exact p4 operation.
-- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
+  accepted continuation, safe-stop/rollback record, and completed exact p4.
+- `notes/oncard-backup-payload-refresh-result-20260726.md` - authorized
+  partition-A refresh scope, exact hashes, and offline verification.
+- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - second
   recovery-boot physical gates, proven button path, 25–70 minute expectation,
   120-minute intervention threshold, and post-halt verification.
 - `scripts/calibrate_cp2102n_loopback.py` - off-board byte-for-byte adapter

@@ -4,6 +4,30 @@ This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
 first.
 
+## Authoritative Latest Checkpoint
+
+This section supersedes older “p4 absent,” “payload pending,” and SanDisk
+retry language retained later as chronology.
+
+- The owner waived the unreliable full-prefix prerequisite and accepted the
+  committed exact 512-byte sector-0 rollback basis.
+- The first authorized p4 attempt stopped before `mkfs` when physical-device
+  `sfdisk` normalized legacy CHS bytes in p1–p3.
+- The exact pre-p4 sector was restored and verified, the implementation was
+  changed to a preconstructed bounded sector, and the authorized retry
+  created exact p4 successfully.
+- p4 identity, marker, filesystem, audit checksums, live MBR equality, and
+  read-only `e2fsck` all pass.
+- The fixed on-card partition-A payload refresh completed at
+  `20260726T081635Z` and passed offline verification. Installed backup-script
+  SHA-256 is
+  `869a7b3acc8735eacb5a90ea43b15c531b36836745ec22ff919992c505b6e579`.
+- Whole clone and p1–p4 are kernel read-only; A/B/cage/p4 are mounted
+  read-only. p4 has no eMMC backup run directory yet.
+- Pod eMMC remains stock, un-imaged, and unmodified.
+- Next: final independent review of the on-card physical runbook, then
+  explicit owner authorization for the attended backup-only boot.
+
 ## 2026-07-25 Review Update
 
 - Claude independently reviewed the first proposed procedure with disposition
@@ -106,8 +130,8 @@ first.
   `prefix-backup` dry runs pass without changing either disk.
 - Sparse-MBR byte-scope/arithmetic tests and rendered-runtime identity/
   no-eMMC-write tests pass.
-- No **verified** prefix rescue, p4 table entry, p4 filesystem, or on-card
-  payload refresh exists.
+- No verified full-prefix rescue exists; this is an accepted historical
+  limitation. Exact p4 and its fixed on-card payload now exist and verify.
 - Independent follow-up review approved Phase 1; the owner later authorized
   its first execution.
 - The same review found two Phase-2 code-path issues: handled cleanup failures
@@ -170,8 +194,8 @@ first.
   dry runs pass. A kernel-flag-only actual-clone probe proved the parent can
   be writable while p1–p3 remain individually and mount-level read-only, and
   cleanup returned all devices read-only.
-- No clone MBR or p4 write has run. The exact operation awaits final owner
-  authorization.
+- Exact p4 creation and the fixed partition-A payload refresh have completed
+  under explicit authorization.
 
 ## GitHub Remote
 
@@ -196,9 +220,9 @@ first.
 - STM32 firmware is untouched.
 - Modified recovery SD was button-booted once. Recovery Linux started and
   cleanly powered off after the backup service found no USB target.
-- The physical clone has received and passed offline verification of the
-  2026-07-26 external-target reliability refresh. Its p4 does not yet exist,
-  and the fixed on-card runtime payload is not yet installed.
+- The physical clone has exact verified p4 and the fixed on-card runtime
+  payload. Its latest refresh manifest is
+  `/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt`.
 - The complete TC2050/Schmalz/CP2102N fixture has been removed from the Pod.
 - The corrected receive-only sweep is complete. No Pod serial capture is
   running, normal Pod power is disconnected, every Pod LED is dark, and the
@@ -298,17 +322,15 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Do not retry the SanDisk hash or write completion evidence.
-2. Read `notes/sector0-only-p4-continuation-20260726.md`.
-3. Obtain final explicit authorization and execute exact p4 creation with the
-   50,293,899,264-byte operator confirmation.
-4. Run the separate read-only p4 verification and preserve its on-card audit.
-5. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
-   refresh.
-6. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+2. Read `notes/oncard-backup-payload-refresh-result-20260726.md`.
+3. Give `notes/pod3-oncard-backup-physical-runbook-20260726.md` final
+   independent review.
+4. Obtain explicit owner authorization for the attended physical boot.
+5. Follow the runbook for the
    second backup-only recovery boot.
-7. Verify persistent status, logs, device selection, both portable checksums,
+6. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-8. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+7. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No

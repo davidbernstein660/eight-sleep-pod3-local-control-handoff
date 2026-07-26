@@ -1337,8 +1337,9 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   read verified the exact image, and durable pre-p4 sector-0 insurance is now
   committed. Authorized journal recovery and an immediate read-only
   filesystem check succeeded, but the mandatory post-repair hash caused a
-  second physical disconnect under active cooling. Phase-1 finalization, Phase
-  2, and the new payload refresh have not run.
+  second physical disconnect under active cooling. Phase-1 finalization never
+  ran; the owner later waived that prerequisite and authorized the
+  sector0-insured p4 and payload path documented below.
 - First physical recovery result: recovery SD boot and U-Boot button selection
   succeeded, but the backup service failed at 5.4 seconds because no
   `POD3BACKUP` block device existed. The active DTB disables both USB
@@ -1354,9 +1355,12 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   not block progress and accepted the exact committed sector-0 artifact as the
   rollback basis. The corrected p4 workflow no longer uses `POD3BACKUP`, keeps
   p1–p3 individually read-only while the parent/p4 write window is open, and
-  persists its audit inside p4. Repository tests, actual-clone dry runs, and a
-  live kernel protection probe pass. The actual p4 write awaits final explicit
-  authorization; see `notes/sector0-only-p4-continuation-20260726.md`.
+  persists its audit inside p4. After one safe stop on legacy CHS
+  normalization and an exact sector-0 rollback, the bounded-sector retry
+  created and verified p4. The fixed on-card partition-A payload refresh then
+  completed at `20260726T081635Z` and passed offline verification. The next
+  gate is final physical-runbook review and explicit owner authorization; see
+  `notes/oncard-backup-payload-refresh-result-20260726.md`.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible

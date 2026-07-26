@@ -167,5 +167,7 @@ All immediate postconditions passed:
 7. A/B/cage are mounted `ro,norecovery`.
 
 The exact post-p4 sector, table, and compact audit are committed under
-`recovery/`. Do not boot the Pod yet. Refreshing the fixed on-card recovery
-payload is the next separately reviewed and authorized clone write.
+`recovery/`. The separately authorized fixed on-card recovery payload refresh
+also completed and passed offline verification; see
+`notes/oncard-backup-payload-refresh-result-20260726.md`. Do not boot the Pod
+until the physical runbook receives final review and explicit authorization.

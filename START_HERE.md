@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -40,9 +40,12 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `notes/phase1-prefix-backup-attempt-20260726.md` before touching that drive.
   The critical pre-p4 sector-0 and partition-table insurance is now committed
   under `recovery/`. The owner waived the full-prefix prerequisite; the
-  corrected no-SanDisk p4 workflow passes tests, actual-clone dry run, and a
-  live kernel protection probe. Continue only from
-  `notes/sector0-only-p4-continuation-20260726.md`.
+  corrected no-SanDisk p4 workflow created and independently verified the
+  exact staging partition after one safe stop and exact sector-0 rollback.
+  The fixed on-card payload refresh then completed and passed every offline
+  hash, mask, ordering, mount, and read-only check. Continue from
+  `notes/oncard-backup-payload-refresh-result-20260726.md` and the physical
+  runbook; do not repeat the completed host writes.
 - First-root path: use the modified recovery SD to back up eMMC read-only
   without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
   rescue and on-card target are created. Inspect that image before selecting
@@ -176,13 +179,11 @@ Do not boot the modified recovery SD until all of these are ready:
   prerequisite for the backup-only recovery boot; choose it after the verified
   eMMC image reveals the live normal-boot network, provisioning, and
   boot-environment state.
-- Before the backup-only boot, complete the two host phases in
-  `notes/oncard-backup-partition-procedure-review-20260726.md`. The first
-  authorized Phase-1 attempt failed during archive verification after a USB
-  disconnect; its full-length file is not a backup. Resolve that failure and
-  complete Phase 1 before reviewing or executing exact partition-4 creation.
-- After p4 exists, run and review the updated clone-only payload refresh from
-  `scripts/prepare_recovery_sd_first_root.sh`.
+- Exact p4 creation and the updated clone-only payload refresh are complete.
+  Do not rerun either host write.
+- Give `notes/pod3-oncard-backup-physical-runbook-20260726.md` a final
+  independent review and obtain explicit owner authorization before powering
+  the Pod.
 - The refresh must replace the recovery SD's old automatic
   `/dev/mmcblk2p3 /cage` entry with exactly
   `noauto,ro,noload 0 0`; otherwise local-fs can fsck or mount eMMC cage
@@ -225,6 +226,8 @@ Do not mount eMMC read-write until these are true and reviewed.
   and review questions.
 - `notes/phase1-prefix-backup-attempt-20260726.md` - failed authorized
   Phase-1 attempt, USB reset evidence, source reference hash, and safe pause.
+- `notes/oncard-backup-payload-refresh-result-20260726.md` - completed
+  fixed-target payload refresh and exact offline verification.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second-boot
   media, button, timing, observation, shutdown, and success-evidence gates.
 - `notes/j10-physical-access-20260714.md` - baseline J10 audit, coordinates,

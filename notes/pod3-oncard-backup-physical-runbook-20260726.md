@@ -1,19 +1,21 @@
-# Pod 3 On-Card Backup-Only Recovery Boot — Draft Runbook
+# Pod 3 On-Card Backup-Only Recovery Boot — Physical Runbook
 
 ## Disposition
 
-**Draft for independent review. Do not power the Pod from this runbook yet.**
+**Host preparation is complete. Obtain final independent review and explicit
+owner authorization before powering the Pod from this runbook.**
 
-This supersedes the external-USB physical procedure only after:
+The prerequisites now completed are:
 
-1. the exact clone-prefix rescue verifies;
+1. the owner accepted the exact committed sector-0 rollback basis after the
+   external prefix-rescue target proved unreliable;
 2. exact clone partition 4 is created, formatted, marked, and verified;
 3. the fixed on-card recovery payload is dry-run, reviewed, written to
    partition A, and verified offline; and
-4. both modified-clone execute phases and the payload refresh have documented
-   approval.
+4. exact p4 creation and the payload refresh have documented approval.
 
-See `notes/oncard-backup-partition-procedure-review-20260726.md`.
+See `notes/sector0-only-p4-continuation-20260726.md` and
+`notes/oncard-backup-payload-refresh-result-20260726.md`.
 
 ## Hard physical gates
 

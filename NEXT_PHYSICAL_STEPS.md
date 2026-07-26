@@ -4,6 +4,23 @@ The Pod is powered off. The clone is prepared, but pod eMMC remains stock and
 has not been imaged. Read `START_HERE.md` and
 `notes/backup-first-recovery-procedure-review-20260726.md` before continuing.
 
+## Authoritative Current Gate
+
+The host-side preparation is complete:
+
+- exact p4 exists and passes independent read-only verification;
+- its audit is preserved on-card and under `recovery/`;
+- the fixed on-card backup payload is installed;
+- factory reset remains masked;
+- the eMMC cage fstab entry is exactly `noauto,ro,noload 0 0`;
+- whole clone and p1–p4 are kernel read-only; and
+- no eMMC backup run directory exists yet.
+
+Do not repeat the completed p4 or payload-refresh commands. The next step is a
+final independent review of
+`notes/pod3-oncard-backup-physical-runbook-20260726.md`, followed by explicit
+owner authorization for its attended recovery-button boot.
+
 ## Completed Hardware Work
 
 - TC2050-IDC fits J10 without force.
@@ -53,11 +70,10 @@ that physical procedure. Review
 `notes/first-recovery-boot-result-20260726.md` and replace the target with a
 separately reviewed on-card partition before another boot.
 
-The independently reviewed clone-only refresh completed at
-`20260726T030546Z` and passed offline verification. The physical clone now has
-the current backup payload and exact safe eMMC-cage fstab policy. The
-post-write state and corrected physical runbook have received their last
-review.
+The external-target refresh completed at `20260726T030546Z`. Its fixed
+on-card replacement completed at `20260726T081635Z` and passed offline
+verification. See
+`notes/oncard-backup-payload-refresh-result-20260726.md`.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
@@ -89,6 +105,9 @@ not choose that path until the eMMC image can answer whether normal-boot Wi-Fi
 plus an offline owner-key injection is simpler.
 
 ## Offline On-Card Target Gate
+
+The p4 and payload items below are completed historical procedure. Do not
+rerun them. Use their retained commands only as audit context.
 
 Before any recovery-button boot:
 
