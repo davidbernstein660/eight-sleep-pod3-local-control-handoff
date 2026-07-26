@@ -10,8 +10,9 @@ recovered. No admissible Phase-1 rescue exists. Phase 2 remains prohibited.**
 
 See `notes/phase1-prefix-backup-attempt-20260726.md` for the exact failure,
 source reference hash, cooled image verification, and proposed bounded
-recovery. Do not rerun either execute command from this document while that
-failure remains unresolved.
+recovery. The recovery plan later passed independent review, but its two write
+stages require separate authorization. Do not rerun either execute command
+from this document while that failure remains unresolved.
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
@@ -182,8 +183,8 @@ be assessed deliberately.
 If `sfdisk` succeeds but the immediate MBR byte-scope or table check fails,
 stop before `mkfs`, preserve the terminal output, and obtain review. If the
 failure is confirmed to be confined to the 512-byte MBR, restore the archived
-`mbr-before.bin`; a 13.57 GB prefix restore is not required for that
-MBR-only case.
+`mbr-before.bin` or the independently committed base64 sector-0 artifact; a
+13.57 GB prefix restore is not required for that MBR-only case.
 
 The following is the pre-written laptop-side recovery sequence. It is a raw
 whole-disk write and is **not automatic**. Run it only after separately
@@ -195,15 +196,17 @@ receiving approval for the recovery:
 (
   set -Eeuo pipefail
   clone_dev=/dev/sdX
-  mbr_file=/mnt/pod3backup/pod3-clone-prefix-rescue-20260726/mbr-before.bin
+  repo_root="$(git rev-parse --show-toplevel)"
+  mbr_encoded="$repo_root/recovery/clone-sector0-before-p4-20260726.b64"
+  mbr_file="$(mktemp /tmp/pod3-clone-sector0-before-p4.XXXXXX)"
+  base64 --decode "$mbr_encoded" > "$mbr_file"
 
   test "$clone_dev" != /dev/sdX
   test "$(sudo blockdev --getsize64 "$clone_dev")" = 63864569856
   test "$(stat -c %s "$mbr_file")" = 512
-  (
-    cd "$(dirname "$mbr_file")"
-    sha256sum -c mbr-before.bin.sha256
-  )
+  test "$(
+    sha256sum "$mbr_file" | awk '{ print $1 }'
+  )" = b1a8bbfbcfa5f342cd06ac2e77ab64d0958f29d502571b7a35d80c11f78c542b
   test -z "$(
     findmnt -rn -S "$clone_dev" -o TARGET 2>/dev/null || true
   )"
@@ -218,6 +221,7 @@ receiving approval for the recovery:
 
   relock_clone() {
     sudo blockdev --setro "$clone_dev" >/dev/null 2>&1 || true
+    rm -f "$mbr_file"
   }
   trap relock_clone EXIT
   sudo blockdev --setrw "$clone_dev"
@@ -229,6 +233,7 @@ receiving approval for the recovery:
   sudo blockdev --rereadpt "$clone_dev"
   sudo udevadm settle
   sudo sfdisk -d "$clone_dev"
+  rm -f "$mbr_file"
   trap - EXIT
 )
 ```

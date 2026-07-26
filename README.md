@@ -24,13 +24,15 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   unpopulated carrier footprints remain unidentified.
 - Current path: the authorized Phase-1 copy reached exact length but
   `POD3BACKUP` disconnected during its first hash -> a cooled full-speed read
-  now proves the image exactly matches the clone-prefix hash -> independently
-  review and perform bounded ext4 recovery plus missing-evidence finalization
-  -> complete Phase 1 -> obtain follow-up approval of the Phase-2 corrections
-  -> add and verify exact clone partition 4 -> refresh only the existing
-  recovery payload -> one backup-only recovery boot -> verify and inspect the
-  eMMC image -> choose the simplest evidence-backed root/network path ->
-  offline eMMC hardening -> sidecar/MITM local control.
+  now proves the image exactly matches the clone-prefix hash -> exact pre-p4
+  sector 0 and partition geometry are durably captured in this private repo ->
+  separately authorize and perform the independently reviewed bounded ext4
+  recovery -> independently verify and separately authorize missing-evidence
+  finalization -> complete Phase 1 -> obtain follow-up approval of the Phase-2
+  corrections -> add and verify exact clone partition 4 -> refresh only the
+  existing recovery payload -> one backup-only recovery boot -> verify and
+  inspect the eMMC image -> choose the simplest evidence-backed root/network
+  path -> offline eMMC hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -109,6 +111,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `START_HERE.md` - primary resume guide and fresh-session procedure.
 - `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
 - `PUSH_SCOPE.md` - intended GitHub commit scope and exclusions.
+- `recovery/` - exact, restorable 512-byte pre-p4 clone sector 0 encoded as
+  base64, matching `sfdisk` evidence, verification instructions, and hard
+  restore gate.
 - `docs/eight-sleep-pod3-local-control-plan.md` - main plan and current state.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
 - `notes/j10-physical-access-20260714.md` - baseline physical-access evidence,

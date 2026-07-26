@@ -166,9 +166,52 @@ No USB reset, block error, or I/O error occurred during that read. The image
 data is therefore byte-identical to the independently re-read live clone
 prefix.
 
-This supports heat as a plausible contributor to the earlier reset, but one
+This supports heat as one plausible contributor to the earlier reset, but one
 successful cooled read does not prove causality or establish long-term drive
-reliability.
+reliability. The earlier 12.8 MB/s sustained write rate is also normal for a
+small DRAM-less flash drive after its write cache is exhausted; it is not
+proof of thermal throttling. Controller brownout or marginal USB power remains
+plausible.
+
+## Counter Arithmetic
+
+The read-only `e2fsck` discrepancy is sharply bounded:
+
+```text
+free-block delta: 7353366 - 4040212 = 3313154 blocks
+at 4096 bytes:                         13570678784 bytes
+image size:                            13570670592 bytes
+remaining allocation:                       8192 bytes = 2 blocks
+free-inode delta:                             3 inodes
+```
+
+The delta is therefore exactly the image allocation plus two filesystem
+blocks, while the inode delta matches the new directory, image, and temporary
+checksum file. This is the tightly bounded pattern expected when the
+interrupted journal leaves superblock summary counters behind. Because the
+drive re-enumerated and was freshly mounted `ro,noload`, the later complete
+media-rate cold read independently proves that the on-media file mapping
+returns every exact source byte.
+
+The arithmetic does not, by itself, identify the exact purpose of each of the
+two extra filesystem blocks.
+
+## Pre-Repair Sector-0 Insurance
+
+Before any archive repair, the exact clone was re-identified by size, disk ID,
+three labels/UUIDs, sentinel, read-only flags, and absence of p4. The following
+were then captured read-only:
+
+```text
+sector-0 bytes:   512
+sector-0 SHA-256: b1a8bbfbcfa5f342cd06ac2e77ab64d0958f29d502571b7a35d80c11f78c542b
+sfdisk SHA-256:   a9f56102ca395b6d4de8b8af2cef39b8c52240aa7b082cc05edab92145a5d4b2
+```
+
+The sector was inspected and contains only generic MBR bootstrap code, the
+already documented disk ID and partition geometry, zero padding, and the MBR
+signature. A restorable base64 representation and exact `sfdisk` dump are now
+in `recovery/`, independent of `POD3BACKUP`.
 
 ## Pre-Repair Safety Copy
 
@@ -200,6 +243,8 @@ At the pause:
 - no journal replay or filesystem repair has run;
 - the failed directory has not been renamed, removed, completed, or retried;
 - its full-length image has independently matched the exact clone-prefix hash;
+- exact pre-p4 sector-0 and partition-table recovery artifacts are committed
+  in the private handoff repository;
 - the pre-existing small evidence set has a verified local safety copy;
 - `/dev/sdc` and p1/p2/p3 remain kernel read-only;
 - clone p4 remains absent;
@@ -209,31 +254,32 @@ At the pause:
 ## Next Gate
 
 Do not repair the filesystem, write completion metadata, remove the failed
-directory, or retry Phase 1 without a separately reviewed recovery procedure.
+directory, or retry Phase 1 without the required stage-specific authorization.
 
-The proposed recovery has two independently stoppable write stages:
+The independently reviewed recovery has two separately authorized,
+independently stoppable write stages:
 
 1. **Filesystem recovery:** while unmounted and under active cooling,
    re-identify the exact archive, temporarily permit writes only to its disk
-   and partition, run a logged `e2fsck -f -p`, accept only the documented
-   corrected/clean exit states, and unconditionally return both devices to
-   verified kernel read-only. Then require an unmounted `e2fsck -fn` with no
-   remaining inconsistency.
+   and partition, and run a logged `e2fsck -f -p`. Accept exit 0 as clean and
+   exit 1 as safely corrected. Exit 2 requires a stop and review even though
+   its reboot recommendation is not directly meaningful for unmounted
+   removable media. Reject exit 4 or higher. Unconditionally return both
+   devices to verified kernel read-only on every path, then require an
+   unmounted `e2fsck -fn` with no remaining inconsistency.
 2. **Phase-1 finalization:** re-hash the exact archive image and live clone
    prefix; require both to equal the reference above; verify the clone still
    has exact pre-p4 geometry; then write only the portable image checksum,
    pre-p4 MBR/table evidence and checksums, and `PREFIX_BACKUP_VERIFIED`.
-   Sync, unmount, re-lock, and run the existing Phase-2 dry run as the final
-   no-write proof.
+   Sync, unmount, re-lock, repeat the complete cooled archive hash, and run the
+   existing Phase-2 dry run as the final no-write proof.
 
-Before either stage, review:
+The complete archive image must be re-hashed after filesystem recovery and
+again after finalization. The one reset does not invalidate the now-verified
+image, but it disqualifies this device as the sole custodian of future eMMC
+backup data. Obtain a second, more robust external drive before copying the
+eventual approximately 14.6 GiB eMMC image off the on-card staging partition.
 
-- whether `e2fsck -f -p` is the correct bounded recovery mode for this
-  interrupted journal and whether exit codes 0 and 1 are the only acceptable
-  outcomes;
-- whether the two stages should be separate commands and authorizations;
-- the unconditional unmount/re-lock behavior on every exit path;
-- whether another full cooled hash is required after filesystem repair and
-  again after finalization; and
-- whether one thermal reset is enough to reject the device despite the
-  successful cooled full-speed read.
+The sector-0 prerequisite is now complete. The next action still requires the
+owner's explicit authorization for **filesystem recovery only**. It does not
+authorize finalization or Phase 2.

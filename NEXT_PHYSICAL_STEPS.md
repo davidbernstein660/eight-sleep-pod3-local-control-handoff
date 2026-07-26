@@ -108,8 +108,9 @@ Before any recovery-button boot:
   during archive hashing. A cooled full-speed read later proved that the image
   bytes exactly match the clone-prefix hash, but the archive journal and
   missing completion evidence are not recovered. Do not rerun the command
-  below. First independently review and separately authorize the bounded
-  recovery in `notes/phase1-prefix-backup-attempt-20260726.md`.
+  below. The bounded two-stage recovery in
+  `notes/phase1-prefix-backup-attempt-20260726.md` passed independent review,
+  but each stage still requires separate authorization.
 - Complete and verify Phase 1 before any clone MBR write:
 
 ```bash

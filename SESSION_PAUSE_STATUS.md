@@ -141,6 +141,10 @@ first.
   read-only to the uncommitted live-session safety directory
   `/home/ubuntu/pod3backup-pre-repair-safety-SH5c5adm`; its 69 source files
   pass the generated local `SHA256SUMS`.
+- Before any archive repair, the exact 512-byte clone sector 0 and matching
+  pre-p4 `sfdisk` dump were captured read-only, inspected, verified, and
+  committed under `recovery/`. This places the critical MBR-only recovery
+  artifact in durable custody independent of `POD3BACKUP`.
 
 ## GitHub Remote
 
@@ -266,19 +270,21 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Independently review the proposed two-stage ext4 recovery and Phase-1
-   finalization in `notes/phase1-prefix-backup-attempt-20260726.md`.
-2. Complete the reviewed archive repair and independently verify Phase 1.
-3. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
-4. Separately dry-run and execute exact p4 creation with the
+1. Obtain explicit authorization for the independently reviewed filesystem
+   recovery stage only.
+2. Run the bounded `e2fsck -f -p` stage, return the archive to verified
+   read-only, and re-hash the complete image.
+3. Separately authorize and complete Phase-1 evidence finalization.
+4. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
+5. Separately dry-run and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
-5. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
+6. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
    refresh.
-6. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+7. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
    second backup-only recovery boot.
-7. Verify persistent status, logs, device selection, both portable checksums,
+8. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-8. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+9. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No

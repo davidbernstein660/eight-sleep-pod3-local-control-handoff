@@ -12,6 +12,10 @@ Include:
 - Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
 - The helper scripts in `scripts/`.
 - Non-device mock and rendered-template safety tests in `tests/`.
+- The exact 512-byte pre-p4 clone sector 0 encoded as base64 and its matching
+  `sfdisk` dump in `recovery/`. This narrowly scoped recovery evidence was
+  inspected before commit and contains only generic MBR bootstrap code, the
+  already documented disk ID, and partition geometry.
 - `MANIFEST.sha256`.
 
 Exclude:
@@ -22,6 +26,8 @@ Exclude:
   the capture tool to the tested adapter is allowed.
 - SD/eMMC images or archives.
 - `/etc/shadow` extracts, SSH keys, Wi-Fi credentials, WireGuard configs, provisioning archives, NetworkManager profiles.
-- Anything copied from `/mnt`, `/run`, `/media`, or attached backup drives.
+- Anything copied from `/mnt`, `/run`, `/media`, or attached backup drives,
+  except the two explicit inspected 512-byte-sector/partition-table recovery
+  artifacts allowed above.
 
 Preferred GitHub repo visibility: private.
