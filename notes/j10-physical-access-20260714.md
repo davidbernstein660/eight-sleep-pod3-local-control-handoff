@@ -35,8 +35,11 @@ historical record. The corrected current procedure is
   of the 38400-baud Frozen link; no interactive console is present there.
 - A complete corrected sweep found no credible 115200 console transmit stream
   on any remaining J10 contact.
-- Do not boot the modified recovery SD until either physical serial is proven or
-  a separately reviewed, deterministic isolated-Wi-Fi SSH path is prepared.
+- Historical gate, superseded 2026-07-26: physical serial or deterministic
+  isolated-Wi-Fi SSH is no longer required before the backup-only recovery
+  boot. The current gate is the reviewed clone-only backup refresh and
+  external-target verification documented in
+  `backup-first-recovery-procedure-review-20260726.md`.
 
 ## Evidence Grades
 

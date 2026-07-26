@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -26,13 +26,18 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   different 14-contact J7 on a different carrier revision.
 - Photos show two four-hole groups near `RST`/`SD`/`SW4`/`BOOT` and J150 on
   the i.MX8 side. They are console candidates, not assigned pinouts.
-- Immediate path: write, dry-run, and independently review the isolated-Wi-Fi
-  SSH modifier for the prepared recovery clone. The physical UART4 path remains
-  unlocated and should not be pursued with the available alligator-clip probes.
-- First-root path after that decision: modified recovery SD boots a recovery
-  Linux environment, disables factory reset, and backs up eMMC read-only to
-  external storage.
+- Immediate path: independently review the backup-first hardening in
+  `notes/backup-first-recovery-procedure-review-20260726.md`, then use the new
+  clone-only refresh mode to update the already-prepared recovery backup
+  payload. The physical clone still contains the older payload until that
+  explicit offline refresh is performed and verified.
+- First-root path after that review: the modified recovery SD boots a recovery
+  Linux environment and backs up eMMC read-only to external storage without
+  requiring Wi-Fi or a console. Inspect that image before selecting the later
+  root-access path.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
+- No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
+  owner-SSH software is installed yet.
 
 ## Durable State That Survives The Live Session
 
@@ -155,12 +160,13 @@ Do not boot the modified recovery SD until all of these are ready:
   interactive console or connect CP2102N TX to it.
 - The corrected calibrated J10 sweep is complete. Do not repeat or extend it,
   use MM420 diode mode, or probe U19/SoM contacts with alligator clips.
-- Choose and prove one post-backup access path:
-  - Current practical route: a dry-run-first recovery-SD modifier explicitly
-    starts wpa_supplicant/networkd for a dedicated WAN-blocked SSID, installs
-    an owner-only root-capable key path, and has been independently reviewed.
-  - Physical serial remains an alternative only if suitable fine probing later
-    establishes the UART4 carrier route without guessing.
+- Do not choose the post-backup root-access path yet. It is no longer a
+  prerequisite for the backup-only recovery boot; choose it after the verified
+  eMMC image reveals the live normal-boot network, provisioning, and
+  boot-environment state.
+- Before the backup-only boot, the repo-side hardening and the physical-clone
+  refresh in `notes/backup-first-recovery-procedure-review-20260726.md` must
+  be independently reviewed and completed.
 - External USB storage with an ext4 partition labeled `POD3BACKUP`. In this
   live session it enumerated as `/dev/sdb1`, UUID
   `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
@@ -171,11 +177,17 @@ Then follow `NEXT_PHYSICAL_STEPS.md`.
 
 ## First Recovery Boot Success Criteria
 
-- The selected and reviewed access path works. If physical serial is selected, boot output and the root autologin shell appear on logical `ttymxc3`; if SSH is selected, owner-key login reaches a deliberately configured root-capable recovery account on the isolated network.
-- `cat /sys/devices/soc0/machine` confirms the board identity.
-- `pod3-recovery-backup.service` completes.
+- One new backup directory contains `STATUS_SUCCESS`, persistent `run.log`,
+  device-selection evidence, and no `STATUS_IN_PROGRESS` or `STATUS_FAILED`.
+- Saved `/sys/devices/soc0/machine` output confirms the board identity.
+- `pod3-recovery-backup.service` completed and cleanly unmounted
+  `POD3BACKUP`.
 - The backup selected the internal eMMC, expected to be about 8 GB, not the 64 GB SD.
 - `sha256sum -c *.sha256` passes for the eMMC image and cage archive.
+- `gzip -t` passes for both compressed artifacts.
+
+Root access, recovery Wi-Fi, and Home Assistant control are explicitly later
+milestones.
 
 Do not mount eMMC read-write until these are true and reviewed.
 
@@ -184,6 +196,9 @@ Do not mount eMMC read-write until these are true and reviewed.
 - `README.md` - high-level summary and file map.
 - `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
 - `NEXT_PHYSICAL_STEPS.md` - physical first-boot checklist.
+- `notes/backup-first-recovery-procedure-review-20260726.md` - independent
+  audit, repo-side hardening, review questions, and the proposed clone-refresh
+  and backup-only sequence.
 - `notes/j10-physical-access-20260714.md` - baseline J10 audit, coordinates,
   voltage measurements, and Wi-Fi alternative.
 - `notes/hardware-bringup-and-j10-findings-20260722.md` - current fixture map,

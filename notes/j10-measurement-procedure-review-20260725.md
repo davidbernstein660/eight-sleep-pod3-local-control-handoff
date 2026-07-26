@@ -667,7 +667,10 @@ Codex qualifications to the review:
 - Direct RXD short-circuit-current measurement was replaced by a known-resistor
   loaded-voltage method.
 - SoM removal is not accepted as zero-risk and is excluded from this revision.
-- Wi-Fi/recovery-access sequencing remains pending the owner's separate review.
+- Historical note: Wi-Fi/recovery-access sequencing was pending. On
+  2026-07-26 it was revised to the backup-first sequence in
+  `notes/backup-first-recovery-procedure-review-20260726.md`; Wi-Fi is deferred
+  until after verified eMMC-image inspection.
 
 Revision 2 should be returned to Claude if the owner wants confirmation that the
 corrections and qualifications are acceptable. Any approval remains advisory.

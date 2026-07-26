@@ -33,8 +33,8 @@ first.
   all three tested baud rates, the terminal-5 end-to-end positive control
   produced 215 CRC-valid frames, and every unresolved J10 contact was captured.
 - No credible 115200-baud normal-boot console stream was found on J10. The
-  practical next access path is the independently reviewed isolated-Wi-Fi SSH
-  modifier.
+  physical-console hunt is closed; do not repeat it merely to reconfirm the
+  negative result.
 - Two new photographs show a ten-contact `J7` on the removable
   `VAR-SOM-MX8M-MINI/NANO V1.3`. The official Variscite datasheet identifies
   that exact top-left footprint as processor JTAG: VREF, TMS, three grounds,
@@ -53,6 +53,32 @@ first.
   count, but ground continuity alone cannot uniquely identify pin 89 because
   the connector contains many ground contacts.
 
+## 2026-07-26 Backup-First Update
+
+- The next milestone is now the read-only eMMC backup, not a blind recovery
+  Wi-Fi modifier.
+- The existing recovery template was independently audited. It contains no
+  eMMC write command, but its blind-completion behavior needed hardening.
+- Repo-side changes now add persistent status and logs, portable checksum
+  files, complete error checking, `iflag=fullblock`, capacity preflight,
+  mounted-eMMC refusal, a verified kernel-only read-only lock on eMMC and its
+  partitions, runtime evidence, clean external-drive unmount, and a
+  clean-poweroff request after either completion or handled failure.
+- The systemd unit now has `TimeoutStartSec=infinity`; the earlier unit could
+  otherwise have inherited a platform startup timeout shorter than an 8 GB
+  compressed backup.
+- A new `--refresh-prepared-backup` mode updates only the backup script and
+  unit on an already-prepared clone after checking the sentinel content and
+  destructive-service masks.
+- Mocked success, failure, checksum, capacity, and mounted-eMMC refusal tests
+  pass. No physical Pod block device was accessed.
+- Full audit and proposed procedure:
+  `notes/backup-first-recovery-procedure-review-20260726.md`.
+- The physical clone still contains the older payload. It has not been removed,
+  refreshed, or recovery-button booted.
+- `POD3BACKUP` is currently mounted read-only on the laptop at
+  `/mnt/pod3backup`.
+
 ## GitHub Remote
 
 - Repository: `davidbernstein660/eight-sleep-pod3-local-control-handoff`
@@ -60,8 +86,10 @@ first.
 - Visibility: private
 - Default branch: `main`
 - Fresh sessions must authenticate before cloning.
-- The 2026-07-25 documentation and capture-tool changes are local working-tree
-  changes and have not been committed or pushed pending review.
+- Commit `a63b931` containing the corrected J10/J7 checkpoint is pushed to
+  `origin/main`.
+- The 2026-07-26 backup-first hardening and documentation are local
+  working-tree changes pending independent review.
 
 ## Physical Pause State
 
@@ -71,6 +99,8 @@ first.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
+- The physical clone has not yet received the 2026-07-26 backup-first
+  reliability refresh.
 - The TC2050 fixture remains fitted. The resistor-protected signal ferrule is
   on Schmalz terminal 8 and direct ground remains on terminal 9.
 - The corrected receive-only sweep is complete. No Pod serial capture is
@@ -79,6 +109,8 @@ first.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
+- `POD3BACKUP` is attached to the laptop and mounted `ro,noatime`; its marker
+  is present, it has about 27 GB available, and it has no eMMC backup run.
 
 ## New Hardware Findings
 
@@ -120,6 +152,10 @@ Partition A changes already written to the working clone:
 - `disable-serialgetty.service` masked and its sysinit wants link removed.
 - `serial-getty@ttymxc3.service` enabled with recovery-only root autologin.
 
+The installed backup payload is the earlier version. Do not button-boot it
+until the repo-side refresh mode has been reviewed, dry-run, executed against
+the verified clone, and verified offline.
+
 Clone identity:
 
 ```text
@@ -155,25 +191,25 @@ Regenerable and intentionally not committed:
 The corrected J10 sweep is closed. Do not repeat it merely to reconfirm the
 negative result.
 
-1. Write a dry-run-first isolated-Wi-Fi SSH modifier for recovery partition A.
-2. Inspect the clone read-only first and derive exact unit names and file paths
-   from this recovery image rather than assumptions.
-3. Have the plan and generated changes independently reviewed.
-4. Re-identify and verify the modified clone and `POD3BACKUP`.
-5. Only after those gates pass, perform the first recovery-button boot and
-   allow the read-only eMMC backup to finish.
+1. Independently review
+   `notes/backup-first-recovery-procedure-review-20260726.md` and the script
+   diff.
+2. Leave the Pod off and remove the J10/CP2102N fixture.
+3. Remove and identify the modified clone with the original physically absent.
+4. Mount partition A and cage read-only and run
+   `--refresh-prepared-backup` without `--execute`.
+5. Review the complete dry-run output.
+6. Execute the clone-only refresh, then verify the sentinel, masks, installed
+   payload, manifest, and read-only mounts.
+7. Only after those gates pass, perform the backup-only recovery boot with
+   `POD3BACKUP`.
+8. Verify persistent status, logs, device selection, both portable checksums,
+   and both gzip streams on the laptop.
+9. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+   with an offline owner-key injection, or another root-access route.
 
-Wi-Fi requires offline recovery-SD changes for the SSID/PSK, supplicant service
-ordering, deterministic networkd addressing, an owner-only root-capable SSH key
-path that excludes vendor keys, and preservation of the read-only backup unit.
-It is viable but not a guaranteed or self-debugging access path.
-
-The recovery boot remains blocked until one root-capable post-backup access path
-is proven:
-
-- an independently reviewed isolated-Wi-Fi SSH modifier; or
-- a UART4 route established later with suitable fine probes and deterministic
-  continuity from SoM pins 83/85.
+Wi-Fi remains a later access option, not a prerequisite for the backup. No
+Home Assistant, MQTT, or local-controller software is installed yet.
 
 Do not substitute a generic resistance “UART signature” or a
 “most console-looking” carrier pad for direct pin-85 continuity. If the
@@ -181,8 +217,9 @@ physical route is resumed with suitable equipment, this unit's local
 `baudrate=115200` evidence takes precedence over the different Free Sleep
 carrier's public 921600 setting.
 
-After that gate closes, follow `NEXT_PHYSICAL_STEPS.md` to perform the first
-recovery boot and read-only eMMC backup.
+Follow `NEXT_PHYSICAL_STEPS.md` and the backup-first review note. The exact
+rear-button identification and release timing still require a final physical
+runbook before power is applied.
 
 ## Hard Stops
 
@@ -196,7 +233,8 @@ recovery boot and read-only eMMC backup.
 - Do not probe U19 or the SoM socket with alligator clips.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
-- Do not button-boot the modified recovery SD without a proven post-backup root
-  access path and the prepared `POD3BACKUP` drive.
+- Do not button-boot the modified recovery SD until the clone-only reliability
+  refresh and offline mask verification pass, the prepared `POD3BACKUP` drive
+  is attached to the Pod, and the exact rear-button procedure is approved.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

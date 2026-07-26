@@ -174,19 +174,13 @@ available alligator-clip meter leads are unsuitable for safe SoM/contact
 tracing. Without suitable fine probes and an exact mechanical pin-numbering
 procedure, more physical-console work would be guesswork.
 
-The next practical recovery-access path is therefore a separately reviewed,
-dry-run-first isolated-Wi-Fi SSH modifier for the prepared recovery clone. It
-must, at minimum:
-
-- remove the open `key_mgmt=NONE` profile;
-- configure only the dedicated WAN-blocked SSID;
-- explicitly enable and order the correct wpa_supplicant instance after
-  Variscite Wi-Fi initialization;
-- install deterministic `wlan0` networkd configuration;
-- install an owner-only root-capable SSH key path without making the existing
-  vendor keys valid for root;
-- preserve the masked factory-reset path and read-only eMMC-backup oneshot; and
-- be independently reviewed before any recovery-button boot.
+Sequencing update on 2026-07-26: do not choose the recovery-access path yet.
+The next milestone is the separately reviewed backup-only recovery boot in
+`notes/backup-first-recovery-procedure-review-20260726.md`. It needs neither
+Wi-Fi nor console access. After the eMMC image and hashes verify, inspect the
+live normal-boot network, provisioning, and boot-environment state and then
+choose between normal-network reuse with offline owner-key injection,
+recovery Wi-Fi, or another root path.
 
 No Wi-Fi, SSH, recovery-SD, or eMMC change was made during this sweep.
 

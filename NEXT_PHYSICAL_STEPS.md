@@ -2,7 +2,7 @@
 
 The Pod is powered off. The clone is prepared, but pod eMMC remains stock and
 has not been imaged. Read `START_HERE.md` and
-`notes/j10-corrected-receive-sweep-results-20260725.md` before continuing.
+`notes/backup-first-recovery-procedure-review-20260726.md` before continuing.
 
 ## Completed Hardware Work
 
@@ -34,7 +34,7 @@ has not been imaged. Read `START_HERE.md` and
   and ordinary UART logic as 3.3 V. This improves a future direct-continuity
   fallback but does not make visual carrier-pad guessing safe.
 
-## Next Access Work
+## Next Work: Backup Before Access
 
 The corrected procedure completed on 2026-07-25. It closed the missing-terminal
 gap under a calibrated, metadata-preserving process. J10 did not expose
@@ -46,7 +46,17 @@ matrix. The photo-dependent candidate-footprint portion was stopped because
 the pads could not be identified confidently. Do not resume that work with
 alligator clips or uncertain pad locations.
 
-The next practical access task is a dry-run-first isolated-Wi-Fi SSH modifier.
+The next milestone is a backup-only recovery boot. It requires neither Wi-Fi
+nor a console. Defer the root-access decision until the resulting eMMC image
+reveals the live boot environment, NetworkManager profiles, `/cage`, and
+provisioning state.
+
+The repo-side generator has been hardened, but the physical clone still has
+the older backup payload. Do not button-boot it until the clone-only refresh
+documented in
+`notes/backup-first-recovery-procedure-review-20260726.md` is independently
+reviewed, dry-run, executed, and verified.
+
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
 
@@ -61,7 +71,7 @@ accessible carrier pad to SoM pin 85. Ground pin 89 is a useful local
 cross-check after connector orientation is known, but it is not unique among
 the connector's many ground contacts.
 
-The Wi-Fi modifier must be independently reviewed before execution and must:
+Any later Wi-Fi modifier must still be independently reviewed and must:
 
 - remove the open `key_mgmt=NONE` profile;
 - configure only a dedicated WAN-blocked SSID, treating its PSK as secret;
@@ -73,77 +83,104 @@ The Wi-Fi modifier must be independently reviewed before execution and must:
 
 Wi-Fi is viable but not guaranteed: a bad supplicant unit, service ordering,
 networkd file, address, or SSH policy can fail silently without a console. Do
-not guess either access path from voltage or connector appearance.
+not choose that path until the eMMC image can answer whether normal-boot Wi-Fi
+plus an offline owner-key injection is simpler.
 
-## Access Gate Before First Recovery Boot
+## Offline Clone-Refresh Gate
 
-Prove one root-capable post-backup operator-access path:
-
-- Current practical route: isolated Wi-Fi with a dedicated WAN-blocked SSID,
-  no open profile, deterministic network configuration, and owner-key
-  root-capable SSH on TCP 8822.
-- Alternative only with new equipment: physical UART4 established by
-  deterministic continuity using suitable fine probes. J10 has not supplied
-  that route.
-
-The discovered bidirectional 38400 Frozen link does not satisfy this gate.
-
-Also confirm:
+Before any recovery-button boot:
 
 - The original SD remains physically stored elsewhere.
-- The inserted card is the prepared recovery clone identified by
+- The only attached `A`/`B`/`cage` card is the prepared recovery clone
+  identified by
   `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
+- The sentinel's token, whole-card byte size, and three UUIDs match the
+  attached card.
+- Partition A and cage are mounted read-only.
+- `factory-reset.service` resolves to `/dev/null`, and the destructive
+  multi-user wants link is absent.
+- A no-write run of the following passes and is reviewed:
+
+```bash
+sudo scripts/prepare_recovery_sd_first_root.sh \
+  --target /dev/sdX \
+  --mount-a /mnt/podA \
+  --cage-mount /mnt/podCage \
+  --sentinel-token 20260701T084019Z_2a1b2995 \
+  --backup-label POD3BACKUP \
+  --refresh-prepared-backup
+```
+
+- Only after that output is approved, rerun the exact command with:
+
+```text
+--execute --i-understand-this-writes-to-clone
+```
+
+- Verify the new refresh manifest, installed script syntax,
+  `TimeoutStartSec=infinity`, pre-network/factory-reset ordering,
+  factory-reset mask, backup-service enablement, and read-only mount state.
 - External USB storage is ext4 label `POD3BACKUP` and contains marker
   `POD3_BACKUP_TARGET_OK`; re-identify it rather than trusting an old `/dev/sdX`.
+- `POD3BACKUP` is cleanly unmounted from the laptop before moving it.
+- The complete J10/CP2102N fixture is removed.
 - Bed is unoccupied, thermal state is idle/off, and upstream power kill is
   reachable.
 
-## First Recovery Boot
+## Backup-Only Recovery Boot
 
-Only continue after the access gate is proven and reviewed.
+Only continue after the clone-refresh gate and final physical runbook are
+reviewed.
 
 1. Insert the prepared recovery clone, never the original.
 2. Attach the verified `POD3BACKUP` drive.
-3. Establish the reviewed serial or isolated-Wi-Fi access path.
-4. Hold the rear factory-reset button while applying power to force SD recovery
+3. Hold the rear factory-reset/recovery input while applying power to force SD
+   recovery
    boot. Partition A has already been modified so the destructive factory-reset
    service is masked.
-5. Confirm the selected root-capable recovery access works.
-6. Let `pod3-recovery-backup.service` image eMMC read-only to external storage.
+4. Let `pod3-recovery-backup.service` image eMMC read-only, integrity-check both
+   compressed artifacts, persist its status and log, sync and unmount the
+   external drive, and request a clean poweroff.
 
-Offline evidence says this unit uses the VAR-SOM Symphony DTB and configures
-logical `ttymxc3` at 115200. Confirm the runtime machine identity rather than
-assuming the physical transport.
+The exact physical button identification and release timing must be written
+into the final runbook before this step. Do not substitute a board switch
+labeled `BOOT`, `RST`, or `SD` by appearance.
 
-## Runtime Checks After Root Access
+LEDs and drive activity are useful observations, not proof of success.
+Embedded poweroff may halt Linux without removing every power rail.
+
+The Linux backup payload has no media-write path to eMMC and applies a
+temporary kernel read-only lock before imaging. That lock begins only after
+U-Boot and Linux start; the image is therefore the earliest controlled
+post-recovery-boot image, not proof that no bootloader-side counter/environment
+write occurred before Linux.
+
+## Laptop-Side Verification
+
+After the Pod has halted under the reviewed procedure, return `POD3BACKUP` to
+the laptop and mount it read-only. Require exactly one new run directory, then:
 
 ```bash
-cat /sys/devices/soc0/machine
-cat /proc/cmdline
-findmnt /
-lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS
-systemctl status pod3-recovery-backup.service --no-pager
-systemctl is-enabled factory-reset.service disable-serialgetty.service \
-  pod3-recovery-backup.service serial-getty@ttymxc3.service
-ls -lah /run/pod3-recovery-backup
-sed -n '1,240p' /run/pod3-recovery-backup/run.log
-```
-
-Find the timestamped backup directory on `POD3BACKUP`, then verify every hash:
-
-```bash
-find /mnt/pod3-backup/eight-pod3-backup -maxdepth 2 -type f -print
-cd /mnt/pod3-backup/eight-pod3-backup/<timestamp>
+find /mnt/pod3backup/eight-pod3-backup -maxdepth 2 -type f -print
+cd /mnt/pod3backup/eight-pod3-backup/<timestamp-and-random-suffix>
+test -f STATUS_SUCCESS
+test ! -e STATUS_IN_PROGRESS
+test ! -e STATUS_FAILED
+sed -n '1,260p' run.log
+cat device-selection.txt
+cat emmc-kernel-readonly.txt
+cat capacity-precheck.txt
 sha256sum -c *.sha256
+gzip -t emmc-stock-*.img.gz
+gzip -t emmc-cage-*.tar.gz
 ls -lh emmc-stock-*.img.gz emmc-cage-*.tar.gz
 ```
 
-Capture boot-environment evidence before any future bootcount write:
-
-```bash
-fw_printenv | grep -E \
-  '^(mmcdev|mmcblk|mmcpart|bootcount|bootlimit|upgrade_available|altbootcmd|bootcmd)='
-```
+Review `proc-cmdline.txt`, `soc-machine.txt`, `dmesg.txt`,
+`fw_printenv-recovery-config.txt`, and the raw eMMC image before choosing an
+access path. The recovery-config `fw_printenv` output may describe the SD
+environment; do not assume it is the eMMC environment without checking its
+configured device and raw-image evidence.
 
 Do not run `mount -o rw`, `dd of=`, `mkfs`, `fdisk`, `parted`, `fw_setenv`, or
 service masking against eMMC until backup hashes and logs have been reviewed.

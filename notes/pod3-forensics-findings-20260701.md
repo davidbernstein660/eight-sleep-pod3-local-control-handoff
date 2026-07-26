@@ -187,7 +187,11 @@ Decision impact:
 - Confirm `/sys/devices/soc0/machine` during the first recovery boot as a runtime check of the offline VAR-SOM evidence.
 - The recovery SD prep script should mask `disable-serialgetty.service`, ensure `serial-getty@ttymxc3.service` is enabled, and install a `serial-getty@ttymxc3.service.d` drop-in using `/sbin/agetty --autologin root`.
 - Recovery SSH remains possible but requires more than a `wpa_supplicant.conf` edit: an enabled supplicant instance, active networkd station configuration, deterministic addressing, and a deliberate owner-only root-capable SSH policy. The open profile must be removed.
-- Before recovery boot, prove either an interactive physical console path or an independently reviewed isolated-Wi-Fi SSH path.
+- Historical gate, superseded 2026-07-26: an interactive physical console or
+  isolated-Wi-Fi SSH path is no longer required before the backup-only
+  recovery boot. The current gate is the independently reviewed clone-only
+  backup refresh, exact clone/mask verification, marked external target, and
+  approved physical runbook.
 
 Script status:
 
@@ -200,7 +204,10 @@ Script status:
 - Written state verified: factory reset masked, `pod3-recovery-backup.service` installed/enabled, `disable-serialgetty.service` masked, `serial-getty@ttymxc3.service` enabled, and `serial-getty@ttymxc3.service.d/override.conf` installed for root autologin.
 - Installed `/mnt/podA/opt/eight-local/bin/pod3-recovery-backup.sh` passed `bash -n`.
 - `/mnt/podA`, `/mnt/podB`, and `/mnt/podCage` were read-only after execution and verification.
-- Next gate is physical/access-related: do not boot the modified recovery SD until one post-backup root access path is proven and an external ext4 `POD3BACKUP` target with `POD3_BACKUP_TARGET_OK` is ready.
+- Current gate: do not boot the modified recovery SD until the backup payload
+  refresh and exact clone/mask checks pass, and an external ext4
+  `POD3BACKUP` target with `POD3_BACKUP_TARGET_OK` is ready. Choose the
+  post-backup root-access path after inspecting the verified image.
 - Post-write cross-check was repeated independently after Claude review: factory reset and `disable-serialgetty` are masked, the recovery backup unit and `ttymxc3` root autologin are installed/enabled, the installed script is the hardened rendered version, all mounts remain read-only, and cage contents are unchanged after the 09:00 partition-A write.
 
 ## J10 And Recovery Access Update - 2026-07-14
@@ -314,7 +321,10 @@ Required changes for a recovery-SD shell/oneshot concept:
 - Require the backup destination to be an explicitly marked external ext4 mount so the eMMC image is not accidentally written to the SD rootfs or truncated by a filesystem with small file limits.
 - After backup verification, apply first-boot privacy hardening offline against the eMMC rootfs and `/cage`; the unmodified stock eMMC should not do a normal networked boot first.
 - The generated recovery backup oneshot should select only a non-root, non-removable MMC A/B/cage candidate, require ext4 for the backup target, and fail closed with `pipefail` if `dd` or `gzip` fails.
-- Before booting a modified recovery SD, prove the operator access path after backup completion: an electrically mapped interactive console, or independently reviewed recovery-env SSH with deterministic isolated network bring-up and owner-only root-capable key policy.
+- Historical ordering, superseded 2026-07-26: operator access was required
+  before backup. The current plan first uses a persistent-status, clean-unmount
+  backup-only oneshot, verifies the image offline, and then chooses the
+  operator-access path from that evidence.
 - Keep the pod thermally safe: bed unoccupied, thermal state idle/off, upstream power kill available.
 
 Historical first-write checkpoint, now completed:
@@ -333,9 +343,12 @@ Sentinel write result:
 
 Current questions for independent review:
 
+- Review
+  `notes/backup-first-recovery-procedure-review-20260726.md` and the
+  `--refresh-prepared-backup` path before the first recovery-button boot.
 - The corrected calibrated sweep later found no credible normal-boot UART4
-  console output on J10. Review the isolated-Wi-Fi SSH modifier as the current
-  practical recovery-access path.
+  console output on J10. Choose the later network/root path only after
+  inspecting the verified eMMC image.
 - Does the valid terminal-3 protocol evidence support any mapping stronger than
   Linux-to-Frozen command direction without a live Linux device-node check?
 - If isolated-Wi-Fi SSH is selected, does the proposed dedicated no-WAN SSID, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy preserve the read-only eMMC-backup boundary?

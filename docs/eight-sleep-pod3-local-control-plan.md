@@ -39,13 +39,36 @@ proved pinout. The photos also show two four-hole groups near
 footprints, not assigned UART headers, and must not be probed by guesswork with
 the available alligator-clip leads.
 
-The practical next path is the dry-run-first isolated-Wi-Fi SSH modifier.
-Wi-Fi is not simply “join a network” and is not guaranteed without console
-feedback. The recovery-SD modifier must remove the open profile, configure the
-dedicated isolated SSID, correctly order supplicant startup, provide
-deterministic networkd addressing, install an owner-only root-capable SSH key
-path that does not inherit vendor keys, and preserve read-only eMMC backup
-behavior.
+The earlier practical next path was a dry-run-first isolated-Wi-Fi SSH
+modifier. The 2026-07-26 backup audit supersedes that ordering: first perform
+the independently reviewed backup-only recovery boot, inspect the eMMC image,
+and only then choose the root/network path from local evidence.
+
+## Backup-First Revision - 2026-07-26
+
+The detailed audit and proposed physical sequence are in
+`notes/backup-first-recovery-procedure-review-20260726.md`.
+
+The previously installed recovery script was confirmed to contain no eMMC
+write command. Its only eMMC data paths were full-device `dd if=` and a cage
+mount with `ro,noload`. The blind workflow nevertheless needed persistent
+status/logging, complete checksum error handling, capacity validation, portable
+hash files, explicit service timeout handling, and clean external-drive
+unmount.
+
+The repo-side generator now includes those changes plus a narrowly scoped
+`--refresh-prepared-backup` mode for the already-prepared clone. The physical
+clone still contains the earlier payload and must not be recovery-button
+booted until the refresh is independently reviewed, dry-run, executed, and
+verified offline.
+
+The revised ordering is:
+
+1. verify and refresh the modified clone offline;
+2. perform one backup-only recovery boot with no Wi-Fi or console dependency;
+3. verify both artifacts and inspect the eMMC image; and
+4. choose between normal-boot network reuse, recovery Wi-Fi, or another
+   root-access path.
 
 ## Public Source Review Log
 
@@ -218,10 +241,17 @@ These are hard stop gates:
 2. Decide whether the modification target is partition `A`, nested `rootfs.tar.gz`, live eMMC, or more than one of those.
 3. Establish a rollback plan that accounts for internal eMMC, not only the SD card.
 4. Understand `defibrillator` and bootcount/rollback behavior enough to avoid a reboot loop.
-5. Have the isolated network ready before first pod power-on with modified media.
-6. Have a root-capable recovery path whose physical or network transport is proven, not inferred from logical console configuration.
-7. Bake any required defibrillator/offline-reboot and bootcount neutralization into the first modified image before it ever boots on an isolated network.
-8. Before booting a modified recovery SD, prove the operator access path after the backup completes: an electrically mapped interactive console, or independently reviewed SSH with deterministic isolated network configuration and owner-only root-capable key policy.
+5. Have the isolated network ready before the first normal networked boot with
+   modified media; the reviewed backup-only recovery boot does not require a
+   network.
+6. Before eMMC modification, have a root-capable path whose physical or network
+   transport is proven, not inferred from logical console configuration.
+7. Bake any required defibrillator/offline-reboot and bootcount neutralization
+   into the first normal modified image before it boots on an isolated network.
+8. Before the backup-only recovery boot, verify the exact clone sentinel
+   content and factory-reset mask, install the reviewed persistent-status
+   backup payload, prepare the uniquely marked external target, and approve the
+   exact physical rear-button runbook.
 
 ## Phase 0: Preserve Evidence And Avoid Accidental Writes
 
@@ -429,8 +459,15 @@ Decision updates:
 
 - Do not press the stock button-reset path before eMMC imaging.
 - Recovery-SD-as-tool remains the preferred first-root path, but only after cloned partition A is modified so `factory-reset.service` cannot run `install_yocto.sh`.
-- The preferred recovery-SD flow is: disable factory reset on the clone, prove either an interactive physical console or reviewed isolated-Wi-Fi SSH path, boot recovery, image eMMC read-only to a marked external ext4 backup target, verify hashes, then apply offline eMMC hardening before first normal networked boot.
-- The recovery backup oneshot is not enough by itself; after the backup completes, the operator still needs a root-capable shell. The current clone prepares logical `ttymxc3` root autologin, but no physical connector is yet proven to carry it. Wi-Fi SSH also remains unprepared.
+- Revised 2026-07-26: the preferred recovery-SD flow is now to disable factory
+  reset on the clone, install the independently reviewed persistent-status
+  backup payload, boot recovery without a Wi-Fi/console dependency, image eMMC
+  read-only to a marked external ext4 target, verify hashes, and inspect the
+  image before choosing a root path.
+- A root-capable shell is still required for later modification, but it is no
+  longer a prerequisite for the backup-only boot. The current clone prepares
+  logical `ttymxc3` root autologin, but no physical connector is proven to
+  carry it. Recovery Wi-Fi SSH is also unprepared.
 - If recovery-SD-as-tool is not chosen, UART single-user remains the next safest first-root path.
 - Sidecar/MITM-first remains the controller direction. Full replacement is still blocked on serial mapping and safety/deadman proof.
 - Recovery Wi-Fi SSH must deliberately add the selected root-capable account to `AllowUsers` and use an owner-only key file that cannot make the existing global vendor keys valid for root. Runtime eMMC SSH policy is a later, separate hardening decision.
@@ -473,8 +510,11 @@ Stop condition:
 
 - Historical gate satisfied: the access-path revision was reviewed and
   `prepare_recovery_sd_first_root.sh --execute` completed against the clone.
-- Do not boot a modified recovery SD until a root-capable serial or reviewed
-  isolated-Wi-Fi access path and the external `POD3BACKUP` target are ready.
+- Historical gate, superseded 2026-07-26: a root-capable serial or reviewed
+  isolated-Wi-Fi access path was required before the first recovery boot. The
+  current gate instead requires the independently reviewed persistent-status
+  backup refresh and external `POD3BACKUP`; choose root access after inspecting
+  the backup.
 
 ## Recovery Access Revision - 2026-07-01
 
@@ -498,7 +538,10 @@ Validation:
 Stop condition:
 
 - Send the revised script and access-path evidence for review before `prepare_recovery_sd_first_root.sh --execute`.
-- Before the modified SD is ever booted in the pod, prove a physical interactive console or reviewed isolated-Wi-Fi SSH path and have an external ext4 `POD3BACKUP` target prepared with marker `POD3_BACKUP_TARGET_OK`.
+- Historical gate, superseded 2026-07-26: the current backup-only path no
+  longer requires console or Wi-Fi first. It does require the reviewed
+  clone-only backup refresh and external ext4 `POD3BACKUP` with marker
+  `POD3_BACKUP_TARGET_OK`.
 
 ## Recovery SD Prepared - 2026-07-01
 
@@ -550,8 +593,14 @@ e905f7b8924f06c6ff9578d5568e74fdde1957f51ac644c22d8b76d77d2a0c92  /mnt/podA/opt/
 
 Stop condition:
 
-- Do not boot the modified recovery SD until an interactive console has been physically mapped and proven or a deterministic isolated-Wi-Fi SSH path has been independently reviewed, and an external ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK` is ready.
-- The first recovery boot remains a real-world test. Expected behavior: no factory reset; recovery OS boots; the selected root-capable access path works; `pod3-recovery-backup.service` writes the read-only eMMC image and cage archive to the external backup target.
+- Historical gate, superseded 2026-07-26: console or Wi-Fi is no longer
+  required before the backup-only boot. The physical clone must first receive
+  and pass offline verification of the reviewed reliability refresh, and the
+  marked `POD3BACKUP` target must be ready.
+- The first recovery boot remains a real-world test. Expected behavior: no
+  factory reset; recovery OS boots; `pod3-recovery-backup.service` writes and
+  verifies the read-only eMMC image and cage archive, persists status/logs,
+  unmounts the external target, and requests clean poweroff.
 - After first recovery boot, verify backup hashes before mounting eMMC read-write or making eMMC changes.
 
 ## Recovery SD Cross-Check - 2026-07-01
@@ -620,9 +669,14 @@ Later J7 identification:
   four-hole resistance signature or a powered test on the “most
   console-looking” pad.
 
-Hard stop:
+Historical hard stop, superseded 2026-07-26:
 
-- Do not boot the modified recovery SD until one interactive post-backup access path is proven.
+- An interactive post-backup access path is no longer a prerequisite for the
+  backup-only recovery boot. The current hard stop is the independently
+  reviewed clone-only reliability refresh, verified factory-reset mask and
+  clone identity, marked external `POD3BACKUP` target, and approved physical
+  rear-button runbook. Choose the root-access path only after inspecting the
+  verified eMMC image.
 
 ## Hardware Bring-Up And J10 Capture - 2026-07-22
 
@@ -650,12 +704,18 @@ Key local results:
 
 The SD clone is not enough. Local forensics confirmed the factory-reset path installs to internal eMMC (`/dev/mmcblk2` on the i.MX8MM Eight variant).
 
-Before factory-reset/button-boot or any eMMC-affecting action:
+Before any eMMC write or normal modified boot:
 
-- Establish UART console access if feasible.
-- Capture the current U-Boot environment.
-- Capture the current eMMC image or explicitly document why it cannot be captured.
-- Capture persistent identity/calibration partitions or directories.
+- Independently review and install the clone-only backup reliability refresh.
+- Re-verify the exact clone sentinel, card size, partition UUIDs, and
+  `factory-reset.service` mask offline.
+- Perform the backup-only recovery boot to the marked external
+  `POD3BACKUP` target.
+- Verify persistent status/logs, device selection, both portable hashes, and
+  both compressed streams on the laptop.
+- Inspect the raw image for U-Boot environment, live network configuration,
+  `/cage`, and persistent identity/calibration state before choosing the
+  later access method.
 
 Preferred pre-reset backup targets:
 
@@ -668,25 +728,32 @@ persistent-stock.tar.gz
 cage-stock.tar.gz
 ```
 
-Potential approaches, depending on access:
+Selected path:
 
-- Preferred if Phase 0.5 proves it safe: modify the cloned recovery SD so it does not auto-run factory reset, boot into the recovery environment, image eMMC to USB/network, then mount/edit live eMMC directly.
-- UART interrupt into U-Boot, boot with `init=/bin/bash`, remount read-only, attach network/USB storage, and image eMMC.
-- If SSH is already possible, image over SSH to a workstation.
-- If no safe eMMC image path exists, get explicit owner acceptance that the first reset may overwrite the only current eMMC state.
+- The prepared clone masks factory reset and runs a backup-only recovery
+  oneshot before network startup. The refreshed payload selects exactly one
+  non-root, non-removable A/B/cage eMMC candidate, places it under a verified
+  kernel read-only lock, images it to the marked external USB target, archives
+  cage read-only with `noload`, verifies the compressed artifacts, persists
+  status/logs, unmounts the USB target, and requests clean poweroff.
+- UART, recovery Wi-Fi, or normal-boot Wi-Fi are later access choices, not
+  prerequisites for this backup.
 
 Example only after target confirmation:
 
 ```bash
-dd if=/dev/mmcblk2 bs=4M conv=sync status=progress | gzip -c > /path/to/emmc-stock.img.gz
+dd if=/dev/mmcblk2 bs=4M iflag=fullblock status=progress | gzip -c > /path/to/emmc-stock.img.gz
 sha256sum /path/to/emmc-stock.img.gz > /path/to/emmc-stock.img.gz.sha256
 ```
 
 `/dev/mmcblk2` is confirmed for this cloned recovery installer, but still verify live block-device names in the recovery/live shell before running any backup or write command.
 
-## Phase 0.7: Isolated Network Before First Pod Power-On
+## Phase 0.7: Isolated Network Before First Network-Enabled Boot
 
-The network barrier must exist before first modified boot. Offline service masking is defense in depth, not the primary privacy boundary.
+The backup-only recovery unit is ordered ahead of network startup and requests
+poweroff when it completes or fails. Before any later network-enabled recovery
+or normal-eMMC boot, the network barrier below must exist. Offline service
+masking is defense in depth, not the primary privacy boundary.
 
 Initial firewall posture:
 
@@ -1190,7 +1257,15 @@ Initial deliverables:
 - `scripts/mark_clone_sentinel.sh`
   - First explicit clone-only write script.
 - `scripts/prepare_recovery_sd_first_root.sh`
-  - Dry-run-first recovery SD modifier that disables factory reset, masks the service that can remove the `ttymxc3` serial console, installs a recovery-only root serial autologin drop-in, and installs a guarded read-only eMMC backup oneshot. The oneshot requires an external ext4 partition labeled `POD3BACKUP` with marker `POD3_BACKUP_TARGET_OK`, uses `pipefail`, and selects a non-root, non-removable MMC A/B/cage candidate for eMMC.
+  - Dry-run-first recovery SD modifier that disables factory reset, masks the
+    service that can remove the `ttymxc3` serial console, installs a
+    recovery-only root serial autologin drop-in, and installs a guarded
+    read-only eMMC backup oneshot. It also has a narrowly scoped
+    `--refresh-prepared-backup` mode for updating only the backup script and
+    unit on the already-prepared clone. The oneshot requires a marked external
+    ext4 target, persists status/logs, uses fail-closed device and capacity
+    checks, verifies portable hashes, cleanly unmounts the target, and requests
+    clean poweroff after either completion or handled failure.
 - `scripts/prepare_pod3_ssh_only.sh`
   - Dry-run-first SSH-only modifier.
 - `scripts/verify_pod3_clone_changes.sh`
@@ -1229,7 +1304,14 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Still valid: opensleep remains valuable, but unattended full replacement requires clamp, deadman, retained availability fix, off-on-exit, time-sync gate, and external kill integration.
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
-- Latest script review status: `mark_clone_sentinel.sh` has executed successfully and the sentinel is verified. `prepare_recovery_sd_first_root.sh --execute` has prepared the clone. `POD3BACKUP` media is ready. The recovery boot is blocked only on proving an interactive console or independently reviewed isolated-Wi-Fi SSH path.
+- Latest script review status: `mark_clone_sentinel.sh` executed successfully
+  and the sentinel is verified. The original
+  `prepare_recovery_sd_first_root.sh --execute` prepared the clone.
+  `POD3BACKUP` is ready and currently mounted read-only on the laptop. The
+  repo-side backup reliability refresh is drafted and mock-tested, but the
+  physical clone still contains the older payload. Recovery boot is blocked
+  on independent review, offline dry-run/refresh/verification, and a final
+  exact rear-button runbook—not on Wi-Fi or console access.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible
@@ -1245,8 +1327,14 @@ Remaining questions for a second opinion after local forensics:
   `notes/j10-corrected-receive-sweep-results-20260725.md`: does any result
   justify a narrower conclusion than “no accessible normal-boot UART4 console
   on J10,” or any further powered J10 test?
-- Review the alternative isolated-Wi-Fi SSH requirements: dedicated no-WAN SSID, no open profile, explicit supplicant/networkd ordering, deterministic address, and owner-only root-capable key policy without enabling vendor keys for root.
-- During first recovery boot, what exact commands should be run over the selected root path to confirm `pod3-recovery-backup.service` completed, copy the `/run/pod3-recovery-backup` logs if needed, and verify the external backup hashes before any eMMC write?
+- Review every question in
+  `notes/backup-first-recovery-procedure-review-20260726.md`, including command
+  availability, finalization semantics, and clean poweroff on both completion
+  and handled failure.
+- After verified backup inspection, review the alternative isolated-Wi-Fi SSH
+  requirements: dedicated no-WAN SSID, no open profile, explicit
+  supplicant/networkd ordering, deterministic address, and owner-only
+  root-capable key policy without enabling vendor keys for root.
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?
@@ -1278,11 +1366,14 @@ The first milestone is complete only when:
 - The boot/install model is proven from local files.
 - The modification target is proven.
 - eMMC backup exists, or owner explicitly accepted the risk of proceeding without it.
-- SSH-only modification is documented and reversible.
+- The backup-only recovery run has persistent success evidence and portable
+  hashes.
+- The later SSH-only modification is documented and reversible.
 - Vendor cloud/update/reverse-connectivity services are identified and disabled or blocked.
 - Defibrillator/watchdog/bootcount behavior is understood enough to avoid reboot loops.
-- Isolated network is active before boot.
-- Owner can SSH in with their key.
+- An isolated network is active before the first normal networked boot.
+- Owner can SSH in with their key before any eMMC modification phase that
+  depends on remote access.
 - Firewall logs show no successful WAN access.
 - No custom thermal-control code has been installed.
 - Live inspection report has been captured.

@@ -22,11 +22,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
   header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
   unpopulated carrier footprints remain unidentified.
-- Current path: build and independently review a dry-run-first isolated-Wi-Fi
-  SSH modifier -> verify the modified recovery clone -> one recovery boot ->
-  read-only eMMC backup -> root-capable recovery shell -> offline eMMC
-  hardening -> sidecar/MITM local control.
+- Current path: independently review the backup-first reliability patch ->
+  refresh only the existing backup payload on the verified clone -> one
+  backup-only recovery boot -> verify and inspect the eMMC image -> choose the
+  simplest evidence-backed root/network path -> offline eMMC hardening ->
+  sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
+- No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
+  owner SSH access is installed yet.
 
 ## Prepared Clone State
 
@@ -40,6 +43,10 @@ The clone has been modified on partition A only:
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
 
+The physical clone still contains the earlier backup payload. The repo now has
+a hardened replacement and a narrowly scoped `--refresh-prepared-backup`
+mode, but neither has yet been applied to the card.
+
 Manifest on the clone:
 
 ```text
@@ -52,12 +59,16 @@ Do not boot the modified recovery SD until all are ready:
 
 - The completed corrected receive-only results have been reviewed; J10 is not
   the accessible UART4 console under the tested normal-boot conditions.
-- One proven post-backup access path: the current practical route is an
-  independently reviewed isolated-Wi-Fi SSH configuration. A physical UART4
-  route remains possible only if later established with suitable fine probes
-  and deterministic continuity from SoM pins 83/85.
+- The backup-first patch and
+  `notes/backup-first-recovery-procedure-review-20260726.md` have been
+  independently reviewed.
+- The exact sentinel content, card size, partition UUIDs, factory-reset mask,
+  refreshed backup payload, and post-write read-only state have been verified
+  offline.
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
+- The complete J10/CP2102N fixture is removed, and the exact rear recovery
+  button procedure has been approved.
 
 The first recovery boot is a real-world test. It should be treated as read-only with respect to eMMC. Do not mount eMMC read-write until the backup image and cage archive are verified.
 
@@ -97,12 +108,17 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/j7-variscite-jtag-identification-20260726.md` - official
   identification of the removable SoM's ten-pin J7 as processor JTAG and
   comparison with Free Sleep's different 14-contact carrier-board J7.
+- `notes/backup-first-recovery-procedure-review-20260726.md` - independent
+  backup-template audit, reliability patch, review questions, and proposed
+  physical sequence.
 - `scripts/calibrate_cp2102n_loopback.py` - off-board byte-for-byte adapter
   loopback calibration.
 - `scripts/capture_uart_rx.py` - raw receive-only capture with metadata and no
   serial transmission.
 - `scripts/inspect_pod3_clone.sh` - read-only clone forensics collector.
 - `scripts/mark_clone_sentinel.sh` - first clone-only sentinel writer.
-- `scripts/prepare_recovery_sd_first_root.sh` - recovery SD preparation script already executed against the clone.
+- `scripts/prepare_recovery_sd_first_root.sh` - recovery SD preparation
+  generator plus a dry-run-first mode that refreshes only the backup payload
+  on an already-prepared clone.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

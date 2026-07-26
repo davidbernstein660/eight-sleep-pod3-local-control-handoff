@@ -236,10 +236,12 @@ Still unresolved:
 The incomplete 2026-07-22 recommendation was superseded by the completed
 2026-07-25 calibrated sweep. No credible J10 console TX was found.
 
-The current next step is a dry-run-first, independently reviewed isolated-Wi-Fi
-SSH modifier for the prepared recovery clone. Physical UART4 tracing is
-deferred unless suitable fine probes and a deterministic SoM pin-numbering
-procedure become available.
+The 2026-07-26 sequencing update makes the current next step the independently
+reviewed backup-first clone refresh and backup-only recovery boot in
+`notes/backup-first-recovery-procedure-review-20260726.md`. Choose the later
+root/network path after inspecting the verified eMMC image. Physical UART4
+tracing is deferred unless suitable fine probes and a deterministic SoM
+pin-numbering procedure become available.
 
 The ten-contact `J7` later photographed on the removable Variscite SoM is not
 that UART route. Official Variscite documentation identifies it as processor
@@ -247,7 +249,6 @@ JTAG and reset. See
 `notes/j7-variscite-jtag-identification-20260726.md`.
 
 Do not connect CP2102N TX to terminal 3 or 5. Doing so would contend with one of
-the actively driven Linux/Frozen endpoints. The interactive recovery-access
-gate remains open until a reviewed isolated-Wi-Fi SSH path is prepared or the
-actual UART4 carrier route is traced with suitable equipment and without
-powered guessing.
+the actively driven Linux/Frozen endpoints. Interactive root access remains a
+later gate before eMMC modification, but it is no longer required for the
+persistent-status, read-only backup milestone.
