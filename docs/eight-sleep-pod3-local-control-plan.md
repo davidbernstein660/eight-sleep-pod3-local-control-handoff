@@ -606,11 +606,11 @@ Stop condition:
   required before the backup-only boot. The physical clone has now received
   and passed offline verification of the reviewed reliability refresh, and
   the marked `POD3BACKUP` target is ready.
-- The first recovery boot remains a real-world test. Expected behavior: no
-  factory reset; recovery OS boots; `pod3-recovery-backup.service` writes and
-  verifies the read-only eMMC image and cage archive, persists status/logs,
-  unmounts the external target, and requests clean poweroff.
-- After first recovery boot, verify backup hashes before mounting eMMC read-write or making eMMC changes.
+- The first recovery boot completed as a safe early failure: recovery Linux
+  booted, factory reset did not run, and the service cleanly powered off after
+  finding no USB target. Both USB controllers are disabled in the active DTB.
+- Implement and review a non-USB backup target, then verify all backup hashes
+  before mounting eMMC read-write or making eMMC changes.
 
 ## Recovery SD Cross-Check - 2026-07-01
 
@@ -1322,6 +1322,15 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   and both it and the clone are cleanly unmounted from the laptop. The
   post-write review and corrected exact rear-button runbook have passed;
   recovery boot does not require Wi-Fi or console access.
+- First physical recovery result: recovery SD boot and U-Boot button selection
+  succeeded, but the backup service failed at 5.4 seconds because no
+  `POD3BACKUP` block device existed. The active DTB disables both USB
+  controllers. Clean poweroff completed by 6.9 seconds; factory reset had no
+  current-boot entries and eMMC was only enumerated, not mounted. The clone's
+  raw environment changed to `mmcdev/mmcblk=1`, proving `saveenv` wrote the
+  SD. The external-USB design is closed; a separately reviewed fourth
+  partition in the clone's 46.85 GiB unallocated space is the leading
+  replacement.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible
@@ -1350,7 +1359,10 @@ Remaining questions for a second opinion after local forensics:
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?
 - Given no `machine.json` was found in the extracted rootfs, can Frank binary context or public source identify `/dev/ttymxc0` versus `/dev/ttymxc2` mapping with enough confidence, or should this remain live-confirm only?
 - If ESPHome-native/Gosthome is used, what is the cleanest auth/encryption configuration and does Home Assistant support it reliably for this implementation?
-- What is the least risky way to obtain an eMMC image if the recovery SD environment does not expose network or USB storage cleanly?
+- Review the leading replacement for disabled recovery USB: a dedicated
+  fourth ext4 partition in the clone's verified 46.85 GiB unallocated range,
+  with exact root-disk/partition/UUID/marker gates and immediate post-backup
+  copy to separate storage.
 
 ## Open Questions For The Owner
 

@@ -353,10 +353,10 @@ Current questions for independent review:
   with `noauto,ro,noload 0 0` is now installed and verified.
 - The rear-button U-Boot branch calls `saveenv`; recovery
   `/etc/fw_env.config` and the raw environment sector at clone offset
-  `0x400000` make the SD clone the leading destination hypothesis rather than
-  proof; U-Boot's compiled environment backend remains the deciding
-  mechanism. Re-hash the raw clone range after boot. No `silent` variable was
-  present.
+  `0x400000` originally made the SD clone the leading hypothesis. The first
+  physical boot changed that exact sector to values selecting
+  `mmcdev/mmcblk=1`, proving `saveenv` wrote the clone. No `silent` variable
+  was present.
 - The corrected calibrated sweep later found no credible normal-boot UART4
   console output on J10. Choose the later network/root path only after
   inspecting the verified eMMC image.

@@ -4,8 +4,10 @@
 
 The read-only audit, independent review, refresh dry run, approved clone-only
 write, offline post-write verification, and corrected physical-runbook review
-have completed. The backup-only Pod boot is authorized only under
-`notes/pod3-backup-only-physical-runbook-20260726.md`.
+have completed. The first physical attempt then disproved the external-USB
+target assumption: both USB controllers are disabled in the active DTB. The
+historical USB runbook is no longer authorized. See
+`notes/first-recovery-boot-result-20260726.md`.
 
 The proposed sequence is now:
 
@@ -319,10 +321,9 @@ An independent reviewer should answer all of these before a clone write:
     whole eMMC and all three partitions correctly prevent concurrent recovery
     services from opening a write path without interfering with `dd if=` or
     `mount -o ro,noload`?
-11. Is the combined `/etc/fw_env.config`, raw clone environment-sector, and
-    mmc-device evidence sufficient to treat the SD as the leading
-    rear-button `saveenv` destination hypothesis pending the post-boot sector
-    re-hash?
+11. Historical question, resolved by the first physical boot: the exact raw
+    clone environment sector changed and decoded to `mmcdev/mmcblk=1`.
+    Rear-button `saveenv` wrote the SD clone.
 12. Does the added pre-network, networkd, Variscite-Wi-Fi, and factory-reset
     ordering avoid unwanted recovery service concurrency without creating a
     systemd ordering cycle on this image?

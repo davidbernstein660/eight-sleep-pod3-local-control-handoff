@@ -46,10 +46,12 @@ matrix. The photo-dependent candidate-footprint portion was stopped because
 the pads could not be identified confidently. Do not resume that work with
 alligator clips or uncertain pad locations.
 
-The next milestone is a backup-only recovery boot. It requires neither Wi-Fi
-nor a console. Defer the root-access decision until the resulting eMMC image
-reveals the live boot environment, NetworkManager profiles, `/cage`, and
-provisioning state.
+The first backup-only recovery boot failed safely before target mount. It
+requires neither Wi-Fi nor a console, but the external-USB target is not viable
+under the active DTB because both USB controllers are disabled. Do not repeat
+that physical procedure. Review
+`notes/first-recovery-boot-result-20260726.md` and replace the target with a
+separately reviewed on-card partition before another boot.
 
 The independently reviewed clone-only refresh completed at
 `20260726T030546Z` and passed offline verification. The physical clone now has
@@ -137,10 +139,10 @@ sudo scripts/prepare_recovery_sd_first_root.sh \
 - Bed is unoccupied, thermal state is idle/off, and upstream power kill is
   reachable.
 
-## Backup-Only Recovery Boot
+## Backup-Only Recovery Boot — first attempt closed
 
-Only continue after the clone-refresh gate and
-`notes/pod3-backup-only-physical-runbook-20260726.md` are reviewed.
+The 2026-07-26 first attempt is complete and must not be repeated unchanged.
+The historical procedure below is retained as an audit record:
 
 1. Insert the prepared recovery clone, never the original.
 2. Attach the verified `POD3BACKUP` drive.
@@ -157,13 +159,11 @@ Only continue after the clone-refresh gate and
 Do not substitute a board switch labeled `BOOT`, `RST`, or `SD` by appearance.
 Do not infer a missed boot or safe shutdown from USB-drive silence alone.
 
-The rear-button U-Boot branch calls `saveenv`. Read-only evidence makes the
-recovery SD's raw environment at offset `0x400000` the leading destination
-hypothesis, but Linux `/etc/fw_env.config` does not prove U-Boot's compiled
-backend. The saved variables change from `mmcdev/mmcblk=2` to `1` to select
-recovery. Re-hash that exact clone range after boot, remove the clone before
-any later normal boot, and do not describe the entire recovery event as
-write-free—only the Linux-side eMMC backup path.
+The rear-button U-Boot branch called `saveenv`. The exact recovery-SD range at
+offset `0x400000` changed and decoded to `mmcdev/mmcblk=1`; this proves
+`saveenv` wrote the clone in the first physical attempt. Remove the clone
+before any later normal Pod boot, and do not describe the entire recovery
+event as write-free—only the controlled Linux-side eMMC path.
 
 LEDs and drive activity are useful observations, not proof of success.
 Embedded poweroff may halt Linux without removing every power rail.

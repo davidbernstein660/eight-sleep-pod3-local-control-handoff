@@ -2,6 +2,10 @@
 
 ## Disposition
 
+**Historical procedure; do not repeat unchanged.** The first attempt proved
+that the active DTB disables both USB controllers, so the external thumb drive
+cannot enumerate. See `notes/first-recovery-boot-result-20260726.md`.
+
 The clone refresh and offline post-write verification passed. This runbook
 incorporates the independent review plus two conservative corrections:
 

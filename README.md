@@ -69,11 +69,17 @@ Do not boot the modified recovery SD until all are ready:
   refreshed backup payload, exact `noauto,ro,noload 0 0` eMMC-cage fstab
   entry, and post-write read-only state have been verified offline.
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
-- External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
+- The external `POD3BACKUP` volume remains a laptop-side evidence/archive
+  target, but cannot enumerate under the current recovery DTB. A replacement
+  on-card target is pending review.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
-The first recovery boot is a real-world test. It should be treated as read-only with respect to eMMC. Do not mount eMMC read-write until the backup image and cage archive are verified.
+The first recovery boot failed safely before target mount: the active DTB
+disables both USB controllers, so the external thumb drive never enumerated.
+Recovery Linux booted, factory reset did not run, and eMMC was not mounted.
+See `notes/first-recovery-boot-result-20260726.md`. Do not repeat the same USB
+procedure or mount eMMC read-write.
 
 ## Sensitive Data Warning
 

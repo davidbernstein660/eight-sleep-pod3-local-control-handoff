@@ -80,9 +80,10 @@ first.
   binaries and the required options are present.
 - The rear-button U-Boot branch calls `saveenv`. Recovery
   `/etc/fw_env.config` and a direct read of the environment sector at clone
-  offset `0x400000` make an SD-clone environment update the leading
-  destination hypothesis, but do not prove U-Boot's compiled backend. The
-  post-boot re-hash will decide it. No `silent` variable was found.
+  offset `0x400000` established a pre-boot hash. The first physical boot
+  changed that exact clone sector and decoded values now select
+  `mmcdev/mmcblk=1`; `saveenv` wrote the SD clone for this unit. No `silent`
+  variable was found.
 - Mocked success, failure, checksum, capacity, and mounted-eMMC refusal tests
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:
@@ -91,11 +92,12 @@ first.
   installed script, unit, and safe fstab entry independently match the current
   rendered state; rollback copies and before/after hashes are in
   `/opt/eight-local/backups/20260726T030546Z-backup-refresh/`.
-- The clone remains attached to the laptop as `/dev/sdc`, kernel-locked
-  read-only, and all three partitions are cleanly unmounted. No
-  recovery-button boot has occurred.
-- `POD3BACKUP` remains attached as `/dev/sdb`, kernel-locked read-only, and
-  cleanly unmounted.
+- The clone is attached to the laptop as `/dev/sdc`, kernel-locked read-only,
+  with A/B/cage mounted `ro,norecovery`.
+- `POD3BACKUP` is attached as `/dev/sdb`, kernel-locked read-only, and mounted
+  `ro,norecovery`.
+- The first recovery-button boot completed a clean early-failure shutdown;
+  see `notes/first-recovery-boot-result-20260726.md`.
 
 ## GitHub Remote
 
@@ -114,10 +116,12 @@ first.
 - Original Eight Sleep SD card remains physically stored and untouched.
 - Prepared 64 GB recovery clone remains the only working SD. It is currently
   attached to the laptop as `/dev/sdc`; the card and all partitions report
-  kernel read-only, and A/B/cage are cleanly unmounted.
-- Pod eMMC is still stock, un-imaged, and unmodified.
+  kernel read-only, and A/B/cage are mounted `ro,norecovery`.
+- Pod eMMC remains un-imaged. The current recovery boot journal proves it was
+  only enumerated, not mounted, and the destructive service did not run.
 - STM32 firmware is untouched.
-- Modified recovery SD has not been button-booted.
+- Modified recovery SD was button-booted once. Recovery Linux started and
+  cleanly powered off after the backup service found no USB target.
 - The physical clone has received and passed offline verification of the
   2026-07-26 backup-first reliability refresh.
 - The complete TC2050/Schmalz/CP2102N fixture has been removed from the Pod.
@@ -127,9 +131,9 @@ first.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is attached to the laptop, kernel-locked read-only, and cleanly
-  unmounted; its marker was verified, it has about 27 GB available, and it has
-  no eMMC backup run.
+- `POD3BACKUP` is attached to the laptop, kernel-locked read-only, and mounted
+  `ro,norecovery`; its marker is verified, it has about 27 GB available, and
+  it has no eMMC backup run or partial artifact.
 
 ## New Hardware Findings
 
@@ -216,13 +220,15 @@ post-write verification.
 
 Next:
 
-1. Follow `notes/pod3-backup-only-physical-runbook-20260726.md`.
-2. Perform the backup-only recovery boot with
-   `POD3BACKUP`.
-3. Verify persistent status, logs, device selection, both portable checksums,
+1. Review `notes/first-recovery-boot-result-20260726.md`.
+2. Design and independently review a dedicated fourth backup partition in the
+   clone's verified 46.85 GiB unallocated range.
+3. Preserve the current clone state before any partition-table write.
+4. Implement and dry-run the exact on-card target gates.
+5. Only then perform a second backup-only recovery boot.
+6. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-4. Re-hash the clone's raw `0x400000` environment sector.
-5. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+7. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No
@@ -234,8 +240,10 @@ physical route is resumed with suitable equipment, this unit's local
 `baudrate=115200` evidence takes precedence over the different Free Sleep
 carrier's public 921600 setting.
 
-Follow `NEXT_PHYSICAL_STEPS.md`, the backup-first review note, and
-`notes/pod3-backup-only-physical-runbook-20260726.md`.
+Follow `NEXT_PHYSICAL_STEPS.md`,
+`notes/first-recovery-boot-result-20260726.md`, and the backup-first review
+note. The original external-USB runbook is historical and must not be repeated
+unchanged.
 
 ## Hard Stops
 
@@ -249,8 +257,8 @@ Follow `NEXT_PHYSICAL_STEPS.md`, the backup-first review note, and
 - Do not probe U19 or the SoM socket with alligator clips.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
-- Do not button-boot the modified recovery SD until the clone-only reliability
-  refresh and offline mask verification pass, the prepared `POD3BACKUP` drive
-  is attached to the Pod, and the exact rear-button procedure is approved.
+- Do not repeat the external-USB button-boot procedure. Both USB controller
+  nodes are disabled in the active DTB. A replacement on-card target requires
+  a new offline implementation, review, and physical gate.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

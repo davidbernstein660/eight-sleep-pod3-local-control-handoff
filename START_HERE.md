@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/first-recovery-boot-result-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -26,15 +26,16 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   different 14-contact J7 on a different carrier revision.
 - Photos show two four-hole groups near `RST`/`SD`/`SW4`/`BOOT` and J150 on
   the i.MX8 side. They are console candidates, not assigned pinouts.
-- Immediate path: the independently reviewed clone-only refresh completed at
-  `20260726T030546Z` and passed offline verification. The post-write review and
-  corrected physical runbook also passed. Follow
-  `notes/pod3-backup-only-physical-runbook-20260726.md` for the backup-only
-  recovery boot.
-- First-root path: the modified recovery SD boots a recovery
-  Linux environment and backs up eMMC read-only to external storage without
-  requiring Wi-Fi or a console. Inspect that image before selecting the later
-  root-access path.
+- Immediate path: the first physical recovery boot failed safely because the
+  active DTB disables both USB controllers; `POD3BACKUP` could never enumerate.
+  Recovery Linux booted, factory reset did not run, eMMC was not mounted, and
+  clean shutdown completed at about 6.9 seconds. Review
+  `notes/first-recovery-boot-result-20260726.md` and the proposed dedicated
+  partition-4 backup target before any second boot.
+- First-root path: use the modified recovery SD to back up eMMC read-only
+  without requiring Wi-Fi or a console, after a new on-card backup-target
+  design is implemented and reviewed. Inspect that image before selecting the
+  later root-access path.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
   owner-SSH software is installed yet.
