@@ -1,12 +1,18 @@
-# Modified-Clone Pre-p4 Recovery Artifacts
+# Modified-Clone Sector-0 Recovery and p4 Audit Artifacts
 
 ## Purpose and Scope
 
-These two files preserve the exact sector-0 state and DOS partition-table
+These files preserve the exact sector-0 state and DOS partition-table
 dump of the modified 64 GB recovery clone before partition 4 exists:
 
 - `clone-sector0-before-p4-20260726.b64`
 - `clone-sfdisk-before-p4-20260726.txt`
+
+They also preserve the independently verified state after p4 creation:
+
+- `clone-sector0-after-p4-20260726.b64`
+- `clone-sfdisk-after-p4-20260726.txt`
+- `clone-p4-stage-audit-20260726.txt`
 
 They were captured read-only on 2026-07-26 after re-identifying the only
 attached disk matching all of:
@@ -45,6 +51,17 @@ The exact captured `sfdisk` dump has SHA-256:
 ```text
 a9f56102ca395b6d4de8b8af2cef39b8c52240aa7b082cc05edab92145a5d4b2
 ```
+
+The exact verified post-p4 sector and partition-table hashes are:
+
+```text
+sector 0:    43f5cd106e1e6fe48e2638da755e78ca39b76eec17d00019373a3f343d59eb02
+sfdisk dump: e57b4dc889ab8600b57c32275b1448763475ffa3522c78cf5f37799b67110935
+```
+
+The only differences between the exact pre-p4 and post-p4 sectors occur
+inside zero-based bytes 494–509, the fourth 16-byte MBR partition entry.
+Entries 1–3, bootstrap code, disk ID, and MBR signature are byte-identical.
 
 Sector-0 inspection found:
 

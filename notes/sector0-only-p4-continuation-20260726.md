@@ -119,15 +119,14 @@ sector from the committed recovery artifact, injects the fixed reviewed
 16-byte p4 entry, validates that image before writing, writes exactly one
 sector, and then requires the live sector to equal that image byte-for-byte.
 
-Before a retry, the committed 512-byte pre-p4 sector must first be restored
-under the separately approved recovery procedure, returning the clone to the
-exact three-partition precondition.
+Before the retry, the committed 512-byte pre-p4 sector was restored under the
+separately approved recovery procedure. Its live SHA-256 and complete
+three-partition `sfdisk` dump then matched the committed artifacts exactly.
 
-## Pending Exact Operation
+## Completed Exact Operation
 
-The following is the pending destructive command. Do not run it merely
-because it is recorded here. It requires a fresh exact-device preflight and
-the owner's final authorization:
+After a fresh exact-device preflight and explicit owner authorization, the
+following command completed successfully:
 
 ```bash
 sudo scripts/prepare_oncard_backup_partition.sh \
@@ -153,11 +152,20 @@ Expected intentional changes:
 
 No p1, p2, p3, Pod, or eMMC content write is intended or authorized.
 
-## Immediate Postcondition
+## Verified Postcondition
 
-After execution, do not boot the Pod yet. First:
+All immediate postconditions passed:
 
-1. run the separate read-only `--phase verify`;
-2. inspect and copy the p4 MBR/table audit into the repository;
-3. confirm the clone and all four partitions are kernel read-only; and
-4. independently review and refresh only the fixed on-card recovery payload.
+1. the separate read-only `--phase verify` passed;
+2. every on-card audit checksum passed;
+3. the live post-p4 MBR matched the recorded audit exactly;
+4. only the fourth 16-byte MBR entry differs from the committed pre-p4 sector;
+5. p4 has exact label `POD3STAGE`, UUID
+   `400554cb-10ab-446c-9100-cfcf327df0d9`, PARTUUID `51a45943-04`, and byte
+   size `50293899264`;
+6. the clone and all four partitions are kernel read-only; and
+7. A/B/cage are mounted `ro,norecovery`.
+
+The exact post-p4 sector, table, and compact audit are committed under
+`recovery/`. Do not boot the Pod yet. Refreshing the fixed on-card recovery
+payload is the next separately reviewed and authorized clone write.

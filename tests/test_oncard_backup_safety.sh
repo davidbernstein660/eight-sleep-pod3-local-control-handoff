@@ -11,6 +11,7 @@ cleanup_test() {
     "$TEST_DIR/post.sfdisk" "$TEST_DIR/mbr-before.bin" \
     "$TEST_DIR/mbr-after.bin" "$TEST_DIR/mbr-bad.bin" \
     "$TEST_DIR/mbr-bad-chs.bin" \
+    "$TEST_DIR/recovery-pre.bin" "$TEST_DIR/recovery-post.bin" \
     "$TEST_DIR/mbr-wrong-start.bin" "$TEST_DIR/diff.txt" \
     "$TEST_DIR/bad-diff.txt" "$TEST_DIR/bad-chs-diff.txt" \
     "$TEST_DIR/wrong-start-diff.txt" \
@@ -126,6 +127,25 @@ fi
 [[ "$(sha256sum "$RECOVERY_SFDISK" | awk '{ print $1 }')" \
   == "$RECOVERY_SFDISK_SHA256" ]] \
   || fail_test "committed pre-p4 sfdisk evidence hash"
+[[ "$(
+  base64 --decode "$REPO_ROOT/recovery/clone-sector0-after-p4-20260726.b64" |
+    sha256sum |
+    awk '{ print $1 }'
+)" == "43f5cd106e1e6fe48e2638da755e78ca39b76eec17d00019373a3f343d59eb02" ]] \
+  || fail_test "committed post-p4 sector-0 audit hash"
+[[ "$(
+  sha256sum "$REPO_ROOT/recovery/clone-sfdisk-after-p4-20260726.txt" |
+    awk '{ print $1 }'
+)" == "e57b4dc889ab8600b57c32275b1448763475ffa3522c78cf5f37799b67110935" ]] \
+  || fail_test "committed post-p4 sfdisk audit hash"
+base64 --decode "$RECOVERY_MBR_B64" > "$TEST_DIR/recovery-pre.bin"
+base64 --decode \
+  "$REPO_ROOT/recovery/clone-sector0-after-p4-20260726.b64" \
+  > "$TEST_DIR/recovery-post.bin"
+verify_mbr_change_scope \
+  "$TEST_DIR/recovery-pre.bin" \
+  "$TEST_DIR/recovery-post.bin" \
+  "$TEST_DIR/diff.txt"
 grep -Fq 'validate_sector0_recovery_artifact' \
   "$REPO_ROOT/scripts/prepare_oncard_backup_partition.sh" \
   || fail_test "create-stage no longer requires sector-0 recovery validation"

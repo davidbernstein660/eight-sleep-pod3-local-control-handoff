@@ -1,0 +1,10 @@
+label: dos
+label-id: 0x51a45943
+device: /dev/sdc
+unit: sectors
+sector-size: 512
+
+/dev/sdc1 : start=       16384, size=    12787712, type=83
+/dev/sdc2 : start=    12804096, size=    12791808, type=83
+/dev/sdc3 : start=    25595904, size=      909312, type=83
+/dev/sdc4 : start=    26505216, size=    98230272, type=83
