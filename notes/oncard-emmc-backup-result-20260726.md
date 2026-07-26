@@ -292,6 +292,11 @@ The sole eMMC mount occurs much later, after the authoritative raw image, and
 the kernel explicitly reports `mounted filesystem without journal. Opts:
 noload`. The disk and p3 already had verified kernel read-only flags.
 
+The pre-lock conclusion rests on kernel records in the complete persistent
+systemd journal. The saved `dmesg.txt` is only an early snapshot and
+`run.log` begins at service start; neither file alone covers the full
+kernel-start-to-lock interval.
+
 A targeted scan of the complete journal, saved `dmesg.txt`, and `run.log`
 found no MMC error, timeout, I/O error, block I/O error, or ext4 filesystem
 error. The log ends with both:

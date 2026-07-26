@@ -393,7 +393,9 @@ Read-order priority:
 1. `install_yocto.sh`, factory-reset units/scripts, fstab, and boot scripts. These decide whether recovery-SD first-root is possible and whether any boot path writes eMMC automatically.
 2. Vendor DAC/Frank source and configs inside the extracted rootfs. These decide whether the stock duration/deadman behavior lives in Linux userland or is relayed to the STM32.
 3. `defibrillator`, bootcount writers, U-Boot env config, remote-connectivity units, Wi-Fi profiles, SSH configs, and vendor keys.
-4. Remaining privacy, service, and Home Assistant integration evidence.
+4. `frank`, `frankenfirmware`, and subsystem-update paths that might compare
+   or automatically flash Frozen/Sensor firmware during startup.
+5. Remaining privacy, service, and Home Assistant integration evidence.
 
 Inspect the extracted rootfs using the same searches:
 
@@ -430,6 +432,10 @@ Questions this phase must answer:
 - Which services contact Eight Sleep domains?
 - What exactly does `defibrillator` do on this image?
 - Does this image use U-Boot bootcount rollback, and if so what clears `bootcount`?
+- What normal-boot bootargs and console policy are stored in the eMMC
+  pre-partition U-Boot environment?
+- Does any startup path automatically compare or flash
+  `firmware-frozen.bbin` or `firmware-sensor.bbin`?
 - Is the stock thermal duration/deadman implemented in DAC/Frank/Linux or in the Frozen STM32?
 - Is this hub Wi-Fi-only? If so, any rootfs or SD backup containing the isolated SSID PSK must be treated as a secret artifact.
 
@@ -847,7 +853,8 @@ First-change scope:
 
 - Add owner-controlled SSH key.
 - Ensure SSH is reachable in the intended boot/install mode.
-- Remove or disable vendor/default SSH keys.
+- Prove the owner key works and preserve a separate recovery path.
+- Only then remove or disable every vendor/default SSH key.
 - Disable or neutralize vendor cloud/update/reverse-connectivity paths.
 - Preserve stock thermal-control behavior.
 - Preserve or replace any bootcount reset behavior needed for successful boots.

@@ -38,11 +38,18 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   the stock image read-only to choose between normal-boot network/key
   injection and a recovery-network modifier. No access path has been selected
   or installed yet.
+- Pause point: the owner is acquiring reliable second storage. Do not begin
+  copy-off, decompression, eMMC-environment extraction, or another Pod boot.
+- The later offline image pass must read the normal-eMMC U-Boot environment
+  from the captured pre-partition gap and determine whether stock startup can
+  automatically flash either STM32 from its bundled firmware images.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 - Privacy requirement: fully functional with WAN blocked, no vendor telemetry,
   cloud authentication, remote-access tunnel, external data sharing, or
-  automatic update polling. Updates must use a manually approved, locally
-  transferred, hash-pinned workflow. See
+  automatic update polling. Public time fallbacks and all existing non-owner
+  keys must be neutralized. Vendor updates are disabled by default; any local
+  software update must use a manually approved, locally transferred,
+  hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
   owner-SSH software is installed yet.

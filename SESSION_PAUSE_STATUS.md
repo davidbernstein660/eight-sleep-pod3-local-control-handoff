@@ -20,7 +20,8 @@ retry language retained later as chronology.
   `15634268160` bytes, matching both the selected device size and runtime
   `dd` count.
 - The raw image has a valid MBR with three contiguous Linux partitions ending
-  at the exact captured-device byte length. No stock filesystem was mounted.
+  at the exact captured-device byte length. No filesystem from the raw image
+  was mounted during laptop-side verification.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
@@ -34,10 +35,20 @@ retry language retained later as chronology.
 - Next: make a verified second copy on reliable storage, then perform minimal
   read-only image inspection to select the owner-access path. Do not repeat the
   backup boot or boot the Pod normally yet.
+- Owner is acquiring reliable second storage. This is the explicit pause
+  point; no copy-off, decompression, environment extraction, normal boot, or
+  network/eMMC change is in progress.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and
   manually approved locally transferred updates.
+- The privacy gate now explicitly requires local-only NTP with public
+  fallbacks neutralized, removal of all three existing non-owner SSH keys
+  after owner access is proven, secret/encrypted handling of backup artifacts,
+  and a default of no vendor updates.
+- Before a normal eMMC boot, offline inspection must determine whether
+  `frankenfirmware` or another stock path automatically flashes the confirmed
+  `firmware-frozen.bbin` or `firmware-sensor.bbin` payloads.
 - The owner waived the unreliable full-prefix prerequisite and accepted the
   committed exact 512-byte sector-0 rollback basis.
 - The first authorized p4 attempt stopped before `mkfs` when physical-device
@@ -241,10 +252,14 @@ retry language retained later as chronology.
 - Prepared 64 GB recovery clone remains the only working SD. It is currently
   attached to the laptop as `/dev/sdc`; the card and all four partitions
   report kernel read-only. Cage is mounted at `/mnt/podCage` and p4 at
-  `/mnt/podStage`, both `ro,norecovery`; p1/p2 are unmounted.
+  `/mnt/podStage`, both `ro,norecovery`; p1/p2 are unmounted. Do not remove
+  the clone until p3 and p4 are explicitly unmounted and the device state is
+  rechecked.
 - Pod eMMC remains stock under the controlled Linux path and is now captured
-  as a verified compressed image on clone p4. It was selected read-only and
-  was not mounted by the recovery run.
+  as a verified compressed image on clone p4. No eMMC filesystem was mounted
+  before the raw image; afterward, p3 alone was temporarily mounted
+  `ro,noload` under verified kernel read-only flags for the convenience cage
+  archive.
 - STM32 firmware is untouched.
 - Modified recovery SD was button-booted for the successful on-card backup.
   The control-board indicators went dark at about 15 minutes; upstream power

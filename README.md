@@ -29,12 +29,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   covers the disk and p1-p3; both artifact checksums and gzip tests pass; and
   complete decompression is exactly `15634268160` bytes. Independent review
   passed. Next, make a verified second copy on reliable storage and inspect
-  the image read-only before selecting an owner-access path.
+  the image read-only before selecting an owner-access path. The owner is
+  acquiring that storage; this is the current pause point.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
-  Updates, when chosen, are fetched and verified on a separate workstation and
-  transferred locally. See `docs/privacy-and-update-policy.md`.
+  Local NTP replaces public time sources, all non-owner login keys are removed
+  after owner access is proven, and vendor updates are disabled by default.
+  Local-software updates, when chosen, are fetched and verified on a separate
+  workstation and transferred locally. See
+  `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
 

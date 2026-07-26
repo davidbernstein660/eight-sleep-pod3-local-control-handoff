@@ -24,6 +24,10 @@ review of `notes/oncard-emmc-backup-result-20260726.md` passed. The next step
 is a verified copy to reliable second storage, followed by read-only
 stock-image inspection and a separately reviewed owner-access decision.
 
+Pause state: the owner is acquiring reliable second storage. Do not begin
+copy-off, image extraction, stock-image inspection, another Pod boot, or any
+network/eMMC change before the new device is attached and identified.
+
 ## Completed Hardware Work
 
 - TC2050-IDC fits J10 without force.
@@ -87,6 +91,23 @@ disconnected twice and may be used only as optional tertiary storage, never as
 the sole second copy or active inspection workspace. Do not format or copy to
 a new device until its exact identity, capacity, filesystem, and proposed
 commands receive a separate dry-run review.
+
+Prefer an encrypted destination because the backup contains credentials,
+keys, device identity, and private operational data. Encryption layout,
+recovery-secret custody, and filesystem creation must be part of the reviewed
+copy-off runbook rather than improvised at attachment time.
+
+The first 8 MiB of the raw eMMC image precedes p1 and is already captured.
+After the verified second copy exists, extract and decode the candidate U-Boot
+environment range from that pre-partition area. Use it to determine the
+normal-eMMC bootargs and console policy directly; do not infer normal-boot
+settings from the recovery cmdline.
+
+The same offline inspection must answer whether stock boot logic can
+automatically flash either STM32. The recovery rootfs contains
+`frankenfirmware`, `firmware-frozen.bbin`, and `firmware-sensor.bbin`; their
+presence is not proof of auto-flashing, but it creates a boot-safety gate that
+must close before a normal eMMC boot.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

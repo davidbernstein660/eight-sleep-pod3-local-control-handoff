@@ -31,6 +31,23 @@ local DNS, and local time source is allowed only to the minimum extent required
 for operation. Home Assistant retention and backup policy remains under the
 owner's control.
 
+## Time Without Internet
+
+Correct local time is a safety requirement for scheduled thermal actions, but
+it must not require public NTP:
+
+- provide a named local NTP/chrony source, such as the router or a trusted Home
+  Assistant-side host;
+- configure that source explicitly;
+- remove or neutralize `systemd-timesyncd` public fallback servers and any
+  DHCP-supplied public NTP source;
+- expose clock-sync state locally;
+- reject scheduled heating/cooling until time is confirmed synchronized; and
+- define safe behavior if the local time source disappears.
+
+The recovery run directly demonstrated the problem: without a trustworthy
+source, the Pod reused an incorrect 2021 clock.
+
 ## Network Boundary
 
 Privacy must not depend only on modifying closed vendor software. Use defense
@@ -58,8 +75,8 @@ reviewed access plan should:
   checkers, remote-support daemons, reverse tunnels, and VPN services;
 - prevent an offline-health daemon from reboot-looping the Pod solely because
   public internet targets are unreachable;
-- remove or deny privileged vendor login keys without accidentally removing
-  the owner's recovery path;
+- remove or deny every existing non-owner privileged login key without
+  accidentally removing the owner's recovery path;
 - install an owner-only authentication path with unique local credentials;
 - avoid storing Wi-Fi secrets, SSH private keys, provisioning archives, or
   device identity in Git;
@@ -70,6 +87,12 @@ reviewed access plan should:
 Prefer disabling and isolating a component over deleting it until a tested
 rollback exists. Remove it later only when its dependencies and safety role
 are understood.
+
+The extracted stock rootfs has a global `/etc/ssh/authorized_keys` containing
+three existing keys by comment, including `eng@eightsleep.com`. The final
+system must not accept any of those keys. Ordering is mandatory: first install
+and prove the owner's key through the intended local path, preserve a separate
+recovery route, and only then disable or remove every pre-existing key.
 
 ## Home Assistant Boundary
 
@@ -94,6 +117,13 @@ three.
 The fact that the Pod has been offline for more than a year justifies a version
 and vulnerability inventory; it does not justify reconnecting stock firmware
 to the internet or blindly applying a vendor image.
+
+The default decision is **do not install vendor updates**. This platform uses
+an A/B rootfs and SWUpdate-style system images; a vendor update must be treated
+as capable of replacing the root filesystem wholesale, overwriting local
+hardening, and restoring cloud, telemetry, keys, and remote-access services.
+It is not treated as a routine package patch. Any future vendor image requires
+a fresh re-derivation and revalidation of every privacy and safety change.
 
 Default update flow:
 
@@ -128,6 +158,58 @@ security, or hardware-compatibility benefit is identified, the package can be
 inspected sufficiently, a fresh backup exists, and restoration of cloud or
 telemetry behavior has been addressed.
 
+## Secret Backup Artifacts
+
+The raw/compressed eMMC image, cage archive, decompressed working image, and
+any extracted filesystem contain or may contain:
+
+- password hashes;
+- Wi-Fi credentials;
+- SSH host and authorization keys;
+- VPN/provisioning material;
+- device identity and serial data;
+- historical operational logs; and
+- user-associated or biometric-adjacent data.
+
+Treat every complete or partial copy as secret material:
+
+- never commit it to Git or paste its contents into review messages;
+- prevent automatic cloud backup or desktop indexing;
+- keep it on physically controlled storage;
+- prefer an encrypted second drive, such as a reviewed LUKS container, with
+  the recovery secret stored separately;
+- use owner-only filesystem permissions; and
+- delete temporary extracts securely when they are no longer needed, subject
+  to the limitations of flash-media erase.
+
+Hashes, sanitized geometry, package versions, and redacted findings may enter
+the private handoff repository. Credentials, keys, profiles, raw images, and
+unredacted logs may not.
+
+## MCU Firmware Safety Gate
+
+Read-only inspection of the stock recovery rootfs archive confirms:
+
+```text
+/opt/eight/bin/frankenfirmware
+/opt/eight/lib/subsystem_updates/firmware-frozen.bbin
+/opt/eight/lib/subsystem_updates/firmware-sensor.bbin
+```
+
+This proves update payloads and an updater/bridge binary exist; it does not
+prove an automatic flash occurs. Before any normal eMMC boot, determine
+offline:
+
+- whether `frank`, `frank.sh`, `frankenfirmware`, a service, or another boot
+  path compares STM32 versions;
+- whether a mismatch automatically flashes Frozen or Sensor;
+- which files, flags, or command-line options trigger that path;
+- whether local rootfs changes could accidentally create a mismatch; and
+- how to prevent an unreviewed MCU write without disabling required thermal
+  safety behavior.
+
+No STM32 write is authorized merely because the vendor payload is present.
+
 ## Acceptance Tests
 
 Before calling the project privacy-complete:
@@ -139,6 +221,7 @@ Before calling the project privacy-complete:
 - verify no unexpected DNS query or non-local connection succeeds;
 - confirm firewall logs and a packet capture agree with the explicit allowlist;
 - confirm vendor SSH keys and remote-support paths cannot authenticate;
+- confirm a normal boot cannot unexpectedly flash either STM32;
 - confirm loss of Home Assistant, broker, Wi-Fi, or local DNS causes a bounded
   safe state rather than uncontrolled heating/cooling or reboot loops;
 - reboot and verify all privacy controls persist;

@@ -21,10 +21,13 @@ Include:
 Exclude:
 
 - Full forensics report directories.
+- Complete or partial SD/eMMC images, compressed image files, cage archives,
+  backup run directories, decompressed working images, and extracted
+  filesystems. Treat all of them as secret material even when stored only for
+  inspection.
 - Raw board photos, receipts, serial captures, Pod/device identity serials, and
   unredacted hardware annotations. The CP2102N fixture identifier used to bind
   the capture tool to the tested adapter is allowed.
-- SD/eMMC images or archives.
 - `/etc/shadow` extracts, SSH keys, Wi-Fi credentials, WireGuard configs, provisioning archives, NetworkManager profiles.
 - Anything copied from `/mnt`, `/run`, `/media`, or attached backup drives,
   except the two explicit inspected 512-byte-sector/partition-table recovery
