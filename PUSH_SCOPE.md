@@ -11,6 +11,7 @@ Include:
   tooling without raw serial captures.
 - Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
 - The helper scripts in `scripts/`.
+- Non-device mock and rendered-template safety tests in `tests/`.
 - `MANIFEST.sha256`.
 
 Exclude:

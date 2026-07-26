@@ -258,9 +258,10 @@ These are hard stop gates:
 7. Bake any required defibrillator/offline-reboot and bootcount neutralization
    into the first normal modified image before it boots on an isolated network.
 8. Before the backup-only recovery boot, verify the exact clone sentinel
-   content and factory-reset mask, install the reviewed persistent-status
-   backup payload, prepare the uniquely marked external target, and approve the
-   exact physical rear-button runbook.
+   content and factory-reset mask, verify the complete clone-prefix rescue,
+   create the fixed-identity on-card p4 target, install the reviewed
+   persistent-status payload, and approve the exact physical rear-button
+   runbook.
 
 ## Phase 0: Preserve Evidence And Avoid Accidental Writes
 
@@ -468,11 +469,11 @@ Decision updates:
 
 - Do not press the stock button-reset path before eMMC imaging.
 - Recovery-SD-as-tool remains the preferred first-root path, but only after cloned partition A is modified so `factory-reset.service` cannot run `install_yocto.sh`.
-- Revised 2026-07-26: the preferred recovery-SD flow is now to disable factory
-  reset on the clone, install the independently reviewed persistent-status
-  backup payload, boot recovery without a Wi-Fi/console dependency, image eMMC
-  read-only to a marked external ext4 target, verify hashes, and inspect the
-  image before choosing a root path.
+- Revised after the first 2026-07-26 boot: disable factory reset on the clone,
+  preserve the exact clone prefix externally, create fixed clone p4, install
+  the independently reviewed on-card persistent-status payload, boot recovery
+  without a Wi-Fi/console dependency, image eMMC read-only to p4, verify
+  hashes, and inspect the image before choosing a root path.
 - A root-capable shell is still required for later modification, but it is no
   longer a prerequisite for the backup-only boot. The current clone prepares
   logical `ttymxc3` root autologin, but no physical connector is proven to
@@ -682,8 +683,8 @@ Historical hard stop, superseded 2026-07-26:
 
 - An interactive post-backup access path is no longer a prerequisite for the
   backup-only recovery boot. The current hard stop is the independently
-  reviewed clone-only reliability refresh, verified factory-reset mask and
-  clone identity, marked external `POD3BACKUP` target, and approved physical
+  reviewed prefix rescue, fixed-identity clone p4, on-card payload refresh,
+  verified factory-reset mask/clone identity, and approved physical
   rear-button runbook. Choose the root-access path only after inspecting the
   verified eMMC image.
 
@@ -715,11 +716,15 @@ The SD clone is not enough. Local forensics confirmed the factory-reset path ins
 
 Before any eMMC write or normal modified boot:
 
-- Independently review and install the clone-only backup reliability refresh.
+- Independently review the two-phase on-card procedure.
+- Preserve and independently verify the exact 13,570,670,592-byte clone
+  prefix on `POD3BACKUP` before changing the clone's MBR.
+- Add and format only exact clone p4 after its parent, partition index, and
+  50,293,899,264-byte size are confirmed.
+- Install and verify the fixed-identity on-card backup payload.
 - Re-verify the exact clone sentinel, card size, partition UUIDs, and
   `factory-reset.service` mask offline.
-- Perform the backup-only recovery boot to the marked external
-  `POD3BACKUP` target.
+- Perform the backup-only recovery boot to marked clone p4.
 - Verify persistent status/logs, device selection, both portable hashes, and
   both compressed streams on the laptop.
 - Inspect the raw image for U-Boot environment, live network configuration,
@@ -740,11 +745,13 @@ cage-stock.tar.gz
 Selected path:
 
 - The prepared clone masks factory reset and runs a backup-only recovery
-  oneshot before network startup. The refreshed payload selects exactly one
-  non-root, non-removable A/B/cage eMMC candidate, places it under a verified
-  kernel read-only lock, images it to the marked external USB target, archives
-  cage read-only with `noload`, verifies the compressed artifacts, persists
-  status/logs, unmounts the USB target, and requests clean poweroff.
+  oneshot before network startup. The pending refreshed payload binds its only
+  writable target to exact recovery-root partition 4 by parent, partition
+  number, byte size, label, UUID, PARTUUID, marker, and cardinality. It selects
+  exactly one separate non-removable A/B/cage eMMC candidate, rejects an eMMC
+  with p4, places eMMC under a verified kernel read-only lock, images it to
+  clone p4, archives cage read-only with `noload`, verifies the compressed
+  artifacts, persists status/logs, unmounts p4, and requests clean poweroff.
 - UART, recovery Wi-Fi, or normal-boot Wi-Fi are later access choices, not
   prerequisites for this backup.
 
@@ -1272,10 +1279,15 @@ Initial deliverables:
     read-only eMMC backup oneshot. It also has a narrowly scoped
     `--refresh-prepared-backup` mode for updating the backup script/unit and
     only the recovery SD's `/dev/mmcblk2p3 /cage` fstab entry on the
-    already-prepared clone. The oneshot requires a marked external ext4 target,
-    persists status/logs, uses fail-closed device and capacity checks, verifies
-    portable hashes, cleanly unmounts the target, and requests clean poweroff
-    after either completion or handled failure.
+    already-prepared clone. The current rendered oneshot requires exact marked
+    recovery-root partition 4, persists status/logs, uses fail-closed device
+    and capacity checks, verifies portable hashes, cleanly unmounts the target,
+    and requests clean poweroff after either completion or handled failure.
+- `scripts/prepare_oncard_backup_partition.sh`
+  - Two-phase fixed-identity host tool that first writes and independently
+    verifies the complete clone prefix on `POD3BACKUP`, then—under a separate
+    acknowledgment—adds and formats only exact clone p4 with MBR byte-scope and
+    pre-`mkfs` size proof.
 - `scripts/prepare_pod3_ssh_only.sh`
   - Dry-run-first SSH-only modifier.
 - `scripts/verify_pod3_clone_changes.sh`
@@ -1315,22 +1327,24 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
 - Latest script review status: `mark_clone_sentinel.sh` executed successfully
-  and the sentinel is verified. The original preparation and the later
-  independently reviewed backup reliability refresh both completed against
-  the clone. The `20260726T030546Z-backup-refresh` audit verifies the current
-  payload, safe fstab policy, masks, and rollback copies. `POD3BACKUP` is ready
-  and both it and the clone are cleanly unmounted from the laptop. The
-  post-write review and corrected exact rear-button runbook have passed;
-  recovery boot does not require Wi-Fi or console access.
+  and the sentinel is verified. The original preparation and external-target
+  reliability refresh completed against the clone. The
+  `20260726T030546Z-backup-refresh` audit verifies that installed historical
+  payload, safe fstab policy, masks, and rollback copies. After the safe USB
+  failure, the fixed on-card replacement and its two actual-device no-write
+  dry runs are complete; neither execute phase nor the new payload refresh has
+  run.
 - First physical recovery result: recovery SD boot and U-Boot button selection
   succeeded, but the backup service failed at 5.4 seconds because no
   `POD3BACKUP` block device existed. The active DTB disables both USB
   controllers. Clean poweroff completed by 6.9 seconds; factory reset had no
   current-boot entries and eMMC was only enumerated, not mounted. The clone's
   raw environment changed to `mmcdev/mmcblk=1`, proving `saveenv` wrote the
-  SD. The external-USB design is closed; a separately reviewed fourth
-  partition in the clone's 46.85 GiB unallocated space is the leading
-  replacement.
+  SD. The external-USB design is closed. The exact clone-prefix rescue,
+  p4-creation tool, fixed runtime identity gates, sparse-MBR test, and draft
+  second-boot runbook are implemented in
+  `notes/oncard-backup-partition-procedure-review-20260726.md`; execution is
+  blocked on independent review.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible
@@ -1347,9 +1361,9 @@ Remaining questions for a second opinion after local forensics:
   justify a narrower conclusion than “no accessible normal-boot UART4 console
   on J10,” or any further powered J10 test?
 - Review every question in
-  `notes/backup-first-recovery-procedure-review-20260726.md`, including command
-  availability, finalization semantics, and clean poweroff on both completion
-  and handled failure.
+  `notes/oncard-backup-partition-procedure-review-20260726.md`, especially
+  prefix-restore admissibility, MBR byte scope, exact pre-mkfs identity,
+  cleanup read-only state, and runtime eMMC-p4 exclusion.
 - After verified backup inspection, review the alternative isolated-Wi-Fi SSH
   requirements: dedicated no-WAN SSID, no open profile, explicit
   supplicant/networkd ordering, deterministic address, and owner-only

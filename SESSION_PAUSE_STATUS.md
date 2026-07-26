@@ -62,10 +62,10 @@ first.
 - Repo-side changes now add persistent status and logs, portable checksum
   files, complete error checking, `iflag=fullblock`, capacity preflight,
   mounted-eMMC refusal, a verified kernel-only read-only lock on eMMC and its
-  partitions, runtime evidence, clean external-drive unmount, and a
+  partitions, runtime evidence, clean backup-target unmount, and a
   clean-poweroff request after either completion or handled failure.
 - The systemd unit now has `TimeoutStartSec=infinity`; the earlier unit could
-  otherwise have inherited a platform startup timeout shorter than an 8 GB
+  otherwise have inherited a platform startup timeout shorter than a 14.6 GiB
   compressed backup.
 - A new `--refresh-prepared-backup` mode updates the backup script/unit and
   changes only the recovery SD's `/dev/mmcblk2p3 /cage` fstab entry to
@@ -74,7 +74,8 @@ first.
 - Read-only inspection found the old fstab entry was
   `nofail,noatime,discard 0 2`. Because the backup unit starts after
   `local-fs.target`, that could fsck or mount eMMC cage before the script's
-  kernel read-only lock. This is now a blocking correction pending review.
+  kernel read-only lock. The reviewed clone refresh corrected it to the exact
+  safe policy.
 - The recovery image has Bash 5.1, coreutils 8.32, gzip 1.10, util-linux
   2.36.2, and systemd 247.6. The critical commands are native package
   binaries and the required options are present.
@@ -88,9 +89,9 @@ first.
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:
   `notes/backup-first-recovery-procedure-review-20260726.md`.
-- The approved clone-only refresh completed at `20260726T030546Z`. The
-  installed script, unit, and safe fstab entry independently match the current
-  rendered state; rollback copies and before/after hashes are in
+- The approved external-target clone refresh completed at
+  `20260726T030546Z`. Its installed script, unit, and safe fstab entry matched
+  that reviewed payload; rollback copies and before/after hashes are in
   `/opt/eight-local/backups/20260726T030546Z-backup-refresh/`.
 - The clone is attached to the laptop as `/dev/sdc`, kernel-locked read-only,
   with A/B/cage mounted `ro,norecovery`.
@@ -98,6 +99,15 @@ first.
   `ro,norecovery`.
 - The first recovery-button boot completed a clean early-failure shutdown;
   see `notes/first-recovery-boot-result-20260726.md`.
+- The active DTB disables both USB controllers, so the external target cannot
+  enumerate in recovery Linux.
+- The exact two-phase on-card replacement is implemented in
+  `scripts/prepare_oncard_backup_partition.sh`. Its actual-device `plan` and
+  `prefix-backup` dry runs pass without changing either disk.
+- Sparse-MBR byte-scope/arithmetic tests and rendered-runtime identity/
+  no-eMMC-write tests pass.
+- No prefix rescue, p4 table entry, p4 filesystem, or on-card payload refresh
+  has been executed. Independent review remains the next gate.
 
 ## GitHub Remote
 
@@ -123,7 +133,8 @@ first.
 - Modified recovery SD was button-booted once. Recovery Linux started and
   cleanly powered off after the backup service found no USB target.
 - The physical clone has received and passed offline verification of the
-  2026-07-26 backup-first reliability refresh.
+  2026-07-26 external-target reliability refresh. Its p4 does not yet exist,
+  and the fixed on-card runtime payload is not yet installed.
 - The complete TC2050/Schmalz/CP2102N fixture has been removed from the Pod.
 - The corrected receive-only sweep is complete. No Pod serial capture is
   running, normal Pod power is disconnected, every Pod LED is dark, and the
@@ -132,7 +143,7 @@ first.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
 - `POD3BACKUP` is attached to the laptop, kernel-locked read-only, and mounted
-  `ro,norecovery`; its marker is verified, it has about 27 GB available, and
+  `ro,norecovery`; its marker is verified, it has about 26.6 GiB available, and
   it has no eMMC backup run or partial artifact.
 
 ## New Hardware Findings
@@ -214,18 +225,22 @@ Regenerable and intentionally not committed:
 The corrected J10 sweep is closed. Do not repeat it merely to reconfirm the
 negative result.
 
-Completed: independent review, fixture removal, clone identification,
-read-only dry run, approved clone-only refresh, and complete offline
-post-write verification.
+Completed: first-attempt diagnosis, fixture removal, clone/archive
+re-identification, exact p4 arithmetic, two-phase host implementation,
+actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Review `notes/first-recovery-boot-result-20260726.md`.
-2. Design and independently review a dedicated fourth backup partition in the
-   clone's verified 46.85 GiB unallocated range.
-3. Preserve the current clone state before any partition-table write.
-4. Implement and dry-run the exact on-card target gates.
-5. Only then perform a second backup-only recovery boot.
+1. Independently review
+   `notes/oncard-backup-partition-procedure-review-20260726.md`.
+2. Execute and verify the exact 13,570,670,592-byte clone-prefix rescue on
+   `POD3BACKUP`.
+3. Separately dry-run/review and execute exact p4 creation with the
+   50,293,899,264-byte operator confirmation.
+4. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
+   refresh.
+5. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+   second backup-only recovery boot.
 6. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
 7. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
@@ -258,7 +273,8 @@ unchanged.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
 - Do not repeat the external-USB button-boot procedure. Both USB controller
-  nodes are disabled in the active DTB. A replacement on-card target requires
-  a new offline implementation, review, and physical gate.
+  nodes are disabled in the active DTB. The replacement implementation and
+  no-write dry run are complete, but neither execute phase nor the second
+  physical boot is authorized before independent review.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

@@ -189,9 +189,10 @@ Decision impact:
 - Recovery SSH remains possible but requires more than a `wpa_supplicant.conf` edit: an enabled supplicant instance, active networkd station configuration, deterministic addressing, and a deliberate owner-only root-capable SSH policy. The open profile must be removed.
 - Historical gate, superseded 2026-07-26: an interactive physical console or
   isolated-Wi-Fi SSH path is no longer required before the backup-only
-  recovery boot. The current gate is the independently reviewed clone-only
-  backup refresh, exact clone/mask verification, marked external target, and
-  approved physical runbook.
+  recovery boot. After the disabled-USB first attempt, the current gate is the
+  independently reviewed exact prefix rescue, fixed-identity clone p4,
+  on-card backup refresh, exact clone/mask verification, and approved physical
+  runbook.
 
 Script status:
 
@@ -318,7 +319,11 @@ Required changes for a recovery-SD shell/oneshot concept:
 - Disable or replace `factory-reset.service` on cloned SD partition A before button boot.
 - Ensure no boot path calls `install_yocto.sh`.
 - Boot into a controlled oneshot that images eMMC read-only before any eMMC write, then gives the operator a shell or SSH path.
-- Require the backup destination to be an explicitly marked external ext4 mount so the eMMC image is not accidentally written to the SD rootfs or truncated by a filesystem with small file limits.
+- Historical external-target requirement: require an explicitly marked ext4
+  destination so the image is not written into the recovery root filesystem or
+  truncated. The active DTB later proved external USB unavailable; the current
+  replacement binds an exact marked ext4 partition 4 on the recovery root disk
+  by UUID, PARTUUID, parent, index, and byte size.
 - After backup verification, apply first-boot privacy hardening offline against the eMMC rootfs and `/cage`; the unmodified stock eMMC should not do a normal networked boot first.
 - The generated recovery backup oneshot should select only a non-root, non-removable MMC A/B/cage candidate, require ext4 for the backup target, and fail closed with `pipefail` if `dd` or `gzip` fails.
 - Historical ordering, superseded 2026-07-26: operator access was required

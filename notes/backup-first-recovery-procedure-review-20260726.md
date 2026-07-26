@@ -411,8 +411,8 @@ shutdown decision:
    `STATUS_FAILED`;
 5. read `run.log`, `device-selection.txt`, `emmc-kernel-readonly.txt`, and
    `capacity-precheck.txt`;
-6. confirm the selected source was the expected approximately 8 GB internal
-   eMMC, not the 64 GB SD;
+6. confirm the selected source was the subsequently observed 14.6 GiB internal
+   eMMC, not the approximately 64 GB SD;
 7. run `sha256sum -c` on both basename-only checksum files;
 8. run `gzip -t` on both archives; and
 9. keep eMMC unmodified until the evidence is reviewed.

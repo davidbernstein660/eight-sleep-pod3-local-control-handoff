@@ -5,6 +5,8 @@
 **Historical procedure; do not repeat unchanged.** The first attempt proved
 that the active DTB disables both USB controllers, so the external thumb drive
 cannot enumerate. See `notes/first-recovery-boot-result-20260726.md`.
+The current on-card replacement, including revised timing and media handling,
+is in `notes/oncard-backup-partition-procedure-review-20260726.md`.
 
 The clone refresh and offline post-write verification passed. This runbook
 incorporates the independent review plus two conservative corrections:
@@ -84,8 +86,9 @@ behavior.
 
 ## Observation and shutdown
 
-Expected duration is approximately 10–30 minutes, but this is an estimate.
-Single-threaded compression, integrity tests, and media speed determine the
+For the on-card replacement, expected duration is approximately 25–70 minutes.
+The source is an observed 14.6 GiB and the destination is microSD;
+single-threaded compression, integrity tests, and media speed determine the
 actual duration.
 
 - Automatic poweroff/all LEDs dark means the script reached its finalizer. It
@@ -98,7 +101,7 @@ actual duration.
 - Do not cut power at five minutes merely because the USB indicator is quiet.
 - If nothing has visibly changed by approximately 40 minutes, report the
   elapsed time and Pod LED state, but do not intervene solely for that reason.
-- If the Pod has not automatically powered off by 90 minutes, report the
+- If the Pod has not automatically powered off by 120 minutes, report the
   elapsed time, Pod LED state, and USB-drive activity before intervening.
   If the drive is active, do not unplug it merely because the timer expired.
 - At any time, a real physical-safety condition—unexpected heat, smell, smoke,
@@ -121,7 +124,7 @@ Require:
    `POD3BACKUP/eight-pod3-backup/`;
 2. `STATUS_SUCCESS`;
 3. no `STATUS_IN_PROGRESS` or `STATUS_FAILED`;
-4. an approximately 8 GB non-removable selected eMMC source, not the
+4. a 14.6 GiB non-removable selected eMMC source, not the
    approximately 64 GB recovery SD;
 5. kernel read-only evidence for the selected eMMC disk and all three
    partitions;

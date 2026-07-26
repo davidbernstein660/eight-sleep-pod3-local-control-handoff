@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/first-recovery-boot-result-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -30,12 +30,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   active DTB disables both USB controllers; `POD3BACKUP` could never enumerate.
   Recovery Linux booted, factory reset did not run, eMMC was not mounted, and
   clean shutdown completed at about 6.9 seconds. Review
-  `notes/first-recovery-boot-result-20260726.md` and the proposed dedicated
-  partition-4 backup target before any second boot.
+  `notes/first-recovery-boot-result-20260726.md`. The dedicated partition-4
+  implementation and no-write dry run are complete, but both execute phases
+  await independent review.
 - First-root path: use the modified recovery SD to back up eMMC read-only
-  without requiring Wi-Fi or a console, after a new on-card backup-target
-  design is implemented and reviewed. Inspect that image before selecting the
-  later root-access path.
+  without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
+  rescue and on-card target are created. Inspect that image before selecting
+  the later root-access path.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
   owner-SSH software is installed yet.
@@ -165,17 +166,21 @@ Do not boot the modified recovery SD until all of these are ready:
   prerequisite for the backup-only recovery boot; choose it after the verified
   eMMC image reveals the live normal-boot network, provisioning, and
   boot-environment state.
-- Before the backup-only boot, the repo-side hardening and the physical-clone
-  refresh in `notes/backup-first-recovery-procedure-review-20260726.md` must
-  be independently reviewed and completed.
+- Before the backup-only boot, independently review and complete the two host
+  phases in
+  `notes/oncard-backup-partition-procedure-review-20260726.md`: exact
+  clone-prefix rescue first, then exact partition-4 creation.
+- After p4 exists, run and review the updated clone-only payload refresh from
+  `scripts/prepare_recovery_sd_first_root.sh`.
 - The refresh must replace the recovery SD's old automatic
   `/dev/mmcblk2p3 /cage` entry with exactly
   `noauto,ro,noload 0 0`; otherwise local-fs can fsck or mount eMMC cage
   before the backup script's kernel read-only lock.
-- External USB storage with an ext4 partition labeled `POD3BACKUP`. In this
-  live session it enumerated as `/dev/sdb1`, UUID
-  `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.
-- Marker file on that partition: `POD3_BACKUP_TARGET_OK`.
+- `POD3BACKUP` is used on the laptop for the exact prefix rescue and audit
+  evidence. Do not connect it to the Pod again under the current DTB.
+- Clone p4 is exact ext4 label `POD3STAGE`, UUID
+  `400554cb-10ab-446c-9100-cfcf327df0d9`, size `50293899264`, with marker
+  `POD3_ONCARD_STAGE_TARGET_OK`.
 - Bed unoccupied, thermal state idle/off, upstream power kill reachable.
 
 Then follow `NEXT_PHYSICAL_STEPS.md`.
@@ -185,9 +190,10 @@ Then follow `NEXT_PHYSICAL_STEPS.md`.
 - One new backup directory contains `STATUS_SUCCESS`, persistent `run.log`,
   device-selection evidence, and no `STATUS_IN_PROGRESS` or `STATUS_FAILED`.
 - Saved `/sys/devices/soc0/machine` output confirms the board identity.
-- `pod3-recovery-backup.service` completed and cleanly unmounted
-  `POD3BACKUP`.
-- The backup selected the internal eMMC, expected to be about 8 GB, not the 64 GB SD.
+- `pod3-recovery-backup.service` completed and cleanly unmounted clone
+  partition 4.
+- The backup selected the 14.6 GiB internal eMMC, not the approximately 64 GB
+  recovery SD.
 - `sha256sum -c *.sha256` passes for the eMMC image and cage archive.
 - `gzip -t` passes for both compressed artifacts.
 
@@ -202,8 +208,12 @@ Do not mount eMMC read-write until these are true and reviewed.
 - `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
 - `NEXT_PHYSICAL_STEPS.md` - physical first-boot checklist.
 - `notes/backup-first-recovery-procedure-review-20260726.md` - independent
-  audit, repo-side hardening, review questions, and the proposed clone-refresh
-  and backup-only sequence.
+  audit and historical external-target hardening.
+- `notes/oncard-backup-partition-procedure-review-20260726.md` - current exact
+  clone-prefix rescue, p4 creation, runtime identity gates, no-write results,
+  and review questions.
+- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second-boot
+  media, button, timing, observation, shutdown, and success-evidence gates.
 - `notes/j10-physical-access-20260714.md` - baseline J10 audit, coordinates,
   voltage measurements, and Wi-Fi alternative.
 - `notes/hardware-bringup-and-j10-findings-20260722.md` - current fixture map,

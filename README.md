@@ -22,11 +22,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
   header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
   unpopulated carrier footprints remain unidentified.
-- Current path: independently review the backup-first reliability patch ->
-  refresh only the existing backup payload on the verified clone -> one
-  backup-only recovery boot -> verify and inspect the eMMC image -> choose the
-  simplest evidence-backed root/network path -> offline eMMC hardening ->
-  sidecar/MITM local control.
+- Current path: independently review the two-phase on-card staging
+  implementation -> create and verify an exact clone-prefix rescue on
+  `POD3BACKUP` -> add and verify exact clone partition 4 -> refresh only the
+  existing recovery payload -> one backup-only recovery boot -> verify and
+  inspect the eMMC image -> choose the simplest evidence-backed root/network
+  path -> offline eMMC hardening -> sidecar/MITM local control.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -48,7 +49,8 @@ eMMC cage before the old backup unit started. The independently reviewed
 clone-only refresh completed at `20260726T030546Z`: the hardened payload and
 safe fstab entry are installed, rollback copies and before/after hashes are
 preserved, and the card is again kernel-locked read-only and cleanly
-unmounted.
+unmounted. That installed payload is the now-closed external-USB version; the
+new fixed on-card payload has not yet been written.
 
 Manifest on the clone:
 
@@ -70,8 +72,9 @@ Do not boot the modified recovery SD until all are ready:
   entry, and post-write read-only state have been verified offline.
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - The external `POD3BACKUP` volume remains a laptop-side evidence/archive
-  target, but cannot enumerate under the current recovery DTB. A replacement
-  on-card target is pending review.
+  target, but cannot enumerate under the current recovery DTB. The replacement
+  on-card partition implementation and no-write dry run are complete; its two
+  execute phases remain blocked on independent review.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -120,6 +123,12 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/backup-first-recovery-procedure-review-20260726.md` - independent
   backup-template audit, reliability patch, review questions, and proposed
   physical sequence.
+- `notes/oncard-backup-partition-procedure-review-20260726.md` - exact
+  two-phase clone-prefix rescue and partition-4 implementation, runtime
+  identity gates, no-write results, and current independent-review questions.
+- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
+  recovery-boot physical gates, proven button path, 25–70 minute expectation,
+  120-minute intervention threshold, and post-halt verification.
 - `scripts/calibrate_cp2102n_loopback.py` - off-board byte-for-byte adapter
   loopback calibration.
 - `scripts/capture_uart_rx.py` - raw receive-only capture with metadata and no
@@ -129,5 +138,11 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `scripts/prepare_recovery_sd_first_root.sh` - recovery SD preparation
   generator plus a dry-run-first mode that refreshes only the backup payload
   on an already-prepared clone.
+- `scripts/prepare_oncard_backup_partition.sh` - fixed-identity, two-phase
+  host tool for rescuing the complete clone prefix before adding and formatting
+  only the reviewed fourth backup-staging partition.
+- `tests/test_oncard_backup_safety.sh` and
+  `tests/test_recovery_backup_template.sh` - sparse-MBR arithmetic/byte-scope
+  test and rendered-runtime safety-invariant test.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

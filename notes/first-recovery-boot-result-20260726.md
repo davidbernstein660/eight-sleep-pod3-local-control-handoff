@@ -109,9 +109,9 @@ mmcpart=1
 
 Therefore the rear-button U-Boot `saveenv` wrote the recovery SD's raw
 environment sector. The earlier destination question is closed for this unit
-and boot. With this clone inserted, a subsequent recovery boot should continue
-to select SD without another button hold; that behavior still requires review
-before use.
+and boot. A no-button boot should now select SD, but the reviewed second-boot
+procedure deliberately reuses the already-proven, idempotent rear-button path
+instead of adding an untested boot variable.
 
 ## Root cause
 
@@ -136,7 +136,7 @@ service behaved correctly against the devices Linux actually exposed.
 This invalidates the external-USB backup architecture for the current recovery
 kernel/DTB. A polling delay would not correct it.
 
-## Proposed replacement path — not yet authorized
+## Replacement implementation — execution not yet authorized
 
 The 64 GB modified clone uses an MBR/DOS partition table with three primary
 partitions and has one remaining primary slot plus:
@@ -151,7 +151,7 @@ The live eMMC is 14.6 GiB. A dedicated fourth ext4 partition on the recovery
 clone has enough space for the raw-compressed eMMC image, cage archive,
 integrity passes, logs, and reserve.
 
-A safe proposal would:
+A two-phase implementation now:
 
 1. preserve the clone's partition table, raw boot/environment gap, and current
    A/B/cage payload before changing its partition table;
@@ -162,7 +162,7 @@ A safe proposal would:
 5. retain all eMMC candidate, unmounted, BLKROSET, exact-length image,
    checksum, gzip-test, status, sync, unmount, and poweroff gates;
 6. perform a new offline dry run and independent review;
-7. use an ordinary no-button power-up with the clone inserted only after that
+7. reuse the proven rear-button boot with the clone inserted only after that
    review; and
 8. after successful shutdown, verify partition 4 read-only on the laptop and
    copy the verified artifacts to separate external storage.
@@ -171,5 +171,9 @@ Enabling unknown carrier USB wiring in the DTB is a less deterministic
 alternative because host mode, VBUS control, and the physical port route have
 not been established.
 
-No partition-table, filesystem, payload, or Pod change for this replacement
-path has been made.
+The exact implementation, no-write results, and current independent-review
+questions are in
+`notes/oncard-backup-partition-procedure-review-20260726.md`.
+
+No partition-table, partition-4 filesystem, refreshed payload, or Pod change
+for this replacement path has been made.

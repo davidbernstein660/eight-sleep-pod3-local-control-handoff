@@ -88,7 +88,7 @@ networkd file, address, or SSH policy can fail silently without a console. Do
 not choose that path until the eMMC image can answer whether normal-boot Wi-Fi
 plus an offline owner-key injection is simpler.
 
-## Offline Clone-Refresh Gate
+## Offline On-Card Target Gate
 
 Before any recovery-button boot:
 
@@ -98,28 +98,73 @@ Before any recovery-button boot:
   `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
 - The sentinel's token, whole-card byte size, and three UUIDs match the
   attached card.
-- Partition A and cage are mounted read-only.
+- Partition A, cage, and the external evidence archive begin mounted
+  read-only.
 - `factory-reset.service` resolves to `/dev/null`, and the destructive
   multi-user wants link is absent.
-- A no-write run of the following passes and is reviewed:
+- Independently review
+  `notes/oncard-backup-partition-procedure-review-20260726.md`.
+- Complete and verify Phase 1 before any clone MBR write:
+
+```bash
+sudo scripts/prepare_oncard_backup_partition.sh \
+  --target /dev/sdX \
+  --mount-a /mnt/podA \
+  --cage-mount /mnt/podCage \
+  --archive-mount /mnt/pod3backup \
+  --sentinel-token 20260701T084019Z_2a1b2995 \
+  --phase prefix-backup
+```
+
+- Only after the dry run and independent review, add:
+
+```text
+--execute --i-understand-this-writes-to-archive
+```
+
+- Require the exact 13,570,670,592-byte rescue file, portable hash, independent
+  live-source re-read match, MBR/table evidence, and
+  `PREFIX_BACKUP_VERIFIED`.
+- Only then dry-run, review, and separately execute Phase 2:
+
+```bash
+sudo scripts/prepare_oncard_backup_partition.sh \
+  --target /dev/sdX \
+  --mount-a /mnt/podA \
+  --cage-mount /mnt/podCage \
+  --archive-mount /mnt/pod3backup \
+  --sentinel-token 20260701T084019Z_2a1b2995 \
+  --phase create-stage
+```
+
+- The Phase-2 execute command additionally requires the exact literal:
+
+```text
+--execute --i-understand-this-writes-to-clone --confirm-partition-bytes 50293899264
+```
+
+- Verify p4 as exact index 4, byte size `50293899264`, ext4 label
+  `POD3STAGE`, UUID `400554cb-10ab-446c-9100-cfcf327df0d9`, PARTUUID
+  `51a45943-04`, and marker `POD3_ONCARD_STAGE_TARGET_OK`.
+- Mount p4 `ro,noload` at `/mnt/podStage`, then no-write run and review:
 
 ```bash
 sudo scripts/prepare_recovery_sd_first_root.sh \
   --target /dev/sdX \
   --mount-a /mnt/podA \
   --cage-mount /mnt/podCage \
+  --backup-mount /mnt/podStage \
   --sentinel-token 20260701T084019Z_2a1b2995 \
-  --backup-label POD3BACKUP \
   --refresh-prepared-backup
 ```
 
-- Only after that output is approved, rerun the exact command with:
+- Only after approval, add:
 
 ```text
 --execute --i-understand-this-writes-to-clone
 ```
 
-- Verify the new refresh manifest, installed script syntax,
+- Verify the resulting refresh manifest, installed script syntax,
   `TimeoutStartSec=infinity`, pre-network/networkd/Variscite-Wi-Fi/factory-reset
   ordering, factory-reset mask, backup-service enablement, and read-only mount
   state.
@@ -132,12 +177,14 @@ sudo scripts/prepare_recovery_sd_first_root.sh \
   and that the audit directory contains `fstab.before`. The observed stock
   entry (`nofail,noatime,discard 0 2`) must not remain, because it can fsck or
   mount eMMC cage before the backup script applies its kernel read-only lock.
-- External USB storage is ext4 label `POD3BACKUP` and contains marker
-  `POD3_BACKUP_TARGET_OK`; re-identify it rather than trusting an old `/dev/sdX`.
-- `POD3BACKUP` is cleanly unmounted from the laptop before moving it.
+- Leave `POD3BACKUP` on the laptop or disconnect it. Do not attach it to the
+  Pod under the current disabled-USB DTB.
 - The complete J10/CP2102N fixture is removed.
 - Bed is unoccupied, thermal state is idle/off, and upstream power kill is
   reachable.
+- Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md`: use the
+  proven smaller rear factory-reset/recovery button for 10 seconds, expect
+  25–70 minutes, and report before any intervention at 120 minutes.
 
 ## Backup-Only Recovery Boot — first attempt closed
 
@@ -176,12 +223,13 @@ controlled post-recovery-boot image.
 
 ## Laptop-Side Verification
 
-After the Pod has halted under the reviewed procedure, return `POD3BACKUP` to
-the laptop and mount it read-only. Require exactly one new run directory, then:
+After the Pod has halted under the reviewed procedure, return the modified
+clone to the laptop, re-identify it, kernel-lock it read-only, and mount p4
+`ro,noload` at `/mnt/podStage`. Require exactly one new run directory, then:
 
 ```bash
-find /mnt/pod3backup/eight-pod3-backup -maxdepth 2 -type f -print
-cd /mnt/pod3backup/eight-pod3-backup/<timestamp-and-random-suffix>
+find /mnt/podStage/eight-pod3-backup -maxdepth 2 -type f -print
+cd /mnt/podStage/eight-pod3-backup/<timestamp-and-random-suffix>
 test -f STATUS_SUCCESS
 test ! -e STATUS_IN_PROGRESS
 test ! -e STATUS_FAILED

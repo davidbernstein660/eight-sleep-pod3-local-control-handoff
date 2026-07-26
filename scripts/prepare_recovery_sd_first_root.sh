@@ -8,13 +8,13 @@ Usage:
     --target /dev/sdX \
     --mount-a /mnt/podA \
     --cage-mount /mnt/podCage \
+    --backup-mount /mnt/podStage \
     --sentinel-token TOKEN
 
   sudo scripts/prepare_recovery_sd_first_root.sh ... \
     --owner-key-file /path/to/id_ed25519.pub \
     --serial-tty ttymxc3 \
     --serial-autologin-user root \
-    --backup-label POD3BACKUP \
     --execute --i-understand-this-writes-to-clone
 
   Review-only dry-run before sentinel exists:
@@ -32,8 +32,9 @@ Usage:
 Purpose:
   Prepare the cloned Eight Sleep recovery SD for a non-destructive first-root
   boot. The modified SD should boot the recovery Linux environment without
-  running factory reset, then run a read-only eMMC backup to an explicitly
-  marked external backup volume before the operator makes any eMMC edits.
+  running factory reset, then run a read-only eMMC backup to an exact,
+  explicitly marked fourth partition on the recovery clone before the
+  operator makes any eMMC edits.
 
 Default is dry-run. This host-side script writes only to the cloned SD
 partition A when --execute is used. It never writes to eMMC.
@@ -42,20 +43,19 @@ Required safety model:
   1. mark_clone_sentinel.sh has already written a CLONE_TOKEN_* file.
   2. The original SD is physically absent.
   3. Exactly one A/B/cage triad is attached.
-  4. The full eMMC backup target at recovery boot is an external ext4
-     partition labeled POD3BACKUP, containing marker file
-     POD3_BACKUP_TARGET_OK.
+  4. The clone has the reviewed fixed-identity fourth ext4 partition prepared
+     by prepare_oncard_backup_partition.sh.
 
 Options:
   --target DEV                         Whole disk target, e.g. /dev/sdb
   --mount-a DIR                        Mounted SD partition A, e.g. /mnt/podA
   --cage-mount DIR                     Mounted cage partition, e.g. /mnt/podCage
+  --backup-mount DIR                   Mounted clone partition 4, e.g. /mnt/podStage
   --sentinel-token TOKEN               Existing CLONE_TOKEN_TOKEN in cage
   --owner-key-file FILE                Optional owner SSH public key to append
   --serial-tty TTY                     Recovery serial console TTY (default: ttymxc3)
   --serial-autologin-user USER         Recovery serial autologin user (default: root)
   --no-serial-autologin                Do not install recovery serial autologin
-  --backup-label LABEL                 External backup partition label seen by recovery SD (default: POD3BACKUP)
   --execute                            Actually modify cloned SD partition A
   --i-understand-this-writes-to-clone  Required with --execute
   --review-allow-missing-sentinel      Dry-run only; continue validation before sentinel exists
@@ -79,9 +79,17 @@ log() {
 TARGET=""
 MOUNT_A="/mnt/podA"
 CAGE_MOUNT="/mnt/podCage"
+BACKUP_MOUNT="/mnt/podStage"
 SENTINEL_TOKEN=""
 OWNER_KEY_FILE=""
-BACKUP_LABEL="POD3BACKUP"
+BACKUP_LABEL="POD3STAGE"
+BACKUP_UUID="400554cb-10ab-446c-9100-cfcf327df0d9"
+BACKUP_PARTUUID="51a45943-04"
+BACKUP_MARKER="POD3_ONCARD_STAGE_TARGET_OK"
+BACKUP_PARTITION_START_SECTORS="26505216"
+BACKUP_PARTITION_SECTORS="98230272"
+BACKUP_PARTITION_BYTES="50293899264"
+CLONE_DISK_BYTES="63864569856"
 SERIAL_TTY="ttymxc3"
 SERIAL_AUTOLOGIN_USER="root"
 ENABLE_SERIAL_AUTOLOGIN=1
@@ -94,6 +102,8 @@ REMOUNT_A_BACK_TO_RO=0
 CAGE_FSTAB_STATE=""
 KNOWN_PREPARED_RECOVERY_SCRIPT_SHA256="7127483546129d15ae875abf5c14f5683bd7f6672e2e8efc3298ca46827c043b"
 KNOWN_PREPARED_RECOVERY_UNIT_SHA256="330e7448eb42f74f3c678409b120af9cbb2ec9ac785897f4113dfeb76c29bb2f"
+KNOWN_EXTERNAL_REFRESHED_RECOVERY_SCRIPT_SHA256="1a240973fd8ab19ce4edd6f6e96fb0059ea9bd8b8d51640634379389edb77d63"
+KNOWN_EXTERNAL_REFRESHED_RECOVERY_UNIT_SHA256="0cbe4dbdc0866f4dafbe3790508047c76a74255f7cf91a0d0e5939a9b43b5969"
 
 cleanup() {
   if [[ "${REMOUNT_A_BACK_TO_RO:-0}" -eq 1 ]]; then
@@ -114,6 +124,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --cage-mount)
       CAGE_MOUNT="${2:-}"
+      shift 2
+      ;;
+    --backup-mount)
+      BACKUP_MOUNT="${2:-}"
       shift 2
       ;;
     --sentinel-token)
@@ -137,8 +151,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --backup-label)
-      BACKUP_LABEL="${2:-}"
-      shift 2
+      die "--backup-label is retired; the reviewed on-card target identity is fixed as $BACKUP_LABEL"
       ;;
     --execute)
       EXECUTE=1
@@ -170,11 +183,11 @@ done
 [[ -n "$TARGET" ]] || die "--target is required"
 [[ -n "$SENTINEL_TOKEN" ]] || die "--sentinel-token is required"
 [[ "$SENTINEL_TOKEN" =~ ^[A-Za-z0-9._-]+$ ]] || die "sentinel token contains unsafe characters"
-[[ "$BACKUP_LABEL" =~ ^[A-Za-z0-9._-]+$ ]] || die "backup label contains unsafe characters"
 [[ "$SERIAL_TTY" =~ ^[A-Za-z0-9_.-]+$ ]] || die "serial tty contains unsafe characters"
 [[ "$SERIAL_AUTOLOGIN_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*[$]?$ ]] || die "serial autologin user contains unsafe characters"
 [[ -d "$MOUNT_A" ]] || die "partition A mount directory does not exist: $MOUNT_A"
 [[ -d "$CAGE_MOUNT" ]] || die "cage mount directory does not exist: $CAGE_MOUNT"
+[[ -d "$BACKUP_MOUNT" ]] || die "backup partition mount directory does not exist: $BACKUP_MOUNT"
 
 if [[ -n "$OWNER_KEY_FILE" ]]; then
   [[ -f "$OWNER_KEY_FILE" ]] || die "owner key file not found: $OWNER_KEY_FILE"
@@ -215,6 +228,46 @@ label_of() {
 
 uuid_of() {
   blkid -s UUID -o value "$1" 2>/dev/null || true
+}
+
+partition_parent_disk() {
+  local part="$1"
+  local pkname
+  local parents=()
+
+  mapfile -t parents < <(
+    lsblk -no PKNAME "$part" 2>/dev/null | awk 'NF { print $1 }'
+  )
+  [[ "${#parents[@]}" -eq 1 ]] \
+    || die "expected exactly one parent disk for $part, found ${#parents[@]}"
+  pkname="${parents[0]}"
+  [[ -b "/dev/$pkname" ]] || die "resolved parent is not a block device: /dev/$pkname"
+  readlink -f "/dev/$pkname"
+}
+
+partition_number_of() {
+  local part="$1"
+  local part_name number_file number
+
+  part_name="$(basename "$(readlink -f "$part")")"
+  number_file="/sys/class/block/$part_name/partition"
+  [[ -r "$number_file" ]] || die "partition-number metadata is missing for $part"
+  number="$(tr -d '[:space:]' < "$number_file")"
+  [[ "$number" =~ ^[0-9]+$ ]] || die "invalid partition number for $part: $number"
+  printf '%s\n' "$number"
+}
+
+partition_sysfs_value() {
+  local part="$1"
+  local field="$2"
+  local part_name value_file value
+
+  part_name="$(basename "$(readlink -f "$part")")"
+  value_file="/sys/class/block/$part_name/$field"
+  [[ -r "$value_file" ]] || die "sysfs $field metadata is missing for $part"
+  value="$(tr -d '[:space:]' < "$value_file")"
+  [[ "$value" =~ ^[0-9]+$ ]] || die "invalid sysfs $field value for $part: $value"
+  printf '%s\n' "$value"
 }
 
 count_label() {
@@ -272,6 +325,55 @@ validate_target_and_mounts() {
   options_cage="$(findmnt -n -o OPTIONS --target "$CAGE_MOUNT")"
   [[ ",$options_a," == *,ro,* ]] || die "partition A must be mounted read-only before validation"
   [[ ",$options_cage," == *,ro,* ]] || die "cage must be mounted read-only before validation"
+}
+
+validate_oncard_backup_partition() {
+  local p4 parent part_number source options
+  local fstype partuuid
+  local backup_parts=()
+
+  [[ "$(blockdev --getsize64 "$TARGET")" == "$CLONE_DISK_BYTES" ]] \
+    || die "clone disk size is not the reviewed exact value $CLONE_DISK_BYTES"
+
+  mapfile -t backup_parts < <(
+    blkid -t "UUID=$BACKUP_UUID" -o device 2>/dev/null || true
+  )
+  [[ "${#backup_parts[@]}" -eq 1 ]] \
+    || die "expected exactly one partition with backup UUID $BACKUP_UUID, found ${#backup_parts[@]}"
+  p4="$(readlink -f "${backup_parts[0]}")"
+  [[ -b "$p4" ]] || die "fixed-UUID backup target is not a block partition: $p4"
+  parent="$(partition_parent_disk "$p4")"
+  part_number="$(partition_number_of "$p4")"
+  [[ "$parent" == "$TARGET" ]] \
+    || die "backup partition parent is $parent, expected $TARGET"
+  [[ "$part_number" == "4" ]] \
+    || die "backup target must be partition 4, got partition $part_number"
+  [[ "$(partition_sysfs_value "$p4" start)" == "$BACKUP_PARTITION_START_SECTORS" ]] \
+    || die "backup partition start sector is not $BACKUP_PARTITION_START_SECTORS"
+  [[ "$(partition_sysfs_value "$p4" size)" == "$BACKUP_PARTITION_SECTORS" ]] \
+    || die "backup partition sector count is not $BACKUP_PARTITION_SECTORS"
+  [[ "$(blockdev --getsize64 "$p4")" == "$BACKUP_PARTITION_BYTES" ]] \
+    || die "backup partition size is not the reviewed exact value $BACKUP_PARTITION_BYTES"
+  [[ "$(label_of "$p4")" == "$BACKUP_LABEL" ]] \
+    || die "backup partition label is not $BACKUP_LABEL"
+  [[ "$(uuid_of "$p4")" == "$BACKUP_UUID" ]] \
+    || die "backup partition UUID is not the reviewed fixed UUID $BACKUP_UUID"
+  fstype="$(blkid -s TYPE -o value "$p4" 2>/dev/null || true)"
+  [[ "$fstype" == "ext4" ]] || die "backup partition filesystem is not ext4"
+  partuuid="$(blkid -s PARTUUID -o value "$p4" 2>/dev/null || true)"
+  [[ "$partuuid" == "$BACKUP_PARTUUID" ]] \
+    || die "backup partition PARTUUID is $partuuid, expected $BACKUP_PARTUUID"
+
+  source="$(findmnt -n -o SOURCE --target "$BACKUP_MOUNT" 2>/dev/null || true)"
+  [[ -n "$source" ]] || die "$BACKUP_MOUNT is not a mountpoint"
+  source="$(readlink -f "$source")"
+  [[ "$source" == "$p4" ]] \
+    || die "$BACKUP_MOUNT is mounted from $source, expected $p4"
+  options="$(findmnt -n -o OPTIONS --target "$BACKUP_MOUNT")"
+  [[ ",$options," == *,ro,* ]] \
+    || die "backup partition must be mounted read-only for offline validation"
+  [[ -f "$BACKUP_MOUNT/$BACKUP_MARKER" ]] \
+    || die "fixed backup marker is missing: $BACKUP_MOUNT/$BACKUP_MARKER"
 }
 
 validate_sentinel() {
@@ -400,19 +502,18 @@ validate_prepared_recovery_state() {
   installed_script_hash="$(sha256sum "$recovery_script" | awk '{print $1}')"
   installed_unit_hash="$(sha256sum "$unit" | awk '{print $1}')"
   current_script_hash="$(
-    recovery_backup_script_template \
-      | sed "s/__BACKUP_LABEL__/$BACKUP_LABEL/g" \
-      | sha256sum \
-      | awk '{print $1}'
+    recovery_backup_script_template | sha256sum | awk '{print $1}'
   )"
   current_unit_hash="$(recovery_backup_unit_template | sha256sum | awk '{print $1}')"
 
   [[ "$installed_script_hash" == "$KNOWN_PREPARED_RECOVERY_SCRIPT_SHA256" \
+    || "$installed_script_hash" == "$KNOWN_EXTERNAL_REFRESHED_RECOVERY_SCRIPT_SHA256" \
     || "$installed_script_hash" == "$current_script_hash" ]] \
-    || die "installed recovery backup script hash is neither the known prepared payload nor the current rendered payload"
+    || die "installed recovery backup script hash is not a recognized prepared/external-refreshed/current payload"
   [[ "$installed_unit_hash" == "$KNOWN_PREPARED_RECOVERY_UNIT_SHA256" \
+    || "$installed_unit_hash" == "$KNOWN_EXTERNAL_REFRESHED_RECOVERY_UNIT_SHA256" \
     || "$installed_unit_hash" == "$current_unit_hash" ]] \
-    || die "installed recovery backup unit hash is neither the known prepared unit nor the current rendered unit"
+    || die "installed recovery backup unit hash is not a recognized prepared/external-refreshed/current unit"
 }
 
 validate_recovery_serial_access() {
@@ -441,8 +542,15 @@ recovery_backup_script_template() {
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-BACKUP_LABEL="__BACKUP_LABEL__"
-BACKUP_MARKER="POD3_BACKUP_TARGET_OK"
+BACKUP_LABEL="POD3STAGE"
+BACKUP_UUID="400554cb-10ab-446c-9100-cfcf327df0d9"
+BACKUP_PARTUUID="51a45943-04"
+BACKUP_MARKER="POD3_ONCARD_STAGE_TARGET_OK"
+BACKUP_PARTITION_NUMBER="4"
+BACKUP_PARTITION_START_SECTORS="26505216"
+BACKUP_PARTITION_SECTORS="98230272"
+BACKUP_PARTITION_BYTES="50293899264"
+RECOVERY_DISK_BYTES="63864569856"
 BACKUP_SUBDIR="eight-pod3-backup"
 LOG_DIR="/run/pod3-recovery-backup"
 MOUNT_DIR="/mnt/pod3-backup"
@@ -589,7 +697,7 @@ finish() {
 
   if [[ "$RUN_COMPLETE" -eq 1 && "$final_rc" -eq 0 && "$BACKUP_MOUNTED" -eq 0 ]]; then
     printf '%s\n' \
-      "[pod3-recovery-backup] backup succeeded and POD3BACKUP is unmounted; requesting clean poweroff" >&3
+      "[pod3-recovery-backup] backup succeeded and on-card staging is unmounted; requesting clean poweroff" >&3
   elif [[ "$final_rc" -ne 0 ]]; then
     printf '%s\n' \
       "[pod3-recovery-backup] FAILED; requesting clean poweroff, then inspect STATUS_FAILED and run.log" >&4
@@ -625,24 +733,70 @@ label_of() {
 
 disk_from_part() {
   local part="$1"
-  local pk base
-  pk="$(lsblk -no PKNAME "$part" 2>/dev/null | head -n1 || true)"
-  if [[ -n "$pk" ]]; then
-    printf '/dev/%s\n' "$pk"
-    return 0
-  fi
-  case "$part" in
-    /dev/mmcblk*p[0-9]*) printf '%s\n' "${part%p[0-9]*}" ;;
-    /dev/nvme*n*p[0-9]*) printf '%s\n' "${part%p[0-9]*}" ;;
-    /dev/*[0-9])
-      base="$part"
-      while [[ "$base" =~ [0-9]$ ]]; do
-        base="${base%?}"
-      done
-      printf '%s\n' "$base"
-      ;;
-    *) printf '%s\n' "$part" ;;
-  esac
+  local pkname
+  local parents=()
+
+  mapfile -t parents < <(
+    lsblk -no PKNAME "$part" 2>/dev/null | awk 'NF { print $1 }'
+  )
+  [[ "${#parents[@]}" -eq 1 ]] \
+    || fail "expected exactly one parent disk for $part, found ${#parents[@]}"
+  pkname="${parents[0]}"
+  [[ -b "/dev/$pkname" ]] \
+    || fail "resolved parent is not a block device for $part: /dev/$pkname"
+  readlink -f "/dev/$pkname"
+}
+
+partition_number_of() {
+  local part="$1"
+  local name number_file number
+
+  name="$(basename "$(readlink -f "$part")")"
+  number_file="/sys/class/block/$name/partition"
+  [[ -r "$number_file" ]] \
+    || fail "partition-number metadata is missing for $part"
+  number="$(tr -d '[:space:]' < "$number_file")"
+  [[ "$number" =~ ^[0-9]+$ ]] \
+    || fail "invalid partition number for $part: $number"
+  printf '%s\n' "$number"
+}
+
+partition_sysfs_value() {
+  local part="$1"
+  local field="$2"
+  local name value_file value
+
+  name="$(basename "$(readlink -f "$part")")"
+  value_file="/sys/class/block/$name/$field"
+  [[ -r "$value_file" ]] \
+    || fail "sysfs $field metadata is missing for $part"
+  value="$(tr -d '[:space:]' < "$value_file")"
+  [[ "$value" =~ ^[0-9]+$ ]] \
+    || fail "invalid sysfs $field value for $part: $value"
+  printf '%s\n' "$value"
+}
+
+partition_on_disk_by_number() {
+  local disk="$1"
+  local wanted="$2"
+  local number_file part number parent
+  local matches=()
+
+  for number_file in /sys/class/block/*/partition; do
+    [[ -r "$number_file" ]] || continue
+    number="$(tr -d '[:space:]' < "$number_file")"
+    [[ "$number" == "$wanted" ]] || continue
+    part="/dev/$(basename "$(dirname "$number_file")")"
+    [[ -b "$part" ]] || continue
+    parent="$(disk_from_part "$part")"
+    [[ "$parent" == "$disk" ]] || continue
+    matches+=("$part")
+  done
+
+  [[ "${#matches[@]}" -le 1 ]] \
+    || fail "found multiple partition-$wanted children of $disk: ${matches[*]}"
+  [[ "${#matches[@]}" -eq 1 ]] || return 1
+  printf '%s\n' "${matches[0]}"
 }
 
 is_triad_disk() {
@@ -674,12 +828,16 @@ dump_inventory() {
 }
 
 find_emmc_candidate() {
-  local root_source root_disk sysdisk disk candidates=()
+  local root_source root_disk root_part_number sysdisk disk unexpected_p4
+  local candidates=()
   root_source="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
   [[ -n "$root_source" ]] || fail "could not determine recovery root source"
   root_source="$(readlink -f "$root_source" 2>/dev/null || printf '%s' "$root_source")"
   root_disk="$(disk_from_part "$root_source")"
   [[ -b "$root_disk" ]] || fail "could not determine recovery root disk from source: $root_source"
+  root_part_number="$(partition_number_of "$root_source")"
+  [[ "$root_part_number" == "1" ]] \
+    || fail "recovery root must be partition 1, got partition $root_part_number"
   log "current root source: $root_source"
   log "current root disk: $root_disk"
 
@@ -693,6 +851,9 @@ find_emmc_candidate() {
       continue
     fi
     if is_triad_disk "$disk"; then
+      if unexpected_p4="$(partition_on_disk_by_number "$disk" 4)"; then
+        fail "eMMC candidate unexpectedly has partition 4: $unexpected_p4"
+      fi
       candidates+=("$disk")
     fi
   done
@@ -702,18 +863,57 @@ find_emmc_candidate() {
 }
 
 mount_backup_target() {
-  local root_source root_disk mounted_source mounted_target fstype options
+  local root_source root_disk root_part_number expected_backup_part
+  local backup_part_number backup_bytes disk_bytes backup_uuid backup_partuuid
+  local mounted_source mounted_target fstype options
   local backup_parts=()
-  mapfile -t backup_parts < <(blkid -t "LABEL=$BACKUP_LABEL" -o device 2>/dev/null || true)
-  [[ "${#backup_parts[@]}" -eq 1 ]] || fail "expected exactly one external backup partition labeled $BACKUP_LABEL, found ${#backup_parts[@]}"
+  mapfile -t backup_parts < <(blkid -t "UUID=$BACKUP_UUID" -o device 2>/dev/null || true)
+  [[ "${#backup_parts[@]}" -eq 1 ]] \
+    || fail "expected exactly one partition with fixed backup UUID $BACKUP_UUID, found ${#backup_parts[@]}"
   BACKUP_PART="${backup_parts[0]}"
   BACKUP_PART="$(readlink -f "$BACKUP_PART")"
   BACKUP_DISK="$(disk_from_part "$BACKUP_PART")"
   root_source="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+  [[ -n "$root_source" ]] || fail "could not determine recovery root source"
   root_source="$(readlink -f "$root_source" 2>/dev/null || printf '%s' "$root_source")"
   root_disk="$(disk_from_part "$root_source")"
-  [[ "$BACKUP_DISK" != "$root_disk" ]] || fail "backup target is on the recovery SD root disk: $BACKUP_DISK"
-  [[ "$(basename "$BACKUP_DISK")" != mmcblk* ]] || fail "backup target must be external non-MMC storage, got: $BACKUP_DISK"
+  root_part_number="$(partition_number_of "$root_source")"
+  backup_part_number="$(partition_number_of "$BACKUP_PART")"
+
+  [[ "$root_part_number" == "1" ]] \
+    || fail "recovery root must be partition 1, got partition $root_part_number"
+  [[ "$BACKUP_DISK" == "$root_disk" ]] \
+    || fail "backup partition is not on the recovery root disk"
+  [[ "$backup_part_number" == "$BACKUP_PARTITION_NUMBER" ]] \
+    || fail "backup target must be partition $BACKUP_PARTITION_NUMBER, got partition $backup_part_number"
+  [[ "$(partition_sysfs_value "$BACKUP_PART" start)" == "$BACKUP_PARTITION_START_SECTORS" ]] \
+    || fail "backup partition start sector is not $BACKUP_PARTITION_START_SECTORS"
+  [[ "$(partition_sysfs_value "$BACKUP_PART" size)" == "$BACKUP_PARTITION_SECTORS" ]] \
+    || fail "backup partition sector count is not $BACKUP_PARTITION_SECTORS"
+  expected_backup_part="$(partition_on_disk_by_number "$root_disk" "$BACKUP_PARTITION_NUMBER")" \
+    || fail "recovery root disk has no partition $BACKUP_PARTITION_NUMBER"
+  [[ "$expected_backup_part" == "$BACKUP_PART" ]] \
+    || fail "fixed-UUID target $BACKUP_PART is not the root disk's partition $BACKUP_PARTITION_NUMBER"
+  is_triad_disk "$root_disk" \
+    || fail "recovery root disk does not have the expected A/B/cage partition triad"
+
+  disk_bytes="$(blockdev --getsize64 "$root_disk" 2>/dev/null || true)"
+  backup_bytes="$(blockdev --getsize64 "$BACKUP_PART" 2>/dev/null || true)"
+  [[ "$disk_bytes" == "$RECOVERY_DISK_BYTES" ]] \
+    || fail "recovery root disk size is $disk_bytes, expected $RECOVERY_DISK_BYTES"
+  [[ "$backup_bytes" == "$BACKUP_PARTITION_BYTES" ]] \
+    || fail "backup partition size is $backup_bytes, expected $BACKUP_PARTITION_BYTES"
+  [[ "$(label_of "$BACKUP_PART")" == "$BACKUP_LABEL" ]] \
+    || fail "backup partition label is not $BACKUP_LABEL"
+  backup_uuid="$(blkid -s UUID -o value "$BACKUP_PART" 2>/dev/null || true)"
+  [[ "$backup_uuid" == "$BACKUP_UUID" ]] \
+    || fail "backup partition UUID is $backup_uuid, expected $BACKUP_UUID"
+  backup_partuuid="$(blkid -s PARTUUID -o value "$BACKUP_PART" 2>/dev/null || true)"
+  [[ "$backup_partuuid" == "$BACKUP_PARTUUID" ]] \
+    || fail "backup partition PARTUUID is $backup_partuuid, expected $BACKUP_PARTUUID"
+  fstype="$(blkid -s TYPE -o value "$BACKUP_PART" 2>/dev/null || true)"
+  [[ "$fstype" == "ext4" ]] \
+    || fail "backup target must be ext4; got: ${fstype:-unknown}"
 
   mounted_target="$(findmnt -rn -S "$BACKUP_PART" -o TARGET 2>/dev/null | head -n1 || true)"
   [[ -z "$mounted_target" || "$mounted_target" == "$MOUNT_DIR" ]] \
@@ -729,7 +929,8 @@ mount_backup_target() {
   fi
   BACKUP_MOUNTED=1
   fstype="$(findmnt -n -o FSTYPE --target "$MOUNT_DIR" 2>/dev/null || true)"
-  [[ "$fstype" == "ext4" ]] || fail "backup target must be ext4 for large eMMC images; got: ${fstype:-unknown}"
+  [[ "$fstype" == "ext4" ]] \
+    || fail "backup target must be ext4 for large eMMC images; got: ${fstype:-unknown}"
   options="$(findmnt -n -o OPTIONS --target "$MOUNT_DIR" 2>/dev/null || true)"
   [[ ",$options," == *,rw,* ]] || fail "backup target is not mounted read-write"
   [[ -f "$MOUNT_DIR/$BACKUP_MARKER" ]] || fail "backup marker missing: $MOUNT_DIR/$BACKUP_MARKER"
@@ -1044,8 +1245,12 @@ apply_changes() {
     echo "target=$TARGET"
     echo "mount_a=$MOUNT_A"
     echo "cage_mount=$CAGE_MOUNT"
+    echo "backup_mount=$BACKUP_MOUNT"
     echo "sentinel_token=$SENTINEL_TOKEN"
     echo "backup_label=$BACKUP_LABEL"
+    echo "backup_uuid=$BACKUP_UUID"
+    echo "backup_marker=$BACKUP_MARKER"
+    echo "backup_partition_bytes=$BACKUP_PARTITION_BYTES"
     echo "serial_autologin_enabled=$ENABLE_SERIAL_AUTOLOGIN"
     echo "serial_tty=$SERIAL_TTY"
     echo "serial_autologin_user=$SERIAL_AUTOLOGIN_USER"
@@ -1097,7 +1302,7 @@ ExecStart=-/sbin/agetty --autologin $SERIAL_AUTOLOGIN_USER -8 -L %I 115200 \$TER
 SERIAL_UNIT
   fi
 
-  rendered="$(recovery_backup_script_template | sed "s/__BACKUP_LABEL__/$BACKUP_LABEL/g")"
+  rendered="$(recovery_backup_script_template)"
   printf '%s\n' "$rendered" | write_file "$recovery_script" 0755
 
   recovery_backup_unit_template | write_file "$unit" 0644
@@ -1138,7 +1343,7 @@ apply_prepared_backup_refresh() {
   factory_mask="$MOUNT_A/etc/systemd/system/factory-reset.service"
   wants_link="$MOUNT_A/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service"
   fstab="$MOUNT_A/etc/fstab"
-  rendered="$(recovery_backup_script_template | sed "s/__BACKUP_LABEL__/$BACKUP_LABEL/g")"
+  rendered="$(recovery_backup_script_template)"
 
   if ! bash -n <(printf '%s\n' "$rendered"); then
     die "rendered recovery backup script fails bash syntax validation"
@@ -1173,8 +1378,12 @@ apply_prepared_backup_refresh() {
     echo "target=$TARGET"
     echo "mount_a=$MOUNT_A"
     echo "cage_mount=$CAGE_MOUNT"
+    echo "backup_mount=$BACKUP_MOUNT"
     echo "sentinel_token=$SENTINEL_TOKEN"
     echo "backup_label=$BACKUP_LABEL"
+    echo "backup_uuid=$BACKUP_UUID"
+    echo "backup_marker=$BACKUP_MARKER"
+    echo "backup_partition_bytes=$BACKUP_PARTITION_BYTES"
     echo "factory_reset_mask=$(readlink "$factory_mask")"
     echo "backup_wants_link=$(readlink "$wants_link")"
     echo "cage_fstab_state_before=$CAGE_FSTAB_STATE"
@@ -1223,6 +1432,7 @@ apply_prepared_backup_refresh() {
 
 validate_target_and_mounts
 validate_sentinel
+validate_oncard_backup_partition
 validate_recovery_cage_fstab
 if [[ $REFRESH_PREPARED_BACKUP -eq 1 ]]; then
   validate_prepared_recovery_state
@@ -1235,8 +1445,9 @@ log "target: $TARGET"
 log "target size: $(blockdev --getsize64 "$TARGET") bytes"
 log "partition A mount: $MOUNT_A"
 log "cage mount: $CAGE_MOUNT"
+log "on-card backup mount: $BACKUP_MOUNT"
 log "sentinel: $CAGE_MOUNT/CLONE_TOKEN_$SENTINEL_TOKEN"
-log "recovery backup label: $BACKUP_LABEL"
+log "recovery backup identity: label=$BACKUP_LABEL uuid=$BACKUP_UUID partition_bytes=$BACKUP_PARTITION_BYTES"
 if [[ $REFRESH_PREPARED_BACKUP -eq 1 ]]; then
   log "operation: refresh prepared recovery backup payload only"
 elif [[ $ENABLE_SERIAL_AUTOLOGIN -eq 1 ]]; then
