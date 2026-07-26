@@ -3,7 +3,7 @@
 Give a new agent this instruction:
 
 ```text
-Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. Do not boot the pod or write eMMC until the applicable physical gate and backup verification steps are satisfied.
+Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md, NEXT_PHYSICAL_STEPS.md, notes/oncard-emmc-backup-result-20260726.md, notes/oncard-recovery-boot-led-observations-20260726.md, notes/oncard-backup-payload-refresh-result-20260726.md, notes/sector0-only-p4-continuation-20260726.md, notes/pod3-oncard-backup-physical-runbook-20260726.md, notes/phase1-prefix-backup-attempt-20260726.md, notes/first-recovery-boot-result-20260726.md, notes/oncard-backup-partition-procedure-review-20260726.md, notes/backup-first-recovery-procedure-review-20260726.md, notes/j7-variscite-jtag-identification-20260726.md, notes/j10-corrected-receive-sweep-results-20260725.md, notes/j10-powered-receive-sweep-procedure-20260725.md, notes/j10-measurement-procedure-review-20260725.md, notes/unpowered-dmm-characterization-worksheet-20260725.md, notes/hardware-bringup-and-j10-findings-20260722.md, docs/eight-sleep-pod3-local-control-plan.md, and notes/pod3-forensics-findings-20260701.md. The backup-only recovery boot is complete; do not repeat it, boot the Pod normally, or write eMMC until the post-backup access path is reviewed.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -12,7 +12,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
-- Pod internal eMMC: still stock, not imaged yet, not modified yet.
+- Pod internal eMMC: still stock under the controlled Linux path, successfully
+  imaged read-only, and not deliberately modified.
 - J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. A corrected, calibrated sweep completed on
   2026-07-25 and found no credible 115200-baud normal-boot console output on
@@ -26,30 +27,16 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   different 14-contact J7 on a different carrier revision.
 - Photos show two four-hole groups near `RST`/`SD`/`SW4`/`BOOT` and J150 on
   the i.MX8 side. They are console candidates, not assigned pinouts.
-- Immediate path: the first physical recovery boot failed safely because the
-  active DTB disables both USB controllers; `POD3BACKUP` could never enumerate.
-  Recovery Linux booted, factory reset did not run, eMMC was not mounted, and
-  clean shutdown completed at about 6.9 seconds. Review
-  `notes/first-recovery-boot-result-20260726.md`. The dedicated partition-4
-  implementation and no-write dry run are complete. The authorized Phase-1
-  copy reached exact length, but `POD3BACKUP` electrically disconnected during
-  its first hash. A cooled full-speed read now proves the image bytes exactly
-  match the independent clone-prefix hash. The later authorized ext4 journal
-  recovery and structural check succeeded, but the mandatory post-repair hash
-  caused a second physical USB disconnect under active cooling. Read
-  `notes/phase1-prefix-backup-attempt-20260726.md` before touching that drive.
-  The critical pre-p4 sector-0 and partition-table insurance is now committed
-  under `recovery/`. The owner waived the full-prefix prerequisite; the
-  corrected no-SanDisk p4 workflow created and independently verified the
-  exact staging partition after one safe stop and exact sector-0 rollback.
-  The fixed on-card payload refresh then completed and passed every offline
-  hash, mask, ordering, mount, and read-only check. Continue from
-  `notes/oncard-backup-payload-refresh-result-20260726.md` and the physical
-  runbook; do not repeat the completed host writes.
-- First-root path: use the modified recovery SD to back up eMMC read-only
-  without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
-  rescue and on-card target are created. Inspect that image before selecting
-  the later root-access path.
+- Immediate path: the on-card backup-only recovery boot completed. Exactly one
+  p4 run contains `STATUS_SUCCESS`; both portable checksums and both
+  `gzip -t` checks pass; complete decompression produces exactly
+  `15634268160` bytes; and saved selection/read-only evidence identifies
+  `/dev/mmcblk2` as the non-removable eMMC source. Review
+  `notes/oncard-emmc-backup-result-20260726.md`.
+- First-root path: preserve p4 read-only, obtain independent review of the
+  backup evidence, then inspect the stock image read-only to choose between
+  normal-boot network/key injection and a recovery-network modifier. No
+  access path has been selected or installed yet.
 - Later controller direction: sidecar/MITM first, preserving stock thermal bridge. Full opensleep-style replacement remains a later reference path only after safety proof.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
   owner-SSH software is installed yet.
@@ -161,9 +148,10 @@ Expected:
 - `serial-getty@ttymxc3.service` -> `/lib/systemd/system/serial-getty@.service`
 - serial override contains `ExecStart=-/sbin/agetty --autologin root -8 -L %I 115200 $TERM`
 
-## Next Physical Gate
+## Next Gate
 
-Do not boot the modified recovery SD until all of these are ready:
+The backup-only physical boot is complete. Do not repeat it. Before any later
+normal or recovery boot:
 
 - Read `notes/hardware-bringup-and-j10-findings-20260722.md` in full.
 - Read the post-review procedure and unpowered worksheet:
@@ -175,15 +163,12 @@ Do not boot the modified recovery SD until all of these are ready:
   interactive console or connect CP2102N TX to it.
 - The corrected calibrated J10 sweep is complete. Do not repeat or extend it,
   use MM420 diode mode, or probe U19/SoM contacts with alligator clips.
-- Do not choose the post-backup root-access path yet. It is no longer a
-  prerequisite for the backup-only recovery boot; choose it after the verified
-  eMMC image reveals the live normal-boot network, provisioning, and
-  boot-environment state.
+- Do not choose or execute the post-backup root-access path until the backup
+  evidence receives independent review and the image is inspected read-only.
 - Exact p4 creation and the updated clone-only payload refresh are complete.
   Do not rerun either host write.
-- Give `notes/pod3-oncard-backup-physical-runbook-20260726.md` a final
-  independent review and obtain explicit owner authorization before powering
-  the Pod.
+- Treat `notes/pod3-oncard-backup-physical-runbook-20260726.md` as completed
+  historical procedure.
 - The refresh must replace the recovery SD's old automatic
   `/dev/mmcblk2p3 /cage` entry with exactly
   `noauto,ro,noload 0 0`; otherwise local-fs can fsck or mount eMMC cage
@@ -193,13 +178,15 @@ Do not boot the modified recovery SD until all of these are ready:
 - Clone p4 is exact ext4 label `POD3STAGE`, UUID
   `400554cb-10ab-446c-9100-cfcf327df0d9`, size `50293899264`, with marker
   `POD3_ONCARD_STAGE_TARGET_OK`.
-- Bed unoccupied, thermal state idle/off, upstream power kill reachable.
+- The modified clone is currently attached to the laptop, kernel read-only,
+  with p3 and p4 mounted `ro,norecovery`.
 
-Then follow `NEXT_PHYSICAL_STEPS.md`.
+Then follow the post-backup gate in `NEXT_PHYSICAL_STEPS.md`.
 
-## First Recovery Boot Success Criteria
+## First Recovery Boot Result
 
-- One new backup directory contains `STATUS_SUCCESS`, persistent `run.log`,
+- **PASS, pending independent review.** One new backup directory contains
+  `STATUS_SUCCESS`, persistent `run.log`,
   device-selection evidence, and no `STATUS_IN_PROGRESS` or `STATUS_FAILED`.
 - Saved `/sys/devices/soc0/machine` output confirms the board identity.
 - `pod3-recovery-backup.service` completed and cleanly unmounted clone
@@ -208,17 +195,21 @@ Then follow `NEXT_PHYSICAL_STEPS.md`.
   recovery SD.
 - `sha256sum -c *.sha256` passes for the eMMC image and cage archive.
 - `gzip -t` passes for both compressed artifacts.
+- Full decompression of the stock image is exactly `15634268160` bytes.
 
 Root access, recovery Wi-Fi, and Home Assistant control are explicitly later
 milestones.
 
-Do not mount eMMC read-write until these are true and reviewed.
+Do not mount eMMC or its image read-write. See
+`notes/oncard-emmc-backup-result-20260726.md`.
 
 ## Files To Read
 
 - `README.md` - high-level summary and file map.
 - `SESSION_PAUSE_STATUS.md` - exact pause state and GitHub state.
 - `NEXT_PHYSICAL_STEPS.md` - physical first-boot checklist.
+- `notes/oncard-emmc-backup-result-20260726.md` - authoritative completed
+  backup evidence, exact artifact verification, and next safety boundary.
 - `notes/backup-first-recovery-procedure-review-20260726.md` - independent
   audit and historical external-target hardening.
 - `notes/oncard-backup-partition-procedure-review-20260726.md` - current exact
@@ -228,8 +219,9 @@ Do not mount eMMC read-write until these are true and reviewed.
   Phase-1 attempt, USB reset evidence, source reference hash, and safe pause.
 - `notes/oncard-backup-payload-refresh-result-20260726.md` - completed
   fixed-target payload refresh and exact offline verification.
-- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second-boot
-  media, button, timing, observation, shutdown, and success-evidence gates.
+- `notes/pod3-oncard-backup-physical-runbook-20260726.md` - completed
+  second-boot media, button, timing, observation, shutdown, and
+  success-evidence procedure.
 - `notes/j10-physical-access-20260714.md` - baseline J10 audit, coordinates,
   voltage measurements, and Wi-Fi alternative.
 - `notes/hardware-bringup-and-j10-findings-20260722.md` - current fixture map,

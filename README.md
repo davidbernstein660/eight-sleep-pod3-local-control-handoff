@@ -10,7 +10,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
-- Internal pod eMMC: still pristine stock; not yet imaged and not yet modified.
+- Internal pod eMMC: still stock under the controlled Linux path, now captured
+  in a verified read-only image, and not deliberately modified.
 - J10 hardware: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux, both at 38400 baud. U19 beside J10 is an
   `STM32F030CCT6`; J10 is now strongly suspected to be its factory/debug/test
@@ -22,19 +23,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
   header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
   unpopulated carrier footprints remain unidentified.
-- Current path: the authorized Phase-1 copy reached exact length but
-  `POD3BACKUP` disconnected during its first hash -> a cooled full-speed read
-  now proves the image exactly matches the clone-prefix hash -> exact pre-p4
-  sector 0 and partition geometry are durably captured in this private repo ->
-  bounded ext4 journal recovery and structural verification succeed -> the
-  mandatory post-repair image hash triggers a second physical USB disconnect
-  -> owner waives the full-prefix prerequisite -> corrected sector0-only p4
-  workflow passes repository tests, exact-clone dry run, and live kernel
-  protection probe -> exact p4 creation safely stops on CHS normalization ->
-  exact 512-byte rollback -> corrected bounded-sector retry creates and
-  verifies p4 -> fixed on-card payload refresh passes offline verification.
-  The next action is final runbook review and explicit authorization for the
-  attended backup-only recovery boot.
+- Current path: the reviewed on-card recovery boot completed in approximately
+  13 minutes 55 seconds. Exactly one p4 run has `STATUS_SUCCESS`; selection
+  evidence identifies the 15.6 GB non-removable eMMC; kernel read-only evidence
+  covers the disk and p1-p3; both artifact checksums and gzip tests pass; and
+  complete decompression is exactly `15634268160` bytes. Next, obtain
+  independent review and inspect the image read-only before selecting an
+  owner-access path.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -68,7 +63,9 @@ Manifest on the clone:
 
 ## Hard Stop
 
-Do not boot the modified recovery SD until all are ready:
+The backup-only recovery boot is complete. Do not repeat it or perform a
+normal Pod boot while the modified clone is installed. Before any later boot
+or eMMC change:
 
 - The completed corrected receive-only results have been reviewed; J10 is not
   the accessible UART4 console under the tested normal-boot conditions.
@@ -89,14 +86,20 @@ Do not boot the modified recovery SD until all are ready:
   active cooling. The owner accepted proceeding without that full-prefix gate.
   The SanDisk is no longer required. Exact p4 creation, audit preservation,
   and the fixed partition-A payload refresh are complete and verified.
-- The complete J10/CP2102N fixture is removed, and the exact rear recovery
-  button procedure has been approved.
+- Require independent review of
+  `notes/oncard-emmc-backup-result-20260726.md` and a separately reviewed
+  owner-access plan.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
 Recovery Linux booted, factory reset did not run, and eMMC was not mounted.
 See `notes/first-recovery-boot-result-20260726.md`. Do not repeat the same USB
 procedure or mount eMMC read-write.
+
+The corrected second boot then wrote the read-only eMMC backup to clone p4 and
+passed laptop-side verification. See
+`notes/oncard-emmc-backup-result-20260726.md`. Keep p4 read-only and do not
+commit or paste its sensitive contents.
 
 ## Sensitive Data Warning
 
@@ -152,9 +155,15 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   accepted continuation, safe-stop/rollback record, and completed exact p4.
 - `notes/oncard-backup-payload-refresh-result-20260726.md` - authorized
   partition-A refresh scope, exact hashes, and offline verification.
+- `notes/oncard-emmc-backup-result-20260726.md` - completed recovery run,
+  persistent status, exact artifact verification, raw-image header check, and
+  post-backup safety boundary.
+- `notes/oncard-recovery-boot-led-observations-20260726.md` - observed
+  recovery-boot indicators and their correlation with the persistent
+  completion time.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - second
-  recovery-boot physical gates, proven button path, 25–70 minute expectation,
-  120-minute intervention threshold, and post-halt verification.
+  recovery-boot physical gates, proven button path, observation policy, and
+  completed post-halt verification procedure.
 - `scripts/calibrate_cp2102n_loopback.py` - off-board byte-for-byte adapter
   loopback calibration.
 - `scripts/capture_uart_rx.py` - raw receive-only capture with metadata and no

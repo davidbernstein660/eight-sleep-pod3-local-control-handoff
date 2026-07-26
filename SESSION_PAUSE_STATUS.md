@@ -9,6 +9,28 @@ first.
 This section supersedes older “p4 absent,” “payload pending,” and SanDisk
 retry language retained later as chronology.
 
+- The attended on-card recovery-button boot completed successfully on
+  2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
+  neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
+- Runtime evidence selected non-removable eMMC `/dev/mmcblk2` as the source,
+  clone p4 `/dev/mmcblk1p4` as the target, and retained kernel read-only flags
+  on eMMC and p1-p3.
+- Both portable artifact checksums and both `gzip -t` checks pass. Full
+  laptop-side stream decompression of the stock image is exactly
+  `15634268160` bytes, matching both the selected device size and runtime
+  `dd` count.
+- The raw image has a valid MBR with three contiguous Linux partitions ending
+  at the exact captured-device byte length. No stock filesystem was mounted.
+- Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
+  are unchanged from their verified pre-run hashes.
+- The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
+  warnings are two Unix-domain sockets correctly ignored.
+- The modified clone is now on the laptop, with the whole card and p1-p4
+  kernel read-only and p3/p4 mounted `ro,norecovery`.
+- Next: independent review of
+  `notes/oncard-emmc-backup-result-20260726.md`, then minimal read-only image
+  inspection to select the owner-access path. Do not repeat the backup boot or
+  boot the Pod normally yet.
 - The owner waived the unreliable full-prefix prerequisite and accepted the
   committed exact 512-byte sector-0 rollback basis.
 - The first authorized p4 attempt stopped before `mkfs` when physical-device
@@ -22,11 +44,8 @@ retry language retained later as chronology.
   `20260726T081635Z` and passed offline verification. Installed backup-script
   SHA-256 is
   `869a7b3acc8735eacb5a90ea43b15c531b36836745ec22ff919992c505b6e579`.
-- Whole clone and p1–p4 are kernel read-only; A/B/cage/p4 are mounted
-  read-only. p4 has no eMMC backup run directory yet.
-- Pod eMMC remains stock, un-imaged, and unmodified.
-- Next: final independent review of the on-card physical runbook, then
-  explicit owner authorization for the attended backup-only boot.
+- The historical pre-boot p4/payload state below is retained for chronology;
+  it is superseded by the successful run above.
 
 ## 2026-07-25 Review Update
 
@@ -213,13 +232,17 @@ retry language retained later as chronology.
 - Pod is powered off. No Pod serial capture is running.
 - Original Eight Sleep SD card remains physically stored and untouched.
 - Prepared 64 GB recovery clone remains the only working SD. It is currently
-  attached to the laptop as `/dev/sdc`; the card and all partitions report
-  kernel read-only, and A/B/cage are mounted `ro,norecovery`.
-- Pod eMMC remains un-imaged. The current recovery boot journal proves it was
-  only enumerated, not mounted, and the destructive service did not run.
+  attached to the laptop as `/dev/sdc`; the card and all four partitions
+  report kernel read-only. Cage is mounted at `/mnt/podCage` and p4 at
+  `/mnt/podStage`, both `ro,norecovery`; p1/p2 are unmounted.
+- Pod eMMC remains stock under the controlled Linux path and is now captured
+  as a verified compressed image on clone p4. It was selected read-only and
+  was not mounted by the recovery run.
 - STM32 firmware is untouched.
-- Modified recovery SD was button-booted once. Recovery Linux started and
-  cleanly powered off after the backup service found no USB target.
+- Modified recovery SD was button-booted for the successful on-card backup.
+  The control-board indicators went dark at about 15 minutes; upstream power
+  was removed after five further minutes with the board indicators steadily
+  dark.
 - The physical clone has exact verified p4 and the fixed on-card runtime
   payload. Its latest refresh manifest is
   `/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt`.
@@ -230,11 +253,9 @@ retry language retained later as chronology.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is attached to the laptop as `/dev/sdb`, unmounted, and
-  kernel-locked read-only. Its failed full-length Phase-1 artifact remains in
-  place without a checksum or completion marker. Its free-space counters are
-  stale because journal recovery was deliberately skipped; do not trust a
-  capacity reading or mount it read-write.
+- `POD3BACKUP` is not attached. Its historical failed Phase-1 artifact is not
+  the successful eMMC backup. Do not use that SanDisk device as sole custody
+  of the verified p4 artifacts.
 
 ## New Hardware Findings
 

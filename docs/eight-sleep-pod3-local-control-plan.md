@@ -79,6 +79,14 @@ The revised ordering is:
 4. choose between normal-boot network reuse, recovery Wi-Fi, or another
    root-access path.
 
+Steps 1 and 2 and the artifact-verification portion of step 3 completed on
+2026-07-26. One p4 run has `STATUS_SUCCESS`; both artifact checksums and gzip
+tests pass; the complete decompressed stock image is exactly
+`15634268160` bytes; and eMMC selection/read-only evidence passes. See
+`notes/oncard-emmc-backup-result-20260726.md`. The remaining immediate work is
+minimal read-only image inspection and an independently reviewed access-path
+decision.
+
 ## Public Source Review Log
 
 Public source review was performed without touching the SD card. Git was not installed, so GitHub archives/API were used.
@@ -220,8 +228,10 @@ Persistence decision:
 
 Current working path:
 
-- First root: non-destructive recovery-SD eMMC-backup oneshot plus a reviewed
-  isolated-Wi-Fi SSH path. A physically mapped UART4 console remains an
+- First root: the non-destructive recovery-SD eMMC-backup oneshot is complete.
+  Choose between reuse of the stock normal-boot network with a narrowly scoped
+  owner-key change and a recovery-network SSH modifier only after inspecting
+  the verified image read-only. A physically mapped UART4 console remains an
   alternative only if later established safely with suitable fine probes;
   UART single-user on live eMMC remains a later fallback.
 - First controller: sidecar/MITM custom blend, preserving the stock thermal bridge.

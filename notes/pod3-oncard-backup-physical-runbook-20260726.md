@@ -2,8 +2,8 @@
 
 ## Disposition
 
-**Host preparation is complete. Obtain final independent review and explicit
-owner authorization before powering the Pod from this runbook.**
+**Completed successfully on 2026-07-26. Do not repeat this boot merely to
+reconfirm it.**
 
 The prerequisites now completed are:
 
@@ -16,6 +16,9 @@ The prerequisites now completed are:
 
 See `notes/sector0-only-p4-continuation-20260726.md` and
 `notes/oncard-backup-payload-refresh-result-20260726.md`.
+
+Post-run evidence and exact laptop-side verification are recorded in
+`notes/oncard-emmc-backup-result-20260726.md`.
 
 ## Hard physical gates
 

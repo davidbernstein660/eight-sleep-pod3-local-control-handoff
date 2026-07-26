@@ -1,25 +1,28 @@
 # Next Physical Steps
 
-The Pod is powered off. The clone is prepared, but pod eMMC remains stock and
-has not been imaged. Read `START_HERE.md` and
-`notes/backup-first-recovery-procedure-review-20260726.md` before continuing.
+The Pod is powered off. The stock eMMC backup completed and passed the current
+laptop-side verification. The modified clone is attached to the laptop,
+kernel read-only, with p3 and p4 mounted `ro,norecovery`. Read `START_HERE.md`
+and `notes/oncard-emmc-backup-result-20260726.md` before continuing.
 
 ## Authoritative Current Gate
 
-The host-side preparation is complete:
+The backup-only recovery boot is complete:
 
-- exact p4 exists and passes independent read-only verification;
-- its audit is preserved on-card and under `recovery/`;
-- the fixed on-card backup payload is installed;
-- factory reset remains masked;
-- the eMMC cage fstab entry is exactly `noauto,ro,noload 0 0`;
-- whole clone and p1–p4 are kernel read-only; and
-- no eMMC backup run directory exists yet.
+- exactly one p4 run contains `STATUS_SUCCESS` and no failure/in-progress
+  status;
+- eMMC selection and kernel read-only evidence pass;
+- both artifact checksums and gzip integrity tests pass;
+- the full decompressed image is exactly `15634268160` bytes;
+- the raw image has a coherent three-partition MBR ending at the exact device
+  byte length; and
+- the clone environment sector and sector 0 are unchanged from their verified
+  pre-run state.
 
-Do not repeat the completed p4 or payload-refresh commands. The next step is a
-final independent review of
-`notes/pod3-oncard-backup-physical-runbook-20260726.md`, followed by explicit
-owner authorization for its attended recovery-button boot.
+Do not repeat p4 creation, payload refresh, or the backup boot. The next step
+is independent review of `notes/oncard-emmc-backup-result-20260726.md`,
+followed by read-only stock-image inspection and a separately reviewed
+owner-access decision.
 
 ## Completed Hardware Work
 
@@ -51,7 +54,7 @@ owner authorization for its attended recovery-button boot.
   and ordinary UART logic as 3.3 V. This improves a future direct-continuity
   fallback but does not make visual carrier-pad guessing safe.
 
-## Next Work: Backup Before Access
+## Next Work: Access Decision After Backup
 
 The corrected procedure completed on 2026-07-25. It closed the missing-terminal
 gap under a calibrated, metadata-preserving process. J10 did not expose
@@ -63,17 +66,20 @@ matrix. The photo-dependent candidate-footprint portion was stopped because
 the pads could not be identified confidently. Do not resume that work with
 alligator clips or uncertain pad locations.
 
-The first backup-only recovery boot failed safely before target mount. It
-requires neither Wi-Fi nor a console, but the external-USB target is not viable
-under the active DTB because both USB controllers are disabled. Do not repeat
-that physical procedure. Review
-`notes/first-recovery-boot-result-20260726.md` and replace the target with a
-separately reviewed on-card partition before another boot.
+The first external-target recovery boot failed safely because both USB
+controllers are disabled. The corrected on-card recovery boot has now
+completed successfully. Review `notes/oncard-emmc-backup-result-20260726.md`;
+do not repeat either boot.
 
 The external-target refresh completed at `20260726T030546Z`. Its fixed
 on-card replacement completed at `20260726T081635Z` and passed offline
 verification. See
 `notes/oncard-backup-payload-refresh-result-20260726.md`.
+
+The image and cage archive may contain Wi-Fi credentials, SSH keys,
+provisioning data, and device identity. Keep p4 read-only and do not commit or
+paste their contents. Inspect only the minimum files required to compare
+owner-access paths.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
@@ -100,9 +106,10 @@ Any later Wi-Fi modifier must still be independently reviewed and must:
 - preserve the existing read-only eMMC-backup behavior.
 
 Wi-Fi is viable but not guaranteed: a bad supplicant unit, service ordering,
-networkd file, address, or SSH policy can fail silently without a console. Do
-not choose that path until the eMMC image can answer whether normal-boot Wi-Fi
-plus an offline owner-key injection is simpler.
+networkd file, address, or SSH policy can fail silently without a console.
+Use the verified stock image to determine whether normal-boot Wi-Fi plus
+offline owner-key injection is simpler before choosing or implementing a
+recovery-network modifier.
 
 ## Offline On-Card Target Gate
 

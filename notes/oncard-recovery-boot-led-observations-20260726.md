@@ -28,6 +28,11 @@ device-selection record, gzip tests, and hashes inspected after shutdown.
     other physical anomaly was reported.
 - Through approximately `T+14m`, no intervention or adverse physical
   condition was reported.
+- At approximately `T+15m`, all four visible control-board indicators went
+  dark simultaneously. The PSU indicator remained steadily on.
+- The control-board indicators remained dark for approximately five minutes.
+  Upstream power was then disconnected; the PSU indicator went dark and no
+  physical anomaly had occurred.
 
 The smaller indicators may have illuminated earlier and only been noticed at
 `T+7m30s`; their turn-on time is therefore unknown.
@@ -75,3 +80,19 @@ A later normal-boot comparison may use the same camera angles and elapsed-time
 checkpoints only after the eMMC backup verifies and that separate boot is
 reviewed and authorized. Do not perform a normal boot merely to complete this
 comparison.
+
+## Post-Run Correlation
+
+The persistent backup log begins at `10:25:21` and records completion at
+`10:39:16`, a runtime of approximately 13 minutes 55 seconds. That completion
+precedes the observed all-dark control-board transition at about `T+15m` by
+roughly one minute.
+
+The p4 run later passed every status, checksum, gzip, exact decompressed-length,
+device-selection, and read-only verification gate. For this exact recovery
+image and board, simultaneous extinction of all four control-board indicators
+is therefore consistent with the requested post-backup halt. It remains an
+observational correlation, not a substitute for inspecting persistent status
+and hashes on a future run.
+
+See `notes/oncard-emmc-backup-result-20260726.md`.
