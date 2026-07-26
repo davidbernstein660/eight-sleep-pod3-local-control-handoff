@@ -80,8 +80,9 @@ first.
   binaries and the required options are present.
 - The rear-button U-Boot branch calls `saveenv`. Recovery
   `/etc/fw_env.config` and a direct read of the environment sector at clone
-  offset `0x400000` identify the known pre-Linux write as an SD-clone
-  environment update, not an eMMC write. No `silent` variable was found.
+  offset `0x400000` make an SD-clone environment update the leading
+  destination hypothesis, but do not prove U-Boot's compiled backend. The
+  post-boot re-hash will decide it. No `silent` variable was found.
 - Mocked success, failure, checksum, capacity, and mounted-eMMC refusal tests
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:

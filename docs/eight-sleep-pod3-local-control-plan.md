@@ -67,8 +67,10 @@ the correction is independently reviewed, executed, and verified offline.
 
 The same audit confirmed the recovery command set and found a rear-button
 U-Boot `saveenv`. Recovery configuration plus a direct read at clone offset
-`0x400000` assign the known pre-Linux environment write to the recovery SD,
-not eMMC. No `silent` variable was present.
+`0x400000` make the recovery SD the leading environment-write destination
+hypothesis, but `/etc/fw_env.config` does not prove U-Boot's compiled backend.
+Re-hash that raw pre-partition range after boot to decide it. No `silent`
+variable was present.
 
 The revised ordering is:
 

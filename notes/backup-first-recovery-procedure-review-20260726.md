@@ -76,10 +76,23 @@ Its current saved values are `mmcdev=2`, `mmcblk=2`, `mmcpart=1`, and
 `mmcautodetect=no`; the button branch changes the first two to `1` and calls
 `saveenv`.
 
-The converging evidence therefore assigns the known pre-Linux environment
-write to the modified recovery SD, not eMMC. The script still cannot prevent
-an unknown bootloader-side write, so the resulting eMMC image remains
-accurately described as the earliest controlled post-recovery-boot image.
+The converging evidence is most consistent with the known pre-Linux
+environment write landing on the modified recovery SD, not eMMC. This remains
+an inference: `/etc/fw_env.config` controls Linux `fw_printenv`/`fw_setenv`,
+while U-Boot `saveenv` ultimately follows the U-Boot build's configured or
+board-selected environment backend. Do not conflate `mmcdev` (the selected
+boot/rootfs device variable) with the environment-storage device.
+
+The decisive test is to re-read and hash the clone's 4 KiB range at
+`0x400000` after the recovery boot. Partition 1 starts at sector `16384`
+(`8 MiB`), so the range is in the raw pre-partition gap and cannot be changed
+by ordinary partition-A filesystem activity. A changed hash confirms the SD
+write; an unchanged hash requires checking the eMMC image's corresponding
+range and revisiting the backend inference.
+
+The script still cannot prevent an unknown bootloader-side write, so the
+resulting eMMC image remains accurately described as the earliest controlled
+post-recovery-boot image.
 
 ## Defects Found In The Previous Blind-Backup Path
 
@@ -306,8 +319,9 @@ An independent reviewer should answer all of these before a clone write:
     services from opening a write path without interfering with `dd if=` or
     `mount -o ro,noload`?
 11. Is the combined `/etc/fw_env.config`, raw clone environment-sector, and
-    mmc-device evidence sufficient to assign the known rear-button `saveenv`
-    write to the recovery SD rather than eMMC?
+    mmc-device evidence sufficient to treat the SD as the leading
+    rear-button `saveenv` destination hypothesis pending the post-boot sector
+    re-hash?
 12. Does the added pre-network, networkd, Variscite-Wi-Fi, and factory-reset
     ordering avoid unwanted recovery service concurrency without creating a
     systemd ordering cycle on this image?
@@ -388,6 +402,19 @@ shutdown decision:
 7. run `sha256sum -c` on both basename-only checksum files;
 8. run `gzip -t` on both archives; and
 9. keep eMMC unmodified until the evidence is reviewed.
+
+Also return the modified clone to the laptop and re-read exactly 4 KiB at
+byte offset `0x400000`. Compare its SHA-256 with the pre-boot value:
+
+```text
+080ba98f5185cbbae92eb736e974d44f65febfd1730a82a525e991d2f56af92a
+```
+
+The clone is not expected to remain bit-identical: its `/dev/root` fstab entry
+uses `defaults 1 1`, and recovery Linux uses partition A as a writable root.
+Filesystem fsck/journal and ordinary recovery-root activity may therefore
+change partition A. That expected filesystem activity cannot touch the raw
+`0x400000` environment range because partition A begins at `0x800000`.
 
 ## Hard Stops
 

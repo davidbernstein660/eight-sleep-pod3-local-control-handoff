@@ -156,12 +156,13 @@ The exact physical button identification and release timing must be written
 into the final runbook before this step. Do not substitute a board switch
 labeled `BOOT`, `RST`, or `SD` by appearance.
 
-The rear-button U-Boot branch calls `saveenv`. Read-only evidence maps the
-environment to the recovery SD at offset `0x400000`, not eMMC; the saved
-values change from `mmcdev/mmcblk=2` to `1` to select recovery. Treat that raw
-SD-sector update as expected, remove the clone before any later normal boot,
-and do not describe the entire recovery event as write-free—only the
-Linux-side eMMC backup path.
+The rear-button U-Boot branch calls `saveenv`. Read-only evidence makes the
+recovery SD's raw environment at offset `0x400000` the leading destination
+hypothesis, but Linux `/etc/fw_env.config` does not prove U-Boot's compiled
+backend. The saved variables change from `mmcdev/mmcblk=2` to `1` to select
+recovery. Re-hash that exact clone range after boot, remove the clone before
+any later normal boot, and do not describe the entire recovery event as
+write-free—only the Linux-side eMMC backup path.
 
 LEDs and drive activity are useful observations, not proof of success.
 Embedded poweroff may halt Linux without removing every power rail.
@@ -198,6 +199,14 @@ Review `proc-cmdline.txt`, `soc-machine.txt`, `dmesg.txt`,
 access path. The recovery-config `fw_printenv` output may describe the SD
 environment; do not assume it is the eMMC environment without checking its
 configured device and raw-image evidence.
+
+Reinsert the clone read-only and hash 4 KiB at byte offset `0x400000`; compare
+it with pre-boot SHA-256
+`080ba98f5185cbbae92eb736e974d44f65febfd1730a82a525e991d2f56af92a`.
+Partition A begins at `0x800000`, so ordinary writable-root filesystem changes
+cannot alter this range. The clone as a whole will not remain byte-identical,
+because partition A is the writable recovery root and may undergo expected
+fsck/journal and runtime changes.
 
 Do not run `mount -o rw`, `dd of=`, `mkfs`, `fdisk`, `parted`, `fw_setenv`, or
 service masking against eMMC until backup hashes and logs have been reviewed.
