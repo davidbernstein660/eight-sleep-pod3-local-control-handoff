@@ -67,16 +67,29 @@ first.
 - The systemd unit now has `TimeoutStartSec=infinity`; the earlier unit could
   otherwise have inherited a platform startup timeout shorter than an 8 GB
   compressed backup.
-- A new `--refresh-prepared-backup` mode updates only the backup script and
-  unit on an already-prepared clone after checking the sentinel content and
+- A new `--refresh-prepared-backup` mode updates the backup script/unit and
+  changes only the recovery SD's `/dev/mmcblk2p3 /cage` fstab entry to
+  `noauto,ro,noload 0 0`, after checking the sentinel content and
   destructive-service masks.
+- Read-only inspection found the old fstab entry was
+  `nofail,noatime,discard 0 2`. Because the backup unit starts after
+  `local-fs.target`, that could fsck or mount eMMC cage before the script's
+  kernel read-only lock. This is now a blocking correction pending review.
+- The recovery image has Bash 5.1, coreutils 8.32, gzip 1.10, util-linux
+  2.36.2, and systemd 247.6. The critical commands are native package
+  binaries and the required options are present.
+- The rear-button U-Boot branch calls `saveenv`. Recovery
+  `/etc/fw_env.config` and a direct read of the environment sector at clone
+  offset `0x400000` identify the known pre-Linux write as an SD-clone
+  environment update, not an eMMC write. No `silent` variable was found.
 - Mocked success, failure, checksum, capacity, and mounted-eMMC refusal tests
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:
   `notes/backup-first-recovery-procedure-review-20260726.md`.
-- The physical clone still contains the older payload. It has now been removed
-  from the powered-off Pod, but has not been inserted into the laptop,
-  refreshed, or recovery-button booted.
+- The physical clone still contains the older payload. It is attached to the
+  laptop as `/dev/sdc`, kernel-locked read-only, and mounted
+  `ro,norecovery`. The updated dry run passed and wrote nothing; no refresh or
+  recovery-button boot has occurred.
 - `POD3BACKUP` is currently mounted read-only on the laptop at
   `/mnt/pod3backup`.
 
@@ -96,7 +109,8 @@ first.
 - Pod is powered off. No Pod serial capture is running.
 - Original Eight Sleep SD card remains physically stored and untouched.
 - Prepared 64 GB recovery clone remains the only working SD. It is currently
-  outside the Pod and has not yet been inserted into the laptop.
+  attached to the laptop as `/dev/sdc`; the card and all partitions report
+  kernel read-only, and A/B/cage are mounted `ro,norecovery`.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.

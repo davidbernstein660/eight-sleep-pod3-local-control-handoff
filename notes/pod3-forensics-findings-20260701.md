@@ -346,6 +346,14 @@ Current questions for independent review:
 - Review
   `notes/backup-first-recovery-procedure-review-20260726.md` and the
   `--refresh-prepared-backup` path before the first recovery-button boot.
+- The 2026-07-26 read-only clone audit found that recovery `/etc/fstab`
+  automatically fscked/mounted `/dev/mmcblk2p3` before the backup unit's
+  existing start point. Review the narrowly scoped replacement with
+  `noauto,ro,noload 0 0` before any clone write.
+- The rear-button U-Boot branch calls `saveenv`; recovery
+  `/etc/fw_env.config` and the raw environment sector at clone offset
+  `0x400000` assign the known write to the SD clone rather than eMMC. No
+  `silent` variable was present.
 - The corrected calibrated sweep later found no credible normal-boot UART4
   console output on J10. Choose the later network/root path only after
   inspecting the verified eMMC image.

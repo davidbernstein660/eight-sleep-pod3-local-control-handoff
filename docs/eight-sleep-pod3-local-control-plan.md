@@ -56,11 +56,19 @@ status/logging, complete checksum error handling, capacity validation, portable
 hash files, explicit service timeout handling, and clean external-drive
 unmount.
 
-The repo-side generator now includes those changes plus a narrowly scoped
-`--refresh-prepared-backup` mode for the already-prepared clone. The physical
-clone still contains the earlier payload and must not be recovery-button
-booted until the refresh is independently reviewed, dry-run, executed, and
-verified offline.
+The read-only clone audit additionally found that recovery `/etc/fstab`
+automatically fscked/mounted `/dev/mmcblk2p3` before the old unit's
+`After=local-fs.target` start point. The repo-side generator now includes the
+backup hardening plus a narrowly scoped `--refresh-prepared-backup` mode that
+updates the two payload files and replaces only that one recovery fstab entry
+with `noauto,ro,noload 0 0`. The physical clone still contains the earlier
+payload and automatic cage entry and must not be recovery-button booted until
+the correction is independently reviewed, executed, and verified offline.
+
+The same audit confirmed the recovery command set and found a rear-button
+U-Boot `saveenv`. Recovery configuration plus a direct read at clone offset
+`0x400000` assign the known pre-Linux environment write to the recovery SD,
+not eMMC. No `silent` variable was present.
 
 The revised ordering is:
 
@@ -1261,11 +1269,12 @@ Initial deliverables:
     service that can remove the `ttymxc3` serial console, installs a
     recovery-only root serial autologin drop-in, and installs a guarded
     read-only eMMC backup oneshot. It also has a narrowly scoped
-    `--refresh-prepared-backup` mode for updating only the backup script and
-    unit on the already-prepared clone. The oneshot requires a marked external
-    ext4 target, persists status/logs, uses fail-closed device and capacity
-    checks, verifies portable hashes, cleanly unmounts the target, and requests
-    clean poweroff after either completion or handled failure.
+    `--refresh-prepared-backup` mode for updating the backup script/unit and
+    only the recovery SD's `/dev/mmcblk2p3 /cage` fstab entry on the
+    already-prepared clone. The oneshot requires a marked external ext4 target,
+    persists status/logs, uses fail-closed device and capacity checks, verifies
+    portable hashes, cleanly unmounts the target, and requests clean poweroff
+    after either completion or handled failure.
 - `scripts/prepare_pod3_ssh_only.sh`
   - Dry-run-first SSH-only modifier.
 - `scripts/verify_pod3_clone_changes.sh`

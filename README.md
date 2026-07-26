@@ -43,9 +43,12 @@ The clone has been modified on partition A only:
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
 
-The physical clone still contains the earlier backup payload. The repo now has
-a hardened replacement and a narrowly scoped `--refresh-prepared-backup`
-mode, but neither has yet been applied to the card.
+The physical clone still contains the earlier backup payload. Read-only audit
+also found that recovery `/etc/fstab` automatically fscks/mounts eMMC cage
+before the old backup unit starts. The repo now has a hardened replacement and
+a narrowly scoped `--refresh-prepared-backup` mode that updates the two
+payload files and only that one fstab entry, but it has not yet been applied
+to the card.
 
 Manifest on the clone:
 
@@ -63,8 +66,8 @@ Do not boot the modified recovery SD until all are ready:
   `notes/backup-first-recovery-procedure-review-20260726.md` have been
   independently reviewed.
 - The exact sentinel content, card size, partition UUIDs, factory-reset mask,
-  refreshed backup payload, and post-write read-only state have been verified
-  offline.
+  refreshed backup payload, exact `noauto,ro,noload 0 0` eMMC-cage fstab
+  entry, and post-write read-only state have been verified offline.
 - Do not connect CP2102N TX to either side of the active J10 Frozen link.
 - External ext4 backup target labeled `POD3BACKUP` with marker file `POD3_BACKUP_TARGET_OK`.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery

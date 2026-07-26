@@ -2,14 +2,16 @@
 
 ## Disposition
 
-This is a repo-side draft for independent review. It does not authorize a Pod
-boot or a write to the physical recovery clone.
+This is a repo-side draft for independent review. The read-only clone audit and
+refresh dry run have completed. It does not yet authorize a Pod boot or an
+`--execute` write to the physical recovery clone.
 
 The proposed sequence is now:
 
 1. stop the physical-console hunt;
 2. harden and independently review the existing read-only eMMC backup path;
-3. refresh only that backup payload on the already-prepared clone;
+3. refresh that backup payload and make the recovery-only `/cage` fstab entry
+   non-automatic and read-only on the already-prepared clone;
 4. verify the clone identity and destructive-service mask offline;
 5. perform one backup-only recovery boot;
 6. verify the resulting images and hashes on the laptop; and
@@ -19,17 +21,22 @@ The proposed sequence is now:
 No Home Assistant controller, MQTT service, recovery Wi-Fi configuration, or
 owner SSH access is currently installed.
 
-## Physical State At Draft Time
+## Current Physical State
 
-- The modified clone is reported to be inserted in the powered-off Pod.
+- The modified clone has been removed from the powered-off Pod and is attached
+  to the laptop as `/dev/sdc`.
+- The card and all three partitions have temporary kernel read-only flags.
+- Partitions A, B, and cage are mounted `ro,norecovery` at `/mnt/podA`,
+  `/mnt/podB`, and `/mnt/podCage`.
+- The complete J10/CP2102N fixture has been removed.
 - The original SD remains the golden master and must stay physically separate.
 - `POD3BACKUP` is attached to the Linux laptop as UUID
   `426feb3a-3556-4579-875c-9604ca35f604`.
 - Its ext4 marker `POD3_BACKUP_TARGET_OK` is present.
 - It has about 27 GB available and no eMMC backup run directory yet.
 - It was remounted read-only at `/mnt/pod3backup` on 2026-07-26.
-- No Pod power, SD-card removal, clone write, or eMMC access occurred while
-  preparing this draft.
+- No Pod power, clone write, or eMMC access has occurred during this read-only
+  audit.
 
 Reconfirm every physical statement immediately before acting.
 
@@ -59,12 +66,20 @@ using the rear recovery/factory-reset button. Its enabled stock
 `factory-reset.service` calls `install_yocto.sh -u` and can overwrite eMMC.
 
 Audit boundary: the recovery script begins only after U-Boot and the kernel
-have run. It cannot prevent a bootloader-side bootcount or environment update
-that occurs before Linux. No current evidence shows that the first rear-button
-SD selection performs such an eMMC write, and the known destructive installer
-is a later masked Linux service, but the resulting image must honestly be
-described as the earliest controlled post-recovery-boot image—not guaranteed
-pre-boot bit-for-bit media state.
+have run. The read-only clone audit now proves that the rear-button branch runs
+`saveenv` before Linux. Recovery `/etc/fw_env.config` maps that environment to
+`/dev/mmcblk1` at offset `0x400000`, while both fstab and the installer identify
+eMMC as `/dev/mmcblk2`. A direct read of clone `/dev/sdc` at byte offset
+`0x400000` produced the matching environment and SHA-256
+`080ba98f5185cbbae92eb736e974d44f65febfd1730a82a525e991d2f56af92a`.
+Its current saved values are `mmcdev=2`, `mmcblk=2`, `mmcpart=1`, and
+`mmcautodetect=no`; the button branch changes the first two to `1` and calls
+`saveenv`.
+
+The converging evidence therefore assigns the known pre-Linux environment
+write to the modified recovery SD, not eMMC. The script still cannot prevent
+an unknown bootloader-side write, so the resulting eMMC image remains
+accurately described as the earliest controlled post-recovery-boot image.
 
 ## Defects Found In The Previous Blind-Backup Path
 
@@ -91,6 +106,15 @@ good blind operator workflow:
 12. An unmounted-eMMC check alone was a point-in-time observation; it did not
     prevent another recovery service from attempting a later Linux write
     during the raw backup.
+13. Recovery `/etc/fstab` automatically mounted `/dev/mmcblk2p3` at `/cage`
+    with `nofail,noatime,discard` and fsck pass `2`. Because the backup unit ran
+    after `local-fs.target`, fsck, journal replay, a read-write mount, or
+    discard could occur before the script's unmounted check and kernel
+    read-only lock. The read-only file SHA-256 before any correction is
+    `0c8457b3f1112f88a708827a9f648aa2e47703ccd508346f79c65a49daecd94d`.
+14. `variscite-wifi.service` is enabled and orders only after
+    `sysinit.target`, not after `network-pre.target`; ordering the backup
+    merely before `network.target` did not serialize those two services.
 
 ## Repo-Side Changes Now Drafted
 
@@ -135,8 +159,10 @@ whole eMMC bytes + cage partition bytes + 512 MiB reserve
   backup finalization or handled failure, so recovery filesystems are not left
   for a blind hard cut; and
 - `TimeoutStartSec=infinity` in the systemd unit.
-- explicit ordering before `network-pre.target`, `network.target`, and the
-  already-masked `factory-reset.service`.
+- an actual `Wants=network-pre.target` dependency and explicit ordering before
+  `network-pre.target`, `network.target`, `systemd-networkd.service`,
+  `variscite-wifi.service`, and the already-masked
+  `factory-reset.service`.
 
 The LED state must not be treated as proof that the poweroff request completed.
 The persistent status, logs, image presence, portable checksums, and
@@ -161,20 +187,31 @@ anything, it requires:
 - the prior recovery script syntactically valid;
 - the installed backup script and unit matching either the exact hashes
   recorded after the 2026-07-01 preparation or the current rendered payload;
-  and
+- exactly one recognized `/dev/mmcblk2p3 /cage` fstab entry—either the
+  observed stock automatic policy or the reviewed backup-safe policy; and
 - the previously installed serial masks/drop-in still present.
 
-With `--execute`, it backs up and replaces only:
+With `--execute`, it backs up and replaces the two payload files and only the
+single `/dev/mmcblk2p3 /cage` entry in:
 
 ```text
 /opt/eight-local/bin/pod3-recovery-backup.sh
 /etc/systemd/system/pod3-recovery-backup.service
+/etc/fstab
 ```
 
-It does not change factory-reset masking, serial configuration, SSH, Wi-Fi,
-the clone cage partition, or eMMC. It writes a before/after manifest under
-partition A's existing `/opt/eight-local/backups/` directory and returns
-partition A to read-only.
+The fstab replacement is exactly:
+
+```text
+/dev/mmcblk2p3   /cage   ext4   noauto,ro,noload   0 0
+```
+
+This prevents fstab-generated fsck and automatic mount work before the backup;
+the recovery payload mounts the same cage partition itself with `ro,noload`.
+The refresh does not change factory-reset masking, serial configuration, SSH,
+Wi-Fi configuration, the clone cage partition, or eMMC. It writes a
+before/after manifest and `fstab.before` under partition A's existing
+`/opt/eight-local/backups/` directory and returns partition A to read-only.
 
 ## Validation Already Completed
 
@@ -209,18 +246,29 @@ LOG_TEE_PID="${!:-}"
 
 Under `set -u`, a bare `LOG_TEE_PID="$!"` can terminate before the `EXIT`
 trap is installed if a Bash version does not populate `$!` for process
-substitution. The default expansion prevents that untrapped exit. The
-read-only clone session must still establish the recovery image's Bash version
-and behavior: if that Bash does not expose the process-substitution PID, the
-empty guard prevents the early crash but cannot wait for `tee` to flush. In
-that case the asynchronous logger must be replaced before `--execute`.
+substitution. The default expansion prevents that untrapped exit.
 
-The same read-only session must confirm that every command and option used by
-the rendered payload is present in the recovery rootfs. In particular, do not
-run `--execute` until native GNU/util-linux implementations or compatible
-behavior have been established for `dd iflag=fullblock`, `gzip -t`,
-`blockdev --setro/--getro`, `mountpoint`, `findmnt`, and
-`systemctl --no-block`.
+The read-only clone session has now established:
+
+- Bash `5.1-r0`;
+- coreutils `8.32-r0`;
+- gzip `1.10-r0`;
+- util-linux `2.36.2-r0`;
+- systemd `247.6-r0`;
+- GNU tar `1.34-r0`; and
+- gawk `5.1.0-r0`.
+
+The critical commands resolve to their native package binaries, not BusyBox.
+Binary option strings independently confirm `dd iflag=fullblock`,
+`gzip -t`, `blockdev --setro/--getro`, and `systemctl --no-block`.
+GNU Bash's 5.0 release notes state that `wait` can wait for the last process
+substitution; the installed Bash is 5.1. The early logger and flush-wait path
+are therefore supported on this recovery image.
+
+The dry run against the kernel-read-only physical clone passed the exact
+sentinel contents, card size, all three UUIDs, installed-payload hashes,
+factory-reset mask, service enablement, and recognized stock fstab policy. It
+wrote nothing.
 
 The service now both wants and orders itself before `network-pre.target`.
 Merely declaring `Before=network-pre.target` would be conditional on another
@@ -248,38 +296,44 @@ An independent reviewer should answer all of these before a clone write:
 7. Is requesting clean poweroff after either finalized success or handled
    failure preferable to leaving recovery Linux and its filesystems running?
 8. Does `--refresh-prepared-backup` validate enough of the already-prepared
-   state and remain strictly limited to the two intended payload files plus
-   its partition-A audit directory?
-9. Are any commands assumed by the new template absent from the recovery
-   image (`gzip -t`, `df -Pk`, `blockdev`, `mountpoint`, or
-   `systemctl --no-block`)?
+   state and remain strictly limited to the two payload files, the one exact
+   fstab entry, and its partition-A audit directory?
+9. Does changing only the recovery SD's `/dev/mmcblk2p3 /cage` fstab entry to
+   `noauto,ro,noload 0 0` eliminate all generated pre-backup fsck/mount work
+   while preserving the script's private `mount -o ro,noload` archive step?
 10. Does setting and verifying the temporary kernel read-only flag on the
     whole eMMC and all three partitions correctly prevent concurrent recovery
     services from opening a write path without interfering with `dd if=` or
     `mount -o ro,noload`?
-11. Does the local U-Boot environment or bootcount implementation perform any
-    persistent write before Linux during the first rear-button SD boot, and if
-    so, which device receives it?
-12. Does the added pre-network/factory-reset ordering avoid unwanted recovery
-    service concurrency without creating a systemd ordering cycle on this
-    image?
+11. Is the combined `/etc/fw_env.config`, raw clone environment-sector, and
+    mmc-device evidence sufficient to assign the known rear-button `saveenv`
+    write to the recovery SD rather than eMMC?
+12. Does the added pre-network, networkd, Variscite-Wi-Fi, and factory-reset
+    ordering avoid unwanted recovery service concurrency without creating a
+    systemd ordering cycle on this image?
 
 ## Proposed Physical Sequence After Approval
 
 ### A. Read-only clone verification
 
-1. Leave Pod power disconnected and every LED dark.
-2. Remove the complete J10/CP2102N fixture.
-3. Confirm the original SD is physically stored elsewhere.
-4. Remove the reported modified clone from the Pod and label it physically.
-5. Attach only that card to the laptop.
-6. Identify its whole-disk device without trusting an old `/dev/sdX`.
-7. Mount partition A and cage read-only.
-8. Display and verify
+Completed:
+
+1. Pod power remained disconnected and every LED dark.
+2. The complete J10/CP2102N fixture was removed.
+3. The original SD remains physically stored elsewhere.
+4. The modified clone was removed and attached to the laptop.
+5. Its whole-disk identity was established as `/dev/sdc`, exactly
+   `63864569856` bytes.
+6. The card and partitions were kernel-locked read-only.
+7. Partitions A, B, and cage were mounted `ro,norecovery`.
+8. The dry run displayed and verified
    `CLONE_TOKEN_20260701T084019Z_2a1b2995`.
-9. Verify `factory-reset.service` resolves to `/dev/null`.
-10. Run the new `--refresh-prepared-backup` mode without `--execute`.
-11. Save the full dry-run output for review.
+9. `factory-reset.service` resolved to `/dev/null`.
+10. The refresh mode completed without `--execute` and wrote nothing.
+11. Command availability and the U-Boot environment were characterized
+    read-only.
+
+The newly discovered fstab correction requires review before section B.
 
 ### B. Explicit clone-only refresh
 
@@ -294,9 +348,11 @@ Only after the dry run is reviewed:
 2. verify the generated manifest;
 3. verify the installed script with `bash -n`;
 4. verify `TimeoutStartSec=infinity`;
-5. reconfirm the factory-reset mask and backup-unit enablement;
-6. confirm partition A and cage are read-only; and
-7. cleanly unmount the clone.
+5. verify the exact safe `/dev/mmcblk2p3 /cage` fstab entry and
+   `fstab.before`;
+6. reconfirm the factory-reset mask and backup-unit enablement;
+7. confirm partition A and cage are read-only; and
+8. cleanly unmount the clone.
 
 ### C. Backup-only recovery boot
 
@@ -341,6 +397,8 @@ shutdown decision:
 - Do not unplug `POD3BACKUP` while it is mounted on the laptop.
 - Do not apply the repo-side generator change by rerunning the original
   first-preparation path; use only the reviewed refresh mode.
+- Do not run `--execute` until the new fstab and service-ordering correction
+  has received independent review.
 - Do not install Wi-Fi, SSH, Home Assistant, MQTT, or controller software
   during the backup milestone.
 - Do not mount eMMC read-write after the backup until both hashes and the

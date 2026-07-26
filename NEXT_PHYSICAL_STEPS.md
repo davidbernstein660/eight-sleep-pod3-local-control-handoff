@@ -118,8 +118,18 @@ sudo scripts/prepare_recovery_sd_first_root.sh \
 ```
 
 - Verify the new refresh manifest, installed script syntax,
-  `TimeoutStartSec=infinity`, pre-network/factory-reset ordering,
-  factory-reset mask, backup-service enablement, and read-only mount state.
+  `TimeoutStartSec=infinity`, pre-network/networkd/Variscite-Wi-Fi/factory-reset
+  ordering, factory-reset mask, backup-service enablement, and read-only mount
+  state.
+- Verify `/etc/fstab` contains exactly:
+
+```text
+/dev/mmcblk2p3   /cage   ext4   noauto,ro,noload   0 0
+```
+
+  and that the audit directory contains `fstab.before`. The observed stock
+  entry (`nofail,noatime,discard 0 2`) must not remain, because it can fsck or
+  mount eMMC cage before the backup script applies its kernel read-only lock.
 - External USB storage is ext4 label `POD3BACKUP` and contains marker
   `POD3_BACKUP_TARGET_OK`; re-identify it rather than trusting an old `/dev/sdX`.
 - `POD3BACKUP` is cleanly unmounted from the laptop before moving it.
@@ -146,14 +156,21 @@ The exact physical button identification and release timing must be written
 into the final runbook before this step. Do not substitute a board switch
 labeled `BOOT`, `RST`, or `SD` by appearance.
 
+The rear-button U-Boot branch calls `saveenv`. Read-only evidence maps the
+environment to the recovery SD at offset `0x400000`, not eMMC; the saved
+values change from `mmcdev/mmcblk=2` to `1` to select recovery. Treat that raw
+SD-sector update as expected, remove the clone before any later normal boot,
+and do not describe the entire recovery event as write-free—only the
+Linux-side eMMC backup path.
+
 LEDs and drive activity are useful observations, not proof of success.
 Embedded poweroff may halt Linux without removing every power rail.
 
 The Linux backup payload has no media-write path to eMMC and applies a
-temporary kernel read-only lock before imaging. That lock begins only after
-U-Boot and Linux start; the image is therefore the earliest controlled
-post-recovery-boot image, not proof that no bootloader-side counter/environment
-write occurred before Linux.
+temporary kernel read-only lock before imaging. The recovery fstab must first
+be changed to prevent its old automatic eMMC-cage fsck/mount. The lock begins
+only after U-Boot and Linux start; the image is therefore the earliest
+controlled post-recovery-boot image.
 
 ## Laptop-Side Verification
 

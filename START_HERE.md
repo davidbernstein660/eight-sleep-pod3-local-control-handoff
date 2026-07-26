@@ -29,8 +29,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Immediate path: independently review the backup-first hardening in
   `notes/backup-first-recovery-procedure-review-20260726.md`, then use the new
   clone-only refresh mode to update the already-prepared recovery backup
-  payload. The physical clone still contains the older payload until that
-  explicit offline refresh is performed and verified.
+  payload and make the recovery-only eMMC-cage fstab entry non-automatic and
+  read-only. The physical clone still contains the older payload and the
+  unsafe automatic cage entry until that explicit offline refresh is
+  performed and verified.
 - First-root path after that review: the modified recovery SD boots a recovery
   Linux environment and backs up eMMC read-only to external storage without
   requiring Wi-Fi or a console. Inspect that image before selecting the later
@@ -167,6 +169,10 @@ Do not boot the modified recovery SD until all of these are ready:
 - Before the backup-only boot, the repo-side hardening and the physical-clone
   refresh in `notes/backup-first-recovery-procedure-review-20260726.md` must
   be independently reviewed and completed.
+- The refresh must replace the recovery SD's old automatic
+  `/dev/mmcblk2p3 /cage` entry with exactly
+  `noauto,ro,noload 0 0`; otherwise local-fs can fsck or mount eMMC cage
+  before the backup script's kernel read-only lock.
 - External USB storage with an ext4 partition labeled `POD3BACKUP`. In this
   live session it enumerated as `/dev/sdb1`, UUID
   `426feb3a-3556-4579-875c-9604ca35f604`; re-identify in future sessions.

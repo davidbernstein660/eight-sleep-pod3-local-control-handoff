@@ -20,7 +20,8 @@ Usage:
   Review-only dry-run before sentinel exists:
   sudo scripts/prepare_recovery_sd_first_root.sh ... --review-allow-missing-sentinel
 
-  Refresh only the backup payload on an already-prepared clone:
+  Refresh only the backup payload and recovery cage-mount policy on an
+  already-prepared clone:
   sudo scripts/prepare_recovery_sd_first_root.sh ... \
     --refresh-prepared-backup
 
@@ -58,8 +59,10 @@ Options:
   --execute                            Actually modify cloned SD partition A
   --i-understand-this-writes-to-clone  Required with --execute
   --review-allow-missing-sentinel      Dry-run only; continue validation before sentinel exists
-  --refresh-prepared-backup            On an already-prepared clone, update only
-                                       the recovery backup script and unit
+  --refresh-prepared-backup            On an already-prepared clone, update the
+                                       recovery backup script/unit and replace
+                                       only the /dev/mmcblk2p3 /cage fstab
+                                       entry with noauto,ro,noload
   -h, --help                           Show help.
 USAGE
 }
@@ -88,6 +91,7 @@ REVIEW_ALLOW_MISSING_SENTINEL=0
 REFRESH_PREPARED_BACKUP=0
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REMOUNT_A_BACK_TO_RO=0
+CAGE_FSTAB_STATE=""
 KNOWN_PREPARED_RECOVERY_SCRIPT_SHA256="7127483546129d15ae875abf5c14f5683bd7f6672e2e8efc3298ca46827c043b"
 KNOWN_PREPARED_RECOVERY_UNIT_SHA256="330e7448eb42f74f3c678409b120af9cbb2ec9ac785897f4113dfeb76c29bb2f"
 
@@ -304,6 +308,37 @@ validate_sentinel() {
     return 0
   fi
   die "missing required clone sentinel: $sentinel"
+}
+
+validate_recovery_cage_fstab() {
+  local fstab="$MOUNT_A/etc/fstab"
+  local device mountpoint fstype options dump_pass fsck_pass extra
+  local count=0
+
+  [[ -f "$fstab" ]] || die "recovery fstab is missing: $fstab"
+  CAGE_FSTAB_STATE=""
+
+  while read -r device mountpoint fstype options dump_pass fsck_pass extra; do
+    [[ "$device" == "/dev/mmcblk2p3" ]] || continue
+    count=$((count + 1))
+    [[ "$mountpoint" == "/cage" && "$fstype" == "ext4" && -z "${extra:-}" ]] \
+      || die "unexpected /dev/mmcblk2p3 fstab entry shape"
+
+    case "$options:$dump_pass:$fsck_pass" in
+      nofail,noatime,discard:0:2)
+        CAGE_FSTAB_STATE="stock-auto-rw-fsck"
+        ;;
+      noauto,ro,noload:0:0)
+        CAGE_FSTAB_STATE="backup-safe-noauto-ro-noload"
+        ;;
+      *)
+        die "unexpected /dev/mmcblk2p3 fstab policy: $options $dump_pass $fsck_pass"
+        ;;
+    esac
+  done < "$fstab"
+
+  [[ "$count" -eq 1 ]] \
+    || die "expected exactly one /dev/mmcblk2p3 /cage fstab entry, found $count"
 }
 
 validate_factory_reset_chain() {
@@ -891,7 +926,7 @@ Description=Pod3 recovery eMMC backup before local-control edits
 Documentation=man:dd(1)
 After=local-fs.target systemd-udev-settle.service
 Wants=systemd-udev-settle.service network-pre.target
-Before=network-pre.target network.target factory-reset.service
+Before=network-pre.target network.target systemd-networkd.service variscite-wifi.service factory-reset.service
 
 [Service]
 Type=oneshot
@@ -923,6 +958,18 @@ write_file() {
   rm -f "$tmp"
 }
 
+write_backup_safe_recovery_fstab() {
+  local fstab="$MOUNT_A/etc/fstab"
+
+  awk '
+    $1 == "/dev/mmcblk2p3" && $2 == "/cage" {
+      print "/dev/mmcblk2p3   /cage        ext4   noauto,ro,noload                 0 0"
+      next
+    }
+    { print }
+  ' "$fstab" | write_file "$fstab" 0644
+}
+
 append_owner_key() {
   local auth="$MOUNT_A/etc/ssh/authorized_keys"
   local key_line marker
@@ -948,6 +995,7 @@ append_owner_key() {
 
 apply_changes() {
   local opts_before backup_dir wants mask recovery_script unit wants_link manifest rendered
+  local fstab
   local disable_serial_wants disable_serial_mask serial_wants serial_dropin
 
   opts_before="$(findmnt -n -o OPTIONS --target "$MOUNT_A")"
@@ -962,6 +1010,7 @@ apply_changes() {
   disable_serial_mask="$MOUNT_A/etc/systemd/system/disable-serialgetty.service"
   serial_wants="$MOUNT_A/etc/systemd/system/getty.target.wants/serial-getty@${SERIAL_TTY}.service"
   serial_dropin="$MOUNT_A/etc/systemd/system/serial-getty@${SERIAL_TTY}.service.d/override.conf"
+  fstab="$MOUNT_A/etc/fstab"
 
   log "partition A mount options before write: $opts_before"
 
@@ -972,6 +1021,7 @@ apply_changes() {
     log "would install recovery backup script: $recovery_script"
     log "would install recovery backup unit: $unit"
     log "would enable recovery backup unit: $wants_link"
+    log "would back up $fstab and replace only its /dev/mmcblk2p3 /cage entry with noauto,ro,noload and fsck pass 0"
     if [[ $ENABLE_SERIAL_AUTOLOGIN -eq 1 ]]; then
       log "would mask disable-serialgetty service at: $disable_serial_mask"
       log "would remove disable-serialgetty wants link if present: $disable_serial_wants"
@@ -1000,7 +1050,15 @@ apply_changes() {
     echo "serial_tty=$SERIAL_TTY"
     echo "serial_autologin_user=$SERIAL_AUTOLOGIN_USER"
     echo "factory_reset_wants_link=$(readlink "$wants" 2>/dev/null || true)"
+    echo "cage_fstab_state_before=$CAGE_FSTAB_STATE"
+    sha256sum "$fstab"
   } > "$manifest"
+
+  cp -a --no-dereference "$fstab" "$backup_dir/fstab.before"
+  write_backup_safe_recovery_fstab
+  validate_recovery_cage_fstab
+  [[ "$CAGE_FSTAB_STATE" == "backup-safe-noauto-ro-noload" ]] \
+    || die "recovery cage fstab policy was not made backup-safe"
 
   if [[ -e "$wants" || -L "$wants" ]]; then
     cp -a --no-dereference "$wants" "$backup_dir/factory-reset.service.wants.symlink"
@@ -1054,6 +1112,10 @@ SERIAL_UNIT
   find "$MOUNT_A/opt/eight-local" "$MOUNT_A/etc/systemd/system" -maxdepth 4 \
     \( -name 'pod3-recovery-backup*' -o -name 'factory-reset.service' -o -name 'disable-serialgetty.service' -o -name "serial-getty@${SERIAL_TTY}.service" -o -path "*/serial-getty@${SERIAL_TTY}.service.d/*" \) \
     -printf '%M %p -> %l\n' >> "$manifest" 2>/dev/null || true
+  {
+    echo "cage_fstab_state_after=$CAGE_FSTAB_STATE"
+    sha256sum "$fstab"
+  } >> "$manifest"
 
   sync
   if [[ ",$opts_before," == *,ro,* ]]; then
@@ -1065,6 +1127,7 @@ SERIAL_UNIT
 
 apply_prepared_backup_refresh() {
   local opts_before opts_after backup_dir recovery_script unit manifest rendered
+  local fstab
   local factory_mask wants_link
 
   opts_before="$(findmnt -n -o OPTIONS --target "$MOUNT_A")"
@@ -1074,6 +1137,7 @@ apply_prepared_backup_refresh() {
   manifest="$backup_dir/manifest.txt"
   factory_mask="$MOUNT_A/etc/systemd/system/factory-reset.service"
   wants_link="$MOUNT_A/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service"
+  fstab="$MOUNT_A/etc/fstab"
   rendered="$(recovery_backup_script_template | sed "s/__BACKUP_LABEL__/$BACKUP_LABEL/g")"
 
   if ! bash -n <(printf '%s\n' "$rendered"); then
@@ -1087,6 +1151,7 @@ apply_prepared_backup_refresh() {
     log "prepared-state validation passed"
     log "would back up and replace only: $recovery_script"
     log "would back up and replace only: $unit"
+    log "would back up $fstab and replace only its /dev/mmcblk2p3 /cage entry with noauto,ro,noload and fsck pass 0"
     log "would not alter factory-reset masks, serial configuration, SSH, Wi-Fi, or eMMC"
     return 0
   fi
@@ -1100,6 +1165,7 @@ apply_prepared_backup_refresh() {
   mkdir "$backup_dir"
   cp -a --no-dereference "$recovery_script" "$backup_dir/pod3-recovery-backup.sh.before"
   cp -a --no-dereference "$unit" "$backup_dir/pod3-recovery-backup.service.before"
+  cp -a --no-dereference "$fstab" "$backup_dir/fstab.before"
 
   {
     echo "timestamp_utc=$STAMP"
@@ -1111,13 +1177,15 @@ apply_prepared_backup_refresh() {
     echo "backup_label=$BACKUP_LABEL"
     echo "factory_reset_mask=$(readlink "$factory_mask")"
     echo "backup_wants_link=$(readlink "$wants_link")"
+    echo "cage_fstab_state_before=$CAGE_FSTAB_STATE"
     echo
     echo "[before]"
-    sha256sum "$recovery_script" "$unit"
+    sha256sum "$recovery_script" "$unit" "$fstab"
   } > "$manifest"
 
   printf '%s\n' "$rendered" | write_file "$recovery_script" 0755
   recovery_backup_unit_template | write_file "$unit" 0644
+  write_backup_safe_recovery_fstab
 
   bash -n "$recovery_script" \
     || die "installed refreshed recovery backup script fails bash syntax validation"
@@ -1125,8 +1193,11 @@ apply_prepared_backup_refresh() {
     || die "refreshed recovery backup unit is missing TimeoutStartSec=infinity"
   grep -qx 'Wants=systemd-udev-settle.service network-pre.target' "$unit" \
     || die "refreshed recovery backup unit is missing the network-pre target dependency"
-  grep -qx 'Before=network-pre.target network.target factory-reset.service' "$unit" \
+  grep -qx 'Before=network-pre.target network.target systemd-networkd.service variscite-wifi.service factory-reset.service' "$unit" \
     || die "refreshed recovery backup unit is missing pre-network ordering"
+  validate_recovery_cage_fstab
+  [[ "$CAGE_FSTAB_STATE" == "backup-safe-noauto-ro-noload" ]] \
+    || die "recovery cage fstab policy was not made backup-safe"
   [[ -L "$factory_mask" && "$(readlink "$factory_mask")" == "/dev/null" ]] \
     || die "factory-reset mask changed unexpectedly during refresh"
   [[ -L "$wants_link" && "$(readlink "$wants_link")" == "../pod3-recovery-backup.service" ]] \
@@ -1135,7 +1206,8 @@ apply_prepared_backup_refresh() {
   {
     echo
     echo "[after]"
-    sha256sum "$recovery_script" "$unit"
+    echo "cage_fstab_state_after=$CAGE_FSTAB_STATE"
+    sha256sum "$recovery_script" "$unit" "$fstab"
   } >> "$manifest"
 
   sync
@@ -1151,6 +1223,7 @@ apply_prepared_backup_refresh() {
 
 validate_target_and_mounts
 validate_sentinel
+validate_recovery_cage_fstab
 if [[ $REFRESH_PREPARED_BACKUP -eq 1 ]]; then
   validate_prepared_recovery_state
 else
