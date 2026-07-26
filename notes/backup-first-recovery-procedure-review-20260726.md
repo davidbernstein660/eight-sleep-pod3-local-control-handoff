@@ -3,9 +3,9 @@
 ## Disposition
 
 The read-only audit, independent review, refresh dry run, approved clone-only
-write, and offline post-write verification have completed. This does not yet
-authorize a Pod boot; the post-write record and final physical runbook still
-require review.
+write, offline post-write verification, and corrected physical-runbook review
+have completed. The backup-only Pod boot is authorized only under
+`notes/pod3-backup-only-physical-runbook-20260726.md`.
 
 The proposed sequence is now:
 
@@ -382,7 +382,8 @@ approved:
 
 ### C. Backup-only recovery boot
 
-Only after a second review of the post-write state:
+The post-write review passed. Follow the conservative physical procedure in
+`notes/pod3-backup-only-physical-runbook-20260726.md`:
 
 1. cleanly unmount `POD3BACKUP` from the laptop;
 2. insert and fully latch the verified modified clone;
@@ -393,9 +394,9 @@ Only after a second review of the post-write state:
    SD recovery; and
 7. do not infer success solely from LEDs or drive activity.
 
-The exact button identification and release timing must be stated in the final
-physical runbook before this stage. Do not substitute an onboard `BOOT`,
-`RST`, or `SD` switch by appearance.
+Use the smaller rear button next to the power connector and do not substitute
+an onboard `BOOT`, `RST`, or `SD` switch by appearance. USB-drive silence
+alone is not proof of a missed boot, completion, or safe unmount.
 
 ### D. Laptop-side verification
 

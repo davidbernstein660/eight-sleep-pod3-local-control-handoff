@@ -53,9 +53,9 @@ provisioning state.
 
 The independently reviewed clone-only refresh completed at
 `20260726T030546Z` and passed offline verification. The physical clone now has
-the current backup payload and exact safe eMMC-cage fstab policy. Do not
-button-boot it until the post-write state and final physical runbook receive
-their last review.
+the current backup payload and exact safe eMMC-cage fstab policy. The
+post-write state and corrected physical runbook have received their last
+review.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
@@ -139,22 +139,21 @@ sudo scripts/prepare_recovery_sd_first_root.sh \
 
 ## Backup-Only Recovery Boot
 
-Only continue after the clone-refresh gate and final physical runbook are
-reviewed.
+Only continue after the clone-refresh gate and
+`notes/pod3-backup-only-physical-runbook-20260726.md` are reviewed.
 
 1. Insert the prepared recovery clone, never the original.
 2. Attach the verified `POD3BACKUP` drive.
-3. Hold the rear factory-reset/recovery input while applying power to force SD
-   recovery
-   boot. Partition A has already been modified so the destructive factory-reset
-   service is masked.
+3. Hold the smaller rear button next to the power connector, apply power while
+   holding it, continue holding for 20 seconds, and then release. Partition A
+   has already been modified so the destructive factory-reset service is
+   masked.
 4. Let `pod3-recovery-backup.service` image eMMC read-only, integrity-check both
    compressed artifacts, persist its status and log, sync and unmount the
    external drive, and request a clean poweroff.
 
-The exact physical button identification and release timing must be written
-into the final runbook before this step. Do not substitute a board switch
-labeled `BOOT`, `RST`, or `SD` by appearance.
+Do not substitute a board switch labeled `BOOT`, `RST`, or `SD` by appearance.
+Do not infer a missed boot or safe shutdown from USB-drive silence alone.
 
 The rear-button U-Boot branch calls `saveenv`. Read-only evidence makes the
 recovery SD's raw environment at offset `0x400000` the leading destination

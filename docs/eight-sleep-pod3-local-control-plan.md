@@ -1319,9 +1319,9 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   independently reviewed backup reliability refresh both completed against
   the clone. The `20260726T030546Z-backup-refresh` audit verifies the current
   payload, safe fstab policy, masks, and rollback copies. `POD3BACKUP` is ready
-  and currently mounted read-only on the laptop. Recovery boot is blocked only
-  on the short post-write review and final exact rear-button runbook—not on
-  Wi-Fi or console access.
+  and both it and the clone are cleanly unmounted from the laptop. The
+  post-write review and corrected exact rear-button runbook have passed;
+  recovery boot does not require Wi-Fi or console access.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible

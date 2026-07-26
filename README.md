@@ -47,7 +47,8 @@ Read-only audit found that recovery `/etc/fstab` automatically fscked/mounted
 eMMC cage before the old backup unit started. The independently reviewed
 clone-only refresh completed at `20260726T030546Z`: the hardened payload and
 safe fstab entry are installed, rollback copies and before/after hashes are
-preserved, and the card is again kernel-locked and mounted read-only.
+preserved, and the card is again kernel-locked read-only and cleanly
+unmounted.
 
 Manifest on the clone:
 

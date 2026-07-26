@@ -91,11 +91,11 @@ first.
   installed script, unit, and safe fstab entry independently match the current
   rendered state; rollback copies and before/after hashes are in
   `/opt/eight-local/backups/20260726T030546Z-backup-refresh/`.
-- The clone is attached to the laptop as `/dev/sdc`, kernel-locked read-only,
-  and A/B/cage are mounted `ro,norecovery`. No recovery-button boot has
-  occurred.
-- `POD3BACKUP` is currently mounted read-only on the laptop at
-  `/mnt/pod3backup`.
+- The clone remains attached to the laptop as `/dev/sdc`, kernel-locked
+  read-only, and all three partitions are cleanly unmounted. No
+  recovery-button boot has occurred.
+- `POD3BACKUP` remains attached as `/dev/sdb`, kernel-locked read-only, and
+  cleanly unmounted.
 
 ## GitHub Remote
 
@@ -114,7 +114,7 @@ first.
 - Original Eight Sleep SD card remains physically stored and untouched.
 - Prepared 64 GB recovery clone remains the only working SD. It is currently
   attached to the laptop as `/dev/sdc`; the card and all partitions report
-  kernel read-only, and A/B/cage are mounted `ro,norecovery`.
+  kernel read-only, and A/B/cage are cleanly unmounted.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
@@ -127,8 +127,9 @@ first.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is attached to the laptop and mounted `ro,noatime`; its marker
-  is present, it has about 27 GB available, and it has no eMMC backup run.
+- `POD3BACKUP` is attached to the laptop, kernel-locked read-only, and cleanly
+  unmounted; its marker was verified, it has about 27 GB available, and it has
+  no eMMC backup run.
 
 ## New Hardware Findings
 
@@ -215,15 +216,13 @@ post-write verification.
 
 Next:
 
-1. Obtain a brief second review of the recorded post-write hashes and state.
-2. Finalize the exact rear-button identification, hold/release timing, and
-   maximum-wait/poweroff runbook.
-3. Only after those gates pass, perform the backup-only recovery boot with
+1. Follow `notes/pod3-backup-only-physical-runbook-20260726.md`.
+2. Perform the backup-only recovery boot with
    `POD3BACKUP`.
-4. Verify persistent status, logs, device selection, both portable checksums,
+3. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-5. Re-hash the clone's raw `0x400000` environment sector.
-6. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+4. Re-hash the clone's raw `0x400000` environment sector.
+5. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No
@@ -235,9 +234,8 @@ physical route is resumed with suitable equipment, this unit's local
 `baudrate=115200` evidence takes precedence over the different Free Sleep
 carrier's public 921600 setting.
 
-Follow `NEXT_PHYSICAL_STEPS.md` and the backup-first review note. The exact
-rear-button identification and release timing still require a final physical
-runbook before power is applied.
+Follow `NEXT_PHYSICAL_STEPS.md`, the backup-first review note, and
+`notes/pod3-backup-only-physical-runbook-20260726.md`.
 
 ## Hard Stops
 
