@@ -26,13 +26,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   different 14-contact J7 on a different carrier revision.
 - Photos show two four-hole groups near `RST`/`SD`/`SW4`/`BOOT` and J150 on
   the i.MX8 side. They are console candidates, not assigned pinouts.
-- Immediate path: independently review the backup-first hardening in
-  `notes/backup-first-recovery-procedure-review-20260726.md`, then use the new
-  clone-only refresh mode to update the already-prepared recovery backup
-  payload and make the recovery-only eMMC-cage fstab entry non-automatic and
-  read-only. The physical clone still contains the older payload and the
-  unsafe automatic cage entry until that explicit offline refresh is
-  performed and verified.
+- Immediate path: the independently reviewed clone-only refresh completed at
+  `20260726T030546Z` and passed offline verification. The clone now has the
+  current backup payload and non-automatic, read-only recovery eMMC-cage fstab
+  policy. Obtain the short post-write review and finalize the exact physical
+  rear-button runbook before the backup-only boot.
 - First-root path after that review: the modified recovery SD boots a recovery
   Linux environment and backs up eMMC read-only to external storage without
   requiring Wi-Fi or a console. Inspect that image before selecting the later

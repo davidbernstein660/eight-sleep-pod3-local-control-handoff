@@ -2,9 +2,10 @@
 
 ## Disposition
 
-This is a repo-side draft for independent review. The read-only clone audit and
-refresh dry run have completed. It does not yet authorize a Pod boot or an
-`--execute` write to the physical recovery clone.
+The read-only audit, independent review, refresh dry run, approved clone-only
+write, and offline post-write verification have completed. This does not yet
+authorize a Pod boot; the post-write record and final physical runbook still
+require review.
 
 The proposed sequence is now:
 
@@ -351,22 +352,33 @@ The newly discovered fstab correction requires review before section B.
 
 ### B. Explicit clone-only refresh
 
-Only after the dry run is reviewed:
+Completed at `20260726T030546Z` after the dry run and seven review points were
+approved:
 
-1. rerun the exact command with:
+1. the exact command was rerun with:
 
 ```text
 --execute --i-understand-this-writes-to-clone
 ```
 
-2. verify the generated manifest;
-3. verify the installed script with `bash -n`;
-4. verify `TimeoutStartSec=infinity`;
-5. verify the exact safe `/dev/mmcblk2p3 /cage` fstab entry and
-   `fstab.before`;
-6. reconfirm the factory-reset mask and backup-unit enablement;
-7. confirm partition A and cage are read-only; and
-8. cleanly unmount the clone.
+2. the generated manifest was verified;
+3. the installed script passed `bash -n`;
+4. `TimeoutStartSec=infinity` and service ordering were verified;
+5. the exact safe `/dev/mmcblk2p3 /cage` fstab entry and `fstab.before` were
+   verified;
+6. the factory-reset mask and backup-unit enablement were reconfirmed;
+7. the installed files exactly match the rendered hashes:
+
+```text
+1a240973fd8ab19ce4edd6f6e96fb0059ea9bd8b8d51640634379389edb77d63  pod3-recovery-backup.sh
+0cbe4dbdc0866f4dafbe3790508047c76a74255f7cf91a0d0e5939a9b43b5969  pod3-recovery-backup.service
+9137dfc5e6039197322e7c2008394f80e4a04ee5668d0edcf51a5565bd2b09b8  /etc/fstab
+```
+
+8. the card and all partitions were returned to kernel read-only, and A/B/cage
+   were remounted `ro,norecovery`; and
+9. the raw environment-sector hash remained at its pre-boot value, proving the
+   partition-A refresh did not touch the `0x400000` range.
 
 ### C. Backup-only recovery boot
 
@@ -424,8 +436,8 @@ change partition A. That expected filesystem activity cannot touch the raw
 - Do not unplug `POD3BACKUP` while it is mounted on the laptop.
 - Do not apply the repo-side generator change by rerunning the original
   first-preparation path; use only the reviewed refresh mode.
-- Do not run `--execute` until the new fstab and service-ordering correction
-  has received independent review.
+- The approved `--execute` refresh is complete. Do not rerun it without a new
+  evidence-based need and review.
 - Do not install Wi-Fi, SSH, Home Assistant, MQTT, or controller software
   during the backup milestone.
 - Do not mount eMMC read-write after the backup until both hashes and the

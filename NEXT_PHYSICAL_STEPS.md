@@ -51,11 +51,11 @@ nor a console. Defer the root-access decision until the resulting eMMC image
 reveals the live boot environment, NetworkManager profiles, `/cage`, and
 provisioning state.
 
-The repo-side generator has been hardened, but the physical clone still has
-the older backup payload. Do not button-boot it until the clone-only refresh
-documented in
-`notes/backup-first-recovery-procedure-review-20260726.md` is independently
-reviewed, dry-run, executed, and verified.
+The independently reviewed clone-only refresh completed at
+`20260726T030546Z` and passed offline verification. The physical clone now has
+the current backup payload and exact safe eMMC-cage fstab policy. Do not
+button-boot it until the post-write state and final physical runbook receive
+their last review.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

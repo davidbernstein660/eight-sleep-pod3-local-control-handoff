@@ -345,11 +345,12 @@ Current questions for independent review:
 
 - Review
   `notes/backup-first-recovery-procedure-review-20260726.md` and the
-  `--refresh-prepared-backup` path before the first recovery-button boot.
+  completed `20260726T030546Z` refresh record before the first
+  recovery-button boot.
 - The 2026-07-26 read-only clone audit found that recovery `/etc/fstab`
   automatically fscked/mounted `/dev/mmcblk2p3` before the backup unit's
-  existing start point. Review the narrowly scoped replacement with
-  `noauto,ro,noload 0 0` before any clone write.
+  existing start point. The independently reviewed narrowly scoped replacement
+  with `noauto,ro,noload 0 0` is now installed and verified.
 - The rear-button U-Boot branch calls `saveenv`; recovery
   `/etc/fw_env.config` and the raw environment sector at clone offset
   `0x400000` make the SD clone the leading destination hypothesis rather than

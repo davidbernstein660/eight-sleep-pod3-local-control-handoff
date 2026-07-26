@@ -87,10 +87,13 @@ first.
   pass. No physical Pod block device was accessed.
 - Full audit and proposed procedure:
   `notes/backup-first-recovery-procedure-review-20260726.md`.
-- The physical clone still contains the older payload. It is attached to the
-  laptop as `/dev/sdc`, kernel-locked read-only, and mounted
-  `ro,norecovery`. The updated dry run passed and wrote nothing; no refresh or
-  recovery-button boot has occurred.
+- The approved clone-only refresh completed at `20260726T030546Z`. The
+  installed script, unit, and safe fstab entry independently match the current
+  rendered state; rollback copies and before/after hashes are in
+  `/opt/eight-local/backups/20260726T030546Z-backup-refresh/`.
+- The clone is attached to the laptop as `/dev/sdc`, kernel-locked read-only,
+  and A/B/cage are mounted `ro,norecovery`. No recovery-button boot has
+  occurred.
 - `POD3BACKUP` is currently mounted read-only on the laptop at
   `/mnt/pod3backup`.
 
@@ -115,8 +118,8 @@ first.
 - Pod eMMC is still stock, un-imaged, and unmodified.
 - STM32 firmware is untouched.
 - Modified recovery SD has not been button-booted.
-- The physical clone has not yet received the 2026-07-26 backup-first
-  reliability refresh.
+- The physical clone has received and passed offline verification of the
+  2026-07-26 backup-first reliability refresh.
 - The complete TC2050/Schmalz/CP2102N fixture has been removed from the Pod.
 - The corrected receive-only sweep is complete. No Pod serial capture is
   running, normal Pod power is disconnected, every Pod LED is dark, and the
@@ -206,21 +209,21 @@ Regenerable and intentionally not committed:
 The corrected J10 sweep is closed. Do not repeat it merely to reconfirm the
 negative result.
 
-1. Independently review
-   `notes/backup-first-recovery-procedure-review-20260726.md` and the script
-   diff.
-2. Leave the Pod off and remove the J10/CP2102N fixture.
-3. Remove and identify the modified clone with the original physically absent.
-4. Mount partition A and cage read-only and run
-   `--refresh-prepared-backup` without `--execute`.
-5. Review the complete dry-run output.
-6. Execute the clone-only refresh, then verify the sentinel, masks, installed
-   payload, manifest, and read-only mounts.
-7. Only after those gates pass, perform the backup-only recovery boot with
+Completed: independent review, fixture removal, clone identification,
+read-only dry run, approved clone-only refresh, and complete offline
+post-write verification.
+
+Next:
+
+1. Obtain a brief second review of the recorded post-write hashes and state.
+2. Finalize the exact rear-button identification, hold/release timing, and
+   maximum-wait/poweroff runbook.
+3. Only after those gates pass, perform the backup-only recovery boot with
    `POD3BACKUP`.
-8. Verify persistent status, logs, device selection, both portable checksums,
+4. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-9. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+5. Re-hash the clone's raw `0x400000` environment sector.
+6. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No

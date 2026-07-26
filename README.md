@@ -43,12 +43,11 @@ The clone has been modified on partition A only:
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
 
-The physical clone still contains the earlier backup payload. Read-only audit
-also found that recovery `/etc/fstab` automatically fscks/mounts eMMC cage
-before the old backup unit starts. The repo now has a hardened replacement and
-a narrowly scoped `--refresh-prepared-backup` mode that updates the two
-payload files and only that one fstab entry, but it has not yet been applied
-to the card.
+Read-only audit found that recovery `/etc/fstab` automatically fscked/mounted
+eMMC cage before the old backup unit started. The independently reviewed
+clone-only refresh completed at `20260726T030546Z`: the hardened payload and
+safe fstab entry are installed, rollback copies and before/after hashes are
+preserved, and the card is again kernel-locked and mounted read-only.
 
 Manifest on the clone:
 

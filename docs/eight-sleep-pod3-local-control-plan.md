@@ -58,12 +58,11 @@ unmount.
 
 The read-only clone audit additionally found that recovery `/etc/fstab`
 automatically fscked/mounted `/dev/mmcblk2p3` before the old unit's
-`After=local-fs.target` start point. The repo-side generator now includes the
-backup hardening plus a narrowly scoped `--refresh-prepared-backup` mode that
-updates the two payload files and replaces only that one recovery fstab entry
-with `noauto,ro,noload 0 0`. The physical clone still contains the earlier
-payload and automatic cage entry and must not be recovery-button booted until
-the correction is independently reviewed, executed, and verified offline.
+`After=local-fs.target` start point. The independently reviewed
+`--refresh-prepared-backup` operation completed at `20260726T030546Z`,
+installing the hardened two-file payload and replacing only that recovery
+fstab entry with `noauto,ro,noload 0 0`. Rollback copies and before/after
+hashes verify the result.
 
 The same audit confirmed the recovery command set and found a rear-button
 U-Boot `saveenv`. Recovery configuration plus a direct read at clone offset
@@ -604,9 +603,9 @@ e905f7b8924f06c6ff9578d5568e74fdde1957f51ac644c22d8b76d77d2a0c92  /mnt/podA/opt/
 Stop condition:
 
 - Historical gate, superseded 2026-07-26: console or Wi-Fi is no longer
-  required before the backup-only boot. The physical clone must first receive
-  and pass offline verification of the reviewed reliability refresh, and the
-  marked `POD3BACKUP` target must be ready.
+  required before the backup-only boot. The physical clone has now received
+  and passed offline verification of the reviewed reliability refresh, and
+  the marked `POD3BACKUP` target is ready.
 - The first recovery boot remains a real-world test. Expected behavior: no
   factory reset; recovery OS boots; `pod3-recovery-backup.service` writes and
   verifies the read-only eMMC image and cage archive, persists status/logs,
@@ -1316,13 +1315,13 @@ Claude's earlier reviews were useful, but several specifics were public-source i
 - Still valid: destructive `rootfs.tar.gz` rebuild/button-reset should be fallback or persistence work, not the primary first-root path, unless eMMC is already backed up or the owner accepts the risk.
 - Still valid: ESPHome-native via a hardened ninesleep-go-style sidecar may be less infrastructure than MQTT for basic Home Assistant control, but it still needs an explicit auth/encryption and firewall decision.
 - Latest script review status: `mark_clone_sentinel.sh` executed successfully
-  and the sentinel is verified. The original
-  `prepare_recovery_sd_first_root.sh --execute` prepared the clone.
-  `POD3BACKUP` is ready and currently mounted read-only on the laptop. The
-  repo-side backup reliability refresh is drafted and mock-tested, but the
-  physical clone still contains the older payload. Recovery boot is blocked
-  on independent review, offline dry-run/refresh/verification, and a final
-  exact rear-button runbook—not on Wi-Fi or console access.
+  and the sentinel is verified. The original preparation and the later
+  independently reviewed backup reliability refresh both completed against
+  the clone. The `20260726T030546Z-backup-refresh` audit verifies the current
+  payload, safe fstab policy, masks, and rollback copies. `POD3BACKUP` is ready
+  and currently mounted read-only on the laptop. Recovery boot is blocked only
+  on the short post-write review and final exact rear-button runbook—not on
+  Wi-Fi or console access.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible
