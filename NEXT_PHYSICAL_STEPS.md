@@ -106,11 +106,10 @@ Before any recovery-button boot:
   `notes/oncard-backup-partition-procedure-review-20260726.md`.
 - The first authorized Phase-1 execution failed when `POD3BACKUP` disconnected
   during archive hashing. A cooled full-speed read later proved that the image
-  bytes exactly match the clone-prefix hash, but the archive journal and
-  missing completion evidence are not recovered. Do not rerun the command
-  below. The bounded two-stage recovery in
-  `notes/phase1-prefix-backup-attempt-20260726.md` passed independent review,
-  but each stage still requires separate authorization.
+  bytes exactly match the clone-prefix hash. The authorized journal recovery
+  later succeeded, but the mandatory post-repair hash caused a second USB
+  disconnect under active cooling. Do not rerun the command below or retry
+  that hash. Obtain a more reliable storage path and a new independent review.
 - Complete and verify Phase 1 before any clone MBR write:
 
 ```bash

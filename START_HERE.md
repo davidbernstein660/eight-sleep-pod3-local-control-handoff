@@ -34,13 +34,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   implementation and no-write dry run are complete. The authorized Phase-1
   copy reached exact length, but `POD3BACKUP` electrically disconnected during
   its first hash. A cooled full-speed read now proves the image bytes exactly
-  match the independent clone-prefix hash, but the ext4 journal and missing
-  completion evidence still require separately authorized recovery stages.
-  The two-stage plan has passed independent review. Read
+  match the independent clone-prefix hash. The later authorized ext4 journal
+  recovery and structural check succeeded, but the mandatory post-repair hash
+  caused a second physical USB disconnect under active cooling. Read
   `notes/phase1-prefix-backup-attempt-20260726.md` before touching that drive.
   The critical pre-p4 sector-0 and partition-table insurance is now committed
-  under `recovery/`.
-  Phase 2 remains prohibited.
+  under `recovery/`. Do not retry the SanDisk, finalize Phase 1, or run Phase
+  2.
 - First-root path: use the modified recovery SD to back up eMMC read-only
   without requiring Wi-Fi or a console, after the reviewed exact clone-prefix
   rescue and on-card target are created. Inspect that image before selecting

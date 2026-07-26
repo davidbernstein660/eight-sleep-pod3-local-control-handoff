@@ -1332,8 +1332,13 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   `20260726T030546Z-backup-refresh` audit verifies that installed historical
   payload, safe fstab policy, masks, and rollback copies. After the safe USB
   failure, the fixed on-card replacement and its two actual-device no-write
-  dry runs are complete; neither execute phase nor the new payload refresh has
-  run.
+  dry runs were completed. Phase 1 later copied the exact clone prefix but
+  failed when the SanDisk archive disconnected during hashing. A cooled full
+  read verified the exact image, and durable pre-p4 sector-0 insurance is now
+  committed. Authorized journal recovery and an immediate read-only
+  filesystem check succeeded, but the mandatory post-repair hash caused a
+  second physical disconnect under active cooling. Phase-1 finalization, Phase
+  2, and the new payload refresh have not run.
 - First physical recovery result: recovery SD boot and U-Boot button selection
   succeeded, but the backup service failed at 5.4 seconds because no
   `POD3BACKUP` block device existed. The active DTB disables both USB
@@ -1343,8 +1348,13 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   SD. The external-USB design is closed. The exact clone-prefix rescue,
   p4-creation tool, fixed runtime identity gates, sparse-MBR test, and draft
   second-boot runbook are implemented in
-  `notes/oncard-backup-partition-procedure-review-20260726.md`; execution is
-  blocked on independent review.
+  `notes/oncard-backup-partition-procedure-review-20260726.md`.
+- Current storage hard stop: the SanDisk has now disappeared from USB twice
+  during sustained reads/writes and is not a reliable workflow target.
+  Separately, a live-kernel guard proved that a child partition cannot become
+  effectively writable while its parent disk is read-only, invalidating the
+  current Phase-2 p4 write-window ordering. Obtain durable replacement custody
+  and correct/review that sequencing before any further execute phase.
 - Latest physical review status: the TC2050 fixture fits and all ten paths are
   continuity-mapped. Terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. The corrected calibrated sweep found no credible

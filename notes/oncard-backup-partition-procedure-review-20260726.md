@@ -2,17 +2,16 @@
 
 ## Disposition
 
-**Phase 1 was independently approved and explicitly authorized, but its first
-execution failed when `POD3BACKUP` disconnected during archive hashing. A
-later cooled full-speed read proved the complete image bytes are exact, but
-the interrupted archive filesystem and missing completion evidence are not
-recovered. No admissible Phase-1 rescue exists. Phase 2 remains prohibited.**
+**The archive journal recovery and structural check succeeded, but the
+mandatory post-repair image hash caused `POD3BACKUP` to disconnect for a
+second time. No admissible Phase-1 rescue exists. A live-kernel test also
+disproved the implementation's parent/child read-only assumption. Do not
+retry the archive, finalize Phase 1, or execute Phase 2.**
 
 See `notes/phase1-prefix-backup-attempt-20260726.md` for the exact failure,
-source reference hash, cooled image verification, and proposed bounded
-recovery. The recovery plan later passed independent review, but its two write
-stages require separate authorization. Do not rerun either execute command
-from this document while that failure remains unresolved.
+source reference hash, successful journal recovery, failed post-repair hash,
+and current safe state. Do not rerun either execute command from this document
+while the storage and Phase-2 kernel-semantics failures remain unresolved.
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
@@ -168,11 +167,13 @@ UUID, write the unique marker, sync, unmount, run read-only `e2fsck -fn`,
 persist MBR/table audit evidence to `POD3BACKUP`, and return the clone and all
 partitions to kernel read-only.
 
-The whole clone disk is writable only for the single `sfdisk` restore. After
-the MBR byte-scope and exact table gates pass, the script immediately applies
-and verifies `blockdev --setro` on the whole disk. It later enables writes only
-on the independently resolved and gated partition 4 for `mkfs`, the marker,
-and filesystem verification.
+The intended design made the whole clone disk writable only for the single
+`sfdisk` restore, re-locked it, and later attempted to enable writes only on
+partition 4. A live test on this kernel has now shown that `blockdev --setrw`
+on a child partition can return success while the child remains effectively
+read-only when its parent disk is read-only. Therefore the present Phase-2
+sequence cannot reach a valid p4 `mkfs` write window and must be corrected and
+reviewed before execution.
 
 There is no automatic rollback after an unexpected MBR comparison. The
 script stops and leaves the disk read-only so the verified prefix rescue can
@@ -426,9 +427,10 @@ mock no longer depends on that external empirical test.
 
 Phase 1 passed independent review and its first execution was authorized. That
 attempt failed at archive hashing after a USB disconnect. The command remains
-recorded for audit, but must not be rerun; the exact image is now content-
-verified and requires a separately reviewed filesystem-recovery and
-evidence-finalization path:
+recorded for audit, but must not be rerun. The image matched the exact source
+before repair, journal recovery later succeeded, and the mandatory
+post-repair hash caused a second physical disconnect. A more reliable custody
+and verification path is required:
 
 ```bash
 # Phase 1: writes only the exact rescue archive volume.
@@ -442,8 +444,10 @@ sudo scripts/prepare_oncard_backup_partition.sh \
   --execute --i-understand-this-writes-to-archive
 ```
 
-Phase 2 remains withheld until the cleanup, shortened whole-disk write window,
-and this recovery procedure receive follow-up review:
+Phase 2 remains withheld. In addition to the failed archive gate, the live
+kernel disproved the assumption that p4 can become effectively writable after
+the parent clone disk is re-locked. Correct that sequencing and obtain fresh
+review before considering this command:
 
 ```bash
 # Phase 2: changes the clone table and formats exact partition 4.

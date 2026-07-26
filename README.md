@@ -26,13 +26,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `POD3BACKUP` disconnected during its first hash -> a cooled full-speed read
   now proves the image exactly matches the clone-prefix hash -> exact pre-p4
   sector 0 and partition geometry are durably captured in this private repo ->
-  separately authorize and perform the independently reviewed bounded ext4
-  recovery -> independently verify and separately authorize missing-evidence
-  finalization -> complete Phase 1 -> obtain follow-up approval of the Phase-2
-  corrections -> add and verify exact clone partition 4 -> refresh only the
-  existing recovery payload -> one backup-only recovery boot -> verify and
-  inspect the eMMC image -> choose the simplest evidence-backed root/network
-  path -> offline eMMC hardening -> sidecar/MITM local control.
+  bounded ext4 journal recovery and structural verification succeed -> the
+  mandatory post-repair image hash triggers a second physical USB disconnect
+  -> stop using this SanDisk as a reliable workflow target -> independently
+  review replacement custody and the newly disproven Phase-2 read-only-device
+  assumption -> only then reconsider Phase-1 finalization and p4 creation.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
@@ -81,8 +79,10 @@ Do not boot the modified recovery SD until all are ready:
   on-card partition implementation and no-write dry run are complete. The
   authorized Phase-1 attempt failed at archive hashing after a real USB
   disconnect. A later cooled full-speed read proves its full-length file is
-  byte-correct, but the archive journal remains unrecovered and the completion
-  evidence is absent. Phase 2 remains blocked.
+  byte-correct. The authorized journal recovery later succeeded, but the
+  mandatory post-repair full hash triggered a second USB disconnect under
+  active cooling. Completion evidence is absent, the SanDisk is rejected as a
+  reliable continued target, and Phase 2 remains blocked.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -140,8 +140,8 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   Phase-2 follow-up review questions.
 - `notes/phase1-prefix-backup-attempt-20260726.md` - exact authorized Phase-1
   attempt, USB-disconnect evidence, failed-artifact state, independent source
-  hash, cooled full-speed image verification, and proposed bounded recovery
-  gate.
+  hash, cooled full-speed verification, accepted journal recovery, second USB
+  disconnect, and current hard stop.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
   recovery-boot physical gates, proven button path, 25–70 minute expectation,
   120-minute intervention threshold, and post-halt verification.

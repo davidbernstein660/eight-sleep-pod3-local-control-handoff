@@ -114,9 +114,10 @@ first.
   were not promoted to a non-zero result, and whole-disk write access lasted
   longer than the one `sfdisk` command required. Both are corrected and covered
   by the strengthened mock test.
-- Phase 2 remains withheld pending review of those corrections, the
-  pre-written 512-byte MBR-only recovery action, the documented 27.14 GB
-  pre-write validation wait, and the post-backup copy-capacity gate.
+- A later live-kernel guard test exposed a further Phase-2 defect not modeled
+  by that mock: setting a child partition writable is ineffective while its
+  parent disk remains read-only. Phase 2 remains withheld pending a correction
+  and fresh review, in addition to resolving archive custody.
 - Read-only actual-device plan and Phase-1 dry runs still pass; the Phase-2
   dry run still fails closed because no prefix rescue exists. Clone and
   archive remain kernel read-only, and the clone retains only p1/p2/p3.
@@ -127,9 +128,9 @@ first.
 - The script failed non-zero before any checksum, MBR/table evidence, or
   `PREFIX_BACKUP_VERIFIED` marker. A later cooled full-speed read verified the
   full-length file's bytes, but it remains an incomplete Phase-1 artifact.
-- The archive was re-locked read-only and left unmounted. A read-only,
-  no-journal-replay check found stale free-space counters after the interrupted
-  journal; no repair was performed.
+- The archive was initially re-locked read-only and left unmounted. A
+  read-only, no-journal-replay check found stale free-space counters after the
+  interrupted journal.
 - A fresh exact read of the kernel-read-only clone produced source SHA-256
   `18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea`
   without error. See `notes/phase1-prefix-backup-attempt-20260726.md`.
@@ -145,6 +146,20 @@ first.
   pre-p4 `sfdisk` dump were captured read-only, inspected, verified, and
   committed under `recovery/`. This places the critical MBR-only recovery
   artifact in durable custody independent of `POD3BACKUP`.
+- The owner then authorized filesystem recovery only. A first narrower guard
+  attempt stopped before `e2fsck` because this kernel kept the child partition
+  effectively read-only while its parent disk was read-only. Both devices
+  were verified read-only afterward.
+- The reviewed disk-plus-partition write window then ran `e2fsck -f -p`.
+  Journal recovery returned accepted exit 1; both devices were re-locked; an
+  immediate unmounted `e2fsck -f -n` completed all passes with exit 0.
+- The mandatory post-repair full image hash then failed at 6,983,516,160 bytes
+  when the SanDisk physically disconnected a second time, despite active
+  cooling. It re-enumerated and was immediately returned to unmounted,
+  kernel-read-only state.
+- No Phase-1 finalization ran. The second disconnect rejects the SanDisk as a
+  reliable continued workflow target. It also proves the current Phase-2
+  parent/child read-only sequencing must be corrected before execution.
 
 ## GitHub Remote
 
@@ -270,21 +285,23 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Obtain explicit authorization for the independently reviewed filesystem
-   recovery stage only.
-2. Run the bounded `e2fsck -f -p` stage, return the archive to verified
-   read-only, and re-hash the complete image.
-3. Separately authorize and complete Phase-1 evidence finalization.
-4. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
-5. Separately dry-run and execute exact p4 creation with the
+1. Do not retry the SanDisk hash or write completion evidence.
+2. Obtain a more reliable external drive/connection and independently review
+   a resumable transfer-and-verification plan.
+3. Correct and test the now-disproven Phase-2 parent/child read-only
+   assumption.
+4. Reassess and separately authorize Phase-1 evidence finalization only after
+   durable custody and the exact content hash are restored.
+5. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
+6. Separately dry-run and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
-6. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
+7. Mount p4 read-only and dry-run/review/execute only the fixed on-card payload
    refresh.
-7. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
+8. Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md` for the
    second backup-only recovery boot.
-8. Verify persistent status, logs, device selection, both portable checksums,
+9. Verify persistent status, logs, device selection, both portable checksums,
    and both gzip streams on the laptop.
-9. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
+10. Inspect the eMMC image before choosing recovery Wi-Fi, normal-boot Wi-Fi
    with an offline owner-key injection, or another root-access route.
 
 Wi-Fi remains a later access option, not a prerequisite for the backup. No
@@ -314,9 +331,9 @@ unchanged.
 - Do not connect the CP2102N, meter, or TC2070 to the removable SoM's J7. It is
   a processor JTAG/reset header, not UART.
 - Do not repeat the external-USB button-boot procedure. Both USB controller
-  nodes are disabled in the active DTB. Do not retry Phase 1 until the
-  proposed archive recovery and finalization are independently reviewed and
-  separately authorized. Phase 2 and the second physical boot remain
-  prohibited.
+  nodes are disabled in the active DTB. Do not retry the SanDisk hash or
+  finalize Phase 1. Durable replacement custody and the disproven Phase-2
+  read-only sequencing require correction and independent review. Phase 2 and
+  the second physical boot remain prohibited.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

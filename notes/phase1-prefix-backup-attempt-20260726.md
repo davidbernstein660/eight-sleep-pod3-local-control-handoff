@@ -2,11 +2,12 @@
 
 ## Disposition
 
-**Phase 1 remains incomplete and inadmissible. The execution failed during
-archive verification; a later cooled full-speed read proved that the complete
-image bytes are exact, but the interrupted ext4 journal and missing completion
-evidence still require separately reviewed recovery. Phase 2 remains
-prohibited.**
+**Phase 1 remains incomplete and inadmissible. A separately authorized
+`e2fsck -f -p` recovered the archive journal and an immediate read-only
+filesystem check passed, but the mandatory post-repair full image hash ended
+in a second physical USB disconnect. The archive is again unmounted and
+kernel read-only. Do not retry, finalize Phase 1, or run Phase 2 without a new
+reviewed plan.**
 
 The owner explicitly authorized only Phase 1. The exact source copy completed,
 but `POD3BACKUP` electrically disconnected while `sha256sum` was reading the
@@ -234,15 +235,112 @@ manifest, the safety directory contains 70 files and 611,991 bytes. It is an
 uncommitted, live-session-only safety copy and does not replace durable
 storage.
 
+## Authorized Filesystem Recovery
+
+The owner explicitly authorized the filesystem-recovery stage only. This did
+not authorize Phase-1 evidence finalization or Phase 2.
+
+### First guard attempt — no repair ran
+
+The first guarded command attempted to make only `/dev/sdb1` writable while
+keeping its parent `/dev/sdb` read-only. `blockdev --setrw` returned success,
+but `blockdev --getro /dev/sdb1` remained `1`. The command stopped before
+`e2fsck`, and cleanup verified both devices read-only.
+
+This empirically disproves a Phase-2 implementation assumption on this live
+kernel: a child partition cannot become effectively writable while its parent
+whole-disk device remains kernel read-only. The current Phase-2 code re-locks
+the whole clone before attempting to make p4 writable, so Phase 2 requires
+correction and fresh review before execution.
+
+The local failed-guard log is:
+
+```text
+/home/ubuntu/pod3backup-e2fsck-repair-20260726T071826Z.log
+SHA-256 629448653d0094e0fed872f33b4ebce0d809ae6f0ebae32615ab251454d7f882
+```
+
+### Accepted repair
+
+The second command revalidated the exact disk and partition identity and
+unmounted state, temporarily made both the exact archive disk and partition
+writable, and ran only:
+
+```text
+e2fsck -f -p /dev/sdb1
+```
+
+Observed:
+
+```text
+POD3BACKUP: recovering journal
+POD3BACKUP: 95/1880480 files (1.1% non-contiguous), 3475432/7515644 blocks
+e2fsck_repair_exit=1
+```
+
+Exit 1 is the reviewed accepted “filesystem errors corrected” result. Both
+devices were immediately returned to verified kernel read-only. The required
+unmounted read-only verification then completed all five passes:
+
+```text
+e2fsck -f -n /dev/sdb1
+e2fsck_read_only_verify_exit=0
+```
+
+The accepted repair log is local and intentionally uncommitted:
+
+```text
+/home/ubuntu/pod3backup-e2fsck-repair-20260726T071926Z.log
+SHA-256 696a8e622b98d1910297f159da0045307ce50caa3191ff01f6f015cb70569783
+```
+
+The journal recovery and structural filesystem verification therefore
+succeeded.
+
+### Mandatory post-repair hash — second disconnect
+
+The archive was freshly mounted `ro,noload` and the exact image was read at
+full speed for the required post-repair hash. At 6,983,516,160 bytes after
+51.5261 seconds, the SanDisk device physically disconnected:
+
+```text
+dd: error reading ...clone-prefix-through-p3.img: Input/output error
+1665+0 records in
+6983516160 bytes copied
+```
+
+Kernel evidence recorded:
+
+```text
+usb 4-1: USB disconnect
+[sdb] Read(10) failed
+I/O error, dev sdb
+EXT4-fs (sdb1): shut down requested
+```
+
+The partial-stream SHA-256 is rejected and has no evidentiary value. The same
+device re-enumerated about half a second later and was immediately
+re-identified by exact size and UUID, kernel-locked read-only, and left
+unmounted.
+
+This disconnect happened during a `ro,noload` read after the accepted repair,
+so it did not create a new filesystem write or invalidate the successful
+structural check. It does prevent completion of the mandatory post-repair
+content hash. Two real bus disappearances, including one under active
+cooling, disqualify this device as a reliable continued workflow target.
+
 ## Safe End State
 
 At the pause:
 
 - `POD3BACKUP` is unmounted;
 - `/dev/sdb` and `/dev/sdb1` are kernel read-only;
-- no journal replay or filesystem repair has run;
+- the ext4 journal was recovered and a subsequent read-only `e2fsck` returned
+  0;
 - the failed directory has not been renamed, removed, completed, or retried;
-- its full-length image has independently matched the exact clone-prefix hash;
+- its full-length image matched the exact clone-prefix hash before repair, but
+  the required post-repair hash did not complete because the drive
+  disconnected;
 - exact pre-p4 sector-0 and partition-table recovery artifacts are committed
   in the private handoff repository;
 - the pre-existing small evidence set has a verified local safety copy;
@@ -253,33 +351,20 @@ At the pause:
 
 ## Next Gate
 
-Do not repair the filesystem, write completion metadata, remove the failed
-directory, or retry Phase 1 without the required stage-specific authorization.
+Do not run a third hash attempt, write completion metadata, remove the failed
+directory, finalize Phase 1, or run Phase 2.
 
-The independently reviewed recovery has two separately authorized,
-independently stoppable write stages:
+The next plan must be independently reviewed and address both:
 
-1. **Filesystem recovery:** while unmounted and under active cooling,
-   re-identify the exact archive, temporarily permit writes only to its disk
-   and partition, and run a logged `e2fsck -f -p`. Accept exit 0 as clean and
-   exit 1 as safely corrected. Exit 2 requires a stop and review even though
-   its reboot recommendation is not directly meaningful for unmounted
-   removable media. Reject exit 4 or higher. Unconditionally return both
-   devices to verified kernel read-only on every path, then require an
-   unmounted `e2fsck -fn` with no remaining inconsistency.
-2. **Phase-1 finalization:** re-hash the exact archive image and live clone
-   prefix; require both to equal the reference above; verify the clone still
-   has exact pre-p4 geometry; then write only the portable image checksum,
-   pre-p4 MBR/table evidence and checksums, and `PREFIX_BACKUP_VERIFIED`.
-   Sync, unmount, re-lock, repeat the complete cooled archive hash, and run the
-   existing Phase-2 dry run as the final no-write proof.
+1. **Archive custody:** acquire a more reliable external drive and connection,
+   then design a resumable read-only transfer from the SanDisk with final
+   verification against the known exact hash. The SanDisk must not remain the
+   sole home of future eMMC backup data.
+2. **Kernel read-only semantics:** correct and test the Phase-2 code now that
+   this kernel has proven p4 cannot be made effectively writable while its
+   parent disk is read-only.
 
-The complete archive image must be re-hashed after filesystem recovery and
-again after finalization. The one reset does not invalidate the now-verified
-image, but it disqualifies this device as the sole custodian of future eMMC
-backup data. Obtain a second, more robust external drive before copying the
-eventual approximately 14.6 GiB eMMC image off the on-card staging partition.
-
-The sector-0 prerequisite is now complete. The next action still requires the
-owner's explicit authorization for **filesystem recovery only**. It does not
-authorize finalization or Phase 2.
+The exact pre-p4 sector-0 recovery artifact already committed under
+`recovery/` remains the durable primary insurance against the only intended
+whole-disk write in Phase 2. That fact may change the best continuation, but
+it does not itself authorize proceeding.
