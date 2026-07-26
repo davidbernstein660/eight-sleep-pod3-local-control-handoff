@@ -33,7 +33,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `notes/first-recovery-boot-result-20260726.md`. The dedicated partition-4
   implementation and no-write dry run are complete. The authorized Phase-1
   copy reached exact length, but `POD3BACKUP` electrically disconnected during
-  its first hash. No verified rescue exists. Read
+  its first hash. A cooled full-speed read now proves the image bytes exactly
+  match the independent clone-prefix hash, but the ext4 journal and missing
+  completion evidence still require a separately reviewed recovery. Read
   `notes/phase1-prefix-backup-attempt-20260726.md` before touching that drive.
   Phase 2 remains prohibited.
 - First-root path: use the modified recovery SD to back up eMMC read-only

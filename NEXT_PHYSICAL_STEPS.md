@@ -105,9 +105,11 @@ Before any recovery-button boot:
 - Independently review
   `notes/oncard-backup-partition-procedure-review-20260726.md`.
 - The first authorized Phase-1 execution failed when `POD3BACKUP` disconnected
-  during archive hashing. Do not rerun the command below yet. First complete
-  the read-only reconnect/hash gate in
-  `notes/phase1-prefix-backup-attempt-20260726.md`.
+  during archive hashing. A cooled full-speed read later proved that the image
+  bytes exactly match the clone-prefix hash, but the archive journal and
+  missing completion evidence are not recovered. Do not rerun the command
+  below. First independently review and separately authorize the bounded
+  recovery in `notes/phase1-prefix-backup-attempt-20260726.md`.
 - Complete and verify Phase 1 before any clone MBR write:
 
 ```bash

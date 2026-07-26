@@ -125,14 +125,22 @@ first.
   during the first archive hash and automatically re-enumerated one second
   later.
 - The script failed non-zero before any checksum, MBR/table evidence, or
-  `PREFIX_BACKUP_VERIFIED` marker. The full-length file is unverified failed
-  evidence.
+  `PREFIX_BACKUP_VERIFIED` marker. A later cooled full-speed read verified the
+  full-length file's bytes, but it remains an incomplete Phase-1 artifact.
 - The archive was re-locked read-only and left unmounted. A read-only,
   no-journal-replay check found stale free-space counters after the interrupted
   journal; no repair was performed.
 - A fresh exact read of the kernel-read-only clone produced source SHA-256
   `18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea`
   without error. See `notes/phase1-prefix-backup-attempt-20260726.md`.
+- After cooling and adding active airflow, an unthrottled 13,570,670,592-byte
+  read of the failed archive image completed at about 147 MB/s with the exact
+  same SHA-256 and no USB reset. The image bytes are valid; the filesystem and
+  missing evidence are not yet recovered.
+- Both raw J10 evidence sets and both sanitized handoff copies were copied
+  read-only to the uncommitted live-session safety directory
+  `/home/ubuntu/pod3backup-pre-repair-safety-SH5c5adm`; its 69 source files
+  pass the generated local `SHA256SUMS`.
 
 ## GitHub Remote
 
@@ -258,9 +266,9 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Follow the bounded read-only USB-reconnect and failed-file hash gate in
-   `notes/phase1-prefix-backup-attempt-20260726.md`.
-2. Complete and independently verify Phase 1 on a stable target.
+1. Independently review the proposed two-stage ext4 recovery and Phase-1
+   finalization in `notes/phase1-prefix-backup-attempt-20260726.md`.
+2. Complete the reviewed archive repair and independently verify Phase 1.
 3. Obtain follow-up review of the Phase-2 corrections and recovery procedure.
 4. Separately dry-run and execute exact p4 creation with the
    50,293,899,264-byte operator confirmation.
@@ -301,7 +309,8 @@ unchanged.
   a processor JTAG/reset header, not UART.
 - Do not repeat the external-USB button-boot procedure. Both USB controller
   nodes are disabled in the active DTB. Do not retry Phase 1 until the
-  read-only failed-file gate is reviewed and completed. Phase 2 and the second
-  physical boot remain prohibited.
+  proposed archive recovery and finalization are independently reviewed and
+  separately authorized. Phase 2 and the second physical boot remain
+  prohibited.
 - Do not mount eMMC read-write until the stock backup completes and all hashes
   verify.

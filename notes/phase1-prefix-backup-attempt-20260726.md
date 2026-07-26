@@ -2,8 +2,11 @@
 
 ## Disposition
 
-**Phase 1 failed during archive verification and is not complete or
-admissible. Phase 2 remains prohibited.**
+**Phase 1 remains incomplete and inadmissible. The execution failed during
+archive verification; a later cooled full-speed read proved that the complete
+image bytes are exact, but the interrupted ext4 journal and missing completion
+evidence still require separately reviewed recovery. Phase 2 remains
+prohibited.**
 
 The owner explicitly authorized only Phase 1. The exact source copy completed,
 but `POD3BACKUP` electrically disconnected while `sha256sum` was reading the
@@ -11,7 +14,9 @@ new archive file. The script exited non-zero and emitted the expected critical
 cleanup warning because the target device did not exist at cleanup time.
 
 No checksum, verification marker, MBR evidence, or partition-table evidence
-was completed. The full-length file is failed evidence, not a verified backup.
+was completed by the authorized command. The full-length file was initially a
+failed artifact; the later verification documented below establishes its
+content, but does not by itself make Phase 1 complete or admissible.
 
 ## Preflight
 
@@ -116,8 +121,9 @@ Free blocks count wrong (7353366, counted=4040212).
 Free inodes count wrong (1880388, counted=1880385).
 ```
 
-Do not interpret the full-length file or that read-only check as proof the
-image data is valid.
+At that point, neither the full-length file nor that read-only filesystem
+check proved the image data valid. The later independent content verification
+below closes that specific question.
 
 ## Independent Source Reference
 
@@ -135,6 +141,56 @@ SHA-256=18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea
 That read completed at about 98.6 MB/s without an error. The clone retained
 its exact three-partition table and all clone disk/partition read-only flags.
 
+## Cold Full-Speed Archive Verification
+
+The tiny SanDisk drive was disconnected and allowed to cool. Because the
+laptop has only one available USB-A port, it was reconnected to the same
+physical port with an air-conditioning vent actively cooling it.
+
+The device was re-identified by exact size, label, UUID, and single-partition
+shape, then immediately kernel-locked read-only. It was mounted only
+`ro,noload`.
+
+At the owner's explicit request, the existing image was read at full speed
+without throttling:
+
+```text
+bytes read:       13570670592
+elapsed:          92.43 seconds
+average rate:     about 147 MB/s
+archive SHA-256:  18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea
+source SHA-256:   18d3004e81ec8507235f8023a957b600246c060df3591608e8fa7effd6b6d1ea
+```
+
+No USB reset, block error, or I/O error occurred during that read. The image
+data is therefore byte-identical to the independently re-read live clone
+prefix.
+
+This supports heat as a plausible contributor to the earlier reset, but one
+successful cooled read does not prove causality or establish long-term drive
+reliability.
+
+## Pre-Repair Safety Copy
+
+Before considering journal repair, the pre-existing unique archive material
+was copied read-only to:
+
+```text
+/home/ubuntu/pod3backup-pre-repair-safety-SH5c5adm
+```
+
+It contains:
+
+- both raw J10 evidence directories;
+- both sanitized handoff-copy directories;
+- `POD3_BACKUP_TARGET_OK`; and
+- a newly generated `SHA256SUMS`.
+
+All 69 copied source files passed the local SHA-256 manifest. Including the
+manifest, the safety directory contains 70 files and 611,991 bytes. It is an
+uncommitted, live-session-only safety copy and does not replace durable
+storage.
+
 ## Safe End State
 
 At the pause:
@@ -143,6 +199,8 @@ At the pause:
 - `/dev/sdb` and `/dev/sdb1` are kernel read-only;
 - no journal replay or filesystem repair has run;
 - the failed directory has not been renamed, removed, completed, or retried;
+- its full-length image has independently matched the exact clone-prefix hash;
+- the pre-existing small evidence set has a verified local safety copy;
 - `/dev/sdc` and p1/p2/p3 remain kernel read-only;
 - clone p4 remains absent;
 - the Pod and eMMC were not involved; and
@@ -151,21 +209,31 @@ At the pause:
 ## Next Gate
 
 Do not repair the filesystem, write completion metadata, remove the failed
-directory, or retry Phase 1 yet.
+directory, or retry Phase 1 without a separately reviewed recovery procedure.
 
-The next bounded diagnostic is:
+The proposed recovery has two independently stoppable write stages:
 
-1. with the archive unmounted, disconnect only the SanDisk `POD3BACKUP`
-   device;
-2. allow it to cool;
-3. reconnect it to a different physical USB port;
-4. re-identify its exact size, UUID, partition index, and marker;
-5. immediately apply and verify kernel read-only flags;
-6. mount it `ro,noload`; and
-7. hash the existing full-length image read-only.
+1. **Filesystem recovery:** while unmounted and under active cooling,
+   re-identify the exact archive, temporarily permit writes only to its disk
+   and partition, run a logged `e2fsck -f -p`, accept only the documented
+   corrected/clean exit states, and unconditionally return both devices to
+   verified kernel read-only. Then require an unmounted `e2fsck -fn` with no
+   remaining inconsistency.
+2. **Phase-1 finalization:** re-hash the exact archive image and live clone
+   prefix; require both to equal the reference above; verify the clone still
+   has exact pre-p4 geometry; then write only the portable image checksum,
+   pre-p4 MBR/table evidence and checksums, and `PREFIX_BACKUP_VERIFIED`.
+   Sync, unmount, re-lock, and run the existing Phase-2 dry run as the final
+   no-write proof.
 
-If its hash exactly equals the independent source reference above and the
-device remains stable, design and review a recovery path for filesystem
-consistency plus the missing Phase-1 evidence. If it mismatches or disconnects
-again, reject this thumb drive as the clone-prefix rescue target and use a
-different independently identified volume.
+Before either stage, review:
+
+- whether `e2fsck -f -p` is the correct bounded recovery mode for this
+  interrupted journal and whether exit codes 0 and 1 are the only acceptable
+  outcomes;
+- whether the two stages should be separate commands and authorizations;
+- the unconditional unmount/re-lock behavior on every exit path;
+- whether another full cooled hash is required after filesystem repair and
+  again after finalization; and
+- whether one thermal reset is enough to reject the device despite the
+  successful cooled full-speed read.

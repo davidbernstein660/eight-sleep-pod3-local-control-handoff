@@ -22,9 +22,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `VAR-SOM-MX8M-MINI/NANO V1.3` is conclusively the SoM's processor JTAG
   header, not UART and not Free Sleep's 14-contact carrier-board J7. Other
   unpopulated carrier footprints remain unidentified.
-- Current path: the authorized Phase-1 copy reached exact length, but
-  `POD3BACKUP` disconnected during its first hash, so no verified rescue
-  exists -> diagnose the failed file read-only or replace the unstable target
+- Current path: the authorized Phase-1 copy reached exact length but
+  `POD3BACKUP` disconnected during its first hash -> a cooled full-speed read
+  now proves the image exactly matches the clone-prefix hash -> independently
+  review and perform bounded ext4 recovery plus missing-evidence finalization
   -> complete Phase 1 -> obtain follow-up approval of the Phase-2 corrections
   -> add and verify exact clone partition 4 -> refresh only the existing
   recovery payload -> one backup-only recovery boot -> verify and inspect the
@@ -77,8 +78,9 @@ Do not boot the modified recovery SD until all are ready:
   target, but cannot enumerate under the current recovery DTB. The replacement
   on-card partition implementation and no-write dry run are complete. The
   authorized Phase-1 attempt failed at archive hashing after a real USB
-  disconnect; its full-length file is unverified and has no completion marker.
-  Phase 2 remains blocked.
+  disconnect. A later cooled full-speed read proves its full-length file is
+  byte-correct, but the archive journal remains unrecovered and the completion
+  evidence is absent. Phase 2 remains blocked.
 - The complete J10/CP2102N fixture is removed, and the exact rear recovery
   button procedure has been approved.
 
@@ -133,7 +135,8 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   Phase-2 follow-up review questions.
 - `notes/phase1-prefix-backup-attempt-20260726.md` - exact authorized Phase-1
   attempt, USB-disconnect evidence, failed-artifact state, independent source
-  hash, and bounded read-only next gate.
+  hash, cooled full-speed image verification, and proposed bounded recovery
+  gate.
 - `notes/pod3-oncard-backup-physical-runbook-20260726.md` - draft second
   recovery-boot physical gates, proven button path, 25–70 minute expectation,
   120-minute intervention threshold, and post-halt verification.

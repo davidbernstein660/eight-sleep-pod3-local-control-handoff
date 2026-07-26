@@ -3,12 +3,15 @@
 ## Disposition
 
 **Phase 1 was independently approved and explicitly authorized, but its first
-execution failed when `POD3BACKUP` disconnected during archive hashing. No
-verified rescue exists. Phase 2 remains prohibited.**
+execution failed when `POD3BACKUP` disconnected during archive hashing. A
+later cooled full-speed read proved the complete image bytes are exact, but
+the interrupted archive filesystem and missing completion evidence are not
+recovered. No admissible Phase-1 rescue exists. Phase 2 remains prohibited.**
 
 See `notes/phase1-prefix-backup-attempt-20260726.md` for the exact failure,
-source reference hash, and read-only next gate. Do not rerun either execute
-command from this document while that failure remains unresolved.
+source reference hash, cooled image verification, and proposed bounded
+recovery. Do not rerun either execute command from this document while that
+failure remains unresolved.
 
 The first recovery boot proved that the current DTB disables both USB
 controllers. This replacement stores the first read-only eMMC backup on a new
@@ -418,8 +421,9 @@ mock no longer depends on that external empirical test.
 
 Phase 1 passed independent review and its first execution was authorized. That
 attempt failed at archive hashing after a USB disconnect. The command remains
-recorded for audit, but must not be rerun until the failed artifact and target
-reliability are resolved:
+recorded for audit, but must not be rerun; the exact image is now content-
+verified and requires a separately reviewed filesystem-recovery and
+evidence-finalization path:
 
 ```bash
 # Phase 1: writes only the exact rescue archive volume.
