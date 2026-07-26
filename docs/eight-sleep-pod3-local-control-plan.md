@@ -159,6 +159,12 @@ Important correction:
 
 The target is a Pod 3 that can operate without Eight Sleep cloud services, official app dependency, vendor telemetry, or vendor-controlled updates.
 
+`docs/privacy-and-update-policy.md` is the authoritative acceptance gate for
+network isolation, data handling, owner authentication, updates, and proof of
+local-only behavior. The Pod itself must never require WAN access. Optional
+updates are fetched and reviewed on a separate trusted workstation, then
+transferred locally as pinned artifacts.
+
 Desired final architecture:
 
 - Pod on an isolated firewall/VLAN segment.

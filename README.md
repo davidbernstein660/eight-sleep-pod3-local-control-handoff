@@ -27,10 +27,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   13 minutes 55 seconds. Exactly one p4 run has `STATUS_SUCCESS`; selection
   evidence identifies the 15.6 GB non-removable eMMC; kernel read-only evidence
   covers the disk and p1-p3; both artifact checksums and gzip tests pass; and
-  complete decompression is exactly `15634268160` bytes. Next, obtain
-  independent review and inspect the image read-only before selecting an
-  owner-access path.
+  complete decompression is exactly `15634268160` bytes. Independent review
+  passed. Next, make a verified second copy on reliable storage and inspect
+  the image read-only before selecting an owner-access path.
 - Controller direction later: custom/hardened sidecar or MITM preserving stock thermal bridge first. Opensleep/full replacement remains a reference path, not the current first controller.
+- Privacy target: complete operation with WAN blocked, no vendor telemetry,
+  cloud authentication, remote-support tunnel, or automatic update polling.
+  Updates, when chosen, are fetched and verified on a separate workstation and
+  transferred locally. See `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
   owner SSH access is installed yet.
 
@@ -86,9 +90,8 @@ or eMMC change:
   active cooling. The owner accepted proceeding without that full-prefix gate.
   The SanDisk is no longer required. Exact p4 creation, audit preservation,
   and the fixed partition-A payload refresh are complete and verified.
-- Require independent review of
-  `notes/oncard-emmc-backup-result-20260726.md` and a separately reviewed
-  owner-access plan.
+- Preserve a verified second copy on reliable storage, then require a
+  separately reviewed owner-access plan based on read-only image inspection.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -124,6 +127,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   base64, matching `sfdisk` evidence, verification instructions, and hard
   restore gate.
 - `docs/eight-sleep-pod3-local-control-plan.md` - main plan and current state.
+- `docs/privacy-and-update-policy.md` - mandatory WAN isolation, telemetry and
+  remote-access removal, secrets handling, offline update flow, and acceptance
+  tests.
 - `notes/pod3-forensics-findings-20260701.md` - redacted evidence summary.
 - `notes/j10-physical-access-20260714.md` - baseline physical-access evidence,
   J10 coordinate system, and Wi-Fi alternative.

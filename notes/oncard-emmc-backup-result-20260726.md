@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**PASS, pending independent review of this recorded evidence.**
+**PASS. Independent review completed successfully.**
 
 The attended recovery-button boot completed successfully. The modified clone's
 partition 4 contains one complete compressed image of the stock internal eMMC,
@@ -12,6 +12,11 @@ device-selection evidence, and matching checksum files.
 The laptop-side verification in this note was read-only. The stock image was
 not mounted, modified, copied into Git, or opened for credential/provisioning
 inspection.
+
+The independent review found no blocking defect. Follow-up checks below
+recalculated every size and timing claim, inspected the complete persistent
+boot journal, and read only the primary superblock area from each imaged
+partition.
 
 ## Physical Run
 
@@ -67,8 +72,11 @@ bb24247e1807b62756068508c5a5bb710a3fe63ce45ea341ebba41796c8c9b4d  4096 bytes at 
 43f5cd106e1e6fe48e2638da755e78ca39b76eec17d00019373a3f343d59eb02  sector 0
 ```
 
-The unchanged `0x400000` hash means the already-established recovery-SD
-U-Boot environment did not change again during this idempotent button boot.
+The unchanged `0x400000` hash means the recovery-SD U-Boot environment had no
+net content change during this boot. That is consistent with the button branch
+setting the already-saved `mmcdev/mmcblk=1` values and saving identical
+content. A content hash alone cannot distinguish an identical rewrite from a
+skipped physical write.
 
 ## Persistent Run Evidence
 
@@ -109,8 +117,10 @@ eMMC disk and all three of its partitions:
 /dev/mmcblk2p3 read_only=1
 ```
 
-The saved mount inventories contain no `/dev/mmcblk2` or `/cage` mount. The
-target p4 was the only persistent backup mount.
+The saved mount inventories contain no `/dev/mmcblk2` or `/cage` mount because
+they were captured immediately after the read-only lock and before imaging.
+They prove the pre-image snapshot state, not the entire later boot. The
+complete persistent journal is addressed below.
 
 The saved `lsblk.txt` contains only:
 
@@ -131,6 +141,20 @@ Artifacts:
 587616174 bytes  emmc-stock-20210324T102521Z.img.gz
  31736657 bytes  emmc-cage-20210324T102521Z.tar.gz
 ```
+
+The p4 allocation report is also internally consistent:
+
+```text
+12278784 total blocks * 4096 bytes = 50293899264 bytes
+  422954 used blocks  * 4096 bytes =  1732419584 bytes
+artifact bytes                         =   619352831 bytes
+3072000 inodes * 256 bytes             =   786432000 bytes
+remaining ext4 metadata allowance      =   326634753 bytes
+```
+
+The remaining allocation is consistent with the journal, bitmaps, group
+descriptors, and other ext4 metadata; it is not evidence of an unrecorded
+large backup artifact.
 
 The portable checksum files pass:
 
@@ -155,6 +179,21 @@ count in `run.log`. The runtime `dd` completed:
 15634268160 bytes copied
 ```
 
+The record arithmetic also reconciles exactly:
+
+```text
+3727 * 4 MiB                         = 15632171008 bytes
+partial final input record          =     2097152 bytes
+exact total                         = 15634268160 bytes
+hypothetical padded 3728 * 4 MiB    = 15636365312 bytes
+```
+
+The runtime used `iflag=fullblock` and did not use `conv=sync`; the exact
+2 MiB final record was therefore not padded. The gzip container is
+approximately 3.7585% of the raw image size. That low ratio is plausible for
+an A/B image with large unused or zero-filled regions, but it does not by
+itself quantify exactly how much meaningful data exists.
+
 The same complete decompression has raw-device SHA-256:
 
 ```text
@@ -172,8 +211,11 @@ warnings in `run.log` are two Unix-domain sockets being ignored:
 ./deviceinfo/capybara-dac
 ```
 
-Socket contents cannot be archived as ordinary files; these warnings do not
-indicate missing persistent data or backup failure.
+Unix-domain sockets are runtime endpoints rather than persistent file
+contents and are recreated when their owning daemons bind them. More
+decisively, the raw block image includes their filesystem inodes regardless;
+the cage tar is a convenience copy. These warnings do not make the backup
+incomplete.
 
 ## Raw Image Header Check
 
@@ -192,6 +234,14 @@ Partition 3 ends at sector `30535680`; multiplied by 512, that is exactly
 `15634268160` bytes. The partition table therefore reaches the exact end of
 the captured device without truncation.
 
+This proves exact length and internal layout consistency. It is not a second
+end-to-end comparison against a fresh read of the source eMMC; obtaining that
+would require another Pod boot. Fidelity rests on the clean `dd`, absence of
+MMC/I/O errors, exact length, gzip and portable-hash verification, raw hash,
+and internally consistent partition layout. Preserve
+`34538fa7351760729967dee2575fecd779faba0560269b033b630a43d8c7d00d`
+as the reference for any future independent source read.
+
 ## Boot and Error Evidence
 
 The captured machine identity is:
@@ -206,17 +256,81 @@ The recovery boot command line is:
 console=ttymxc3,115200 root=/dev/mmcblk1p1 rootwait rw cma=640M@1376M
 ```
 
-This records the recovery boot's configured console. It does not assign that
-console to J10 or prove the normal eMMC boot uses an identical environment.
+There is no `quiet`, `silent`, or `console=null` token. This establishes that
+the recovery Linux boot configured `ttymxc3` as a 115200-baud console. It does
+not assign that logical UART to J10, establish U-Boot's physical console
+output, or prove the normal eMMC boot uses identical boot arguments. The
+corrected J10 sweep occurred during an ordinary no-button boot before this
+recovery boot, so the two observations must not be described as the same boot.
 
-A targeted scan of the persistent `dmesg.txt` and `run.log` found no MMC
-error, timeout, I/O error, block I/O error, or ext4 filesystem error. The log
-ends with both:
+The saved `dmesg.txt` was captured before the raw image and is therefore an
+early-boot snapshot. A later read-only inspection of the recovery SD's
+persistent systemd journal identified the complete successful boot as:
+
+```text
+a24062b0469c46388cf3ebf8247a445b
+```
+
+The complete journal establishes this sequence:
+
+```text
+T+1.185s   eMMC mmcblk2 enumerated
+T+1.205s   mmcblk2 p1/p2/p3 partition scan completed
+T+5.066s   backup script started
+T+5.752s   clone p4 backup target mounted
+T+6.761s   eMMC selected after unmounted check and read-only lock
+T+672.252s raw dd completed: 15634268160 bytes in 665.482s, 23.5 MB/s
+T+812.412s mmcblk2p3 mounted without journal, option noload
+T+838.279s temporary cage mount unmounted
+T+840.369s backup declared complete
+T+842.129s backup service succeeded
+```
+
+Before the read-only lock and raw image, the full journal contains only eMMC
+enumeration and partition discovery. It contains no eMMC ext4 mount or fsck.
+The sole eMMC mount occurs much later, after the authoritative raw image, and
+the kernel explicitly reports `mounted filesystem without journal. Opts:
+noload`. The disk and p3 already had verified kernel read-only flags.
+
+A targeted scan of the complete journal, saved `dmesg.txt`, and `run.log`
+found no MMC error, timeout, I/O error, block I/O error, or ext4 filesystem
+error. The log ends with both:
 
 ```text
 backup complete; verify hashes before mounting eMMC read-write
 backup payload and hashes complete
 ```
+
+The full service runtime was approximately 835 seconds, but the raw `dd`
+itself took 665.482 seconds. Therefore the measured raw-read rate is
+approximately 23.5 MB/s; 18.7 MB/s describes whole-service elapsed time, not
+the `dd` phase.
+
+## Superblock Header Check
+
+Only the first 1 MiB of each imaged partition was streamed to temporary local
+files. `dumpe2fs -h` read their primary superblock fields; no filesystem was
+mounted. The excerpts were deleted afterward.
+
+```text
+p1: ext4, 1779456 blocks * 4096 bytes, state clean,
+    last mount/write 1970-01-01, needs_recovery present
+p2: ext4, 1779456 blocks * 4096 bytes, state clean,
+    last mount/write 2026-03-05, no needs_recovery flag
+p3: ext4, 256000 blocks * 4096 bytes, state clean,
+    last mount/write 2021-03-24 10:25:20, needs_recovery present
+```
+
+Every filesystem byte size exactly matches its MBR partition size. The p3
+clock value resembles the recovery environment's reset clock, but it does not
+show a write by this backup run: the raw image was completed before this run's
+later cage mount, and the complete journal proves there was no pre-image eMMC
+mount or fsck. Repeated embedded boots can reuse the same invalid clock, so
+the timestamp cannot uniquely identify a boot.
+
+The `needs_recovery` flags are a reason to keep using `noload` or a
+filesystem-aware read-only inspection tool. Do not perform a plain read-only
+mount that could replay a journal.
 
 ## Safety Boundary and Next Gate
 
@@ -239,11 +353,10 @@ keys, provisioning state, or other stock contents. Keep p4 read-only.
 
 Next:
 
-1. obtain independent review of this post-boot evidence;
-2. preserve p4 as the current primary copy until a verified second copy is
+1. preserve p4 as the current primary copy until a verified second copy is
    made to a more reliable external device;
-3. inspect the stock image read-only to choose the least invasive owner-access
+2. inspect the stock image read-only to choose the least invasive owner-access
    path; and
-4. do not mount or modify live eMMC, boot the Pod normally, install owner SSH,
+3. do not mount or modify live eMMC, boot the Pod normally, install owner SSH,
    configure Wi-Fi, or begin Home Assistant work until that path is separately
    reviewed and authorized.

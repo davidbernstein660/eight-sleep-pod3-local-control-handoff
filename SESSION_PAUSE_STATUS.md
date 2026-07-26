@@ -27,10 +27,17 @@ retry language retained later as chronology.
   warnings are two Unix-domain sockets correctly ignored.
 - The modified clone is now on the laptop, with the whole card and p1-p4
   kernel read-only and p3/p4 mounted `ro,norecovery`.
-- Next: independent review of
-  `notes/oncard-emmc-backup-result-20260726.md`, then minimal read-only image
-  inspection to select the owner-access path. Do not repeat the backup boot or
-  boot the Pod normally yet.
+- Independent review of
+  `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
+  small superblock-header follow-up checks also pass with the limits recorded
+  there.
+- Next: make a verified second copy on reliable storage, then perform minimal
+  read-only image inspection to select the owner-access path. Do not repeat the
+  backup boot or boot the Pod normally yet.
+- The final architecture must satisfy
+  `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
+  vendor telemetry/cloud/remote-access path, owner-only local access, and
+  manually approved locally transferred updates.
 - The owner waived the unreliable full-prefix prerequisite and accepted the
   committed exact 512-byte sector-0 rollback basis.
 - The first authorized p4 attempt stopped before `mkfs` when physical-device

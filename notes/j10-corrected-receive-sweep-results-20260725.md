@@ -17,6 +17,20 @@ The practical conclusion is:
 > the tested normal-boot conditions. It should not be used as the recovery
 > Linux firmware-upload path.
 
+Later recovery-boot evidence records:
+
+```text
+console=ttymxc3,115200 root=/dev/mmcblk1p1 rootwait rw cma=640M@1376M
+```
+
+There is no `quiet`, `silent`, or `console=null` token. This confirms that
+recovery Linux enables its logical `ttymxc3` console at 115200. It does not
+identify that UART's carrier-board pads or prove an ordinary eMMC boot uses
+identical arguments. The J10 sweep and the recovery boot were different boot
+paths, so this evidence strengthens the conclusion that J10 is not the known
+recovery-console breakout without overclaiming that normal-boot console
+suppression has been disproved.
+
 J10's location beside U19, the `STM32F030CCT6`, plus the confirmed 38400-baud
 Frozen protocol pair still make an STM32 factory/debug/test role a strong
 hypothesis. The exact SWD/reset/boot/supply assignments remain unproven.
@@ -174,13 +188,11 @@ available alligator-clip meter leads are unsuitable for safe SoM/contact
 tracing. Without suitable fine probes and an exact mechanical pin-numbering
 procedure, more physical-console work would be guesswork.
 
-Sequencing update on 2026-07-26: do not choose the recovery-access path yet.
-The next milestone is the separately reviewed backup-only recovery boot in
-`notes/backup-first-recovery-procedure-review-20260726.md`. It needs neither
-Wi-Fi nor console access. After the eMMC image and hashes verify, inspect the
-live normal-boot network, provisioning, and boot-environment state and then
-choose between normal-network reuse with offline owner-key injection,
-recovery Wi-Fi, or another root path.
+Sequencing update on 2026-07-26: the separately reviewed backup-only recovery
+boot completed and its eMMC image verified. See
+`notes/oncard-emmc-backup-result-20260726.md`. Preserve a second verified copy,
+then inspect the image read-only before choosing between normal-network reuse
+with offline owner-key injection, recovery Wi-Fi, or another root path.
 
 No Wi-Fi, SSH, recovery-SD, or eMMC change was made during this sweep.
 

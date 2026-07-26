@@ -19,10 +19,10 @@ The backup-only recovery boot is complete:
 - the clone environment sector and sector 0 are unchanged from their verified
   pre-run state.
 
-Do not repeat p4 creation, payload refresh, or the backup boot. The next step
-is independent review of `notes/oncard-emmc-backup-result-20260726.md`,
-followed by read-only stock-image inspection and a separately reviewed
-owner-access decision.
+Do not repeat p4 creation, payload refresh, or the backup boot. Independent
+review of `notes/oncard-emmc-backup-result-20260726.md` passed. The next step
+is a verified copy to reliable second storage, followed by read-only
+stock-image inspection and a separately reviewed owner-access decision.
 
 ## Completed Hardware Work
 
@@ -80,6 +80,13 @@ The image and cage archive may contain Wi-Fi credentials, SSH keys,
 provisioning data, and device identity. Keep p4 read-only and do not commit or
 paste their contents. Inspect only the minimum files required to compare
 owner-access paths.
+
+Use a new reliable 64 GB-or-larger external SSD or quality flash device for
+the second copy and decompression workspace. The historical small SanDisk
+disconnected twice and may be used only as optional tertiary storage, never as
+the sole second copy or active inspection workspace. Do not format or copy to
+a new device until its exact identity, capacity, filesystem, and proposed
+commands receive a separate dry-run review.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
