@@ -144,6 +144,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `7e 01 01 dc bd` frame—not a claim that arbitrary bootloader opcodes are
   safe. No Ping retry or mode transition is authorized. See
   `notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
+  Read-only post-B-2 analysis then found the missing prerequisite. This Pod's
+  exact Capybara binary contains the subsystem-reset implementation, and the
+  pinned OpenSleep source identifies the matching controller as a PCAL6416A
+  GPIO expander on `/dev/i2c-1` at address `0x20`. Stock Capybara performs a
+  bounded reset/enable sequence before Frank opens the UART. Both services
+  are masked in the owner-access state, so that sequence never ran. This is
+  now the leading explanation for B-0/B-1/B-2 silence; a power cycle alone is
+  not a useful next experiment. The next stage is design and review only for
+  a fixed-capability subsystem-enable helper followed by receive-only startup
+  capture. No I2C transaction, Ping retry, service start, power cycle, or
+  mode transition is authorized. See
+  `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -162,23 +175,22 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/pod3-b0-first-attempt-import-failure-20260727.md` and
   `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`, then
   `notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
-- B-0 conclusion: Frozen provided no autonomous bytes in the accepted
-  one-minute steady-state window with Frank masked. There is no automatic
-  longer run. B-1 is also complete with a mechanically accepted
-  `negative-no-bytes` result; neither stage is awaiting a retry. The B-1 TX
-  counter delta confirms five bytes at the driver level. Omitted Linux UART
-  error fields establish zero framing/parity/break/overrun counters, but do
-  not alone prove electrical connectivity. The retained boot sequence and
-  current no-Frank/zero-prior-TX state now explain the silence as a
-  firmware-only request sent to the Frozen bootloader. The next proposed
-  diagnostic is a separately reviewed, one-shot fixed Ping used only to
-  report bootloader versus firmware state. Its offline source and 25 tests
-  passed independent review at `802bfde`; it has not run and is not
-  authorized. Targeted application tracing separately finds no auto-prime
-  path, identifies `0x53` as an outbound status heartbeat, and the retained
-  stock jump shows pumps/TECs/valves remaining off while a low bottom-fan
-  state appears later. This narrows but does not authorize a future
-  `JumpToFirmware`. Wi-Fi power saving is on/default and must receive a
+- B-0/B-1/B-2 conclusion: all three are complete negative observations and
+  none is awaiting a retry. The B-1/B-2 TX deltas account for exactly ten
+  driver-level bytes. Omitted Linux UART error fields establish zero
+  framing/parity/break/overrun counters, but do not alone prove electrical
+  connectivity. Exact Capybara-binary evidence plus the pinned OpenSleep
+  implementation now identifies the missing out-of-band prerequisite:
+  Capybara normally operates a PCAL6416A I2C GPIO expander before Frank uses
+  the Frozen UART. With Capybara and Frank masked, that reset/enable sequence
+  did not run. This strongly explains all three silent experiments without
+  implying a failed UART or MCU. Current expander registers were not read, so
+  this remains a strongly corroborated causal inference rather than a live
+  electrical measurement. Targeted application tracing separately finds no
+  auto-prime path, identifies `0x53` as an outbound status heartbeat, and the
+  retained stock jump shows pumps/TECs/valves remaining off while a low
+  bottom-fan state appears later. This narrows but does not authorize a
+  future `JumpToFirmware`. Wi-Fi power saving is on/default and must receive a
   symmetric, reviewed A/B correction before long-running control
   commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
@@ -190,7 +202,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   disposition and jump analysis are
   `notes/pod3-b2-frozen-mode-ping-review-20260727.md` and
   `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
-  `notes/frozen-application-jump-safety-analysis-20260727.md`.
+  `notes/frozen-application-jump-safety-analysis-20260727.md`, then
+  `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

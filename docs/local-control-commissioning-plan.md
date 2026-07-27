@@ -280,6 +280,40 @@ See `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
 `notes/frozen-application-jump-safety-analysis-20260727.md`. No live action
 is authorized by this analysis.
 
+### Post-B-2 — Missing Capybara Enable Prerequisite
+
+The accepted B-2 result did not establish Frozen mode because the exact Ping
+received no response. Cross-experiment review identified the important
+correlation: every working Frozen-link observation came from stock startup,
+while B-0/B-1/B-2 all ran with Capybara and Frank masked.
+
+Read-only follow-up found the concrete mechanism:
+
+- exact live `Eight.Capybara` contains `SetFrozenReset`, `RebootFrozen`,
+  `SetFrozenComm`, and I/O-expander implementation strings;
+- `frank.service` waits for Capybara readiness before starting Frank; and
+- pinned OpenSleep source identifies a PCAL6416A I2C GPIO expander on
+  `/dev/i2c-1` address `0x20` and performs a bounded reset/enable sequence
+  before starting Frozen/Sensor UART management.
+
+This makes the omitted Capybara reset/enable sequence the leading explanation
+for B-0/B-1/B-2 silence. The conclusion is deliberately bounded: no live I2C
+read occurred, so the current register values and physical line state remain
+unmeasured.
+
+A fresh power cycle with Capybara still masked is expected to recreate the
+same state. The next stage is design and review only for a literal,
+fixed-capability subsystem-enable helper followed immediately by receive-only
+startup capture. It must not expose a generic I2C operation, arbitrary
+register/value input, UART transmit, firmware update, or actuator capability.
+The exact mapping and whether the fixed sequence affects Frozen alone or more
+than one subsystem must be resolved before execution. No I2C transaction,
+service start, power cycle, Ping retry, or `JumpToFirmware` is authorized.
+
+See
+`notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
+`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+
 ## Network Reliability Prerequisite
 
 The accepted Pod experienced one transient loss of ARP/SSH reachability that
@@ -443,9 +477,13 @@ With Gate F closed, the next safe work is:
    still in its bootloader, and treat the independently accepted literal-only
    B-2 one-shot Ping as complete with a mechanically accepted
    `negative-no-bytes` result and no retry authorization;
-8. preserve the targeted jump-safety analysis while keeping
+8. preserve the post-B-2 finding that the masked Capybara reset/enable path
+   is the leading explanation for all three silent runs;
+9. design—but do not execute—a fixed-capability PCAL6416A subsystem-enable
+   helper and receive-only startup capture;
+10. preserve the targeted jump-safety analysis while keeping
    `JumpToFirmware` separately gated and unauthorized;
-9. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
-10. preserve the open-bench/no-hydraulics actuation prohibition; and
-11. defer every deadman/actuation experiment until the complete hydraulic
+11. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
+12. preserve the open-bench/no-hydraulics actuation prohibition; and
+13. defer every deadman/actuation experiment until the complete hydraulic
     gate passes.

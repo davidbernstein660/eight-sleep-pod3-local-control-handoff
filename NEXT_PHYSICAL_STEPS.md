@@ -181,13 +181,29 @@ and closed against automatic or same-session retry.
 The lower-address bootloader has not been disassembled, so its command set is
 unknown. B-2 was justified only as a byte-for-byte replay of the exact
 CRC-valid Ping observed from the stock host on this board, with no builder,
-parameter, or retry. Its negative result does not establish a faulty UART or
-MCU; expired bootloader command mode and an idle-high disconnected RX input
-remain open hypotheses. Separately, exact application tracing finds no
-auto-prime path, treats `0x53` as outbound MCU status rather than a host
-deadman, and the retained stock jump shows pumps/TECs/valves off while a low
-bottom fan appears later. This narrows but does not authorize
-`JumpToFirmware`.
+parameter, or retry.
+
+Read-only post-B-2 inspection found the more likely cause of all three silent
+runs. The exact live Capybara binary contains the subsystem reset and
+I/O-expander implementation. Pinned OpenSleep source independently identifies
+the matching device as a PCAL6416A on `/dev/i2c-1` address `0x20` and performs
+an assert/deassert reset/enable sequence before starting the UART managers.
+Frank waits for Capybara readiness. With Capybara and Frank masked, that
+out-of-band prerequisite never ran during B-0/B-1/B-2.
+
+This is a strongly corroborated causal explanation, not a direct measurement
+of the current expander bytes or reset-line voltage: no live I2C transaction
+was made. A power cycle alone is expected to return to the same unenabled
+state and is not a useful next experiment. The next stage is design and
+independent review only for an exact, fixed-capability subsystem-enable helper
+followed by receive-only UART startup capture. Do not power-cycle, retry Ping,
+start Capybara or Frank, issue `JumpToFirmware`, or write I2C from the current
+state.
+
+Separately, exact application tracing finds no auto-prime path, treats `0x53`
+as outbound MCU status rather than a host deadman, and the retained stock
+jump shows pumps/TECs/valves off while a low bottom fan appears later. This
+narrows but does not authorize `JumpToFirmware`.
 
 Opcode `0x40` remains excluded in every form, including a disabled payload.
 Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
@@ -200,7 +216,9 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
 `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
 `notes/frozen-application-jump-safety-analysis-20260727.md`, then
-`notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
+`notes/pod3-b2-frozen-mode-ping-result-20260727.md`,
+`notes/claude-review-dc59d3a-b2-result-disposition-20260727.md`, and
+`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

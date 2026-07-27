@@ -175,8 +175,9 @@ retry language retained later as chronology.
   `notes/gate-f-first-normal-boot-result-20260727.md`.
 - The selected first telemetry direction is the capability-minimized custom
   UART path. Stock Frank/`dac.sock` remains parked until its automatic MCU
-  update behavior can be bounded. No bridge, live UART query, service unmask,
-  or actuation code has run. See `docs/local-control-commissioning-plan.md`.
+  update behavior can be bounded. No bridge, service unmask, I2C enable,
+  firmware transition, or actuation code has run. See
+  `docs/local-control-commissioning-plan.md`.
 - B-0 is now closed after an accepted 60.033-second receive-only Frozen
   observation returned zero bytes with exact termios restoration and no
   physical change. Read-only follow-up found Frozen UART counters
@@ -228,6 +229,19 @@ retry language retained later as chronology.
   `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
   `notes/frozen-application-jump-safety-analysis-20260727.md`, then
   `notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
+- Read-only post-B-2 inspection resolved the missing startup prerequisite by
+  converging exact live-binary evidence with pinned OpenSleep source. Stock
+  Capybara owns an out-of-band subsystem reset/enable path through a
+  PCAL6416A I2C GPIO expander on `/dev/i2c-1` address `0x20`, and Frank waits
+  for Capybara readiness before using the UART. Because both services are
+  masked, B-0/B-1/B-2 ran without that sequence. This is the leading
+  explanation for all three silent runs; a power cycle alone is no longer a
+  useful diagnostic. Exact current expander registers were not read, so the
+  conclusion is not represented as a direct line-state measurement. No I2C
+  transaction, UART retry, service start, power cycle, or transition is
+  authorized. See
+  `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -589,20 +603,20 @@ Next:
    The separately authorized retry completed successfully for 60.033 seconds
    with zero bytes, exact termios restoration, 258 owner checks, and no
    physical change.
-5. Treat B-0 and B-1 as complete negative observations. B-1 transmitted
-   exactly one reviewed query and received zero bytes; do not repeat it.
-   Treat the retained boot sequence plus zero prior host TX as strong evidence
-   that B-1 reached Frozen's bootloader, not its application. Current mode and
-   end-to-end return delivery remain unobserved; resolve those only through a
-   separately reviewed one-shot Ping before designing any transition. The
-   fixed B-2 source and 25 tests passed that review at `802bfde` but have not
-   run.
-6. Keep every Home Assistant actuation surface absent until telemetry and
+5. Treat B-0, B-1, and B-2 as complete negative observations. B-1 and B-2
+   transmitted exactly ten reviewed bytes in total and received zero; do not
+   repeat them.
+6. Preserve the post-B-2 finding that Capybara normally performs the missing
+   PCAL6416A subsystem reset/enable sequence before Frank uses the UART.
+   Design—but do not execute—a fixed-capability enable helper followed by
+   receive-only startup capture. Do not substitute a plain power cycle, Ping
+   retry, service start, or `JumpToFirmware`.
+7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
-7. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
+8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
    is outbound MCU status, and the retained stock jump remained idle except
    for a later low bottom fan. This narrows but does not authorize a jump.
-8. Treat the current open-workbench/no-water/no-tubes configuration as a hard
+9. Treat the current open-workbench/no-water/no-tubes configuration as a hard
    prohibition on every actuator command. Restore and separately accept the
    hydraulic setup before Tier 3.
 
