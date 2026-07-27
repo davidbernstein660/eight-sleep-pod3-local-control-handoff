@@ -534,8 +534,8 @@ Next:
 3. Preserve the first B-0 attempt as a safe pre-open import failure:
    target Python lacked `dataclasses`, raw output is empty, and no UART path
    was defined or invoked.
-4. Obtain independent delta review of the dependency-free correction, then
-   fresh owner authorization before one fixed 60-second retry.
+4. Treat the independent PASS on the dependency-free correction as complete.
+   Obtain fresh owner authorization before one fixed 60-second retry.
 5. Preserve and decode any successful B-0 result offline. Add a query
    allowlist only if passive data is insufficient, under a new review.
 6. Keep every Home Assistant actuation surface absent until telemetry and

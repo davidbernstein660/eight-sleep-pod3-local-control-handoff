@@ -138,8 +138,9 @@ invoked the UART-open function, and raw output is empty. A dependency-free
 result record now passes all eleven host tests and a live target import-only
 probe that deliberately exits at the no-argument gate before platform or UART
 access. See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
-Independent delta review and fresh owner authorization are required before a
-retry.
+Independent delta review passed without a blocking correction; see
+`notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`. Fresh
+owner authorization is still required before a retry.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -264,7 +265,7 @@ With Gate F closed, the next safe work is:
 
 1. preserve the independently accepted Gate F result;
 2. preserve the first B-0 invocation as a safe pre-open import failure;
-3. independently review the dependency-free correction;
+3. treat independent review of the dependency-free correction as complete;
 4. obtain fresh explicit owner authorization before a live UART open;
 5. run only one fixed 60-second attended retry;
 6. preserve raw bytes, metadata, and hashes before interpretation;

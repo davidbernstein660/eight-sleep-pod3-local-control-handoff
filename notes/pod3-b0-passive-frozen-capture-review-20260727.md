@@ -3,8 +3,9 @@
 ## Disposition
 
 **The original source passed independent review, then stopped safely before
-opening the UART because target Python lacks `dataclasses`. A portability-only
-correction is pending independent delta review. No retry is authorized.**
+opening the UART because target Python lacks `dataclasses`. The
+portability-only correction passed independent delta review. No retry is yet
+authorized.**
 
 No Pod UART was opened while preparing or testing this candidate. The Pod
 remains in the accepted Gate F access-only state, with Frank masked and no
@@ -24,6 +25,8 @@ recorded in
 `notes/claude-review-76975c7-b0-disposition-20260727.md`.
 The safe first-attempt failure and exact correction are recorded in
 `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
+The correction PASS is recorded in
+`notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`.
 
 ## Exact Candidate
 
@@ -261,9 +264,8 @@ No forbidden source primitive matched.
 
 ## Proposed Attended Live Procedure
 
-This procedure passed review for the original source. The portability
-correction must pass independent delta review, followed by fresh explicit
-owner authorization, before a retry.
+This procedure and its portability correction passed independent review.
+Fresh explicit owner authorization is still required before a retry.
 
 1. Keep the Pod in the current successful Gate F boot. Do not press either
    button and do not power-cycle.

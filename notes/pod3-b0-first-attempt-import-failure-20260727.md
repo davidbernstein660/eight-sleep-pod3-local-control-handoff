@@ -2,8 +2,9 @@
 
 ## Disposition
 
-**Safe pre-open failure. No UART was opened. Corrected source requires
-independent delta review before any retry.**
+**Safe pre-open failure. No UART was opened. The corrected source subsequently
+passed independent delta review; a retry now requires fresh owner
+authorization.**
 
 The owner authorized one attended 60-second B-0 passive Frozen capture after
 confirming:
@@ -186,9 +187,13 @@ Do not retry automatically. Required sequence:
 
 1. commit the exact corrected source, test, and this sanitized result;
 2. independently review the small dependency-removal/result-record delta and
-   confirm that the reviewed capability boundary is unchanged;
+   confirm that the reviewed capability boundary is unchanged—**complete,
+   PASS**;
 3. obtain fresh owner authorization for one fixed 60-second live attempt; and
 4. rerun from a new protected directory rather than overwriting this evidence.
+
+The accepted correction review is recorded in
+`notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`.
 
 No query, Sensor access, service change, Home Assistant action, or thermal
 command is authorized.

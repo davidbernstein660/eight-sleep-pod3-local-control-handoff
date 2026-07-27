@@ -125,8 +125,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   occurred on the first authorized attempt: target Python stopped at a
   missing `dataclasses` import before defining or invoking the UART path. A
   dependency-free correction passes all host tests and a target import-only
-  probe; it awaits independent delta review and fresh retry authorization.
-  See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
+  probe. Independent delta review passed with no blocking correction; only
+  fresh owner retry authorization remains. See
+  `notes/pod3-b0-first-attempt-import-failure-20260727.md` and
+  `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate. See
