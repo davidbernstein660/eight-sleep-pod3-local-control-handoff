@@ -99,6 +99,10 @@ retry language retained later as chronology.
   appeared, no sealed temp remained, and no access change is installed or
   armed. See
   `notes/pod3-owner-access-actual-input-dry-run-result-20260727.md`.
+  Independent review of exact checkpoint `3831b20` confirmed no reviewed
+  source changed, reverified the untouched clone/secret boundary, and cleared
+  Gate C for explicit owner authorization. See
+  `notes/claude-review-3831b20-disposition-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -123,9 +127,10 @@ retry language retained later as chronology.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
 - Current gate: obtain explicit authorization before Gate C clone-p1
-  installation with `--execute`. The dry run authorized no write. Clone
-  installation, Pod power, eMMC writes, and the first normal boot remain
-  separate explicit authorizations.
+  installation with `--execute`. Independent review is complete, but neither
+  the review nor dry run authorized a write. Clone installation, Pod power,
+  eMMC writes, and the first normal boot remain separate explicit
+  authorizations.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

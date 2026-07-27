@@ -76,7 +76,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   The non-blocking notes were resolved offline, and the exact narrow
   hardening delta at commit `5495568` passed independent review with no
   blocking defect. The actual-input exact-clone dry run also passed with no
-  write or secret leakage. No access change has been made.
+  write or secret leakage. Independent review of that exact checkpoint
+  cleared Gate C for explicit owner authorization. No access change has been
+  made.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve

@@ -115,8 +115,9 @@ Stop on any other result. Do not add `--execute` to “see if it works.”
 ## Gate C — independent review and clone-p1 installation
 
 The clean source packet and exact post-review delta have passed independent
-review, and the actual-input Gate B dry run passed. Obtain a new explicit
-owner authorization for the clone write before execute.
+review, the actual-input Gate B dry run passed, and independent review of the
+Gate B checkpoint cleared Gate C. Obtain a new explicit owner authorization
+for the clone write before execute.
 
 Execute uses the same arguments plus:
 

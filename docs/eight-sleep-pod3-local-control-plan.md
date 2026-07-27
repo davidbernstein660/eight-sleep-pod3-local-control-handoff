@@ -98,8 +98,9 @@ access.
   convenience inventories must fall back from plural
   `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
   The actual-input no-write dry run passed with no secret leakage and no
-  surviving sealed payload. The next gate is a separately authorized
-  clone-p1 installation. Pod power requires another later authorization.
+  surviving sealed payload. Independent result review cleared Gate C for a
+  separately authorized clone-p1 installation. Pod power requires another
+  later authorization.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1517,8 +1518,9 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   exact-stock target-binary checks, and an exact-clone no-write dry run pass.
   The pushed packet and its exact post-review hardening delta passed
   independent review. Private-input preparation and the actual-input
-  no-write dry run are complete. Separately authorized clone-p1 installation
-  is the current gate; no physical installation is implied.
+  no-write dry run are complete. Independent review of that checkpoint also
+  passed. Separately authorized clone-p1 installation is the current gate; no
+  physical installation is implied.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block
