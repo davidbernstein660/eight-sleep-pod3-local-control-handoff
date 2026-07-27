@@ -121,8 +121,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   retained live boot capture matches its version `1.4.122` and build
   identifier `d5b41de*`. The fixed one-write helper, laptop-side acceptance
   checker, and 25 host-only tests passed independent review at exact commit
-  `50093d6` with no blocking correction. No live B-1 transmission is
-  authorized until a separate owner gate.
+  `50093d6` with no blocking correction. The owner then separately authorized
+  one live execution. It completed mechanically with one five-byte write,
+  zero response bytes, exact termios restoration, Frozen counters
+  `tx:0 -> tx:5` and `rx:0 -> rx:0`, and no physical change. B-1 is complete
+  and must not be retried automatically.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -143,16 +146,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
 - B-0 conclusion: Frozen provided no autonomous bytes in the accepted
   one-minute steady-state window with Frank masked. There is no automatic
-  longer run. The next gate is independent review of the exact B-1 firmware
-  evidence, helper, and fixture tests; no transmission is currently
-  authorized. Read-only
-  follow-up found Frozen UART counters `tx:0 rx:0` with no nonzero error
-  indication, which is consistent with silence but does not prove the RX
-  path. Wi-Fi power saving is on/default and must receive a symmetric,
-  reviewed A/B correction before long-running control commissioning. See
+  longer run. B-1 is also complete with a mechanically accepted
+  `negative-no-bytes` result; neither stage is awaiting a retry. The B-1 TX
+  counter delta confirms five bytes at the driver level, while unchanged
+  `rx:0` leaves MCU state and the return path unresolved. Wi-Fi power saving
+  is on/default and must receive a symmetric, reviewed A/B correction before
+  long-running control commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
   The exact B-1 disposition is
-  `notes/claude-review-50093d6-b1-disposition-20260727.md`.
+  `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
+  `notes/pod3-b1-single-temperature-query-result-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

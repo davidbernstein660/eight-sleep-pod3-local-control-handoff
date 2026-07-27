@@ -157,15 +157,17 @@ handler that reads and serializes four temperature values, and the retained
 live boot capture matches its version/build identifiers. A fixed one-write
 helper, laptop-side evidence checker, and 25 host-only tests passed
 independent review at exact commit `50093d6` with no blocking correction.
-No B-1 UART transmission is authorized until the owner separately authorizes
-the one live run. Opcode `0x40` remains excluded in every form, including a
-disabled payload. Read-only post-B-0 checks found cleanly idle Frozen counters
-but did not prove its RX path. Wi-Fi power saving is on/default; design a
+The owner separately authorized one execution. It passed mechanically with
+one five-byte write, zero response bytes, `tx:0 -> tx:5`,
+`rx:0 -> rx:0`, exact cleanup, and no physical change. B-1 is complete and
+closed against retries. Opcode `0x40` remains excluded in every form,
+including a disabled payload. Wi-Fi power saving is on/default; design a
 reviewed symmetric A/B correction before long-running control, but do not
 apply it ad hoc to the live slot. See
 `notes/post-b0-link-and-uart-counter-findings-20260727.md` and
 `notes/pod3-b1-single-temperature-query-review-20260727.md`, then
-`notes/claude-review-50093d6-b1-disposition-20260727.md`.
+`notes/claude-review-50093d6-b1-disposition-20260727.md` and
+`notes/pod3-b1-single-temperature-query-result-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

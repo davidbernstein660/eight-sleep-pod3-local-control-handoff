@@ -42,6 +42,7 @@ notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md,
 notes/pod3-b0-passive-frozen-capture-result-20260727.md,
 notes/pod3-b1-single-temperature-query-review-20260727.md,
 notes/claude-review-50093d6-b1-disposition-20260727.md,
+notes/pod3-b1-single-temperature-query-result-20260727.md,
 notes/current-open-bench-no-hydraulics-state-20260727.md, and
 docs/local-control-commissioning-plan.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
@@ -96,8 +97,11 @@ Read-only static analysis of this Pod's bundled Frozen image found the unique
 `0x41` handler reading and serializing four temperatures, and retained live
 boot output matches the bundled version/build identifiers. The exact helper,
 laptop-side acceptance checker, and 25 host fixtures passed independent
-review at commit `50093d6` without a blocking correction. No transmit path is
-authorized until a separate owner gate.
+review at commit `50093d6` without a blocking correction. The owner then
+authorized exactly one execution. It passed mechanically with one five-byte
+write, zero received bytes, exact cleanup, a Frozen counter delta of
+`tx:0 -> tx:5` with `rx:0 -> rx:0`, and no physical change. B-1 is complete
+and closed against retries.
 Post-B-0
 read-only checks found `tx:0 rx:0` on Frozen with no nonzero UART error
 indication, but did not prove end-to-end RX delivery. Wi-Fi power saving is

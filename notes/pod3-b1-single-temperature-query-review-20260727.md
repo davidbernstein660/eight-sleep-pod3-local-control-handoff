@@ -431,9 +431,10 @@ remove power for any physical actuator behavior or other abnormality.
 No deadman test can run in this physical configuration. No result from this
 query relaxes that constraint.
 
-## Proposed Live Procedure — Not Yet Authorized
+## Reviewed Live Procedure — Subsequently Executed Once
 
-Only after exact-source independent review and fresh owner authorization:
+The reviewed procedure required exact-source independent review and fresh
+owner authorization:
 
 1. verify local `HEAD == origin/main`;
 2. verify `MANIFEST.sha256`;
@@ -462,6 +463,20 @@ notes/claude-review-50093d6-b1-disposition-20260727.md
 ```
 
 The PASS closes review only. It does not authorize the live transmission.
+
+## Subsequent Result
+
+The owner later authorized exactly one execution. It completed mechanically
+with one five-byte write, zero response bytes, exact termios restoration, a
+Frozen driver-counter delta of `tx:0 -> tx:5` with `rx:0 -> rx:0`, and no
+physical change. The checker returned `mechanical-pass` and
+`negative-no-bytes`.
+
+B-1 is now complete and closed against retries. See:
+
+```text
+notes/pod3-b1-single-temperature-query-result-20260727.md
+```
 
 ## Review Questions
 

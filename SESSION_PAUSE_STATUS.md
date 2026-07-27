@@ -195,10 +195,13 @@ retry language retained later as chronology.
   one-write/no-retry helper, dual quiet gates, conservative transmit-state
   failure evidence, laptop-side acceptance checker, and 25 host fixtures
   passed independent review at exact commit `50093d6` with no blocking
-  correction. No B-1 UART transmission is authorized without a separate
-  owner gate. See
+  correction. The owner then authorized exactly one live invocation. It
+  completed with one five-byte write, zero response bytes, exact cleanup,
+  `tx:0 -> tx:5`, `rx:0 -> rx:0`, and no physical change. B-1 is complete
+  and must not be retried automatically. See
   `notes/pod3-b1-single-temperature-query-review-20260727.md` and
-  `notes/claude-review-50093d6-b1-disposition-20260727.md`.
+  `notes/claude-review-50093d6-b1-disposition-20260727.md`, then
+  `notes/pod3-b1-single-temperature-query-result-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -560,10 +563,10 @@ Next:
    The separately authorized retry completed successfully for 60.033 seconds
    with zero bytes, exact termios restoration, 258 owner checks, and no
    physical change.
-5. Treat B-0 as complete and passive data as insufficient for reliable
-   steady-state telemetry. B-1 now has one exact non-actuating query
-   candidate, helper, acceptance checker, and fixtures; obtain independent
-   review and separate owner authorization before any live transmit.
+5. Treat B-0 and B-1 as complete negative observations. B-1 transmitted
+   exactly one reviewed query and received zero bytes; do not repeat it.
+   Interpret the unresolved MCU-state/return-path boundary offline before
+   designing any new live experiment.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 7. Treat the current open-workbench/no-water/no-tubes configuration as a hard

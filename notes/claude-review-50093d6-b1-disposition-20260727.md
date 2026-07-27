@@ -130,3 +130,10 @@ candidate. It does not authorize:
 
 The next gate is fresh owner authorization for one attended execution of
 commit `50093d6`, followed by immediate acceptance checking and a hard stop.
+
+## Subsequent Status
+
+The owner later provided that separate authorization. The exact helper ran
+once, passed mechanical acceptance, returned zero response bytes, and caused
+no physical change. B-1 is complete and is not awaiting a retry. See
+`notes/pod3-b1-single-temperature-query-result-20260727.md`.

@@ -215,9 +215,12 @@ notes/pod3-b1-single-temperature-query-review-20260727.md
 ```
 
 Exact commit `50093d6` passed independent review without a blocking
-correction. The review PASS does not authorize transmission. B-1 remains
-stopped until the owner gives separate authorization for the one live run.
-See `notes/claude-review-50093d6-b1-disposition-20260727.md`.
+correction. The owner subsequently authorized exactly one execution. It
+completed mechanically with one five-byte write, zero response bytes, exact
+termios restoration, Frozen counters `tx:0 -> tx:5` and `rx:0 -> rx:0`, and
+no physical change. B-1 is complete and closed against retries. See
+`notes/claude-review-50093d6-b1-disposition-20260727.md` and
+`notes/pod3-b1-single-temperature-query-result-20260727.md`.
 
 ## Network Reliability Prerequisite
 
@@ -375,10 +378,11 @@ With Gate F closed, the next safe work is:
    version/build identifiers;
 4. keep every actuator, firmware, bootloader, generic-opcode, and arbitrary
    payload path structurally absent, including every opcode `0x40` payload;
-5. treat the published fixed B-1 helper, checker, and fixtures as frozen at
-   reviewed commit `50093d6`;
-6. treat independent B-1 review as complete;
-7. obtain fresh owner authorization before the one UART transmission;
+5. treat the published fixed B-1 helper, checker, fixtures, and one accepted
+   negative execution as complete;
+6. do not repeat B-0 or B-1;
+7. interpret the unresolved MCU-state/return-path boundary offline before
+   proposing another UART experiment;
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
 9. preserve the open-bench/no-hydraulics actuation prohibition; and
 10. defer every deadman/actuation experiment until the complete hydraulic
