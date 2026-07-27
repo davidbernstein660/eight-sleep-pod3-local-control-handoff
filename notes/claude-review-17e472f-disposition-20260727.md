@@ -26,8 +26,9 @@ completed and passed local read-only verification, with the failed-v1 runtime
 and first-run evidence preserved. See
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. This
 review remains the authoritative source-review record; the current gate is
-independent review of the repaired installed state, followed by a separate
-Pod-power authorization.
+now the separate Pod-power authorization. Independent installed-state review
+later accepted the repair in
+`notes/claude-review-f13e919-disposition-20260727.md`.
 
 ## Challenged Kernel Relationship
 

@@ -49,9 +49,11 @@ local read-only verification. Read
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
 The execution record is
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. There is
-no eligible physical Pod step now. Independent review of the repaired
-installed state comes first; any later Pod retry requires a separate explicit
-authorization. Do not begin a normal Pod boot or any network/eMMC change.
+no currently authorized physical Pod step. Independent review accepted the
+repaired installed state and corrected the post-run directory-count rule; see
+`notes/claude-review-f13e919-disposition-20260727.md`. The Stage A retry is
+eligible only after a separate explicit authorization. Do not begin a normal
+Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
@@ -75,8 +77,8 @@ longer installed; it is preserved in the p1 repair audit.
 
 Independent review of the correction passed, and the separately authorized
 bounded one-file clone-p1 repair is complete. The existing physical runbook
-becomes eligible again only after the repaired installed state is
-independently reviewed and a new explicit Pod-power authorization is given.
+has now passed repaired installed-state review. It becomes eligible only after
+a new explicit Pod-power authorization is given.
 
 ## Completed Hardware Work
 

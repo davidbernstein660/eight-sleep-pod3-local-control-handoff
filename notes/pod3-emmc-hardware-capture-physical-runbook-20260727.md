@@ -3,20 +3,20 @@
 ## Status
 
 **The first authorized run is complete and failed safely at the old
-boot-region parent check. The corrected runtime is now installed and locally
-verified, but no retry is authorized.**
+boot-region parent check. The corrected runtime is installed, locally
+verified, and independently accepted, but no retry is authorized.**
 
 The returned clone contains one exact `STATUS_FAILED` run. Independent review
 passed the corrected source-only runtime and exact one-file clone-repair path
 without changes. The separately authorized repair installed the corrected
-runtime and preserved the failed-v1 runtime in its p1 audit. This runbook may
-be used for a future retry only after:
+runtime and preserved the failed-v1 runtime in its p1 audit. Independent
+installed-state review accepted the repair. This runbook may be used for a
+future retry only after:
 
-1. the repaired installed state is independently reviewed; and
-2. the retry receives a new explicit Pod-power authorization.
+1. the retry receives a new explicit Pod-power authorization.
 
 See
-`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+`notes/claude-review-f13e919-disposition-20260727.md`.
 
 ## Purpose and Boundaries
 
@@ -131,15 +131,28 @@ Do not attempt a normal Pod boot after this run.
 
 ## Post-Hoc Acceptance Criteria
 
-For a reviewed retry, exactly one additional new directory is expected
-beneath:
+Before the retry, exactly one historical directory exists beneath:
 
 ```text
 eight-pod3-hardware-region-capture/
+  20210324T102521Z-118d9cc2/
 ```
 
-The historical failed-v1 directory must remain byte-identical. Success
-requires all of the following in the new directory:
+After the retry, require exactly **two total directories**:
+
+1. the exact historical `20210324T102521Z-118d9cc2` directory, still
+   byte-identical and carrying `STATUS_FAILED`; and
+2. exactly one additional directory carrying `STATUS_SUCCESS`.
+
+The Pod RTC resets, so the new directory may have the same or a nearby 2021
+timestamp prefix. Identify it as the sole directory whose complete
+timestamp-plus-random-nonce name differs from the pinned historical name.
+Do not select it by timestamp, mtime, lexical order, or `ls -t`.
+
+The runtime uses a random nonce and `mkdir` without `-p`; an exact collision
+fails rather than overwriting the historical run.
+
+Success requires all of the following in the one new directory:
 
 - `STATUS_SUCCESS` exists;
 - `STATUS_IN_PROGRESS` and `STATUS_FAILED` are absent;

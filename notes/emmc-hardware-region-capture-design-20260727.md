@@ -29,7 +29,8 @@ Independent review passed without correction in
 subsequently installed under separate authorization and passed local
 read-only verification; see
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
-Independent installed-state review is pending and no retry is authorized.
+Independent installed-state review accepted the repair in
+`notes/claude-review-f13e919-disposition-20260727.md`. No retry is authorized.
 
 ## Why This Stage Exists
 
@@ -270,8 +271,11 @@ authorized at this checkpoint.
 Before Stage B may make its first eMMC write, it must fail closed unless all
 of these hold:
 
-1. Stage A has one reviewed run with `STATUS_SUCCESS`, no competing status
-   marker, valid `CAPTURE_COMPLETE`, valid hashes, and source-reread matches.
+1. Stage A has exactly one reviewed successful run alongside the pinned
+   historical failed run. The successful run has `STATUS_SUCCESS`, no
+   competing status marker, valid `CAPTURE_COMPLETE`, valid hashes, and
+   source-reread matches. Its identity is established by the complete
+   nonce-suffixed directory name and contents, not RTC timestamp ordering.
 2. The original user-area image and cage archive on the attached verified
    backup target pass their portable SHA-256 files; the compressed image and
    cage archive pass `gzip -t`.

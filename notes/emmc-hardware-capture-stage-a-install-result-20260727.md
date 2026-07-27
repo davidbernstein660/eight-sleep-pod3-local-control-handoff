@@ -8,12 +8,13 @@ first authorized Pod run failed safely before any EXT_CSD or boot-region read
 because `lsblk` returned no `PKNAME` for `/dev/mmcblk2boot0`. The exact failed
 evidence is preserved on p4. The separately authorized parent-fix repair has
 since installed the corrected runtime and preserved this failed-v1 runtime in
-its p1 audit. Do not repeat the Pod run until the repaired state is
-independently reviewed and separately authorized. See
+its p1 audit. Independent installed-state review later accepted the repair.
+Do not repeat the Pod run until it is separately authorized. See
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
 for the source-only correction and
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` for the
-later repair result.
+later repair result. The completed installed-state review is
+`notes/claude-review-f13e919-disposition-20260727.md`.
 
 ## Outcome
 
@@ -155,10 +156,9 @@ and write only the small evidence set to clone p4. That first run has since
 failed safely, and the corrected runtime has been installed. The current
 remaining requirements are:
 
-1. independent review of the repaired installed state;
-2. safe unmount and removal of the clone from the laptop;
-3. physical preflight; and
-4. separate explicit owner authorization for Pod power.
+1. separate explicit owner authorization for Pod power;
+2. safe unmount and removal of the clone from the laptop; and
+3. physical preflight.
 
 No normal boot, network boot, eMMC write, or thermal-control action is
 authorized by this result.

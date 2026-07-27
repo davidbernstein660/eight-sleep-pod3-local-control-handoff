@@ -49,8 +49,11 @@ access.
   changes and confirmed the Linux 5.4 sysfs topology. The separately
   authorized repair installed the corrected runtime, preserved the failed-v1
   runtime and first-run evidence, and passed local read-only verification.
-  Independent installed-state review and retry authorization remain separate;
-  see `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+  Independent installed-state review accepted the repair and corrected the
+  retry verification rule to distinguish the preserved failed run from one
+  new successful nonce-suffixed run without relying on RTC timestamps. Retry
+  authorization remains separate; see
+  `notes/claude-review-f13e919-disposition-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -77,10 +80,9 @@ access.
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
 - The next persistent milestone is successful reviewed Stage A completion,
-  beginning with independent review of the completed one-file clone repair
-  and then a separately authorized retry. The access-only A/B hardening
-  payload follows. Media writes and Pod power require independent review and
-  new explicit owner authorization.
+  beginning with the separately authorized retry now that the repair review
+  has passed. The access-only A/B hardening payload follows. Media writes and
+  Pod power require independent review and new explicit owner authorization.
 
 ## Post-Review Access Update - 2026-07-25
 

@@ -46,7 +46,11 @@ retry language retained later as chronology.
   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
   The execution result is
   `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
-  Independent installed-state review is pending and no Pod retry is
+  Independent installed-state review accepted the repair and found no further
+  offline check required. It corrected the retry verification rule to require
+  the exact historical failed run plus exactly one new successful
+  nonce-suffixed run; see
+  `notes/claude-review-f13e919-disposition-20260727.md`. No Pod retry is
   authorized.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
@@ -385,9 +389,8 @@ Partition A changes already written to the working clone:
 
 The first Stage A attempt is recorded on p4 as an exact handled failure. The
 parent-identity correction and separately authorized one-file p1 repair are
-complete and locally verified. Do not button-boot the clone again until the
-repaired installed state passes independent review and the retry receives
-another explicit authorization.
+complete, locally verified, and independently accepted. Do not button-boot
+the clone again until the retry receives another explicit authorization.
 
 Clone identity:
 
@@ -434,10 +437,10 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Independently review the completed one-file repair and exact installed
-   state recorded in
-   `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
-3. Only after that review and another explicit authorization,
+2. Treat the accepted installed-state review and corrected two-directory
+   verification rule in
+   `notes/claude-review-f13e919-disposition-20260727.md` as authoritative.
+3. Only after another explicit owner authorization,
    repeat the short Stage A recovery boot and require authoritative p4
    success artifacts.
 4. After successful hardware-region capture, resume design/review of the

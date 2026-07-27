@@ -13,6 +13,7 @@ notes/emmc-hardware-capture-installer-review-20260727.md,
 notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md,
 notes/claude-review-17e472f-disposition-20260727.md,
 notes/emmc-hardware-capture-parent-fix-install-result-20260727.md,
+notes/claude-review-f13e919-disposition-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
@@ -24,8 +25,8 @@ attempt failed safely at an invalid `PKNAME` parent check before reading
 EXT_CSD/boot0/boot1. The corrected source and exact one-file clone-repair path
 passed independent review with no correction. The separately authorized
 one-file repair is complete and locally verified. Do not rerun the Pod until
-the repaired installed state is independently reviewed and the retry is
-separately authorized.
+the retry is separately authorized. Independent installed-state review has
+accepted the repair; its two-directory post-run criterion is authoritative.
 Access-only hardening of both A and B comes after a successful reviewed
 hardware-region capture. The final system must satisfy
 docs/privacy-and-update-policy.md.
@@ -79,8 +80,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   Independent correction review passed with no required change; see
   `notes/claude-review-17e472f-disposition-20260727.md`. The repair result is
   in `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
-  Independent installed-state review and retry Pod-power authorization remain
-  separate gates.
+  Independent installed-state review accepted the repair in
+  `notes/claude-review-f13e919-disposition-20260727.md`. Only a new explicit
+  retry Pod-power authorization remains before the physical run.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -250,8 +252,9 @@ normal or recovery boot:
   `notes/claude-review-17e472f-disposition-20260727.md`. The corrected runtime
   is installed and locally verified under separate authorization; see
   `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
-  Independent installed-state review and later Pod retry authorization remain
-  outstanding.
+  Independent installed-state review accepted the repair in
+  `notes/claude-review-f13e919-disposition-20260727.md`. The later Pod retry
+  remains separately unauthorized.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -317,13 +320,16 @@ Do not mount eMMC or its image read-write. See
   questions.
 - `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
   - first Pod-run evidence, safe failure boundary, corrected MMC sysfs
-  identity, exact one-file repair path, and current review gate.
+  identity, exact one-file repair path, and historical correction gate.
 - `notes/claude-review-17e472f-disposition-20260727.md` - independent PASS on
   the correction, validated Linux 5.4 sysfs relationship, and remaining
   historical pre-repair authorization gate.
 - `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` -
   bounded repair execution, installed identities, persistent audit, preserved
-  failed-run evidence, and the current independent-review hard stop.
+  failed-run evidence, and the completed independent-review gate.
+- `notes/claude-review-f13e919-disposition-20260727.md` - independent
+  installed-state acceptance and the exact failed-plus-new-success directory
+  rule for interpreting the retry.
 - `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
   design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate

@@ -49,9 +49,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   one-file repair has now installed the corrected runtime, preserved the
   failed-v1 runtime and first-run evidence, left sector 0 and every unrelated
   reviewed payload unchanged, and returned the clone and p1-p4 to `RO=1`.
-  Independent review of this installed state is still required; no Pod retry
-  is authorized. See
-  `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+  Independent installed-state review accepted the repair. The retry
+  acceptance rule now requires the exact historical failed run plus exactly
+  one new successful nonce-suffixed run; timestamps and `ls -t` are not
+  authoritative because the Pod RTC resets. No Pod retry is authorized. See
+  `notes/claude-review-f13e919-disposition-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -156,9 +158,9 @@ or eMMC change:
   image coverage. The first Stage A attempt failed safely at an invalid
   `PKNAME` parent check. Independent review passed the corrected source and
   exact one-file clone-repair path without changes. The separately authorized
-  repair is complete and locally verified. Do not repeat the physical boot
-  until the repaired installed state is independently reviewed and the retry
-  receives a separate explicit owner authorization.
+  repair is complete, locally verified, and independently accepted. Do not
+  repeat the physical boot until the retry receives a separate explicit owner
+  authorization.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -226,7 +228,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   one-file repair scope, blind-failure architecture, and restore follow-up.
 - `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` -
   authorized one-file repair execution, installed hashes, persistent audit,
-  preserved failed-run evidence, and the remaining pre-retry review gate.
+  preserved failed-run evidence, and the execution-time review boundary.
+- `notes/claude-review-f13e919-disposition-20260727.md` - independent
+  installed-state PASS, partition-A change sweep, final media state, and the
+  corrected two-directory retry acceptance rule.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

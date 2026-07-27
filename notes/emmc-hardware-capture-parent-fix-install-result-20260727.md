@@ -20,9 +20,17 @@ reviewed repair branch:
 No Pod power, Pod eMMC access, normal boot, network admission, MCU access, or
 thermal action occurred.
 
-This result closes the clone-repair execution gate only. Independent review
-of this installed state and a separate explicit owner authorization are still
-required before retrying Stage A on the Pod.
+At execution time, this result closed the clone-repair execution gate only.
+Independent review of the installed state and a separate explicit owner
+authorization were still required before retrying Stage A on the Pod.
+
+Later update: independent installed-state review accepted the repair and
+found no further offline check required. It corrected the post-retry
+acceptance rule to require the pinned historical failed directory plus
+exactly one new successful nonce-suffixed directory, without relying on RTC
+timestamps. See
+`notes/claude-review-f13e919-disposition-20260727.md`. Pod power remains
+separately unauthorized.
 
 ## Authorization and Scope
 
@@ -286,8 +294,8 @@ PASS: repository manifest
    physical retry becomes eligible for a separate owner authorization?
 4. Does any observation suggest that p2, p3, p4, or Pod eMMC was modified?
 
-## Hard Stop
+## Updated Hard Stop
 
-Do not remove the clone for a Pod boot yet. The next gate is independent
-review of this installed-state result. A later Stage A retry remains a
-separate explicit Pod-power authorization.
+Do not remove the clone for a Pod boot yet. Independent installed-state review
+has passed, but a later Stage A retry still requires a new explicit Pod-power
+authorization.
