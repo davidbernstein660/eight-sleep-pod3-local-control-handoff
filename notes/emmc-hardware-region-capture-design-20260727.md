@@ -13,12 +13,14 @@ notes/emmc-hardware-capture-installer-review-20260727.md
 
 Independent review of the installer checkpoint passed with no blocking
 correction. The immediate reviewed-source repeat dry run also passed and wrote
-nothing. Clone execute and Pod power remain separate authorization gates.
+nothing. The later authorized clone execution passed as recorded below; Pod
+power remains a separate authorization gate.
 
-Nothing in this checkpoint has been installed on the recovery clone, enabled
-as a service, run on the Pod, or used to write eMMC. Installing Stage A on the
-clone is a separate media-write operation requiring independent review and
-explicit owner authorization.
+At the time of this design checkpoint, nothing had been installed on the
+recovery clone, enabled as a service, run on the Pod, or used to write eMMC.
+The later separately authorized Stage A clone installation is recorded in
+`notes/emmc-hardware-capture-stage-a-install-result-20260727.md`. Stage A has
+still never run on the Pod; running it remains a separate gate.
 
 ## Why This Stage Exists
 

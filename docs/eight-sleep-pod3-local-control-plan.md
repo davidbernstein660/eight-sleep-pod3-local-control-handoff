@@ -38,11 +38,11 @@ access.
   source rereads, and persistent status on clone p4. It exposes no generic MMC
   command interface and never clears `force_ro`. Its dry-run-first installer
   passed an exact-clone dry run without writing and independent review with no
-  blocking correction; its immediate reviewed-source repeat dry run also
-  passed without writing. Stage A is not installed or authorized for a
-  physical boot; see
-  `notes/emmc-hardware-region-capture-design-20260727.md` and
-  `notes/emmc-hardware-capture-installer-review-20260727.md`.
+  blocking correction. The separately authorized clone-p1 installation and
+  its read-only post-verification passed. Stage A is installed but has never
+  run and is not authorized for a physical boot; see
+  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
+  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.

@@ -41,10 +41,13 @@ It has completed a real-device dry run against the attached modified clone.
 That dry run wrote nothing and returned `unprepared`, which is the exact
 expected pre-install state.
 
-No Stage A file has been installed on the clone. The completed backup service
-is still enabled, none of the new recovery masks exists, the card and p1-p4
-remain kernel read-only, p1/p3/p4 remain mounted `ro,norecovery`, p2 remains
-unmounted, and the Pod has not been powered.
+At review time, no Stage A file had been installed on the clone. The completed
+backup service was still enabled, none of the new recovery masks existed, the
+card and p1-p4 remained kernel read-only, p1/p3/p4 remained mounted
+`ro,norecovery`, p2 remained unmounted, and the Pod had not been powered. That
+historical baseline was later changed only by the separately authorized
+execution recorded in
+`notes/emmc-hardware-capture-stage-a-install-result-20260727.md`.
 
 ## Intended Change
 

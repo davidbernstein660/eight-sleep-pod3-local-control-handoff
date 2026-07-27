@@ -61,14 +61,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   read-only `boot0`/`boot1` and EXT_CSD capture, followed by access-only
   hardening and a bounded access-repair payload. The fixed capture helper,
   runtime source, service unit, dry-run-first installer, and host-only tests
-  now exist in the repo. The installer source has passed an exact-clone dry
-  run, independent review with no blocking correction, and the immediate
-  reviewed-source repeat dry run, but has not run in execute mode; Stage A is
-  not installed and has never run on the Pod. Read
-  `notes/emmc-hardware-region-capture-design-20260727.md` and
-  `notes/emmc-hardware-capture-installer-review-20260727.md`. Clone
-  installation, capture-boot power, and later eMMC hardening remain separate
-  review and authorization gates.
+  now exist in the repo. Independent installer review passed with no blocking
+  correction. The separately authorized clone-p1 installation and its
+  read-only post-verification passed; Stage A has never run on the Pod. Read
+  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
+  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
+  Capture-boot power and later eMMC hardening remain separate review and
+  authorization gates.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -231,8 +230,9 @@ normal or recovery boot:
   EXT_CSD boot-selection evidence read-only. The reviewed-source checkpoint is
   `notes/emmc-hardware-region-capture-design-20260727.md`; the installer review
   packet is `notes/emmc-hardware-capture-installer-review-20260727.md`. The
-  dry run, independent review, and immediate reviewed-source repeat dry run
-  passed, but it is not yet an installed or authorized recovery payload.
+  dry run, independent review, immediate reviewed-source repeat dry run, and
+  separately authorized clone-p1 installation passed. It is installed but has
+  not run; Pod power remains separately unauthorized.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
