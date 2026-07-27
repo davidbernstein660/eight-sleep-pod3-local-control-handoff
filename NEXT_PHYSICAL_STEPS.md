@@ -135,14 +135,23 @@ UART was then attempted once but target Python failed on the unavailable
 empty and the Pod was not touched. The dependency-free correction passes
 eleven host tests plus a live target import-only/argument-rejection probe.
 Independent delta review passed without a blocking correction. A retry
-remains unauthorized pending fresh owner approval.
+was then freshly authorized and completed successfully: 60.033 seconds,
+zero received bytes, normal timeout, 258 ownership checks, identical
+before/after termios, and no physical change at approximately 5 W.
 See
 `notes/gate-f-first-normal-boot-result-20260727.md` and
 `notes/claude-review-22acf55-gate-f-disposition-20260727.md`, then
 `notes/pod3-b0-passive-frozen-capture-review-20260727.md` and
 `notes/claude-review-76975c7-b0-disposition-20260727.md`, then
 `notes/pod3-b0-first-attempt-import-failure-20260727.md` and
-`notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`.
+`notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`, then
+`notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
+
+B-0 is closed. Do not repeat it automatically. The next engineering work is
+offline B-1 design: establish an exact, structurally non-actuating Frozen
+query allowlist from public source and retained captures, test it against
+fixtures, and obtain a new independent review plus owner authorization before
+any UART transmission.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits the receive-only B-0 retry after its remaining gates, but no

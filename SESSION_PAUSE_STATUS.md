@@ -535,9 +535,12 @@ Next:
    target Python lacked `dataclasses`, raw output is empty, and no UART path
    was defined or invoked.
 4. Treat the independent PASS on the dependency-free correction as complete.
-   Obtain fresh owner authorization before one fixed 60-second retry.
-5. Preserve and decode any successful B-0 result offline. Add a query
-   allowlist only if passive data is insufficient, under a new review.
+   The separately authorized retry completed successfully for 60.033 seconds
+   with zero bytes, exact termios restoration, 258 owner checks, and no
+   physical change.
+5. Treat B-0 as complete and passive data as insufficient for reliable
+   steady-state telemetry. Design B-1 only as an exact non-actuating query
+   allowlist under a new independent review and authorization.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 7. Treat the current open-workbench/no-water/no-tubes configuration as a hard

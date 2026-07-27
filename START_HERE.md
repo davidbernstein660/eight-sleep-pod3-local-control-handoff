@@ -39,6 +39,7 @@ notes/pod3-b0-passive-frozen-capture-review-20260727.md,
 notes/claude-review-76975c7-b0-disposition-20260727.md,
 notes/pod3-b0-first-attempt-import-failure-20260727.md,
 notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md,
+notes/pod3-b0-passive-frozen-capture-result-20260727.md,
 notes/current-open-bench-no-hydraulics-state-20260727.md, and
 docs/local-control-commissioning-plan.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
@@ -84,12 +85,14 @@ host-only tests passed independent review with no blocking correction. No
 UART opened on the first authorized attempt because target Python rejected
 the unavailable `dataclasses` import before defining the UART path. The
 dependency-free correction passes host tests and a target import-only probe;
-independent delta review also passed. A fresh owner authorization remains
-required for the single retry. Continue with the telemetry-first commissioning
-plan, and keep any UART/service change or physical actuation separately gated.
-The Pod is currently open on a bench with no water or tubes connected, so
-every actuator command is prohibited. The final system must satisfy
-docs/privacy-and-update-policy.md.
+independent delta review also passed. Fresh owner authorization was then
+provided, and the retry completed successfully:
+60.033 seconds, zero bytes, exact termios restoration, and no physical change.
+B-0 is closed. The next telemetry question is a separately reviewed exact
+non-actuating B-1 query allowlist; no transmit path is authorized. Continue
+with the telemetry-first commissioning plan. The Pod is currently open on a
+bench with no water or tubes connected, so every actuator command is
+prohibited. The final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

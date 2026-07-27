@@ -126,9 +126,17 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   missing `dataclasses` import before defining or invoking the UART path. A
   dependency-free correction passes all host tests and a target import-only
   probe. Independent delta review passed with no blocking correction; only
-  fresh owner retry authorization remains. See
+  fresh owner retry authorization remained. The separately authorized B-0
+  run then completed successfully: 60.033 seconds, zero received bytes,
+  258 owner checks, exact termios restoration, unchanged approximately 5 W
+  physical idle state, and no UART transmission. See
   `notes/pod3-b0-first-attempt-import-failure-20260727.md` and
-  `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`.
+  `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`, then
+  `notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
+- B-0 conclusion: Frozen provided no autonomous bytes in the accepted
+  one-minute steady-state window with Frank masked. There is no automatic
+  longer run. The next design gate is a structurally non-actuating B-1 exact
+  query allowlist; no transmission is currently authorized.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate. See

@@ -140,7 +140,25 @@ probe that deliberately exits at the no-argument gate before platform or UART
 access. See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
 Independent delta review passed without a blocking correction; see
 `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`. Fresh
-owner authorization is still required before a retry.
+owner authorization was then provided for one retry.
+
+That retry completed successfully:
+
+```text
+duration:               60.033 seconds
+received:               0 bytes
+stop:                   timeout
+during-owner checks:    258
+unexpected owner:       none
+termios before/after:   identical
+physical state:         unchanged at approximately 5 W
+UART transmit path:     absent
+```
+
+B-0 is therefore complete. See
+`notes/pod3-b0-passive-frozen-capture-result-20260727.md`. The bounded
+conclusion is no autonomous Frozen bytes during the accepted steady-state
+window with Frank masked. There is no automatic longer run.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -264,11 +282,11 @@ parity before observing what this hardware and firmware actually expose.
 With Gate F closed, the next safe work is:
 
 1. preserve the independently accepted Gate F result;
-2. preserve the first B-0 invocation as a safe pre-open import failure;
-3. treat independent review of the dependency-free correction as complete;
-4. obtain fresh explicit owner authorization before a live UART open;
-5. run only one fixed 60-second attended retry;
-6. preserve raw bytes, metadata, and hashes before interpretation;
-7. decode offline, with no automatic query or actuation escalation; and
-8. treat a zero-byte result as no bytes in that window, not proof of permanent
-   MCU silence.
+2. treat B-0 and its zero-byte result as complete;
+3. inventory exact query candidates from public source and retained captures;
+4. exclude every actuator, firmware, bootloader, generic-opcode, and arbitrary
+   payload path structurally;
+5. build and test B-1 entirely against fixtures;
+6. independently review the exact allowlist and source;
+7. obtain fresh owner authorization before any UART transmission; and
+8. preserve the open-bench/no-hydraulics actuation prohibition.
