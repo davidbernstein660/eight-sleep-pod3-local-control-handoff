@@ -30,7 +30,8 @@ notes/claude-review-3831b20-disposition-20260727.md, and
 notes/pod3-owner-access-gate-c-install-result-20260727.md, and
 notes/claude-review-b7e126c-gate-c-disposition-20260727.md, and
 notes/pod3-owner-access-gate-d-result-20260727.md, and
-notes/claude-review-21e9172-gate-d-disposition-20260727.md. Use the older
+notes/claude-review-21e9172-gate-d-disposition-20260727.md, and
+notes/pod3-owner-access-gate-d-second-copy-result-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -61,8 +62,8 @@ relocked; p3, boot regions, raw devices, U-Boot environment, and MCUs were not
 written. The clone is back on the laptop with p1/p4 mounted read-only for
 inspection. Independent review passed with no blocking correction, closing
 Gate D/Gate E and the unhardened-A/B-fallback exposure. The sensitive
-per-slot rollback sets currently exist only on clone p4; make and verify a
-second private copy before the clone is repurposed. Gate F, a normal Pod boot,
+per-slot rollback sets now have a byte-verified, permission-preserving second
+copy on unmounted, kernel-read-only `POD3BACKUP`. Gate F, a normal Pod boot,
 and SSH remain separately unauthorized. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
@@ -120,8 +121,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   all-region read-only evidence. Independent result review passed with no
   blocking correction. Both slots now carry the same reviewed first-access
   policy, so automatic A/B fallback cannot expose an unhardened stock slot.
-  The sensitive rollback sets remain only on clone p4 and require a verified
-  second private copy before the clone is repurposed.
+  The sensitive rollback sets now have a byte-verified second private copy on
+  `POD3BACKUP`; both copies retain root-only modes.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed

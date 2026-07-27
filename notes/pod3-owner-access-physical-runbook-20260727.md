@@ -256,10 +256,12 @@ sets reverify. See
 `notes/pod3-owner-access-gate-d-result-20260727.md`. Independent result review
 subsequently passed with no blocking correction; see
 `notes/claude-review-21e9172-gate-d-disposition-20260727.md`. The sensitive
-rollback sets currently exist only on clone p4 and need a verified second
-private copy before the clone is repurposed. Keep the Pod off and the returned
-clone mounted p1/p4 read-only. Do not proceed to Gate F without a separate
-owner authorization.
+rollback sets subsequently gained a byte-identical, permission-preserving
+second copy on `POD3BACKUP`; see
+`notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`. Keep the Pod
+off and the returned clone mounted p1/p4 read-only. `POD3BACKUP` is unmounted
+and kernel read-only. Do not proceed to Gate F without a separate owner
+authorization.
 
 ## Gate F — first normal, isolated-network boot
 

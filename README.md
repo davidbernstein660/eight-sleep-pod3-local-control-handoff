@@ -94,8 +94,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   D/Gate E review passed with no blocking correction; both slots now carry
   the same reviewed first-access policy. See
   `notes/claude-review-21e9172-gate-d-disposition-20260727.md`. The sensitive
-  Gate D rollback sets currently exist only on clone p4 and need a verified
-  second private copy before the clone is repurposed.
+  Gate D rollback sets now have a byte-identical, permission-preserving second
+  copy on unmounted, kernel-read-only `POD3BACKUP`; see
+  `notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. Gate D verified that both slots now use the
   permanent-MAC rootfs profile, contain exactly one intended WPA-PSK profile,

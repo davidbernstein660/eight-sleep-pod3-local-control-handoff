@@ -110,9 +110,9 @@ access.
   checks, and were relocked. Independent Gate D/Gate E result review then
   passed with no blocking correction. Both slots carry the same reviewed
   policy, closing the unhardened-A/B-fallback exposure. Their sensitive
-  rollback sets remain only on clone p4 and need a verified second private
-  copy before that clone is repurposed. The first normal isolated-network
-  boot remains separately gated and unauthorized.
+  rollback sets now have a byte-identical, permission-preserving second copy
+  on unmounted, kernel-read-only `POD3BACKUP`. The first normal
+  isolated-network boot remains separately gated and unauthorized.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1537,8 +1537,8 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   The attended Gate D run subsequently returned local success for both A and
   B, consumed the arm, preserved complete rollback evidence, and relocked all
   eMMC regions. Independent Gate D/Gate E review passed with no blocking
-  correction. The next decisions are sensitive rollback custody and,
-  separately, whether to authorize Gate F.
+  correction. Verified two-device custody of the sensitive rollback sets
+  subsequently passed. Whether to authorize Gate F is the current decision.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block

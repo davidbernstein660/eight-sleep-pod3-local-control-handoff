@@ -194,18 +194,16 @@ Keep the Pod unpowered and the modified clone on the laptop. Independent
 Gate D/Gate E review is complete; see
 `notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
 
-The complete Gate D run and both sensitive rollback sets currently exist only
-on clone p4. Before that clone is erased, repartitioned, re-imaged, or
-repurposed, make and byte-verify a second private copy. This result does not
-itself authorize that write.
+The complete Gate D run and both sensitive rollback sets subsequently gained
+a byte-identical, permission-preserving second copy on `POD3BACKUP`. See
+`notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
 
 The owner may separately authorize:
 
-1. a bounded second-copy custody operation;
-2. removal of the recovery clone;
-3. a first normal eMMC boot on the already-validated isolated Firewalla
+1. removal of the recovery clone;
+2. a first normal eMMC boot on the already-validated isolated Firewalla
    policy; and
-4. owner-key SSH verification against the captured private host-key
+3. owner-key SSH verification against the captured private host-key
    fingerprint.
 
 Home Assistant and local control development begin only after first-access

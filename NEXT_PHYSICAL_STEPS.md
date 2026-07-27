@@ -80,7 +80,8 @@ while fully read-only. Read:
 - `notes/pod3-owner-access-gate-c-install-result-20260727.md`; and
 - `notes/claude-review-b7e126c-gate-c-disposition-20260727.md`; and
 - `notes/pod3-owner-access-gate-d-result-20260727.md`; and
-- `notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
+- `notes/claude-review-21e9172-gate-d-disposition-20260727.md`; and
+- `notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
 
 Claude passed exact commit `4d402f9` with non-blocking notes. The firewall,
 `eight-kernel`, and wait-online questions were closed from exact A/B images.
@@ -106,10 +107,10 @@ passes locally; the backups and Stage A prerequisites also reverify. The
 returned clone is on the laptop with only p1/p4 mounted read-only for
 inspection. Independent Gate D/Gate E review passed with no blocking
 correction. Both slots carry the same first-access policy, closing the
-unhardened-A/B-fallback exposure. The sensitive rollback sets exist only on
-clone p4; make and verify a second private copy before repurposing the clone.
-That copy, Gate F, and the first normal isolated-network boot each require
-separate authorization.
+unhardened-A/B-fallback exposure. The sensitive rollback sets now have a
+byte-identical, permission-preserving second copy on `POD3BACKUP`.
+`POD3BACKUP` is unmounted and kernel read-only. Gate F and the first normal
+isolated-network boot still require separate authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -285,8 +286,8 @@ post-review delta passed independent review. The actual-input no-write dry run
 and separately authorized Gate C media installation also passed. Obtain
 independent installed-state review before any Pod use. That review and the
 separate Gate D authorization led to a completed local PASS. Stop for
-separate custody and Gate F decisions; independent Gate D/Gate E review has
-passed, but no normal boot is authorized.
+the separate Gate F decision; independent Gate D/Gate E review and
+two-device rollback custody have passed, but no normal boot is authorized.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

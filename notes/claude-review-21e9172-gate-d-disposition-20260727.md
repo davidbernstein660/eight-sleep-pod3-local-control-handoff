@@ -63,6 +63,15 @@ ordinary cloud storage.
 This is a custody recommendation, not permission to remount either device
 writable. A copy operation requires its own explicit owner authorization.
 
+## Subsequent custody closure
+
+The owner later authorized that bounded copy. The exact 66-file,
+150,705-byte run now has a byte-identical and metadata-identical second copy
+on `POD3BACKUP`. Every file remains mode `0600`, every directory remains mode
+`0700`, and ownership remains `root:root`. The destination was unmounted and
+returned to kernel read-only after verification. See
+`notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
+
 ## Timestamp anchor
 
 Most returned evidence carries the Pod's reset 2021 RTC time. `ARM_RECORD`
@@ -81,7 +90,6 @@ authorities for success and identity.
 - Modified clone: on the laptop, whole disk and p1-p4 kernel read-only.
 - Mounted clone filesystems: p1 and p4 only, both `ro,norecovery`.
 - Gate D/Gate E: independently accepted.
-- Recommended next bounded action: make and verify a second private copy of
-  the complete Gate D run.
+- Gate D rollback custody: verified on clone p4 and unmounted,
+  kernel-read-only `POD3BACKUP`.
 - Gate F, normal Pod power, and SSH: not authorized.
-

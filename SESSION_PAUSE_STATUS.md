@@ -138,10 +138,13 @@ retry language retained later as chronology.
   same first-access policy, closing the unhardened-A/B-fallback privacy
   exposure. See
   `notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
-- The sensitive Gate D rollback sets currently exist only on clone p4. Before
-  that clone is erased, repartitioned, re-imaged, or repurposed, make and
-  byte-verify a second private copy. No copy is authorized merely by this
-  checkpoint.
+- The owner then authorized a bounded second copy of the sensitive Gate D
+  run. Its 66 files and 150,705 regular-file bytes now have byte-identical,
+  permission-preserving custody on clone p4 and `POD3BACKUP`. Every file is
+  mode `0600`, every directory is mode `0700`, and ownership is `root:root`.
+  `POD3BACKUP` was unmounted and returned to kernel read-only after
+  verification. See
+  `notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -169,8 +172,8 @@ retry language retained later as chronology.
   is in progress. The bounded Gate D eMMC change is complete.
 - Current gate: keep the Pod unpowered and the returned clone on the laptop
   with only p1/p4 mounted `ro,norecovery`. Gate D/Gate E is independently
-  accepted. The recommended next bounded action is a separately authorized,
-  verified second private copy of the Gate D run. Gate F, the first normal
+  accepted and its rollback evidence has verified two-device custody.
+  `POD3BACKUP` is unmounted and kernel read-only. Gate F, the first normal
   isolated-network boot, and SSH remain separately unauthorized.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
@@ -409,11 +412,10 @@ retry language retained later as chronology.
 - CP2102N tests were receive-only. `TXD`, `3V`, and `5V` must remain unwired.
 - In the current live Linux session, the CP2102N enumerates by stable USB
   serial; ModemManager is runtime-masked so it cannot probe the adapter.
-- `POD3BACKUP` is attached as `/dev/sdb`, kernel read-only, and mounted at
-  `/mnt/pod3backup` with `ro,norecovery,nosuid,nodev,noexec`. Its historical
-  failed Phase-1 artifact remains incomplete and distinct from the new
-  verified copy. Do not use the SanDisk as the only long-term custody
-  location or as a sustained decompression workspace.
+- `POD3BACKUP` is attached as `/dev/sdb`, unmounted, and kernel read-only. Its
+  historical failed Phase-1 artifact remains incomplete and distinct from the
+  verified eMMC, Stage A, and Gate D copies. Do not use the SanDisk as the
+  only long-term custody location or as a sustained decompression workspace.
 
 ## New Hardware Findings
 
@@ -511,13 +513,12 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Treat Stage A capture, independent acceptance, and two-device custody as
-   complete.
-3. Resume source-only design and testing of the bounded access-repair action
-   and equivalent A/B access-only hardening payload.
-4. Request Claude review when the concrete source, tests, installer, and
-   attended runbook are ready—before any clone installation, Pod power, or
-   eMMC write.
+2. Treat Stage A and Gate D/Gate E, their independent acceptance, and their
+   two-device evidence custody as complete.
+3. Do not begin Gate F, normal Pod power, or SSH without separate owner
+   authorization.
+4. After Gate F runtime acceptance, resume the narrow local `dac.sock` bridge
+   and Home Assistant integration work.
 
 The owner will provide and validate the isolated network. No Home Assistant,
 MQTT, local bridge, or owner SSH access is installed yet.
