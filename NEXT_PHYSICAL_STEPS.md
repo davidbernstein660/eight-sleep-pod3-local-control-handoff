@@ -104,7 +104,8 @@ eMMC convergence. Gate D then completed with exactly one returned
 `STATUS_SUCCESS`/`ACCESS_POLICY_COMPLETE` run. Both slots' rollback,
 mutation, desired-state, target-tool, filesystem, and final relock evidence
 passes locally; the backups and Stage A prerequisites also reverify. The
-returned clone is on the laptop, fully unmounted and kernel read-only.
+returned clone passed final unmounted/kernel-read-only verification and was
+then physically removed from the laptop.
 Independent Gate D/Gate E review passed with no blocking
 correction. Both slots carry the same first-access policy, closing the
 unhardened-A/B-fallback exposure. The sensitive rollback sets now have a

@@ -117,9 +117,12 @@ It proved:
 
 The tool exited successfully.
 
-## Independent Post-Write Verification
+## Local Post-Write Verification
 
-Separate commands outside the tool confirmed:
+Codex ran separate read-only commands outside the tool in the same live
+hardware session while the modified clone was still attached. This was an
+independent command path relative to the execute script, but it was not a
+separate reviewer's on-device re-observation. Those commands confirmed:
 
 ```text
 postimage SHA-256: 080ba98f5185cbbae92eb736e974d44f65febfd1730a82a525e991d2f56af92a
@@ -152,10 +155,26 @@ Final state:
 
 ```text
 POD3BACKUP disk/p1:            unmounted, RO=1
-modified clone disk/p1-p4:     unmounted, RO=1
+modified clone disk/p1-p4:     unmounted, RO=1 at verification; later removed
 golden original:               physically separate
 Pod:                           unpowered
 ```
+
+Claude's subsequent review could not re-read the device because the modified
+clone was no longer attached. It accepted the fail-closed success path and
+confirmed commit `e5abe3a` contained the reviewed implementation without
+source drift, but correctly declined to describe the result as independently
+re-observed on-device.
+
+After the correction and review, the protected volatile source file was
+verified one final time and deleted from:
+
+```text
+/run/user/1000/pod3-normal-carrier/original-normal-env.bin
+```
+
+The now-empty volatile directory was removed as well. The verified protected
+copy on `POD3BACKUP` and the physically separate golden original remain.
 
 ## Gate F Boundary
 

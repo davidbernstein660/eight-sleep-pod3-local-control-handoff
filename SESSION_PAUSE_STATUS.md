@@ -170,10 +170,11 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network activity, or thermal action
   is in progress. The bounded Gate D eMMC change is complete.
-- Current gate: keep the Pod unpowered and the returned clone on the laptop,
-  fully unmounted and kernel read-only. Gate D/Gate E is independently
-  accepted and its rollback evidence has verified two-device custody.
-  `POD3BACKUP` is unmounted and kernel read-only.
+- Current gate: keep the Pod unpowered. The returned clone passed final
+  unmounted/kernel-read-only verification and was then physically removed
+  from the laptop. Gate D/Gate E is independently accepted and its rollback
+  evidence has verified two-device custody. `POD3BACKUP` is unmounted and
+  kernel read-only.
 - The no-SD Gate F assumption was wrong for this unit. The original was
   identified and preserved; the separately reviewed and authorized
   exact-range correction restored its pristine `mmcdev/mmcblk=2` environment
