@@ -31,11 +31,12 @@ of the complete compressed run now exists on `POD3BACKUP` and passed hashes,
 gzip tests, and full file-by-file comparison before and after reconnect.
 
 Pause state: two-device custody and bounded read-only stock-image inspection
-are complete. The next work is an offline access-only hardening design for
-both A/B slots plus its bounded recovery repair path. Before either path writes
-eMMC, add a reviewed read-only capture of `boot0`, `boot1`, and relevant
-EXT_CSD boot-selection evidence. Do not begin a normal Pod boot or any
-network/eMMC change.
+are complete. Source and host-only tests now exist for a separate read-only
+capture of `boot0`, `boot1`, and relevant EXT_CSD boot-selection evidence.
+They have not been installed on the clone or run on the Pod. Read
+`notes/emmc-hardware-region-capture-design-20260727.md`. The next gate is
+independent review, followed by a separately authorized clone-only installer.
+Do not begin a normal Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read

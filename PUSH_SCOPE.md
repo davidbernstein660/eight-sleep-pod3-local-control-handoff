@@ -12,6 +12,8 @@ Include:
 - Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
 - The helper scripts in `scripts/`.
 - Non-device mock and rendered-template safety tests in `tests/`.
+- Sanitized, disabled-until-installed recovery service-unit sources. A unit
+  file in Git does not authorize installing or enabling it on physical media.
 - The exact 512-byte pre-p4 clone sector 0 encoded as base64 and its matching
   `sfdisk` dump in `recovery/`. This narrowly scoped recovery evidence was
   inspected before commit and contains only generic MBR bootstrap code, the

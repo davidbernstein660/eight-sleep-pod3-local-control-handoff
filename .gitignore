@@ -26,3 +26,5 @@ pod3-j10-*.log
 /tmp/
 .env
 .DS_Store
+__pycache__/
+*.py[cod]

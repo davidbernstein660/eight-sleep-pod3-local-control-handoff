@@ -1,4 +1,4 @@
-# Session Pause Status - Updated 2026-07-26
+# Session Pause Status - Updated 2026-07-27
 
 This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
@@ -26,6 +26,12 @@ retry language retained later as chronology.
   separate 4 MiB `boot0`, 4 MiB `boot1`, and authenticated RPMB regions were
   enumerated but not captured. Record their read-only evidence before any
   future eMMC write; do not call the current restore device-level complete.
+- A fixed, read-only EXT_CSD helper, boot0/boot1 capture runtime, systemd unit,
+  and host-only safety tests now exist in the repo. They are not installed on
+  the clone and have never run on the Pod. The helper pins one
+  `MMC_SEND_EXT_CSD` read transaction and exposes no generic/write command
+  interface. Read
+  `notes/emmc-hardware-region-capture-design-20260727.md`.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar

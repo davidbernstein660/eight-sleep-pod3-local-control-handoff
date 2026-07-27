@@ -33,6 +33,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   and after a physical reconnect. Bounded read-only image inspection is now
   complete. Coverage is complete for the eMMC user area, not the separate
   `boot0`, `boot1`, or RPMB hardware regions.
+- Hardware-region capture: a fixed read-only EXT_CSD helper, boot0/boot1
+  capture runtime, recovery unit, and host-only tests now exist. They are
+  source-only: not installed on the clone and never run on the Pod. The next
+  gate is independent review of
+  `notes/emmc-hardware-region-capture-design-20260727.md`, then a separately
+  authorized clone-only installer.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -122,7 +128,8 @@ or eMMC change:
 - Before any future eMMC write, add a reviewed read-only capture of
   `mmcblk2boot0`, `mmcblk2boot1`, and relevant EXT_CSD boot-selection evidence.
   The current backup is user-area complete; RPMB remains outside conventional
-  image coverage.
+  image coverage. Capture source exists in the repo, but its installation and
+  physical boot are not authorized by source review alone.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -176,6 +183,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-restore-design-20260726.md` - non-executed eMMC user-area
   restore design, hardware-region limitation, and strict source/target
   verification.
+- `notes/emmc-hardware-region-capture-design-20260727.md` - fixed read-only
+  EXT_CSD and boot0/boot1 capture boundary, Stage A artifacts, Stage B
+  pre-write gates, and review questions.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

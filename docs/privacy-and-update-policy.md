@@ -295,6 +295,12 @@ state. RPMB is not an ordinary `dd` target. Until that evidence exists, the
 restore claim is user-area complete rather than device-level complete or
 guaranteed bootable.
 
+Source and host-only tests for that separate capture now exist. They use a
+fixed `O_RDONLY` EXT_CSD read helper, require `boot0`/`boot1` `force_ro=1`,
+and independently reread both boot-region sources. They are not installed on
+the clone and do not authorize a recovery boot. See
+`notes/emmc-hardware-region-capture-design-20260727.md`.
+
 Bounded read-only inspection found one saved WPA-PSK NetworkManager profile
 for `wlan0`, with DHCP/automatic addressing, plus three SSH host-key pairs.
 Secret values were suppressed and were not printed, committed, or used. The

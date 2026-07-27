@@ -33,6 +33,12 @@ access.
   4 MiB `boot1`, and authenticated RPMB regions were not captured. Record
   `boot0`/`boot1` and relevant EXT_CSD boot-selection evidence read-only before
   any eMMC write.
+- The source-only Stage A capture now uses a fixed `O_RDONLY` CMD8 helper,
+  forced/read-verified kernel RO state, exact device geometry, boot-region
+  source rereads, and persistent status on clone p4. It exposes no generic MMC
+  command interface and never clears `force_ro`. It is not installed or
+  authorized for a physical boot; see
+  `notes/emmc-hardware-region-capture-design-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.

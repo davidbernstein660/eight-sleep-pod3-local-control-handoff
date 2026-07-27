@@ -8,15 +8,19 @@ NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md,
 notes/offline-stock-image-inspection-plan-20260726.md,
 notes/offline-stock-image-inspection-results-20260726.md,
 notes/claude-review-3133292-disposition-20260727.md,
+notes/emmc-hardware-region-capture-design-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the boot, boot the Pod
-normally, or write either eMMC slot until an access-only hardening payload for
-both A and B has been independently reviewed and explicitly authorized. The
-final system must satisfy docs/privacy-and-update-policy.md.
+normally, or write either eMMC slot. The next eligible physical operation is
+the separate read-only hardware-region capture, but only after its installer
+and runtime have been independently reviewed, written to the clone under a
+separate authorization, and reverified. Access-only hardening of both A and B
+comes afterward. The final system must satisfy
+docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -53,11 +57,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   capture time with high confidence. The named decision is to harden both
   slots and retain rollback. No owner-access change is installed yet.
 - Pause point: the next persistent milestone is a separately reviewed
-  access-only hardening and bounded access-repair payload. A reviewed
-  read-only `boot0`/`boot1` and EXT_CSD capture must precede any eMMC write.
-  Only then can an attended isolated-network boot be considered. Do not
-  perform general decompression on the historical SanDisk, boot the Pod, or
-  modify eMMC before that review and explicit authorization.
+  read-only `boot0`/`boot1` and EXT_CSD capture, followed by access-only
+  hardening and a bounded access-repair payload. The fixed capture helper,
+  runtime source, service unit, and host-only tests now exist in the repo, but
+  are not installed on the clone and have never run on the Pod. Read
+  `notes/emmc-hardware-region-capture-design-20260727.md`. Clone installation,
+  capture-boot power, and later eMMC hardening remain separate review and
+  authorization gates.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -217,7 +223,9 @@ normal or recovery boot:
   suppression, local-time policy, owner-only access, and bounded recovery
   repair have been independently reviewed.
 - Before that recovery repair writes eMMC, capture `boot0`/`boot1` and relevant
-  EXT_CSD boot-selection evidence read-only.
+  EXT_CSD boot-selection evidence read-only. The reviewed-source checkpoint is
+  `notes/emmc-hardware-region-capture-design-20260727.md`; it is not yet an
+  installed or authorized recovery payload.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
