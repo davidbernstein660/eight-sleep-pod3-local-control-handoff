@@ -43,9 +43,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `mmcblk2boot0`. Its exact `STATUS_FAILED`, log, and read-only evidence are
   preserved on p4. A source-only name-plus-sysfs parent correction, fixture
   tests, and an exact failed-state one-file repair path now pass the full
-  offline suite and a real-clone no-write dry run. The clone still contains
-  the failed-v1 runtime; neither repair nor rerun is authorized. See
-  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+  offline suite and a real-clone no-write dry run. Independent review of
+  commit `17e472f` passed with no correction required and specifically
+  validated the Linux 5.4 sysfs relationship. The clone still contains the
+  failed-v1 runtime; neither repair nor rerun is authorized. See
+  `notes/claude-review-17e472f-disposition-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -146,9 +148,11 @@ or eMMC change:
   `mmcblk2boot0`, `mmcblk2boot1`, and relevant EXT_CSD boot-selection evidence.
   The current backup is user-area complete; RPMB remains outside conventional
   image coverage. The first Stage A attempt failed safely at an invalid
-  `PKNAME` parent check. The corrected source and exact one-file clone-repair
-  path await independent review. Do not repair the clone or repeat the
-  physical boot from source review alone.
+  `PKNAME` parent check. Independent review passed the corrected source and
+  exact one-file clone-repair path without changes. Do not repair the clone
+  without explicit owner authorization, and do not repeat the physical boot
+  until the repaired installed state is independently reviewed and separately
+  authorized.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -211,6 +215,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
   - exact failed-run evidence, root cause, corrected sysfs identity gate,
   one-file clone-repair boundary, tests, dry-run result, and review questions.
+- `notes/claude-review-17e472f-disposition-20260727.md` - independent PASS on
+  the Linux 5.4 parent topology, runtime boundaries, fixture accuracy,
+  one-file repair scope, blind-failure architecture, and restore follow-up.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

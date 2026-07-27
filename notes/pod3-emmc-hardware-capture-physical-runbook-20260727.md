@@ -7,18 +7,17 @@ boot-region parent check. Do not repeat it with the currently installed
 runtime.**
 
 The returned clone contains one exact `STATUS_FAILED` run and still has the
-failed-v1 runtime installed. A corrected source-only runtime and exact
-one-file clone-repair path await independent review. This runbook may be used
-for a future retry only after:
+failed-v1 runtime installed. Independent review passed the corrected
+source-only runtime and exact one-file clone-repair path without changes.
+This runbook may be used for a future retry only after:
 
-1. the correction passes independent review;
-2. the clone repair receives separate authorization and is executed;
-3. the installed correction is verified read-only and independently
+1. the clone repair receives separate authorization and is executed;
+2. the installed correction is verified read-only and independently
    reviewed; and
-4. the retry receives a new explicit Pod-power authorization.
+3. the retry receives a new explicit Pod-power authorization.
 
 See
-`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+`notes/claude-review-17e472f-disposition-20260727.md`.
 
 ## Purpose and Boundaries
 

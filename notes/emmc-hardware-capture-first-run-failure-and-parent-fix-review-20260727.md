@@ -2,19 +2,24 @@
 
 ## Disposition
 
-**The first Stage A Pod run failed safely and is closed. A source-only
-correction and an exact-state repair path are ready for independent review.
-Nothing in this note authorizes the clone repair or another Pod boot.**
+**The first Stage A Pod run failed safely and is closed. Independent review
+of commit `17e472f` passed with no correction required. Nothing in this note
+or that review authorizes the clone repair or another Pod boot.**
 
 The modified clone still contains the original failed-v1 runtime. The
-corrected runtime exists only in this repository. Required order:
+corrected runtime exists only in this repository. The completed review is
+recorded in:
 
-1. independently review this note and the exact source commit;
-2. resolve every blocking review finding;
-3. obtain a new explicit authorization to replace the runtime on clone p1;
-4. execute that one-file repair and verify the clone read-only afterward;
-5. independently review the installed state; and
-6. obtain a separate explicit authorization for a second Stage A Pod boot.
+```text
+notes/claude-review-17e472f-disposition-20260727.md
+```
+
+Remaining required order:
+
+1. obtain a new explicit authorization to replace the runtime on clone p1;
+2. execute that one-file repair and verify the clone read-only afterward;
+3. independently review the installed state; and
+4. obtain a separate explicit authorization for a second Stage A Pod boot.
 
 The authorization used for the first run is exhausted. Do not treat it as
 authorization for either later operation.
@@ -322,4 +327,5 @@ has the failed-v1 hash. No repair audit directory was created.
 
 Do not run the installer with `--execute`, remove the clone for another Pod
 boot, or apply any eMMC/access hardening yet. The current checkpoint is
-source review only.
+independently reviewed source, immediately before the separately authorized
+clone-p1 repair.

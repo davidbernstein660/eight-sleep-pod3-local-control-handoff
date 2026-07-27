@@ -85,6 +85,48 @@ Before implementing any eMMC write path:
 - document RPMB as non-clonable by ordinary `dd`, rather than improvising an
   unauthenticated access method.
 
+## Future Boot-Region Restore Boundary
+
+Independent review of the Stage A parent-identity correction exposed two
+requirements for any future `boot0`/`boot1` restore design.
+
+First, MMC hardware boot regions are separate disks, not conventional
+partitions. `lsblk PKNAME` is therefore not a valid parent relationship for
+them. A future restore tool must reuse the reviewed Stage A identity model:
+
+- construct `mmcblkXboot0` and `mmcblkXboot1` only from the already-selected
+  `mmcblkX` eMMC;
+- require exact device-name equality;
+- require each resolved sysfs node to be nested beneath the selected eMMC
+  block-device node;
+- require each region's sysfs `device` link to resolve to that eMMC node; and
+- require the selected card type to be exactly `MMC`.
+
+Second, reading a boot region works while its `force_ro` attribute remains
+`1`, but restoring it requires deliberately clearing that protection. That is
+a materially different and more dangerous operation than the user-area
+restore described in this note because it write-enables bootloader storage.
+
+Any implemented boot-region restore must therefore be a separately reviewed
+and separately authorized stage. It must:
+
+1. validate a successfully reviewed Stage A capture, the exact selected
+   source image, and relevant EXT_CSD boot-selection state;
+2. start with both boot regions at `force_ro=1` and kernel `RO=1`;
+3. preserve before-state identity, size, hashes, and protection state;
+4. clear protection only for the one exact boot region being restored and
+   only immediately before its bounded write;
+5. use exact-length write and complete source-versus-target reread
+   verification;
+6. restore and verify `force_ro=1` on every success, handled-failure, signal,
+   and cleanup exit path; and
+7. refuse to report success unless both boot regions end forced read-only.
+
+Do not combine boot-region restore with the first user-area restore merely
+because all artifacts later become available. The observed failure and the
+captured EXT_CSD state must drive an explicit scope decision. This section is
+not an implementation and contains no authorization to clear `force_ro`.
+
 ## Recovery-Media Boundary
 
 Use the modified recovery clone as the boot medium. A future restore payload
@@ -219,6 +261,8 @@ A future restore tool is acceptable only after:
 
 - read-only capture and review of `boot0`, `boot1`, and the relevant EXT_CSD
   boot-selection evidence;
+- if boot-region writes are in scope, separate review of the non-`PKNAME`
+  sysfs identity gate and every `force_ro` clear/reassert path;
 - static destructive-primitive review;
 - mocked exact-size success and every handled-failure path;
 - proof that source and root disks are structurally excluded as targets;

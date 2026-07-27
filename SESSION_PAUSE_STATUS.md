@@ -40,7 +40,10 @@ retry language retained later as chronology.
   complete offline suite and a real-clone no-write dry run. The clone still
   contains the failed-v1 runtime. Read
   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
-  Repair and retry remain separately unauthorized.
+  Independent review of commit `17e472f` passed without correction and
+  confirmed the Linux 5.4 parent topology; see
+  `notes/claude-review-17e472f-disposition-20260727.md`. Repair and retry
+  remain separately unauthorized.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
@@ -424,15 +427,12 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Independently review
-   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
-   and its exact source commit.
-3. Only after a pass and new explicit authorization, replace the exact
+2. Only after new explicit owner authorization, replace the exact
    failed-v1 runtime on clone p1 and reverify the installed state read-only.
-4. Only after that installed-state review and another explicit authorization,
+3. Only after that installed-state review and another explicit authorization,
    repeat the short Stage A recovery boot and require authoritative p4
    success artifacts.
-5. After successful hardware-region capture, resume design/review of the
+4. After successful hardware-region capture, resume design/review of the
    equivalent A/B access-only hardening and bounded repair payload.
 
 The owner will provide and validate the isolated network. No Home Assistant,

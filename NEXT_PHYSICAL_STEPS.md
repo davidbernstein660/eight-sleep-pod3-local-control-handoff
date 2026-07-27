@@ -45,10 +45,11 @@ corrected source, fixture tests, and exact one-file repair path pass a
 real-clone no-write dry run, but the clone still contains the failed-v1
 runtime. Read
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
-There is no eligible physical Pod step now. Independent review and a separate
-clone-repair authorization come first; any later Pod retry requires another
-installed-state review and separate authorization. Do not begin a normal Pod
-boot or any network/eMMC change.
+Independent review of commit `17e472f` passed without correction; see
+`notes/claude-review-17e472f-disposition-20260727.md`. There is no eligible
+physical Pod step now. A separate clone-repair authorization comes first; any
+later Pod retry requires another installed-state review and separate
+authorization. Do not begin a normal Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
@@ -70,10 +71,11 @@ It had already recorded `RO=1` for `/dev/mmcblk2` and p1-p3. It did not invoke
 the EXT_CSD helper or create boot-region images. Do not repeat the run with
 the installed failed-v1 runtime.
 
-The next operation, after independent review and explicit authorization, is a
-bounded one-file repair on clone p1—not Pod power. The existing physical
-runbook becomes eligible again only after that repair is verified read-only
-and its installed state independently reviewed.
+Independent review of the correction has passed. The next operation, only
+after explicit owner authorization, is a bounded one-file repair on clone
+p1—not Pod power. The existing physical runbook becomes eligible again only
+after that repair is verified read-only and its installed state independently
+reviewed.
 
 ## Completed Hardware Work
 
