@@ -31,7 +31,10 @@ notes/pod3-owner-access-gate-c-install-result-20260727.md, and
 notes/claude-review-b7e126c-gate-c-disposition-20260727.md, and
 notes/pod3-owner-access-gate-d-result-20260727.md, and
 notes/claude-review-21e9172-gate-d-disposition-20260727.md, and
-notes/pod3-owner-access-gate-d-second-copy-result-20260727.md. Use the older
+notes/pod3-owner-access-gate-d-second-copy-result-20260727.md,
+notes/pod3-normal-boot-carrier-correction-result-20260727.md,
+notes/gate-f-first-normal-boot-result-20260727.md, and
+docs/local-control-commissioning-plan.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -63,8 +66,14 @@ written. The clone is back on the laptop with p1/p4 mounted read-only for
 inspection. Independent review passed with no blocking correction, closing
 Gate D/Gate E and the unhardened-A/B-fallback exposure. The sensitive
 per-slot rollback sets now have a byte-verified, permission-preserving second
-copy on unmounted, kernel-read-only `POD3BACKUP`. Gate F, a normal Pod boot,
-and SSH remain separately unauthorized. The final system must satisfy
+copy on unmounted, kernel-read-only `POD3BACKUP`. The reviewed modified clone
+was then corrected into the normal-boot carrier. Gate F completed on hardened
+eMMC slot A: strict host-key matching, owner SSH, passwordless root, permanent
+MAC/network isolation, local NTP, p3 suppression, and every reviewed service
+mask passed live checks; Frank never started and neither subsystem UART was
+opened. No Home Assistant bridge or actuation exists. Continue with the
+telemetry-first commissioning plan, and keep any UART/service change or
+physical actuation separately gated. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -148,9 +157,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   result now has verified second-copy custody on `POD3BACKUP`. Stage A is
   closed.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
-  have blocked millions of Eight Sleep requests for more than a year. The
-  future profile must explicitly use the permanent hardware MAC, remove both
-  A/B open-network blocks, and retain exactly one intended WPA-PSK profile.
+  have blocked millions of Eight Sleep requests for more than a year. Gate F
+  live-verified the permanent hardware MAC, exactly one active intended
+  profile, no IPv6 address or DNS resolver, the reserved local address, and
+  synchronized private NTP. The owner confirmed current WAN/vendor blocking
+  in Firewalla.
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
   boot. Source for that initial/repair convergence path and its post-review
@@ -176,11 +187,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   are disabled by default; any local software update must use a manually
   approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
-- No Home Assistant, MQTT, local controller, or live owner SSH access is
-  proven yet. Owner access and first-boot privacy policy are now installed on
-  both eMMC slots, but neither slot has been normally booted. Independent Gate
-  D/Gate E review passed. Keep the Pod off pending separate Gate F
-  authorization.
+- Gate F proved live owner SSH and passwordless root on normal eMMC slot A.
+  No Home Assistant, MQTT, local controller, or thermal actuation exists yet.
+  Frank and all reviewed thermal/update/cloud/Bluetooth paths remain masked.
+  Use `docs/local-control-commissioning-plan.md`; telemetry-only design and
+  simulation precede any live UART/service change.
 
 ## Durable State That Survives The Live Session
 

@@ -111,8 +111,19 @@ access.
   passed with no blocking correction. Both slots carry the same reviewed
   policy, closing the unhardened-A/B-fallback exposure. Their sensitive
   rollback sets now have a byte-identical, permission-preserving second copy
-  on unmounted, kernel-read-only `POD3BACKUP`. The first normal
-  isolated-network boot remains separately gated and unauthorized.
+  on unmounted, kernel-read-only `POD3BACKUP`.
+- The modified clone's exact carrier environment was separately corrected and
+  verified, after which Gate F completed on hardened normal eMMC slot A.
+  Strict owner SSH and passwordless root, the permanent hardware MAC, exactly
+  one active profile, private synchronized NTP, absent IPv6/DNS, unmounted p3,
+  and the full service-mask set all passed live checks. Frank never started,
+  neither subsystem UART was opened, and the Pod remained physically idle at
+  approximately 5 W. See
+  `notes/gate-f-first-normal-boot-result-20260727.md`.
+- Controller work now follows
+  `docs/local-control-commissioning-plan.md`: select between a proven
+  no-flash Frank/`dac.sock` path and a strict query-only UART reader, then
+  commission telemetry before adding any actuation surface.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1545,8 +1556,8 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   `mmcdev/mmcblk=2` environment onto the safe modified clone. The separately
   authorized 4 KiB correction, full 8 MiB byte-scope proof, durable preimage
   custody, and independent post-write checks all passed. The modified clone
-  is now the normal-boot carrier. Whether to authorize Gate F Pod power is the
-  current decision.
+  is now the normal-boot carrier. Gate F was subsequently authorized and
+  passed locally on slot A; no Home Assistant or actuation path was enabled.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block

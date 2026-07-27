@@ -2,12 +2,18 @@
 
 ## Status
 
-This document is a project requirement and acceptance gate. It does not claim
-the current stock Pod satisfies the policy. Bounded read-only inspection has
-confirmed vendor network configuration, credentials, telemetry agents, update
-services, public-connectivity checks, and cloud dependencies. The Pod must
-remain offline until reviewed neutralization is applied to both stock rootfs
-slots.
+This document is a project requirement and acceptance gate. Reviewed
+neutralization is now installed on both stock rootfs slots, and Gate F
+live-verified it on slot A: owner-only SSH, permanent-MAC Firewalla
+isolation, private synchronized NTP, no IPv6/DNS path, unmounted p3, and all
+reviewed cloud/update/telemetry/Bluetooth/thermal masks passed. Frank never
+started and neither subsystem UART was opened. See
+`notes/gate-f-first-normal-boot-result-20260727.md`.
+
+This closes access-only commissioning, not the complete policy. No local
+thermal controller or Home Assistant integration exists, safe failure
+behavior has not been experimentally characterized, and the slot-B rollback
+boot remains to be tested later.
 
 ## Required Outcome
 
@@ -169,6 +175,18 @@ The controller should expose the smallest practical local interface:
 MQTT, an ESPHome-compatible local API, or a narrow custom integration remain
 implementation choices. Privacy and safety requirements apply equally to all
 three.
+
+The telemetry/control commissioning sequence is defined in
+`docs/local-control-commissioning-plan.md`. In particular:
+
+- bundled MCU payloads are possible recovery inputs, not a proven MCU
+  rollback path;
+- a bridge-loss test does not by itself locate the deadman in the bridge,
+  Frank, or an STM32;
+- a smart plug is an emergency stop rather than the routine response to a
+  brief broker/network outage; and
+- any MQTT thermal command must be non-retained, finite-lived, and
+  non-replayable.
 
 ## Update Policy
 

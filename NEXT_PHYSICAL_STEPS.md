@@ -121,9 +121,13 @@ clone. Full 8 MiB byte-scope proof and independent post-write verification
 passed; both environment blocks have protected custody on `POD3BACKUP`. See
 `notes/pod3-normal-boot-carrier-correction-result-20260727.md`.
 
-The modified clone is now the reviewed normal-boot carrier. Gate F and the
-first normal isolated-network boot still require separate authorization and
-must use that clone with no button held.
+The modified clone is the reviewed normal-boot carrier. Gate F subsequently
+completed on normal eMMC slot A with that clone and no button held. Strict
+owner SSH, passwordless root, permanent-MAC isolation, local time, p3
+suppression, and the complete reviewed mask set passed live checks. Frank
+never started, neither subsystem UART was opened, and the Pod remained
+physically idle at approximately 5 W. See
+`notes/gate-f-first-normal-boot-result-20260727.md`.
 
 ## Stage A First Attempt — Closed
 
@@ -178,7 +182,8 @@ installation both passed. Stop with the armed clone on the laptop for
 independent installed-state review. That review has now passed and Gate D has
 separate owner authorization. The attended sequence has now completed with a
 local PASS, and independent Gate D/Gate E review passed with no blocking
-correction. Stop before Gate F; no normal boot is authorized.
+correction. This historical stop was later superseded by the separately
+authorized and locally successful Gate F run.
 
 ## Completed Hardware Work
 
@@ -299,8 +304,10 @@ post-review delta passed independent review. The actual-input no-write dry run
 and separately authorized Gate C media installation also passed. Obtain
 independent installed-state review before any Pod use. That review and the
 separate Gate D authorization led to a completed local PASS. Stop for
-the separate Gate F decision; independent Gate D/Gate E review and
-two-device rollback custody have passed, but no normal boot is authorized.
+the separate Gate F decision. That gate subsequently passed on slot A with
+independent Firewalla confirmation and no actuation. Continue with
+`docs/local-control-commissioning-plan.md`; no UART open, Frank unmask, or
+thermal command is authorized by Gate F.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

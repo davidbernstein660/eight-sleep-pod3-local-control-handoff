@@ -101,11 +101,20 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   MAC-scoped Firewalla blocking. Gate D verified that both slots now use the
   permanent-MAC rootfs profile, contain exactly one intended WPA-PSK profile,
   and no longer contain the historical open profile. The p3 manager/mount
-  paths are masked. Gate F must verify this runtime state before accepting
-  first SSH.
-- Controller direction later: retain stock Frank/Frozen/Sensor logic and
-  replace cloud DAC with a narrow local `dac.sock` bridge. Opensleep/full
-  replacement remains a reference path after safety proof.
+  paths are masked. Gate F subsequently verified the live permanent hardware
+  MAC, single active profile, reserved local address, local-only synchronized
+  time, absent IPv6/DNS path, unmounted p3, and effective Firewalla isolation.
+- Gate F: the first ordinary isolated-network boot from eMMC slot A passed.
+  The complete presented host-key set matched the privately captured slot-A
+  set; owner-key SSH as `rewt` and passwordless root escalation succeeded;
+  all reviewed privacy/update/Bluetooth/thermal masks held; Frank never
+  started; and neither subsystem UART was opened. The Pod remained physically
+  idle at approximately 5 W. See
+  `notes/gate-f-first-normal-boot-result-20260727.md`.
+- Controller direction next: compare a no-flash stock-Frank/`dac.sock` path
+  against a strict query-only UART telemetry path before unmasking anything.
+  Telemetry-only commissioning comes before Home Assistant actuation. See
+  `docs/local-control-commissioning-plan.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must
@@ -114,11 +123,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   updates, when chosen, are fetched and verified on a separate workstation
   and transferred locally. See
   `docs/privacy-and-update-policy.md`.
-- No Home Assistant, MQTT, local controller, or live owner SSH access exists
-  yet. Owner access and first-boot privacy policy are installed on both eMMC
-  slots, but neither has been normally booted. Independent Gate D/Gate E
-  review passed; the first isolated-network boot remains separately gated
-  and unauthorized.
+- No Home Assistant, MQTT, local controller, or thermal actuation exists yet.
+  Live owner SSH and passwordless root escalation are now proven on hardened
+  slot A. Slot B carries the same independently verified policy but has not
+  yet undergone a deliberate rollback-boot acceptance test.
 
 ## Prepared Clone State
 
@@ -197,9 +205,9 @@ or eMMC change:
   The access-only A/B hardening payload and attended runbook passed source
   review, Gate C installation, and independent installed-state review. Gate D
   then completed with a local PASS and passed independent result review.
-  Require separate authorization before Gate F. Keep the historical SanDisk
-  reliability limitation in force for sustained decompression or workspace
-  use.
+  Gate F subsequently passed; do not repeat it merely to reconfirm access.
+  Keep the historical SanDisk reliability limitation in force for sustained
+  decompression or workspace use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
   relevant EXT_CSD boot-selection evidence is complete and independently
   accepted.

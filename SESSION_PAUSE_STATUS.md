@@ -159,31 +159,37 @@ retry language retained later as chronology.
   repair mode remains available but is not armed.
 - Stock `frankenfirmware` has confirmed version-dependent local update paths
   for Frozen and Sensor, and no backup of the MCUs' currently running firmware
-  exists. Gate D masked `frank.service` in both slots; Gate F must confirm it
-  remains inactive.
+  exists. Gate D masked `frank.service` in both slots; Gate F live-confirmed
+  it masked/inactive with zero current-boot journal lines and no subsystem
+  UART owner.
 - Gate D verified that both slots now mask the p3 manager/mount path, redirect
   NetworkManager to a rootfs keyfile directory, and contain exactly the
-  intended permanent-MAC profile. Gate F must confirm those properties at
-  runtime while p3 remains unmounted.
-- The future controller direction is a narrow local bridge to Frank's
-  `/persistent/deviceinfo/dac.sock`, retaining stock subsystem logic while
-  disabling cloud DAC. No bridge or actuation code has run.
-- No general decompression, normal boot, network activity, or thermal action
-  is in progress. The bounded Gate D eMMC change is complete.
-- Current gate: keep the Pod unpowered. The returned clone passed final
-  unmounted/kernel-read-only verification and was then physically removed
-  from the laptop. Gate D/Gate E is independently accepted and its rollback
-  evidence has verified two-device custody. `POD3BACKUP` is unmounted and
-  kernel read-only.
+  intended permanent-MAC profile. Gate F live-confirmed those properties,
+  exactly one active Wi-Fi profile, no IPv6/DNS path, synchronized local NTP,
+  and zero p3 mount events.
+- Gate F completed on hardened normal eMMC slot A. The host-key set matched
+  the private slot-A baseline; key-only `rewt` SSH and passwordless root
+  succeeded; all 45 system and three user masks held; and Firewalla confirmed
+  the permanent device identity and current WAN/vendor blocking. The Pod was
+  physically idle at approximately 5 W with no abnormality. See
+  `notes/gate-f-first-normal-boot-result-20260727.md`.
+- The next controller decision compares a safely no-flash stock
+  Frank/`dac.sock` path with a strict query-only UART telemetry process. No
+  bridge, live UART query, service unmask, or actuation code has run. See
+  `docs/local-control-commissioning-plan.md`.
+- The Pod is currently powered in its accepted access-only state. Gate D/Gate
+  E is independently accepted and its rollback evidence has verified
+  two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
 - The no-SD Gate F assumption was wrong for this unit. The original was
   identified and preserved; the separately reviewed and authorized
   exact-range correction restored its pristine `mmcdev/mmcblk=2` environment
   onto the factory-reset-masked, disarmed modified clone. The 4 KiB
   postimage, full 8 MiB byte scope, partition table, sector 0, archive custody,
   and final RO state all verify. That clone is now the reviewed normal-boot
-  carrier. Gate F, the first normal isolated-network boot, and SSH remain
-  separately unauthorized and must use the modified clone with no button
-  held.
+  carrier. Gate F later used that clone with no button held and passed locally.
+  An unexpected future recovery-button boot can still rewrite the carrier
+  environment back to SD selection, so recheck the environment before a
+  retry if the recovery path is ever entered.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and
@@ -521,16 +527,19 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Keep the clone and `POD3BACKUP` read-only.
-2. Treat Stage A and Gate D/Gate E, their independent acceptance, and their
-   two-device evidence custody as complete.
-3. Do not begin Gate F, normal Pod power, or SSH without separate owner
+1. Treat Stage A, Gate D/Gate E, carrier correction, and Gate F as complete.
+2. Preserve the Gate F evidence and obtain the pending independent review.
+3. Perform only Tier-0 offline/read-only controller analysis until the
+   telemetry path is selected.
+4. Compare a no-flash Frank/`dac.sock` design with a query-only UART design;
+   do not unmask Frank or open a subsystem UART without a new review and
    authorization.
-4. After Gate F runtime acceptance, resume the narrow local `dac.sock` bridge
-   and Home Assistant integration work.
+5. Build and test telemetry against PTY/recorded-frame fixtures before any
+   Home Assistant actuation surface.
 
-The owner will provide and validate the isolated network. No Home Assistant,
-MQTT, local bridge, or owner SSH access is installed yet.
+The owner has provided and live-validated the isolated network. Owner SSH is
+proven. No Home Assistant, MQTT, local bridge, or thermal actuation exists
+yet.
 
 Do not substitute a generic resistance “UART signature” or a
 “most console-looking” carrier pad for direct pin-85 continuity. If the
