@@ -248,14 +248,15 @@ The application USART1/38400 receive path is initialized before its main
 loop. Ping is useful because its response reports the current mode, not
 because it creates a session.
 
-The next proposed stage is therefore one fixed Ping
-`7e 01 01 dc bd`, on its own, to distinguish bootloader response
-`81 00 42` from firmware response `81 00 46` and exercise both UART
-directions. A fixed literal-only helper, laptop-side checker, and 25 host
-tests passed independent review at exact commit `802bfde` without a blocking
-correction. They still require a fresh physical-state report and explicit
-authorization. They have not opened the UART or run on the Pod. B-2 must not
-include `JumpToFirmware`.
+The next stage was therefore one fixed Ping `7e 01 01 dc bd`, on its own, to
+distinguish bootloader response `81 00 42` from firmware response
+`81 00 46` and exercise both UART directions. A fixed literal-only helper,
+laptop-side checker, and 25 host tests passed independent review at exact
+commit `802bfde` without a blocking correction. The owner then authorized
+exactly one live run. It passed mechanically with one five-byte write, exact
+termios restoration, `tx:5 -> tx:10`, `rx:0 -> rx:0`, no UART error
+counters, zero response bytes, and no physical change. Frozen mode remained
+unobserved. B-2 is complete and must not be retried automatically.
 
 The lower-address bootloader is not present in the bundled application image
 and has not been disassembled. Its full update-capable command set remains
@@ -440,7 +441,8 @@ With Gate F closed, the next safe work is:
 6. do not repeat B-0 or B-1;
 7. treat B-1 as an application query sent while Frozen was almost certainly
    still in its bootloader, and treat the independently accepted literal-only
-   B-2 one-shot Ping as awaiting fresh physical state and owner authorization;
+   B-2 one-shot Ping as complete with a mechanically accepted
+   `negative-no-bytes` result and no retry authorization;
 8. preserve the targeted jump-safety analysis while keeping
    `JumpToFirmware` separately gated and unauthorized;
 9. design—not yet apply—the symmetric Wi-Fi power-save policy correction;

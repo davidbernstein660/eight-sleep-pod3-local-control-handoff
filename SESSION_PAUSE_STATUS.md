@@ -213,8 +213,11 @@ retry language retained later as chronology.
   application receive dispatcher. The smallest proposed next diagnostic is a
   one-shot Ping. Its literal-only helper, acceptance checker, and 25 host
   tests passed independent review at exact commit `802bfde` with no blocking
-  correction, but no B-2 UART open or transmission has occurred and it is not
-  authorized. The bootloader
+  correction. The owner then authorized exactly one execution. It completed
+  mechanically with one five-byte write, exact cleanup, `tx:5 -> tx:10`,
+  `rx:0 -> rx:0`, zero UART error counters, zero response bytes, and no
+  physical change. Frozen mode remained unobserved. B-2 is complete and
+  closed against automatic retry. The bootloader
   command set remains unknown; the scope is only exact replay of the locally
   observed Ping. Targeted application tracing separately finds no auto-prime
   path, identifies `0x53` as MCU-to-host status, and corroborates a safe stock
@@ -223,7 +226,8 @@ retry language retained later as chronology.
   `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
   `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
   `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
-  `notes/frozen-application-jump-safety-analysis-20260727.md`.
+  `notes/frozen-application-jump-safety-analysis-20260727.md`, then
+  `notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.

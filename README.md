@@ -134,11 +134,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   tracing shows `0x01` is a mode-reporting Ping rather than a session opener.
   The fixed literal-only B-2 Ping helper, strict laptop-side checker, and 25
   host-only tests passed independent review at exact commit `802bfde` with no
-  blocking correction; no B-2 UART open or transmission has occurred. The
-  bootloader command set remains unknown,
+  blocking correction. The owner then separately authorized exactly one live
+  execution. It completed mechanically with one five-byte write, exact
+  termios restoration, Frozen counters `tx:5 -> tx:10` and
+  `rx:0 -> rx:0`, zero UART error counters, zero response bytes, and no
+  physical change. Frozen mode was not observed; B-2 is complete and must
+  not be retried automatically. The bootloader command set remains unknown,
   so the accepted proposal is only replay of the exact locally observed
   `7e 01 01 dc bd` frame—not a claim that arbitrary bootloader opcodes are
-  safe. No Ping or mode transition is authorized.
+  safe. No Ping retry or mode transition is authorized. See
+  `notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven

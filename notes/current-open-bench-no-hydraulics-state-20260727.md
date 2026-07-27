@@ -9,7 +9,7 @@ The Pod is currently:
 - not connected to any water tubes or hoses;
 - without water intentionally connected to the hydraulic system;
 - running the accepted hardened access-only normal boot at approximately
-  6 W; and
+  5 W, with the PSU LED green and all four control-board LEDs on; and
 - free of observed abnormal heat, odor, sound, pump/water movement, or LED
   cycling.
 
@@ -48,11 +48,11 @@ The current physical state permits:
 - ordinary accepted owner SSH administration;
 - read-only operating-state inspection;
 - host-only tests and PTY fixtures; and
-- the separately reviewed B-0 passive Frozen capture, because its exact
-  source has no UART transmit capability.
+- separately reviewed, explicitly authorized, non-actuating diagnostics only.
 
-B-0 does not relax this constraint. Any later B-1 query transmitter must
-remain structurally unable to issue an actuator command.
+B-0, B-1, and B-2 are complete and closed against automatic retry. Their
+accepted non-actuating scope did not relax this constraint. No further UART
+transmission is presently authorized.
 
 In particular, `SetTargetTemperature` opcode `0x40` remains prohibited even
 when its payload carries an `enabled=0` or “disabled” flag. It is an

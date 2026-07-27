@@ -168,17 +168,22 @@ the stock host's jump exchange. Because Frank was masked and the pre-B-1
 Frozen TX counter was zero, the `0x41` application query was almost certainly
 sent to the bootloader. Exact application tracing also shows `0x01` is a
 mode-reporting Ping, not a session opener. Do not retry `0x41` and do not
-combine Ping with a jump. The smallest proposed next experiment is one exact,
+combine Ping with a jump. The smallest next experiment was one exact,
 separately reviewed Ping used only to distinguish `81 00 42` bootloader from
 `81 00 46` firmware state. The literal-only helper, laptop-side checker, and
 25 host tests passed independent review at exact commit `802bfde` with no
-blocking correction. No B-2 UART open, transmission, or authorization has
-occurred.
+blocking correction. The owner then authorized exactly one execution. It
+passed mechanically with one five-byte write, exact cleanup,
+`tx:5 -> tx:10`, `rx:0 -> rx:0`, no UART error counters, zero response
+bytes, and no physical change. Frozen mode was not observed. B-2 is complete
+and closed against automatic or same-session retry.
 
 The lower-address bootloader has not been disassembled, so its command set is
-unknown. B-2 is justified only as a byte-for-byte replay of the exact
+unknown. B-2 was justified only as a byte-for-byte replay of the exact
 CRC-valid Ping observed from the stock host on this board, with no builder,
-parameter, or retry. Separately, exact application tracing finds no
+parameter, or retry. Its negative result does not establish a faulty UART or
+MCU; expired bootloader command mode and an idle-high disconnected RX input
+remain open hypotheses. Separately, exact application tracing finds no
 auto-prime path, treats `0x53` as outbound MCU status rather than a host
 deadman, and the retained stock jump shows pumps/TECs/valves off while a low
 bottom fan appears later. This narrows but does not authorize
@@ -194,7 +199,8 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
 `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
 `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
-`notes/frozen-application-jump-safety-analysis-20260727.md`.
+`notes/frozen-application-jump-safety-analysis-20260727.md`, then
+`notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

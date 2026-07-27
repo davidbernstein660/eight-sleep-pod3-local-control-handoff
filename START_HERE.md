@@ -43,6 +43,7 @@ notes/pod3-b0-passive-frozen-capture-result-20260727.md,
 notes/pod3-b1-single-temperature-query-review-20260727.md,
 notes/claude-review-50093d6-b1-disposition-20260727.md,
 notes/pod3-b1-single-temperature-query-result-20260727.md,
+notes/pod3-b2-frozen-mode-ping-result-20260727.md,
 notes/current-open-bench-no-hydraulics-state-20260727.md, and
 docs/local-control-commissioning-plan.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
@@ -109,11 +110,14 @@ masked and the pre-B-1 Linux TX counter still zero, B-1's firmware-only
 `0x41` query was almost certainly sent while Frozen remained in its
 bootloader. Exact application disassembly further shows `0x01` is only a
 mode-reporting Ping, not a session unlock, and that the application receive
-path is initialized unconditionally. A separately reviewed one-shot Ping is
-the smallest proposed next diagnostic. Its literal-only helper,
-laptop-side checker, and 25 host tests passed independent review at exact
-commit `802bfde` without a blocking correction, but no B-2 UART open or
-transmission has occurred and no live action is authorized.
+path is initialized unconditionally. A separately reviewed one-shot Ping was
+the smallest next diagnostic. Its literal-only helper, laptop-side checker,
+and 25 host tests passed independent review at exact commit `802bfde`
+without a blocking correction. The owner then authorized exactly one
+execution. It passed mechanically with one five-byte write, exact cleanup,
+Frozen counters `tx:5 -> tx:10` and `rx:0 -> rx:0`, no UART error counters,
+zero response bytes, and no physical change. Frozen mode remained
+unobserved. B-2 is complete and closed against retry.
 The bootloader command set is unknown; the proposal is strictly replay of
 this board's exact observed Ping, not arbitrary bootloader access. Targeted
 application tracing also finds prime start only behind command `0x52`,
@@ -122,8 +126,9 @@ non-actuating stock startup except for a later low bottom-fan state. This
 does not authorize `JumpToFirmware`. Wi-Fi power saving is currently
 on/default and needs a
 separately reviewed symmetric A/B correction before long-running control.
-The exact B-2 disposition is
-`notes/claude-review-802bfde-b2-disposition-20260727.md`.
+The exact B-2 review and result are
+`notes/claude-review-802bfde-b2-disposition-20260727.md` and
+`notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The
