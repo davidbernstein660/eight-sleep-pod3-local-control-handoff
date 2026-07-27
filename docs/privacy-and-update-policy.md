@@ -237,11 +237,22 @@ Treat every complete or partial copy as secret material:
 - never commit it to Git or paste its contents into review messages;
 - prevent automatic cloud backup or desktop indexing;
 - keep it on physically controlled storage;
-- prefer an encrypted second drive, such as a reviewed LUKS container, with
-  the recovery secret stored separately;
+- for the planned long-term SSD mirror, encrypt the **whole volume** with
+  reviewed LUKS rather than selectively encrypting individual folders;
+- decide and test recoverable passphrase custody before creating that volume:
+  the only copy must never live in an ephemeral Linux-live session, and its
+  recovery secret must be stored separately from the encrypted SSD;
 - use owner-only filesystem permissions; and
 - delete temporary extracts securely when they are no longer needed, subject
   to the limitations of flash-media erase.
+
+Selective encryption of the Gate D rollback directory would not materially
+improve the current threat model: the same unencrypted `POD3BACKUP` volume
+already contains the complete eMMC image, cage, credentials, host keys, and
+network state. The correct future protection boundary is therefore the whole
+archive volume. Until that migration is deliberately designed, physical
+custody, root-only modes, unmounting, and kernel read-only locks are the
+accepted controls.
 
 Hashes, sanitized geometry, package versions, and redacted findings may enter
 the private handoff repository. Credentials, keys, profiles, raw images, and

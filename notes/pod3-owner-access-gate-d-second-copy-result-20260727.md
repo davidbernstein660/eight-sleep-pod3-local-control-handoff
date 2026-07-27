@@ -125,6 +125,18 @@ of `POD3BACKUP` to a higher-quality external SSD remains prudent because the
 SanDisk has a known history of disconnecting during sustained transfers, but
 that does not invalidate this short, fully verified copy.
 
+An independent follow-up confirmed the final unmounted/read-only media state,
+unchanged clone boundaries, and intact p4 source. It deliberately did not
+remount `POD3BACKUP` merely to repeat the byte checks; the completed
+source/destination comparison, per-file hashes, metadata check, and pre/post
+filesystem checks remain the authorities for copied content.
+
+When the higher-quality SSD is obtained, use full-volume LUKS rather than
+per-folder encryption. Decide and test passphrase recovery before creating the
+volume; a passphrase held only in this ephemeral Linux-live session would make
+the evidence permanently inaccessible when the session ends. Encrypting only
+this 150,705-byte directory would not materially reduce exposure because the
+same destination already holds a complete secret-bearing eMMC image.
+
 Gate F, normal Pod power, SSH, Home Assistant work, MCU flashing, and thermal
 actuation remain separately unauthorized.
-

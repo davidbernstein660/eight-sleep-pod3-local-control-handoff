@@ -350,11 +350,11 @@ normal or recovery boot:
   `POD3_ONCARD_STAGE_TARGET_OK`.
 - The modified clone is currently attached to the laptop, kernel read-only,
   with p1 and p4 mounted `ro,norecovery`; p2 and p3 are unmounted.
-- `POD3BACKUP` is also attached, kernel read-only, and mounted
-  `ro,norecovery,nosuid,nodev,noexec`. Its verified stock-backup and Stage A
-  copies are documented in
+- `POD3BACKUP` is also attached, unmounted, and kernel read-only. Its verified
+  stock-backup, Stage A, and Gate D rollback copies are documented in
   `notes/sandisk-secondary-backup-copy-result-20260726.md` and
-  `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
+  `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`, and
+  `notes/pod3-owner-access-gate-d-second-copy-result-20260727.md`.
 
 Then follow the post-backup gate in `NEXT_PHYSICAL_STEPS.md`.
 
