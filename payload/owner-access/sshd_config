@@ -1,0 +1,34 @@
+# Eight Sleep Pod 3 owner-access policy.
+# Socket activation still owns TCP port 8822; Port is retained for consistency.
+Port 8822
+ListenAddress 0.0.0.0
+
+LoginGraceTime 30
+PermitRootLogin no
+StrictModes yes
+MaxAuthTries 3
+MaxSessions 2
+
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+AuthorizedKeysFile .ssh/authorized_keys
+PasswordAuthentication no
+PermitEmptyPasswords no
+ChallengeResponseAuthentication no
+UsePAM yes
+
+AllowAgentForwarding no
+AllowTcpForwarding no
+GatewayPorts no
+X11Forwarding no
+PermitTTY yes
+PermitUserEnvironment no
+Compression no
+ClientAliveInterval 15
+ClientAliveCountMax 4
+UseDNS no
+PermitTunnel no
+
+Subsystem sftp /usr/libexec/sftp-server
+
+AllowUsers rewt

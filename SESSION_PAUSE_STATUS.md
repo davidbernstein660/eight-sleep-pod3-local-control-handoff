@@ -80,10 +80,17 @@ retry language retained later as chronology.
 - A/p1 was active at capture time with high confidence. B/p2 is a complete
   bootable stock fallback. The named privacy decision is to harden both slots
   equivalently and retain rollback.
-- The likely first access path is offline owner-key injection into both
-  normal-boot slots. The exact root-capable policy—`rewt` plus escalation or
-  target-validated key-only direct root—is awaiting independent review. No
-  access change has been installed.
+- The first-access decision is now concrete: retain `PermitRootLogin no`,
+  install exactly one owner key for `rewt`, replace the historical `rewt`
+  password hash with an unknown generated value, and grant only `rewt`
+  passwordless escalation to root through the existing
+  `/etc/sudoers.d/50-rewt`.
+- The complete source-only owner-access packet, bounded initial/repair
+  convergence runtime, dry-run-first clone installer, exact templates,
+  tests, and physical runbook are ready for independent review. Both exact
+  stock slots accepted the target `visudo`, effective `sudo`, `sshd`,
+  NetworkManager, and systemd checks; the installer also passed a no-write
+  dry run against the real clone. No access change is installed or armed.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -92,8 +99,9 @@ retry language retained later as chronology.
   must explicitly set `cloned-mac-address=permanent` so Firewalla continues to
   recognize the same device. Both A/B also contain an SSID-less
   `key_mgmt=NONE` block that must be removed.
-- Before first networked boot, prepare a reviewed disabled-by-default recovery
-  action that can repair only the A/B access/network files if SSH fails.
+- Before first networked boot, install only after review the
+  disabled-by-default recovery action that can converge or repair only the
+  fixed A/B access/network paths if SSH fails.
 - Stock `frankenfirmware` has confirmed version-dependent local update paths
   for Frozen and Sensor, and no backup of the MCUs' currently running firmware
   exists. Mask `frank.service` outright in both slots for the first
@@ -106,6 +114,10 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
+- Current gate: commit and push the sanitized source packet, obtain an
+  independent Claude review of that exact commit, and stop. Clone writes,
+  Pod power, eMMC writes, and the first normal boot remain separate explicit
+  authorizations.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

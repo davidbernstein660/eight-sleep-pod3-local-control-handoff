@@ -91,3 +91,23 @@ requires:
 
 The pre-written recovery procedure is in
 `notes/oncard-backup-partition-procedure-review-20260726.md`.
+
+## Owner-Access Recovery Source
+
+`pod3-owner-access.service` is the disabled-until-installed service source for
+the reviewed-candidate A/B owner-access convergence operation. It is paired
+with:
+
+- `scripts/run_pod3_owner_access.sh`;
+- `scripts/apply_pod3_slot_policy.py`;
+- `scripts/build_pod3_owner_payload.py`;
+- `scripts/prepare_pod3_owner_access.sh`; and
+- `payload/owner-access/`.
+
+The Git copy contains no credentials and does not arm anything. The physical
+clone remains at the completed Stage A state. Read
+`notes/pod3-owner-access-and-repair-design-20260727.md`,
+`notes/pod3-owner-access-physical-runbook-20260727.md`, and
+`notes/pod3-owner-access-review-packet-20260727.md`. Independent review and a
+new explicit owner authorization are required before the installer may write
+clone p1. Pod power and eMMC writes are later, separate gates.

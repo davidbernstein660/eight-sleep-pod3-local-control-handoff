@@ -63,6 +63,22 @@ and has more than a year of successful block history. Read
 `notes/firewalla-network-state-and-device-gates-20260726.md`. Network readiness
 does not remove the device-side gates or authorize a boot.
 
+The source-only owner-access milestone is now complete. It contains a
+secret-safe payload builder, fixed-path transactional A/B mutator, one-shot
+recovery runtime and unit, exact-clone dry-run-first installer/re-arm tool,
+dummy and exact-stock tests, and an attended runbook. Both exact stock slots
+passed target-binary validation, and the real clone passed a no-write dry run
+while fully read-only. Read:
+
+- `notes/pod3-owner-access-and-repair-design-20260727.md`;
+- `notes/pod3-owner-access-physical-runbook-20260727.md`; and
+- `notes/pod3-owner-access-review-packet-20260727.md`.
+
+There is still **no authorized physical step**. Claude must review the exact
+clean pushed commit. A pass authorizes nothing by itself: clone-p1
+installation, Pod power/eMMC convergence, and the first normal isolated
+network boot each require their own later owner authorization.
+
 ## Stage A First Attempt — Closed
 
 The first Stage A run used the reviewed factory-reset-button sequence. All
@@ -109,10 +125,9 @@ read-only remount, and both media returned to kernel read-only. See
 `notes/claude-review-b3d67a7-disposition-20260727.md` and
 `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
-Do not repeat Stage A. There is no authorized physical operation. Next,
-design and test the access-repair and equivalent A/B owner-access payload
-without touching media. Request independent review only when that concrete
-source, installer, tests, and runbook are ready.
+Do not repeat Stage A. The access-repair and equivalent A/B owner-access
+source packet is now ready, but there is no authorized physical operation.
+Request independent review of the exact pushed packet and stop.
 
 ## Completed Hardware Work
 
@@ -227,8 +242,10 @@ Before the first modified normal boot, the Tier-2 payload must:
   repairing only the A/B access/network files if first SSH fails; and
 - preserve A/B rollback without permitting fallback to unhardened stock.
 
-Then independently review the payload and an attended Tier-3 boot runbook.
-Obtain new explicit authorization before any media write or Pod power.
+The payload and attended runbook now exist and have passed local source,
+exact-stock, and exact-clone no-write validation. Independently review the
+exact pushed packet. Obtain new explicit authorization before any media write
+or Pod power.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

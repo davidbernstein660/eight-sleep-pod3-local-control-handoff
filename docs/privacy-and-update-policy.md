@@ -116,11 +116,14 @@ authorized-key file at any configured path. The recovery keys therefore do not
 create a vendor-key trap in stock A/B. A normal-boot access plan must ensure
 that every effective key location contains only the owner's intended key; a
 per-user-only path is useful defense in depth but is not required merely
-because the recovery image has a global file. The current preferred option is
-an owner key for `rewt`, retaining `PermitRootLogin no`, plus a separately
-reviewed owner-only privilege path. Key-only direct root has been proposed as
-an operationally simpler alternative but is not adopted without independent
-review and target-compatible locked-root/PAM validation.
+because the recovery image has a global file. The implemented review
+candidate uses an owner key for `rewt`, retains `PermitRootLogin no`, replaces
+the historical password field with an unknown generated SHA-512 crypt value
+so PAM does not treat the account as locked, and grants only `rewt`
+passwordless escalation to root through the existing `50-rewt` sudoers path.
+Target `sshd`, `sudo`, and `visudo` validation passed against disposable
+overlays of both exact stock slots. This remains source-only pending
+independent review; it is not installed or authorized for execution.
 If recovery networking is ever enabled, its three existing keys must not
 become an accepted login or root path.
 

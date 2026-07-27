@@ -1,0 +1,17 @@
+[Unit]
+Description=Pod3 one-shot equivalent A/B owner-access convergence
+After=local-fs.target systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+Before=factory-reset.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sha256sum -c /opt/eight-local/owner-access/runtime.sha256
+ExecStart=/opt/eight-local/owner-access/run_pod3_owner_access.sh
+TimeoutStartSec=infinity
+RemainAfterExit=yes
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

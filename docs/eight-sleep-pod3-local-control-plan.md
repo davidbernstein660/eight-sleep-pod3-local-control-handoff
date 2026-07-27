@@ -66,10 +66,12 @@ access.
   a year of Eight Sleep-domain denials. The stock p3 profile has no MAC policy,
   so set `cloned-mac-address=permanent`; remove the SSID-less open
   wpa_supplicant block from both slots.
-- The exact root-capable owner policy remains under independent review.
-  Whichever option wins must admit only the owner key and match the Firewalla
-  TCP 8822 administration allow. Stock A/B contain no global key file, so the
-  recovery-SD vendor-key trap does not apply there.
+- The exact root-capable owner policy remains under independent review. The
+  implemented candidate retains `PermitRootLogin no`, admits one key-only
+  `rewt` account, replaces its historical password hash with an unknown
+  generated value, and grants only `rewt` passwordless root escalation.
+  Stock A/B contain no global key file, so the recovery-SD vendor-key trap
+  does not apply there.
 - Because no physical console is proven, prepare a reviewed
   disabled-by-default access-repair recovery action before first SSH boot.
 - Both slots enable `frankenfirmware`, whose version-dependent branches can
@@ -84,13 +86,15 @@ access.
 - The preferred controller direction is a narrow local replacement for
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
-- The next persistent milestone is source-only design and testing of the
-  bounded access-repair action and equivalent access-only A/B hardening
-  payload. Future convenience inventories must fall back from plural
-  `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
-  Require independent review when the concrete source, tests, installer, and
-  runbook are ready. Media writes and Pod power require new explicit owner
-  authorization.
+- The source-only bounded access-repair action and equivalent access-only A/B
+  hardening payload are now implemented with a sealed-payload builder,
+  fixed-path transaction/rollback, one-use arm, dry-run-first exact-clone
+  installer, dummy tests, exact-stock A/B target-binary integration, and an
+  attended runbook. The exact-clone no-write dry run passed. The packet is
+  pending independent review and is not installed. Future convenience
+  inventories must fall back from plural `lsblk MOUNTPOINTS` to singular
+  `MOUNTPOINT` on this older recovery image. Media writes and Pod power
+  require new explicit owner authorization after review.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1499,6 +1503,15 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   keyfile path to each rootfs; and derive the minimalist suppression set from
   each stock slot's actual unit symlinks. Stock uses Vector/Jetstream rather
   than Journalbeat, and Burrow exists but is not enabled.
+- 2026-07-27 owner-access implementation checkpoint: the candidate keeps
+  direct root SSH disabled, installs one owner key for `rewt`, makes its prior
+  password unusable without locking PAM access, grants `rewt` passwordless
+  root escalation, installs one permanent-MAC WPA-PSK profile and private
+  NTP, suppresses p3/cloud/update/MCU/thermal/Bluetooth paths, and converges
+  both A and B through a fixed-path transaction with rollback. Source tests,
+  exact-stock target-binary checks, and an exact-clone no-write dry run pass.
+  Independent review of the pushed packet is the current gate; no physical
+  installation is implied.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block
@@ -1515,11 +1528,12 @@ Remaining questions for a second opinion after local forensics:
   `notes/oncard-backup-partition-procedure-review-20260726.md`, especially
   prefix-restore admissibility, MBR byte scope, exact pre-mkfs identity,
   cleanup read-only state, and runtime eMMC-p4 exclusion.
-- Review the proposed normal-boot owner-key path and equivalent A/B
-  hardening: chosen root-capable policy, owner-only effective key lookup, p3
-  suppression plus rootfs NetworkManager path, explicit permanent MAC,
-  open-profile removal, local NTP, bounded access repair, and complete
-  first-boot vendor/MCU-update suppression.
+- Review the implemented normal-boot owner-key path and equivalent A/B
+  hardening packet: chosen root-capable policy, owner-only effective key
+  lookup, p3 suppression plus rootfs NetworkManager path, explicit permanent
+  MAC, open-profile removal, local NTP, bounded access repair, complete
+  first-boot vendor/MCU-update suppression, eMMC write-window containment,
+  and rollback/failure behavior.
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?

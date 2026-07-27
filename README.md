@@ -67,9 +67,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   can locally update Frozen/Sensor firmware on a version mismatch, and no
   backup of the MCUs' current firmware exists. Mask `frank.service` outright
   for the first owner-access boot.
-- Access direction: install an owner-only key in both slots. The exact
-  root-capable policy—`rewt` plus escalation or validated key-only root—is
-  awaiting independent review. No access change has been made.
+- Access direction: install an owner-only key in both slots. The selected
+  policy retains `PermitRootLogin no`, uses one key-only `rewt` account,
+  replaces the historical password hash with an unknown generated value, and
+  grants only `rewt` passwordless root escalation. A source-only fixed-path
+  A/B convergence/repair runtime, sealed-payload builder, dry-run-first clone
+  installer, tests, and attended runbook are ready for independent review.
+  No access change has been made.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve
@@ -88,7 +92,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   and transferred locally. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
-  owner SSH access is installed yet.
+  owner SSH access is installed yet. The current repository packet is source
+  awaiting independent review, not an armed or installed physical change.
 
 ## Prepared Clone State
 

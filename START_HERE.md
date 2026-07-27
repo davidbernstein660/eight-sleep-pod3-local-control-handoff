@@ -19,7 +19,10 @@ notes/claude-review-b3d67a7-disposition-20260727.md,
 notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
-notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
+notes/firewalla-network-state-and-device-gates-20260726.md,
+notes/pod3-owner-access-and-repair-design-20260727.md,
+notes/pod3-owner-access-physical-runbook-20260727.md, and
+notes/pod3-owner-access-review-packet-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -31,9 +34,11 @@ one-file repair is complete and independently accepted. The separately
 authorized retry then completed successfully: EXT_CSD and both boot regions
 were captured and source-reread with eMMC protections intact. Do not repeat
 Stage A. Independent result review and verified second-copy custody are
-complete. Next design and test the bounded access-repair action and equivalent
-access-only hardening of both A and B; require independent review when those
-concrete artifacts and runbook are ready. The final system must satisfy
+complete. The bounded access-repair and equivalent access-only hardening
+source for both A and B is now complete, tested, committed, and ready for
+independent review; it has not been installed on the clone. Do not execute its
+installer, power the Pod, or write eMMC until the review passes and the owner
+gives the next separate authorization. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -69,7 +74,12 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - First-root path: two-device custody and bounded read-only stock inspection
   are complete. Both A/p1 and B/p2 are bootable stock systems; A was active at
   capture time with high confidence. The named decision is to harden both
-  slots and retain rollback. No owner-access change is installed yet.
+  slots and retain rollback. A complete source-only owner-access packet now
+  implements equivalent fixed-path A/B convergence, rollback, a one-use
+  recovery arm, key-only `rewt` access, passwordless owner escalation, one
+  permanent-MAC Wi-Fi profile, local NTP, p3 suppression, and first-access
+  service masks. Its exact-stock A/B integration tests and an exact-clone
+  no-write dry run pass. No owner-access change is installed yet.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -100,7 +110,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   A/B open-network blocks, and retain exactly one intended WPA-PSK profile.
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
-  boot.
+  boot. Source for that initial/repair convergence path is now ready for
+  independent review; it is not installed or armed.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. No backup of the
   currently running MCU firmware exists. Mask `frank.service` outright in both
@@ -120,8 +131,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   are disabled by default; any local software update must use a manually
   approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
-- No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or deterministic
-  owner-SSH software is installed yet.
+- No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or owner-SSH
+  change is installed on the Pod yet. Reviewed-candidate owner-access source
+  exists only in this repository pending independent review.
 
 ## Durable State That Survives The Live Session
 
