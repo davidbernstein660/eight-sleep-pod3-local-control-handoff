@@ -251,12 +251,30 @@ because it creates a session.
 The next proposed stage is therefore one fixed Ping
 `7e 01 01 dc bd`, on its own, to distinguish bootloader response
 `81 00 42` from firmware response `81 00 46` and exercise both UART
-directions. It requires a new fixed helper, independent review, physical
-state report, and explicit authorization. It must not include
-`JumpToFirmware`. Any later jump is a separate controller-mode transition
-with its own review and authorization.
+directions. A fixed literal-only helper, laptop-side checker, and 25 host
+tests now exist offline. They still require independent review, a fresh
+physical-state report, and explicit authorization. They have not opened the
+UART or run on the Pod. B-2 must not include `JumpToFirmware`.
 
-See `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`. No live action
+The lower-address bootloader is not present in the bundled application image
+and has not been disassembled. Its full update-capable command set remains
+unknown. The B-2 safety basis is limited to replaying the exact locally
+observed CRC-valid Ping through source with one literal, one write call, no
+builder, no parameter, and no retry. It is not a general bootloader safety
+claim.
+
+Targeted application analysis now finds prime start only behind received
+opcode `0x52`, identifies `0x53` as an outbound MCU status heartbeat, and
+corroborates against the retained stock transition: both pumps and TECs,
+the top fan, and both valve outputs stayed off before the first host target
+command; a low bottom-fan state appeared later. This narrows the dry-bench
+risk of a future jump but does not authorize it. Any later
+`JumpToFirmware` is a separate literal-only controller-mode transition with
+its own review and authorization.
+
+See `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
+`notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
+`notes/frozen-application-jump-safety-analysis-20260727.md`. No live action
 is authorized by this analysis.
 
 ## Network Reliability Prerequisite
@@ -419,9 +437,11 @@ With Gate F closed, the next safe work is:
    negative execution as complete;
 6. do not repeat B-0 or B-1;
 7. treat B-1 as an application query sent while Frozen was almost certainly
-   still in its bootloader, and leave current-mode/end-to-end return proof to
-   a new, separately reviewed one-shot Ping;
-8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
-9. preserve the open-bench/no-hydraulics actuation prohibition; and
-10. defer every deadman/actuation experiment until the complete hydraulic
+   still in its bootloader, and submit the completed literal-only B-2
+   one-shot Ping packet for independent review;
+8. preserve the targeted jump-safety analysis while keeping
+   `JumpToFirmware` separately gated and unauthorized;
+9. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
+10. preserve the open-bench/no-hydraulics actuation prohibition; and
+11. defer every deadman/actuation experiment until the complete hydraulic
     gate passes.

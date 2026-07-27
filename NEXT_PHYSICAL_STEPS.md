@@ -170,8 +170,18 @@ sent to the bootloader. Exact application tracing also shows `0x01` is a
 mode-reporting Ping, not a session opener. Do not retry `0x41` and do not
 combine Ping with a jump. The smallest proposed next experiment is one exact,
 separately reviewed Ping used only to distinguish `81 00 42` bootloader from
-`81 00 46` firmware state. No helper, live UART action, or authorization for
-that proposal exists yet.
+`81 00 46` firmware state. The literal-only helper, laptop-side checker, and
+25 host tests now exist offline and await independent review. No B-2 UART
+open, transmission, or authorization has occurred.
+
+The lower-address bootloader has not been disassembled, so its command set is
+unknown. B-2 is justified only as a byte-for-byte replay of the exact
+CRC-valid Ping observed from the stock host on this board, with no builder,
+parameter, or retry. Separately, exact application tracing finds no
+auto-prime path, treats `0x53` as outbound MCU status rather than a host
+deadman, and the retained stock jump shows pumps/TECs/valves off while a low
+bottom fan appears later. This narrows but does not authorize
+`JumpToFirmware`.
 
 Opcode `0x40` remains excluded in every form, including a disabled payload.
 Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
@@ -180,7 +190,9 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/pod3-b1-single-temperature-query-review-20260727.md`, then
 `notes/claude-review-50093d6-b1-disposition-20260727.md` and
 `notes/pod3-b1-single-temperature-query-result-20260727.md`, followed by
-`notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`.
+`notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
+`notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
+`notes/frozen-application-jump-safety-analysis-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

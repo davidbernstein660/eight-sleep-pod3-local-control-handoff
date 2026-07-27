@@ -132,7 +132,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   pre-B-1 Linux TX counter was zero, so Frozen was almost certainly still in
   its bootloader when B-1 sent the application-only `0x41`. Exact application
   tracing shows `0x01` is a mode-reporting Ping rather than a session opener.
-  No Ping or mode transition is yet authorized.
+  A fixed literal-only B-2 Ping helper, strict laptop-side checker, and 25
+  host-only tests now exist offline for independent review; no B-2 UART open
+  or transmission has occurred. The bootloader command set remains unknown,
+  so the accepted proposal is only replay of the exact locally observed
+  `7e 01 01 dc bd` frame—not a claim that arbitrary bootloader opcodes are
+  safe. No Ping or mode transition is authorized.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -161,15 +166,24 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   current no-Frank/zero-prior-TX state now explain the silence as a
   firmware-only request sent to the Frozen bootloader. The next proposed
   diagnostic is a separately reviewed, one-shot fixed Ping used only to
-  report bootloader versus firmware state. It is not yet implemented or
-  authorized. Wi-Fi power saving is on/default and must receive a symmetric,
-  reviewed A/B correction before long-running control commissioning. See
+  report bootloader versus firmware state. Its offline source and 25 tests
+  are implemented but await independent review; it has not run and is not
+  authorized. Targeted application tracing separately finds no auto-prime
+  path, identifies `0x53` as an outbound status heartbeat, and the retained
+  stock jump shows pumps/TECs/valves remaining off while a low bottom-fan
+  state appears later. This narrows but does not authorize a future
+  `JumpToFirmware`. Wi-Fi power saving is on/default and must receive a
+  symmetric, reviewed A/B correction before long-running control
+  commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline
   resolution is
-  `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`.
+  `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`; the B-2 packet
+  and jump analysis are
+  `notes/pod3-b2-frozen-mode-ping-review-20260727.md` and
+  `notes/frozen-application-jump-safety-analysis-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

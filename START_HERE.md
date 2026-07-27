@@ -110,8 +110,16 @@ masked and the pre-B-1 Linux TX counter still zero, B-1's firmware-only
 bootloader. Exact application disassembly further shows `0x01` is only a
 mode-reporting Ping, not a session unlock, and that the application receive
 path is initialized unconditionally. A separately reviewed one-shot Ping is
-the smallest proposed next diagnostic, but no new transmitter or live action
-is authorized. Wi-Fi power saving is currently on/default and needs a
+the smallest proposed next diagnostic. Its literal-only helper,
+laptop-side checker, and 25 host tests now exist offline for review, but no
+B-2 UART open or transmission has occurred and no live action is authorized.
+The bootloader command set is unknown; the proposal is strictly replay of
+this board's exact observed Ping, not arbitrary bootloader access. Targeted
+application tracing also finds prime start only behind command `0x52`,
+identifies `0x53` as an outbound status heartbeat, and corroborates a
+non-actuating stock startup except for a later low bottom-fan state. This
+does not authorize `JumpToFirmware`. Wi-Fi power saving is currently
+on/default and needs a
 separately reviewed symmetric A/B correction before long-running control.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator

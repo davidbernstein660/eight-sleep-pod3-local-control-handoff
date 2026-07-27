@@ -151,6 +151,12 @@ current-mode response captured during B-1.
 The pinned public source calls `0x01` Ping and interprets the returned byte as
 bootloader versus firmware state.
 
+The two mode bytes are also mnemonic ASCII: `0x42` is `B` for Bootloader and
+`0x46` is `F` for Firmware. OpenSleep's parser and this Pod's exact
+application handler independently converge on that mapping, while the local
+capture observes both sides of the transition. This is a high-confidence
+protocol anchor rather than an inferred naming coincidence.
+
 Exact bundled-application disassembly agrees. The `0x01` application handler
 at `0x0800f434..0x0800f44b`:
 
@@ -246,19 +252,47 @@ application response is `81 00 46`. A valid response would establish the
 currently missing end-to-end bidirectional UART fact while remaining
 separate from any mode transition.
 
-That proposal is not yet an executable or an authorization. Before use it
-requires:
+The fixed literal-only helper and laptop-side checker now exist offline in:
 
-1. one literal-frame/no-parameter/no-retry helper;
-2. the same exact-device, owner, quiet-line, termios, cleanup, and
+```text
+scripts/ping_pod3_frozen_mode_once.py
+scripts/check_pod3_frozen_mode_ping.py
+```
+
+They have not opened the Pod UART and do not authorize a live run. Before use
+they require:
+
+1. independent review of the literal-frame/no-parameter/no-retry helper;
+2. confirmation of the exact-device, owner, quiet-line, termios, cleanup, and
    laptop-side evidence gates used for B-1;
-3. independent review;
-4. a fresh physical-state report; and
-5. separate owner authorization.
+3. a fresh physical-state report; and
+4. separate owner authorization.
+
+The bootloader itself has not been disassembled. Its full command set is
+unknown and necessarily includes update capability. The Ping proposal is not
+based on a claim that arbitrary bootloader opcodes are safe. Its accepted
+trade is narrower: the one CRC-valid frame is copied byte-for-byte from this
+board's retained stock exchange, the source contains only that literal,
+there is no frame builder or runtime opcode, and no ambiguous write is
+retried. See:
+
+```text
+notes/pod3-b2-frozen-mode-ping-review-20260727.md
+```
 
 Only after a bootloader Pong is observed should `JumpToFirmware` be evaluated
 as its own later stage. It is a controller mode transition and must not be
 folded into Ping. Its local stock behavior is well evidenced, but its
-present dry-bench safety and exact failure handling still require a dedicated
-review. No pump, TEC, target, fan, solenoid, prime, vibration, Sensor, MCU
+present dry-bench use and exact failure handling still require a dedicated
+review. Targeted offline tracing now finds prime start only behind received
+opcode `0x52`, identifies `0x53` as an outbound MCU status heartbeat, and the
+retained stock transition shows pumps, TECs, and valves remaining off while
+only a low bottom-fan state appears later. These results narrow but do not
+authorize the jump. See:
+
+```text
+notes/frozen-application-jump-safety-analysis-20260727.md
+```
+
+No pump, TEC, target, fan command, solenoid, prime, vibration, Sensor, MCU
 update, or bootloader-write operation is permitted.
