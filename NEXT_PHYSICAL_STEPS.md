@@ -143,6 +143,12 @@ See
 `notes/claude-review-76975c7-b0-disposition-20260727.md`, then
 `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
 
+The Pod is presently open on a workbench with no water or tubes connected.
+This permits the receive-only B-0 retry after its remaining gates, but no
+pump, TEC, target-temperature, solenoid, fan, vibration, Frank, or other
+actuator command. See
+`notes/current-open-bench-no-hydraulics-state-20260727.md`.
+
 ## Stage A First Attempt — Closed
 
 The first Stage A run used the reviewed factory-reset-button sequence. All

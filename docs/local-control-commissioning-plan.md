@@ -12,6 +12,11 @@ No Home Assistant controller or thermal command path exists yet.
 This plan defines the next phase. It does not authorize an eMMC modification,
 service unmask, UART open, MCU command, thermal actuation, or unattended use.
 
+The current Pod is open on a workbench with no water or tubes connected.
+Accordingly, no actuator command of any kind is permitted in the present
+configuration. See
+`notes/current-open-bench-no-hydraulics-state-20260727.md`.
+
 ## Safety Model
 
 The remaining primary risk is physical behavior, not loss of the vendor
@@ -30,6 +35,11 @@ Until commissioning is complete:
 - never test a new behavior during sleep; and
 - treat MCU flashing and bootloader entry as separate explicitly authorized
   experiments.
+
+Before any Tier-3 command, the complete hydraulic loop must be reconnected,
+filled, primed, bled, leak-checked, and instrumented for independent
+temperature and flow/pump-current observation. The present open/no-hose state
+is suitable only for non-actuating work such as B-0.
 
 The smart plug is an emergency stop. It should not automatically hard-cut the
 Pod for every brief broker, Wi-Fi, Home Assistant, or bridge outage. Repeated

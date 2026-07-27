@@ -127,6 +127,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   dependency-free correction passes all host tests and a target import-only
   probe; it awaits independent delta review and fresh retry authorization.
   See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
+- Current physical constraint: the Pod is open on a workbench with no water
+  or tubes connected. No actuator command is permitted until the hydraulic
+  loop is deliberately restored and passes a new physical/safety gate. See
+  `notes/current-open-bench-no-hydraulics-state-20260727.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must

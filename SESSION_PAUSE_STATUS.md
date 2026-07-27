@@ -540,6 +540,9 @@ Next:
    allowlist only if passive data is insufficient, under a new review.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
+7. Treat the current open-workbench/no-water/no-tubes configuration as a hard
+   prohibition on every actuator command. Restore and separately accept the
+   hydraulic setup before Tier 3.
 
 The owner has provided and live-validated the isolated network. Owner SSH is
 proven. No Home Assistant, MQTT, local bridge, or thermal actuation exists
