@@ -120,8 +120,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   reading four temperature fields and constructing a response, while the
   retained live boot capture matches its version `1.4.122` and build
   identifier `d5b41de*`. The fixed one-write helper, laptop-side acceptance
-  checker, and 25 host-only tests are prepared for independent review; no
-  live B-1 transmission is authorized.
+  checker, and 25 host-only tests passed independent review at exact commit
+  `50093d6` with no blocking correction. No live B-1 transmission is
+  authorized until a separate owner gate.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -150,6 +151,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   path. Wi-Fi power saving is on/default and must receive a symmetric,
   reviewed A/B correction before long-running control commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+  The exact B-1 disposition is
+  `notes/claude-review-50093d6-b1-disposition-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

@@ -214,9 +214,10 @@ questions are in:
 notes/pod3-b1-single-temperature-query-review-20260727.md
 ```
 
-This remains an offline review candidate. No B-1 UART transmission is
-authorized until its exact committed checkpoint passes independent review
-and the owner gives a separate live-run authorization.
+Exact commit `50093d6` passed independent review without a blocking
+correction. The review PASS does not authorize transmission. B-1 remains
+stopped until the owner gives separate authorization for the one live run.
+See `notes/claude-review-50093d6-b1-disposition-20260727.md`.
 
 ## Network Reliability Prerequisite
 
@@ -374,9 +375,10 @@ With Gate F closed, the next safe work is:
    version/build identifiers;
 4. keep every actuator, firmware, bootloader, generic-opcode, and arbitrary
    payload path structurally absent, including every opcode `0x40` payload;
-5. publish the fixed B-1 helper, laptop-side checker, and host-only fixtures;
-6. independently review the exact allowlist, firmware evidence, and source;
-7. obtain fresh owner authorization before any UART transmission; and
+5. treat the published fixed B-1 helper, checker, and fixtures as frozen at
+   reviewed commit `50093d6`;
+6. treat independent B-1 review as complete;
+7. obtain fresh owner authorization before the one UART transmission;
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
 9. preserve the open-bench/no-hydraulics actuation prohibition; and
 10. defer every deadman/actuation experiment until the complete hydraulic

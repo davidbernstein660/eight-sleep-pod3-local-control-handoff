@@ -155,16 +155,17 @@ candidate only: Frozen `GetTemperatures` opcode `0x41`, exact frame
 `7e 01 41 94 79`. This Pod's exact bundled Frozen image has a unique `0x41`
 handler that reads and serializes four temperature values, and the retained
 live boot capture matches its version/build identifiers. A fixed one-write
-helper, laptop-side evidence checker, and 25 host-only tests are being
-published for independent review. No B-1 UART transmission is authorized
-until that exact checkpoint passes and the owner separately authorizes the
-live run. Opcode `0x40` remains excluded in every form, including a disabled
-payload. Read-only post-B-0 checks found cleanly idle Frozen counters but did
-not prove its RX path. Wi-Fi power saving is on/default; design a reviewed
-symmetric A/B correction before long-running control, but do not apply it ad
-hoc to the live slot. See
+helper, laptop-side evidence checker, and 25 host-only tests passed
+independent review at exact commit `50093d6` with no blocking correction.
+No B-1 UART transmission is authorized until the owner separately authorizes
+the one live run. Opcode `0x40` remains excluded in every form, including a
+disabled payload. Read-only post-B-0 checks found cleanly idle Frozen counters
+but did not prove its RX path. Wi-Fi power saving is on/default; design a
+reviewed symmetric A/B correction before long-running control, but do not
+apply it ad hoc to the live slot. See
 `notes/post-b0-link-and-uart-counter-findings-20260727.md` and
-`notes/pod3-b1-single-temperature-query-review-20260727.md`.
+`notes/pod3-b1-single-temperature-query-review-20260727.md`, then
+`notes/claude-review-50093d6-b1-disposition-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

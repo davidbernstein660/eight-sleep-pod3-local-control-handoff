@@ -193,10 +193,12 @@ retry language retained later as chronology.
   fields and constructing a response. The live J10 boot capture and bundled
   image both identify version `1.4.122` and build `d5b41de*`. A fixed
   one-write/no-retry helper, dual quiet gates, conservative transmit-state
-  failure evidence, laptop-side acceptance checker, and 25 host fixtures are
-  ready for independent review.
-  No B-1 UART transmission is authorized. See
-  `notes/pod3-b1-single-temperature-query-review-20260727.md`.
+  failure evidence, laptop-side acceptance checker, and 25 host fixtures
+  passed independent review at exact commit `50093d6` with no blocking
+  correction. No B-1 UART transmission is authorized without a separate
+  owner gate. See
+  `notes/pod3-b1-single-temperature-query-review-20260727.md` and
+  `notes/claude-review-50093d6-b1-disposition-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.

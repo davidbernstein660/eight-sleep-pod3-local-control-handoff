@@ -440,14 +440,28 @@ Only after exact-source independent review and fresh owner authorization:
 3. run the complete host-only test file;
 4. verify the exact helper/test hashes reviewed;
 5. obtain fresh physical state from the owner;
-6. run strict saved-host-key SSH preflight only;
+6. run strict saved-host-key SSH preflight and retain the exact pre-run Frozen
+   `/proc/tty/driver/IMX-uart` line;
 7. stream the exact helper to `sudo -n /usr/bin/python3 -B -`;
 8. retain stdout/stderr only in a fresh mode-0700 laptop tmpfs directory;
 9. run the exact laptop-side checker against those two captured files;
-10. obtain the owner's immediate post-run power/LED/physical report; and
-11. stop. Do not transmit another frame.
+10. retain the exact post-run Frozen driver-counter line as supplemental
+    evidence;
+11. obtain the owner's immediate post-run power/LED/physical report; and
+12. stop. Do not transmit another frame.
 
 No Pod-side installation is proposed.
+
+## Independent Review Result
+
+Exact commit `50093d6` received **PASS — no blocking correction**. The
+accepted disposition and two bounded adjudications are recorded in:
+
+```text
+notes/claude-review-50093d6-b1-disposition-20260727.md
+```
+
+The PASS closes review only. It does not authorize the live transmission.
 
 ## Review Questions
 
