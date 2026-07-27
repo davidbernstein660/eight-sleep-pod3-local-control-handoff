@@ -2,7 +2,9 @@
 
 ## Status
 
-**Draft for independent review. Do not power the Pod from this document yet.**
+**Independent review passed subject to the timing/radio corrections now
+incorporated below. Do not power the Pod without separate owner
+authorization.**
 
 The reviewed Stage A payload is installed on the modified recovery clone, but
 it has never run. Pod power is a separate authorization gate.
@@ -19,8 +21,16 @@ This recovery boot is intended to:
 - write only the small evidence set and status/log files to clone p4.
 
 It does not mount or write any eMMC filesystem, clear either boot region's
-`force_ro`, access RPMB contents, start networking or SSH, or start a normal
-Pod boot. Stage A is deliberately blind and airgapped.
+`force_ro`, access RPMB contents, bring up Wi-Fi/IP networking or SSH, or
+start a normal Pod boot. Stage A is deliberately blind and IP-network
+isolated.
+
+Recovery Bluetooth is a documented exception to the radio-isolation wording:
+`variscite-bt.service`, `bluetooth.service`, `bluez-alsa.service`, and
+`obex.service` have recovery enablement paths and were not changed by the
+reviewed Stage A installer. No eMMC Capybara/vendor BLE daemon runs in this
+recovery root, and OBEX requires pairing, so the accepted risk for this short
+read-only boot is low. Do not pair with or use Bluetooth during the run.
 
 ## Hard Stops
 
@@ -57,28 +67,38 @@ only to p4 on the modified clone.
 
 ## Expected Observation Policy
 
-Networking and SSH are intentionally masked. Their absence is expected and is
-not a failure signal.
+Wi-Fi, networkd, wpa_supplicant, SSH, and the networkd D-Bus alias are
+intentionally masked. Their absence is expected and is not a failure signal.
+Bluetooth initialization may still occur and is not a status channel.
 
 This capture reads only about 16 MiB in total plus a 512-byte register, so it
-may finish much faster than the earlier 15.6 GB user-area backup. A quick
-poweroff is therefore not inherently suspicious. Conversely, poweroff alone
-does not prove success; the p4 artifacts are authoritative.
+should finish far faster than the earlier 15.6 GB user-area backup. Expected
+boot-to-poweroff time is approximately **30–90 seconds**, dominated by kernel
+and systemd startup rather than storage reads. A poweroff inside roughly two
+minutes is therefore the expected success-path timing, not an early-failure
+heuristic. Poweroff alone still does not prove success; the p4 artifacts are
+authoritative.
+
+The old **25–70 minute** expectation, **under-two-minute failure** heuristic,
+and **120-minute** intervention threshold apply only to the completed full
+user-area backup. They do not apply to Stage A.
 
 Report:
 
 - button-release time;
 - PSU and control-board LED states at approximately 1 minute;
 - any simultaneous LED transition or apparent board poweroff;
-- a status update at 5 minutes if the board remains active; and
-- a status update at 15 minutes if it still remains active.
+- a status update at 2 minutes if the board remains active; and
+- an anomaly report at 10 minutes if it still remains active.
 
 Do not infer capture progress from LED color. The previously observed recovery
 LED sequence is useful context only, not a success criterion.
 
 Immediate intervention remains limited to physical hazards: smoke, electrical
 smell, abnormal heat, leak, or unexpected hydraulic actuation. For a quiet
-hang or ambiguous LED state, report before cutting power.
+hang or ambiguous LED state, report before cutting power. Remaining active
+past 10 minutes is anomalous, but is not by itself permission for an
+unreported power cut.
 
 ## Shutdown and Media Return
 

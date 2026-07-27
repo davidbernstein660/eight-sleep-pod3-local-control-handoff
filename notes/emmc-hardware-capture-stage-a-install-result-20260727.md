@@ -136,13 +136,13 @@ recovery systemd graph. Final storage state:
 
 The next operation is a separate, blind recovery boot that will read EXT_CSD,
 eMMC `boot0`, and eMMC `boot1`, and write only the small evidence set to clone
-p4. It requires:
+p4. Independent installed-state/runbook review passed after its required
+timing and Bluetooth-boundary corrections were incorporated. The remaining
+requirements are:
 
-1. independent review of this installed-state result and the physical
-   runbook;
-2. safe unmount and removal of the clone from the laptop;
-3. physical preflight; and
-4. separate explicit owner authorization for Pod power.
+1. safe unmount and removal of the clone from the laptop;
+2. physical preflight; and
+3. separate explicit owner authorization for Pod power.
 
 No normal boot, network boot, eMMC write, or thermal-control action is
 authorized by this result.

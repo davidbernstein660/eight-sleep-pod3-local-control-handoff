@@ -63,7 +63,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   runtime source, service unit, dry-run-first installer, and host-only tests
   now exist in the repo. Independent installer review passed with no blocking
   correction. The separately authorized clone-p1 installation and its
-  read-only post-verification passed; Stage A has never run on the Pod. Read
+  read-only post-verification passed. Independent installed-state/runbook
+  review also passed after correcting the Stage A timing and Bluetooth
+  boundary; Stage A has never run on the Pod. Read
   `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
   `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
   Capture-boot power and later eMMC hardening remain separate review and
@@ -232,7 +234,8 @@ normal or recovery boot:
   packet is `notes/emmc-hardware-capture-installer-review-20260727.md`. The
   dry run, independent review, immediate reviewed-source repeat dry run, and
   separately authorized clone-p1 installation passed. It is installed but has
-  not run; Pod power remains separately unauthorized.
+  not run; independent installed-state/runbook review passed and Pod power
+  remains separately unauthorized.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended

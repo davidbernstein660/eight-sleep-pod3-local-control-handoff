@@ -38,10 +38,11 @@ Independent installer review passed with no blocking correction. Stage A has
 now been installed on clone p1 under separate authorization and its read-only
 post-verification passed; it has not run on the Pod. Read
 `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
-`notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`. The next gates
-are independent installed-state/runbook review and separate explicit
-authorization for the blind recovery boot. Do not begin a normal Pod boot or
-any network/eMMC change.
+`notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`. Independent
+installed-state/runbook review passed after correcting Stage A timing and the
+Bluetooth boundary. The next gate is separate explicit authorization for the
+blind recovery boot. Do not begin a normal Pod boot or any network/eMMC
+change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
@@ -301,8 +302,13 @@ sudo scripts/prepare_recovery_sd_first_root.sh \
 - Bed is unoccupied, thermal state is idle/off, and upstream power kill is
   reachable.
 - Follow `notes/pod3-oncard-backup-physical-runbook-20260726.md`: use the
-  proven smaller rear factory-reset/recovery button for 10 seconds, expect
-  25–70 minutes, and report before any intervention at 120 minutes.
+  proven smaller rear factory-reset/recovery button for 10 seconds. The
+  historical 25–70-minute expectation and 120-minute intervention threshold
+  in that runbook apply only to the completed 15.6 GB backup and must not be
+  reused for Stage A. For Stage A, follow
+  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`: expect
+  roughly 30–90 seconds, treat a poweroff inside two minutes as plausible
+  success-path timing, and report a run still active at 10 minutes.
 
 ## Backup-Only Recovery Boot — first attempt closed
 

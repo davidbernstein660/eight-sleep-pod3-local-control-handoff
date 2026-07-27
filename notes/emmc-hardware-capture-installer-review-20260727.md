@@ -270,12 +270,18 @@ p4: /mnt/podStage ro,norecovery
 
 ## Blind-Boot Boundary
 
-Stage A deliberately masks recovery Wi-Fi, networkd, wpa_supplicant, and
-`sshd.socket`. There is no expected interactive network channel during the
-capture boot. A failure is diagnosed only after shutdown/power removal by
-returning the clone to the laptop and reading p4 status, log, and hash
-artifacts. The physical runbook must state this explicitly and must not treat
-absence of SSH or network presence as a failure signal.
+Stage A deliberately masks recovery Wi-Fi, networkd, wpa_supplicant,
+`sshd.socket`, and the networkd D-Bus alias. There is no expected interactive
+IP channel during the capture boot. A failure is diagnosed only after
+shutdown/power removal by returning the clone to the laptop and reading p4
+status, log, and hash artifacts. The physical runbook must state this
+explicitly and must not treat absence of SSH or IP-network presence as a
+failure signal.
+
+Independent installed-state review later confirmed that recovery Bluetooth
+and OBEX paths remain enabled. That does not change the accepted Stage A
+installer result, but it narrows the boundary: this boot is IP-network
+isolated, not completely radio-airgapped.
 
 ## Review Questions
 

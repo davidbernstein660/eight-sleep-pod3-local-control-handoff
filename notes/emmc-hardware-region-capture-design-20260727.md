@@ -189,12 +189,30 @@ The runtime:
 Success requires `STATUS_SUCCESS` and absence of `STATUS_IN_PROGRESS` and
 `STATUS_FAILED`. A poweroff alone is not a success signal.
 
-Stage A is intentionally a blind, airgapped boot. Recovery Wi-Fi, networkd,
-wpa_supplicant, and `sshd.socket` are masked by the installer, so no
-interactive network channel is expected. Diagnosis is entirely post-hoc from
-the returned clone's p4 status, log, inventories, and hashes. The physical
-runbook must say this explicitly and must not use missing SSH/network presence
-as a failure signal.
+Stage A is intentionally a blind, IP-network-isolated boot. Recovery Wi-Fi,
+networkd, wpa_supplicant, `sshd.socket`, and the networkd D-Bus alias are
+masked by the installer, so no interactive IP channel is expected. Diagnosis
+is entirely post-hoc from the returned clone's p4 status, log, inventories,
+and hashes. The physical runbook must say this explicitly and must not use
+missing SSH/network presence as a failure signal.
+
+The recovery image also enables Bluetooth setup, BlueZ/BlueZ-ALSA, and OBEX
+paths. Stage A does not mask them, so it must not be described as completely
+radio-airgapped. This short capture accepts that bounded exposure: Capybara is
+not in the recovery root and the operator will not pair with Bluetooth.
+Future access-hardening preparation must inventory and suppress the full
+Bluetooth/OBEX activation surface unless a reviewed local function requires
+it.
+
+Independent review also found recovery `crond` and `atd` enabled with no
+crontabs or jobs, and `systemd-resolved` enabled without a usable network
+service. No Stage A change is warranted for those inert paths.
+
+Expected Stage A boot-to-poweroff time is roughly 30–90 seconds. Poweroff
+inside about two minutes is consistent with success; only returned p4
+artifacts prove it. A run still active after roughly 10 minutes is anomalous
+and must be reported before intervention. The earlier 25–70/120-minute timing
+policy belongs to the full 15.6 GB user-area backup and does not apply here.
 
 Stage A needs no network. The current recovery root enables
 `variscite-wifi.service`, `systemd-networkd.service`/socket, and

@@ -31,8 +31,10 @@ retry language retained later as chronology.
   repo. Independent installer review passed with no blocking correction.
   Stage A was then installed on clone p1 under separate authorization; its
   persistent audit and independent read-only post-verification passed. It has
-  never run on the Pod. The helper pins one `MMC_SEND_EXT_CSD` read transaction
-  and exposes no generic/write command interface. Read
+  never run on the Pod. Independent installed-state/runbook review passed
+  after correcting the Stage A timing and Bluetooth boundary. The helper pins
+  one `MMC_SEND_EXT_CSD` read transaction and exposes no generic/write command
+  interface. Read
   `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
   `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`

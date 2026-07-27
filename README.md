@@ -38,8 +38,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   tests now exist. Independent installer review passed with no blocking
   correction. The separately authorized clone-p1 installation passed, its
   read-only post-verification passed, and Stage A has never run on the Pod.
-  The next gates are independent installed-state/runbook review and separate
-  Pod-power authorization; see
+  Independent installed-state/runbook review passed after correcting the
+  Stage A timing and Bluetooth boundary. The next gate is separate Pod-power
+  authorization; see
   `notes/emmc-hardware-capture-stage-a-install-result-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank

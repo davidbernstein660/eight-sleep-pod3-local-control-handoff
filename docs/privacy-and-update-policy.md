@@ -101,6 +101,14 @@ Prefer disabling and isolating a component over deleting it until a tested
 rollback exists. Remove it later only when its dependencies and safety role
 are understood.
 
+Radio privacy is broader than IP egress. The short Stage A recovery capture
+masks Wi-Fi/IP networking and SSH but leaves recovery Bluetooth setup,
+BlueZ/BlueZ-ALSA, and OBEX activation paths intact. That bounded exposure is
+accepted only for the reviewed capture boot. Before the access-hardening boot
+or persistent normal operation, inventory and suppress Bluetooth/OBEX
+services, aliases, and wants in the relevant image unless an explicitly
+reviewed local function requires them. Do not pair the Pod during recovery.
+
 Scope correction: the recovery SD rootfs has a global
 `/etc/ssh/authorized_keys` containing three existing vendor keys by comment,
 including `eng@eightsleep.com`. Neither captured stock eMMC slot has an

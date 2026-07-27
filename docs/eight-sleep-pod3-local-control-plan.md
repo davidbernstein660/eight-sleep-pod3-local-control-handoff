@@ -39,8 +39,10 @@ access.
   command interface and never clears `force_ro`. Its dry-run-first installer
   passed an exact-clone dry run without writing and independent review with no
   blocking correction. The separately authorized clone-p1 installation and
-  its read-only post-verification passed. Stage A is installed but has never
-  run and is not authorized for a physical boot; see
+  its read-only post-verification passed. Independent installed-state/runbook
+  review passed after correcting Stage A timing and the Bluetooth boundary.
+  Stage A is installed but has never run and is not authorized for a physical
+  boot; see
   `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
   `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
@@ -884,7 +886,13 @@ Also inspect and likely neutralize:
 - NetworkManager hardcoded DNS.
 - `network-online.target` waits that can hang boot.
 - mDNS/Avahi.
-- Bluetooth/BLE provisioning surfaces, including Capybara if not needed.
+- Bluetooth/BLE provisioning surfaces. Recovery Stage A leaves
+  `variscite-bt.service`, `bluetooth.service`, `bluez-alsa.service`, and
+  `obex.service` activation paths intact, so it is IP-network isolated rather
+  than completely radio-airgapped. The later access-hardening payload must
+  inventory and suppress the full Bluetooth/OBEX activation surface unless a
+  reviewed local function requires it; apply the same decision independently
+  to both normal eMMC slots, including Capybara if not needed.
 - Hostname and DHCP hostname leakage.
 
 If the pod is Wi-Fi-only, the isolated SSID credentials will likely be baked into `rootfs.tar.gz` or live eMMC. Store all resulting SD, rootfs, and eMMC backups as secrets. Do not rely on "leave Wi-Fi unconfigured" as the privacy or defibrillator workaround unless local firmware inspection proves that is safe.
