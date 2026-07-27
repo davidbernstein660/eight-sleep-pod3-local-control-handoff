@@ -22,6 +22,21 @@ caa6cb2d31dd95c1a917f372cafabf8ce447c730f57092be05580f663b5c9499  scripts/read_m
 4f82616afebe6e609115422f1f045243590c295acc7ce3bc8e04d4796f2da203  recovery/pod3-emmc-hardware-capture.service
 ```
 
+## Independent Review Disposition
+
+Independent review of commit `539dcbf` returned **PASS — no blocking
+correction** and answered all nine review questions. It independently matched
+all six pinned payload/current-clone hashes and reproduced the fact that a
+partition cannot be made writable while its parent disk remains kernel
+read-only.
+
+The reviewer specifically confirmed the closed raw-write surface, networkd
+D-Bus alias mask, whole-unit-tree backup-service reference check, and
+three-flag cleanup design.
+
+The installer bytes remain exactly the independently reviewed candidate hash
+above. No post-review source change has been made.
+
 It has completed a real-device dry run against the attached modified clone.
 That dry run wrote nothing and returned `unprepared`, which is the exact
 expected pre-install state.
@@ -141,6 +156,29 @@ boundary is narrow and test-enforced:
 The cleanup flags are armed before each write-enabling/remount command so a
 failure immediately after a successful command still takes the cleanup path.
 
+### Four-Partition BLKROSET Follow-up
+
+The reviewer could not exercise per-partition BLKROSET on its loop setup and
+therefore left that control unproven but non-blocking. It was subsequently
+tested on this live host (`Linux 6.17.0-14-generic`) using a newly created
+128 MiB, four-partition loop disk. No physical media participated.
+
+Observed:
+
+```text
+initial             disk=1 p1=1 p2=1 p3=1 p4=1
+after parent setrw  disk=0 p1=1 p2=1 p3=1 p4=1
+bounded window      disk=0 p1=0 p2=1 p3=1 p4=1
+p2 raw write        rc=1, Operation not permitted, first-4096-byte hash unchanged
+mounts              p1=rw; p2=ro; p3=ro; p4=ro
+final               disk=1 p1=1 p2=1 p3=1 p4=1
+```
+
+This is the host kernel that would execute the clone installer. The installer
+still treats the result as a runtime assertion rather than a universal kernel
+assumption: it re-applies and verifies p2/p3/p4 RO after opening the parent and
+fails before remounting p1 if any check differs.
+
 ## Recovery Network Masks
 
 Masking only `systemd-networkd.service` is insufficient for this image. The
@@ -189,6 +227,11 @@ The rollback note is intentionally not executable. A partial or failed
 installer run is a hard stop; it is not permission to boot or improvise a
 rollback.
 
+Any pre-boot rollback would itself need the same bounded whole-disk write
+window, p2/p3/p4 relock, p1-only rw mount, unconditional cleanup, and post-hoc
+RO verification. The saved files are rollback evidence, not authority or a
+shortcut around that design.
+
 ## Reproduced Dry Run
 
 The exact command used was:
@@ -222,6 +265,15 @@ p3: /mnt/podCage  ro,norecovery
 p4: /mnt/podStage ro,norecovery
 ```
 
+## Blind-Boot Boundary
+
+Stage A deliberately masks recovery Wi-Fi, networkd, wpa_supplicant, and
+`sshd.socket`. There is no expected interactive network channel during the
+capture boot. A failure is diagnosed only after shutdown/power removal by
+returning the clone to the laptop and reading p4 status, log, and hash
+artifacts. The physical runbook must state this explicitly and must not treat
+absence of SSH or network presence as a failure signal.
+
 ## Review Questions
 
 1. Are the exact disk, partition, sentinel, mount, fstab, source-hash, and
@@ -248,13 +300,14 @@ p4: /mnt/podStage ro,norecovery
 
 ## Hard Stop
 
-Do not run `--execute` until:
+Review status:
 
-1. this installer, its test, the Stage A runtime/helper/unit, and the two
-   Stage A design notes pass independent review;
-2. any required correction is committed, pushed, and rechecked;
-3. the real-device dry run is repeated from that exact source state; and
-4. the owner separately authorizes the clone write.
+1. Independent review: **PASS**.
+2. Required correction: **none**.
+3. Real-device dry run from the reviewed source: **PASS at
+   `20260727T023139Z`**; it wrote nothing and restored/verified all relevant
+   block devices read-only.
+4. Owner authorization for the clone write: **not yet given**.
 
 Pod power remains a later and separate authorization after installed-state
 verification and a physical runbook.

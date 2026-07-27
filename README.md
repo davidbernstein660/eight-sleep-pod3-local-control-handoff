@@ -36,10 +36,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Hardware-region capture: a fixed read-only EXT_CSD helper, boot0/boot1
   capture runtime, recovery unit, dry-run-first clone installer, and host-only
   tests now exist. The exact-clone dry run passed and wrote nothing; Stage A
-  is not installed and has never run on the Pod. The next gate is independent
-  review of `notes/emmc-hardware-region-capture-design-20260727.md` and
-  `notes/emmc-hardware-capture-installer-review-20260727.md`, followed by
-  separate authorization for the clone-only write.
+  is not installed and has never run on the Pod. Independent installer review
+  passed with no blocking correction, and the immediate reviewed-source repeat
+  dry run passed and wrote nothing. The next gate is separate owner
+  authorization for the clone-only write; see
+  `notes/emmc-hardware-region-capture-design-20260727.md` and
+  `notes/emmc-hardware-capture-installer-review-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no

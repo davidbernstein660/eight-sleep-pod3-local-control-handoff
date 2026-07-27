@@ -34,11 +34,13 @@ Pause state: two-device custody and bounded read-only stock-image inspection
 are complete. Source, host-only tests, and a dry-run-first installer now exist
 for a separate read-only capture of `boot0`, `boot1`, and relevant EXT_CSD
 boot-selection evidence. The exact-clone dry run passed and wrote nothing.
-Stage A has not been installed or run on the Pod. Read
+Independent installer review passed with no blocking correction. Stage A has
+not been installed or run on the Pod. Read
 `notes/emmc-hardware-region-capture-design-20260727.md` and
 `notes/emmc-hardware-capture-installer-review-20260727.md`. The next gate is
-independent review, followed by a separately authorized clone-only write. Do
-not begin a normal Pod boot or any network/eMMC change.
+explicit owner authorization for the clone-only write; the immediate
+reviewed-source repeat dry run already passed and wrote nothing. Do not begin a
+normal Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read

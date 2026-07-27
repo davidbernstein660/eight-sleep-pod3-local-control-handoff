@@ -29,8 +29,10 @@ retry language retained later as chronology.
 - A fixed, read-only EXT_CSD helper, boot0/boot1 capture runtime, systemd unit,
   dry-run-first clone installer, and host-only safety tests now exist in the
   repo. The installer passed an exact-clone dry run and wrote nothing. Stage A
-  is not installed on the clone and has never run on the Pod. The helper pins
-  one `MMC_SEND_EXT_CSD` read transaction and exposes no generic/write command
+  is not installed on the clone and has never run on the Pod. Independent
+  installer review passed with no blocking correction, and the immediate
+  reviewed-source repeat dry run passed and wrote nothing. The helper pins one
+  `MMC_SEND_EXT_CSD` read transaction and exposes no generic/write command
   interface. Read
   `notes/emmc-hardware-region-capture-design-20260727.md` and
   `notes/emmc-hardware-capture-installer-review-20260727.md`.

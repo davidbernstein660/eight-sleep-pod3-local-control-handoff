@@ -37,8 +37,10 @@ access.
   forced/read-verified kernel RO state, exact device geometry, boot-region
   source rereads, and persistent status on clone p4. It exposes no generic MMC
   command interface and never clears `force_ro`. Its dry-run-first installer
-  passed an exact-clone dry run without writing. Stage A is not installed or
-  authorized for a physical boot; see
+  passed an exact-clone dry run without writing and independent review with no
+  blocking correction; its immediate reviewed-source repeat dry run also
+  passed without writing. Stage A is not installed or authorized for a
+  physical boot; see
   `notes/emmc-hardware-region-capture-design-20260727.md` and
   `notes/emmc-hardware-capture-installer-review-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and

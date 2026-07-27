@@ -11,6 +11,10 @@ separate packet:
 notes/emmc-hardware-capture-installer-review-20260727.md
 ```
 
+Independent review of the installer checkpoint passed with no blocking
+correction. The immediate reviewed-source repeat dry run also passed and wrote
+nothing. Clone execute and Pod power remain separate authorization gates.
+
 Nothing in this checkpoint has been installed on the recovery clone, enabled
 as a service, run on the Pod, or used to write eMMC. Installing Stage A on the
 clone is a separate media-write operation requiring independent review and
@@ -182,6 +186,13 @@ The runtime:
 
 Success requires `STATUS_SUCCESS` and absence of `STATUS_IN_PROGRESS` and
 `STATUS_FAILED`. A poweroff alone is not a success signal.
+
+Stage A is intentionally a blind, airgapped boot. Recovery Wi-Fi, networkd,
+wpa_supplicant, and `sshd.socket` are masked by the installer, so no
+interactive network channel is expected. Diagnosis is entirely post-hoc from
+the returned clone's p4 status, log, inventories, and hashes. The physical
+runbook must say this explicitly and must not use missing SSH/network presence
+as a failure signal.
 
 Stage A needs no network. The current recovery root enables
 `variscite-wifi.service`, `systemd-networkd.service`/socket, and
