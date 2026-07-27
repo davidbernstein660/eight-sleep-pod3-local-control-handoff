@@ -77,7 +77,10 @@ while fully read-only. Read:
 - `notes/claude-review-5495568-disposition-20260727.md`; and
 - `notes/pod3-owner-access-actual-input-dry-run-result-20260727.md`; and
 - `notes/claude-review-3831b20-disposition-20260727.md`; and
-- `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
+- `notes/pod3-owner-access-gate-c-install-result-20260727.md`; and
+- `notes/claude-review-b7e126c-gate-c-disposition-20260727.md`; and
+- `notes/pod3-owner-access-gate-d-result-20260727.md`; and
+- `notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
 
 Claude passed exact commit `4d402f9` with non-blocking notes. The firewall,
 `eight-kernel`, and wait-online questions were closed from exact A/B images.
@@ -101,8 +104,12 @@ eMMC convergence. Gate D then completed with exactly one returned
 mutation, desired-state, target-tool, filesystem, and final relock evidence
 passes locally; the backups and Stage A prerequisites also reverify. The
 returned clone is on the laptop with only p1/p4 mounted read-only for
-independent result review. The first normal isolated-network boot remains a
-separate later authorization.
+inspection. Independent Gate D/Gate E review passed with no blocking
+correction. Both slots carry the same first-access policy, closing the
+unhardened-A/B-fallback exposure. The sensitive rollback sets exist only on
+clone p4; make and verify a second private copy before repurposing the clone.
+That copy, Gate F, and the first normal isolated-network boot each require
+separate authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -156,8 +163,8 @@ The actual-input Gate B dry run and separately authorized Gate C clone-p1
 installation both passed. Stop with the armed clone on the laptop for
 independent installed-state review. That review has now passed and Gate D has
 separate owner authorization. The attended sequence has now completed with a
-local PASS. Stop before Gate F for independent result review; no normal boot
-is authorized.
+local PASS, and independent Gate D/Gate E review passed with no blocking
+correction. Stop before Gate F; no normal boot is authorized.
 
 ## Completed Hardware Work
 
@@ -278,7 +285,8 @@ post-review delta passed independent review. The actual-input no-write dry run
 and separately authorized Gate C media installation also passed. Obtain
 independent installed-state review before any Pod use. That review and the
 separate Gate D authorization led to a completed local PASS. Stop for
-independent Gate D result review; do not perform a normal boot.
+separate custody and Gate F decisions; independent Gate D/Gate E review has
+passed, but no normal boot is authorized.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

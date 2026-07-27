@@ -90,7 +90,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   installed-clone review then passed, and the owner separately authorized the
   attended Gate D recovery boot. Gate D has now returned a local PASS with
   both slots verified and relocked. See
-  `notes/pod3-owner-access-gate-d-result-20260727.md`.
+  `notes/pod3-owner-access-gate-d-result-20260727.md`. Independent Gate
+  D/Gate E review passed with no blocking correction; both slots now carry
+  the same reviewed first-access policy. See
+  `notes/claude-review-21e9172-gate-d-disposition-20260727.md`. The sensitive
+  Gate D rollback sets currently exist only on clone p4 and need a verified
+  second private copy before the clone is repurposed.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. Gate D verified that both slots now use the
   permanent-MAC rootfs profile, contain exactly one intended WPA-PSK profile,
@@ -110,8 +115,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or live owner SSH access exists
   yet. Owner access and first-boot privacy policy are installed on both eMMC
-  slots, but neither has been normally booted. Independent Gate D result
-  review is next; the first isolated-network boot remains separately gated.
+  slots, but neither has been normally booted. Independent Gate D/Gate E
+  review passed; the first isolated-network boot remains separately gated
+  and unauthorized.
 
 ## Prepared Clone State
 
@@ -189,16 +195,17 @@ or eMMC change:
 - Two-device custody and bounded read-only image inspection are complete.
   The access-only A/B hardening payload and attended runbook passed source
   review, Gate C installation, and independent installed-state review. Gate D
-  then completed with a local PASS. Require independent result review before
-  Gate F. Keep the historical SanDisk reliability limitation in force for
-  sustained decompression or workspace use.
+  then completed with a local PASS and passed independent result review.
+  Require separate authorization before Gate F. Keep the historical SanDisk
+  reliability limitation in force for sustained decompression or workspace
+  use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
   relevant EXT_CSD boot-selection evidence is complete and independently
   accepted.
   Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
   RPMB remains outside ordinary image coverage. The raw result has verified
   two-device custody. Do not repeat Stage A. Gate C installed-state review
-  passed; Gate D is complete and awaits independent result review.
+  passed; Gate D/Gate E is complete and independently accepted.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.

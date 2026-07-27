@@ -2,16 +2,16 @@
 
 ## Disposition
 
-**LOCAL PASS.** The separately authorized attended Gate D recovery-button
-boot consumed the one-use arm and converged the reviewed owner-access/privacy
-policy onto both stock eMMC rootfs slots. The returned clone contains exactly
-one Gate D run with `STATUS_SUCCESS`, `ACCESS_POLICY_COMPLETE`, complete
-per-slot rollback evidence, successful target-tool validation, and final
-eMMC read-only evidence.
+**PASS — independently accepted.** The separately authorized attended Gate D
+recovery-button boot consumed the one-use arm and converged the reviewed
+owner-access/privacy policy onto both stock eMMC rootfs slots. The returned
+clone contains exactly one Gate D run with `STATUS_SUCCESS`,
+`ACCESS_POLICY_COMPLETE`, complete per-slot rollback evidence, successful
+target-tool validation, and final eMMC read-only evidence.
 
-This is a local acceptance pending independent review. It does not authorize
-a normal/networked Pod boot, SSH, Home Assistant work, MCU flashing, or
-thermal actuation.
+Independent review subsequently passed with no blocking correction. It does
+not authorize a normal/networked Pod boot, SSH, Home Assistant work, MCU
+flashing, or thermal actuation.
 
 ## Physical observation
 
@@ -190,15 +190,22 @@ unproven until the separately gated isolated-network boot.
 
 ## Current gate
 
-Keep the Pod unpowered and the modified clone on the laptop. Obtain
-independent review of this result before Gate F.
+Keep the Pod unpowered and the modified clone on the laptop. Independent
+Gate D/Gate E review is complete; see
+`notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
 
-Only after that review passes may the owner separately authorize:
+The complete Gate D run and both sensitive rollback sets currently exist only
+on clone p4. Before that clone is erased, repartitioned, re-imaged, or
+repurposed, make and byte-verify a second private copy. This result does not
+itself authorize that write.
 
-1. removal of the recovery clone;
-2. a first normal eMMC boot on the already-validated isolated Firewalla
+The owner may separately authorize:
+
+1. a bounded second-copy custody operation;
+2. removal of the recovery clone;
+3. a first normal eMMC boot on the already-validated isolated Firewalla
    policy; and
-3. owner-key SSH verification against the captured private host-key
+4. owner-key SSH verification against the captured private host-key
    fingerprint.
 
 Home Assistant and local control development begin only after first-access

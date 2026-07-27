@@ -65,7 +65,7 @@ retry language retained later as chronology.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
   warnings are two Unix-domain sockets correctly ignored.
 - The modified clone is now on the laptop, with the whole card and p1-p4
-  kernel read-only, p1/p3/p4 mounted read-only (`norecovery`), and p2
+  kernel read-only, p1/p4 mounted read-only (`norecovery`), and p2/p3
   unmounted.
 - Independent review of
   `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
@@ -131,6 +131,17 @@ retry language retained later as chronology.
   boot0/boot1, raw devices, partition table, U-Boot environment, and MCUs were
   not written. The stock backups and Stage A prerequisites reverify after the
   run. See `notes/pod3-owner-access-gate-d-result-20260727.md`.
+- Independent Gate D/Gate E review passed with no blocking correction. It
+  confirmed the returned status, backup prerequisites, symmetric A/B
+  rollback, target-tool evidence, filesystem integrity, negative write
+  boundaries, arm consumption, and final relock. Both slots now carry the
+  same first-access policy, closing the unhardened-A/B-fallback privacy
+  exposure. See
+  `notes/claude-review-21e9172-gate-d-disposition-20260727.md`.
+- The sensitive Gate D rollback sets currently exist only on clone p4. Before
+  that clone is erased, repartitioned, re-imaged, or repurposed, make and
+  byte-verify a second private copy. No copy is authorized merely by this
+  checkpoint.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -157,9 +168,10 @@ retry language retained later as chronology.
 - No general decompression, normal boot, network activity, or thermal action
   is in progress. The bounded Gate D eMMC change is complete.
 - Current gate: keep the Pod unpowered and the returned clone on the laptop
-  with only p1/p4 mounted `ro,norecovery`. Obtain independent review of the
-  Gate D result. The first normal isolated-network boot remains a separate
-  later authorization.
+  with only p1/p4 mounted `ro,norecovery`. Gate D/Gate E is independently
+  accepted. The recommended next bounded action is a separately authorized,
+  verified second private copy of the Gate D run. Gate F, the first normal
+  isolated-network boot, and SSH remain separately unauthorized.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

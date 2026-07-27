@@ -29,7 +29,8 @@ notes/pod3-owner-access-actual-input-dry-run-result-20260727.md, and
 notes/claude-review-3831b20-disposition-20260727.md, and
 notes/pod3-owner-access-gate-c-install-result-20260727.md, and
 notes/claude-review-b7e126c-gate-c-disposition-20260727.md, and
-notes/pod3-owner-access-gate-d-result-20260727.md. Use the older
+notes/pod3-owner-access-gate-d-result-20260727.md, and
+notes/claude-review-21e9172-gate-d-disposition-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -58,8 +59,11 @@ returned exactly one clean success: both eMMC rootfs slots have complete
 rollback sets, passed internal and stock target-tool validation, and were
 relocked; p3, boot regions, raw devices, U-Boot environment, and MCUs were not
 written. The clone is back on the laptop with p1/p4 mounted read-only for
-independent result review. Do not normally boot the Pod. The final system must
-satisfy
+inspection. Independent review passed with no blocking correction, closing
+Gate D/Gate E and the unhardened-A/B-fallback exposure. The sensitive
+per-slot rollback sets currently exist only on clone p4; make and verify a
+second private copy before the clone is repurposed. Gate F, a normal Pod boot,
+and SSH remain separately unauthorized. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -113,7 +117,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   separately authorized the attended Gate D convergence boot. Gate D then
   completed with `STATUS_SUCCESS`, `ACCESS_POLICY_COMPLETE`, both rollback
   sets, both slots' desired-state and target-tool validation, and final
-  all-region read-only evidence. Independent result review is next.
+  all-region read-only evidence. Independent result review passed with no
+  blocking correction. Both slots now carry the same reviewed first-access
+  policy, so automatic A/B fallback cannot expose an unhardened stock slot.
+  The sensitive rollback sets remain only on clone p4 and require a verified
+  second private copy before the clone is repurposed.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -169,8 +177,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or live owner SSH access is
   proven yet. Owner access and first-boot privacy policy are now installed on
-  both eMMC slots, but neither slot has been normally booted. Keep the Pod
-  off pending independent Gate D result review and later Gate F
+  both eMMC slots, but neither slot has been normally booted. Independent Gate
+  D/Gate E review passed. Keep the Pod off pending separate Gate F
   authorization.
 
 ## Durable State That Survives The Live Session

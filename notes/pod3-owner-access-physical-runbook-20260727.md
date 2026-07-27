@@ -253,9 +253,13 @@ Gate D and Gate E completed on 2026-07-27. Exactly one nonce-qualified run
 contains `STATUS_SUCCESS` and `ACCESS_POLICY_COMPLETE`; all listed Gate E
 criteria pass locally, the arm is now `CONSUMED`, and both pre-write backup
 sets reverify. See
-`notes/pod3-owner-access-gate-d-result-20260727.md`. Keep the Pod off and the
-returned clone mounted p1/p4 read-only until independent result review passes.
-Do not proceed to Gate F yet.
+`notes/pod3-owner-access-gate-d-result-20260727.md`. Independent result review
+subsequently passed with no blocking correction; see
+`notes/claude-review-21e9172-gate-d-disposition-20260727.md`. The sensitive
+rollback sets currently exist only on clone p4 and need a verified second
+private copy before the clone is repurposed. Keep the Pod off and the returned
+clone mounted p1/p4 read-only. Do not proceed to Gate F without a separate
+owner authorization.
 
 ## Gate F — first normal, isolated-network boot
 

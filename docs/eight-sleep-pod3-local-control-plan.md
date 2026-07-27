@@ -66,8 +66,9 @@ access.
   a year of Eight Sleep-domain denials. The stock p3 profile has no MAC policy,
   so set `cloned-mac-address=permanent`; remove the SSID-less open
   wpa_supplicant block from both slots.
-- The exact root-capable owner policy remains under independent review. The
-  implemented candidate retains `PermitRootLogin no`, admits one key-only
+- The exact root-capable owner policy is now installed on both slots and has
+  passed independent returned-evidence review. It retains
+  `PermitRootLogin no`, admits one key-only
   `rewt` account, replaces its historical password hash with an unknown
   generated value, and grants only `rewt` passwordless root escalation.
   Stock A/B contain no global key file, so the recovery-SD vendor-key trap
@@ -106,8 +107,12 @@ access.
   owner separately authorized the attended Gate D convergence boot. Gate D
   then completed locally: both slots have complete rollback and desired-state
   evidence, passed stock target-tool validation and read-only filesystem
-  checks, and were relocked. Independent result review precedes the still
-  separately gated first normal isolated-network boot.
+  checks, and were relocked. Independent Gate D/Gate E result review then
+  passed with no blocking correction. Both slots carry the same reviewed
+  policy, closing the unhardened-A/B-fallback exposure. Their sensitive
+  rollback sets remain only on clone p4 and need a verified second private
+  copy before that clone is repurposed. The first normal isolated-network
+  boot remains separately gated and unauthorized.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1531,7 +1536,9 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   installed-state review passed and the owner separately authorized Gate D.
   The attended Gate D run subsequently returned local success for both A and
   B, consumed the arm, preserved complete rollback evidence, and relocked all
-  eMMC regions. Independent result review is the current gate.
+  eMMC regions. Independent Gate D/Gate E review passed with no blocking
+  correction. The next decisions are sensitive rollback custody and,
+  separately, whether to authorize Gate F.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block
