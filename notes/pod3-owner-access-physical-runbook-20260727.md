@@ -267,9 +267,38 @@ authorization.
 
 This is a later Tier-3 authorization, not part of the eMMC convergence boot.
 
-Remove the recovery SD before normal boot so U-Boot selects eMMC. Confirm the
-Firewalla isolation and temporary laptop-to-Pod TCP/8822 access are active.
-Then boot attended with containment ready.
+**Boot-medium correction, 2026-07-27:** do not follow the earlier instruction
+to remove the SD. This exact SD-variant did not complete its control-board boot
+sequence without an SD present. The removable SD supplies the observed saved
+U-Boot environment even when that environment selects the normal eMMC rootfs.
+
+The labeled original SD has now been identified read-only and matches the
+known untouched baseline, including `mmcdev=2`, `mmcblk=2`, and `mmcpart=1`.
+Do not use that irreplaceable original for Gate F: a normal U-Boot boot may
+update its saved environment, and an accidental rear-button boot would expose
+the original unmasked factory-reset path.
+
+The correction in
+`notes/gate-f-boot-medium-correction-review-20260727.md` passed two
+independent reviews and was separately authorized. The exact 4 KiB
+normal-boot environment was then restored onto the already-backed-up,
+factory-reset-masked, disarmed modified clone. The postimage is byte-identical
+to the pristine source, the full 8 MiB raw-prefix scope check passed, and both
+preimages have verified custody on `POD3BACKUP`. See
+`notes/pod3-normal-boot-carrier-correction-result-20260727.md`.
+
+The modified clone is now the reviewed Gate F bootloader carrier. Until the
+separate Gate F Pod-power authorization:
+
+- do not put the original SD in the Pod;
+- do not put the modified clone in the Pod;
+- do not power the Pod; and
+- do not attempt SSH.
+
+For Gate F, confirm the Firewalla isolation and temporary laptop-to-Pod
+TCP/8822 access are active. Insert the reviewed modified-clone carrier,
+perform an ordinary power-up with **no button held**, and keep the boot
+attended with containment ready.
 
 The first connection is:
 

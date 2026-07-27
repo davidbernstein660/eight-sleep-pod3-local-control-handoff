@@ -104,13 +104,25 @@ eMMC convergence. Gate D then completed with exactly one returned
 `STATUS_SUCCESS`/`ACCESS_POLICY_COMPLETE` run. Both slots' rollback,
 mutation, desired-state, target-tool, filesystem, and final relock evidence
 passes locally; the backups and Stage A prerequisites also reverify. The
-returned clone is on the laptop with only p1/p4 mounted read-only for
-inspection. Independent Gate D/Gate E review passed with no blocking
+returned clone is on the laptop, fully unmounted and kernel read-only.
+Independent Gate D/Gate E review passed with no blocking
 correction. Both slots carry the same first-access policy, closing the
 unhardened-A/B-fallback exposure. The sensitive rollback sets now have a
 byte-identical, permission-preserving second copy on `POD3BACKUP`.
-`POD3BACKUP` is unmounted and kernel read-only. Gate F and the first normal
-isolated-network boot still require separate authorization.
+`POD3BACKUP` is unmounted and kernel read-only.
+
+The earlier no-SD Gate F instruction was corrected after this unit again
+failed to complete its boot sequence without an SD. The golden original was
+identified and preserved read-only. Two independent reviews passed the
+bounded carrier correction, and a separately authorized exact 4 KiB write
+restored the pristine `mmcdev/mmcblk=2` environment onto the safe modified
+clone. Full 8 MiB byte-scope proof and independent post-write verification
+passed; both environment blocks have protected custody on `POD3BACKUP`. See
+`notes/pod3-normal-boot-carrier-correction-result-20260727.md`.
+
+The modified clone is now the reviewed normal-boot carrier. Gate F and the
+first normal isolated-network boot still require separate authorization and
+must use that clone with no button held.
 
 ## Stage A First Attempt — Closed
 

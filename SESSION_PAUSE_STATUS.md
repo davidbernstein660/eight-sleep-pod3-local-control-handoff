@@ -170,11 +170,19 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network activity, or thermal action
   is in progress. The bounded Gate D eMMC change is complete.
-- Current gate: keep the Pod unpowered and the returned clone on the laptop
-  with only p1/p4 mounted `ro,norecovery`. Gate D/Gate E is independently
+- Current gate: keep the Pod unpowered and the returned clone on the laptop,
+  fully unmounted and kernel read-only. Gate D/Gate E is independently
   accepted and its rollback evidence has verified two-device custody.
-  `POD3BACKUP` is unmounted and kernel read-only. Gate F, the first normal
-  isolated-network boot, and SSH remain separately unauthorized.
+  `POD3BACKUP` is unmounted and kernel read-only.
+- The no-SD Gate F assumption was wrong for this unit. The original was
+  identified and preserved; the separately reviewed and authorized
+  exact-range correction restored its pristine `mmcdev/mmcblk=2` environment
+  onto the factory-reset-masked, disarmed modified clone. The 4 KiB
+  postimage, full 8 MiB byte scope, partition table, sector 0, archive custody,
+  and final RO state all verify. That clone is now the reviewed normal-boot
+  carrier. Gate F, the first normal isolated-network boot, and SSH remain
+  separately unauthorized and must use the modified clone with no button
+  held.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

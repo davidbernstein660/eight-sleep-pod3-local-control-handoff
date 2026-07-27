@@ -1538,7 +1538,15 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   B, consumed the arm, preserved complete rollback evidence, and relocked all
   eMMC regions. Independent Gate D/Gate E review passed with no blocking
   correction. Verified two-device custody of the sensitive rollback sets
-  subsequently passed. Whether to authorize Gate F is the current decision.
+  subsequently passed. The later no-SD Gate F assumption was disproven on
+  this unit: the SD supplies the known working bootloader/environment path.
+  The golden original was identified and preserved, and two independent
+  reviews passed an exact-range method to restore its pristine
+  `mmcdev/mmcblk=2` environment onto the safe modified clone. The separately
+  authorized 4 KiB correction, full 8 MiB byte-scope proof, durable preimage
+  custody, and independent post-write checks all passed. The modified clone
+  is now the normal-boot carrier. Whether to authorize Gate F Pod power is the
+  current decision.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block
