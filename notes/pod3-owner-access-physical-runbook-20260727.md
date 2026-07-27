@@ -25,7 +25,8 @@ access-only policy:
 - key-only SSH on the existing port 8822;
 - owner-only passwordless escalation to root;
 - one intended Wi-Fi profile using the permanent hardware MAC;
-- local-only NTP and no DHCP/public DNS;
+- local-only NTP, IPv4 DHCP with DHCP-provided DNS ignored, and IPv6
+  disabled;
 - p3 left unmounted;
 - vendor cloud, update, MCU-flash, thermal-control, alternate networking, and
   Bluetooth services masked.
@@ -49,6 +50,7 @@ removes unrelated settings and forces:
 interface-name=wlan0
 cloned-mac-address=permanent
 mac-address-randomization=1
+ipv4.method=auto
 ipv4.ignore-auto-dns=true
 ipv6.method=disabled
 ```
@@ -112,8 +114,9 @@ Stop on any other result. Do not add `--execute` to “see if it works.”
 
 ## Gate C — independent review and clone-p1 installation
 
-Claude reviews the clean pushed packet before execute. After a pass, obtain a
-new explicit owner authorization for the clone write.
+The clean source packet and exact post-review delta have passed independent
+review, and the actual-input Gate B dry run passed. Obtain a new explicit
+owner authorization for the clone write before execute.
 
 Execute uses the same arguments plus:
 

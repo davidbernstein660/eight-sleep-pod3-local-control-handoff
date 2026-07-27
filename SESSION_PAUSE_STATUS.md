@@ -94,7 +94,11 @@ retry language retained later as chronology.
   non-blocking notes. Read-only firewall, `eight-kernel`, and wait-online
   checks are complete; the narrow safe-parent and direct-executable-hash delta
   at exact commit `5495568` then passed independent review with no blocking
-  defect. No access change is installed or armed.
+  defect. The actual-input exact-clone dry run subsequently returned
+  `initial-ready` and `dry-run PASS; no files were written`; no secret value
+  appeared, no sealed temp remained, and no access change is installed or
+  armed. See
+  `notes/pod3-owner-access-actual-input-dry-run-result-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -118,11 +122,10 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
-- Current gate: prepare one persistent owner public key, one intended
-  WPA-PSK NetworkManager profile, and one numeric RFC1918 local-NTP address
-  outside the repository, then run the actual-input exact-clone dry run
-  without `--execute`. Clone installation, Pod power, eMMC writes, and the
-  first normal boot remain separate explicit authorizations.
+- Current gate: obtain explicit authorization before Gate C clone-p1
+  installation with `--execute`. The dry run authorized no write. Clone
+  installation, Pod power, eMMC writes, and the first normal boot remain
+  separate explicit authorizations.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

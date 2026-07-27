@@ -123,8 +123,10 @@ so PAM does not treat the account as locked, and grants only `rewt`
 passwordless escalation to root through the existing `50-rewt` sudoers path.
 Target `sshd`, `sudo`, and `visudo` validation passed against disposable
 overlays of both exact stock slots. The exact source and post-review
-hardening delta passed independent review. It remains source-only: no private
-payload is built, installed, or authorized for execution.
+hardening delta passed independent review. An actual-input sealed payload was
+built only inside protected volatile scratch for the no-write dry run and was
+removed by cleanup. Nothing is installed or armed, and execution remains
+unauthorized.
 If recovery networking is ever enabled, its three existing keys must not
 become an accepted login or root path.
 

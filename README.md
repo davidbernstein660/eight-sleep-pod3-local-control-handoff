@@ -75,7 +75,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   installer, tests, and attended runbook passed initial independent review.
   The non-blocking notes were resolved offline, and the exact narrow
   hardening delta at commit `5495568` passed independent review with no
-  blocking defect. No access change has been made.
+  blocking defect. The actual-input exact-clone dry run also passed with no
+  write or secret leakage. No access change has been made.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve
@@ -94,9 +95,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   and transferred locally. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
-  owner SSH access is installed yet. The source packet is reviewed, but no
-  private payload has been built, armed, or installed. The next gate is an
-  actual-input no-write dry run.
+  owner SSH access is installed yet. The source packet is reviewed and the
+  actual-input no-write dry run passed; its transient sealed payload was
+  cleaned and nothing is armed or installed. The next gate is a separately
+  authorized clone-p1 installation.
 
 ## Prepared Clone State
 

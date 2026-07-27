@@ -29,7 +29,8 @@ slots to the same access-only state:
   without marking the account locked;
 - exactly one intended WPA-PSK profile on each rootfs;
 - association with the permanent hardware Wi-Fi MAC;
-- IPv6 and DHCP/public DNS disabled for the first boot;
+- IPv4 address and gateway obtained by DHCP while DHCP-provided DNS is
+  ignored, and IPv6 disabled for the first boot;
 - local NTP by a private IPv4 address, with no public fallback;
 - eMMC p3 left unmounted and kernel read-only;
 - cloud, update, MCU-flash, Bluetooth/OBEX, alternate network-stack, and
