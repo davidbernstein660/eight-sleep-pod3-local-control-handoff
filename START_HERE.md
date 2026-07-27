@@ -9,6 +9,7 @@ notes/offline-stock-image-inspection-plan-20260726.md,
 notes/offline-stock-image-inspection-results-20260726.md,
 notes/claude-review-3133292-disposition-20260727.md,
 notes/emmc-hardware-region-capture-design-20260727.md,
+notes/emmc-hardware-capture-installer-review-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
@@ -16,10 +17,10 @@ backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the boot, boot the Pod
 normally, or write either eMMC slot. The next eligible physical operation is
-the separate read-only hardware-region capture, but only after its installer
-and runtime have been independently reviewed, written to the clone under a
-separate authorization, and reverified. Access-only hardening of both A and B
-comes afterward. The final system must satisfy
+the separate read-only hardware-region capture, but only after its now-written
+dry-run-first installer and runtime have been independently reviewed, written
+to the clone under a separate authorization, and reverified. Access-only
+hardening of both A and B comes afterward. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -59,11 +60,14 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Pause point: the next persistent milestone is a separately reviewed
   read-only `boot0`/`boot1` and EXT_CSD capture, followed by access-only
   hardening and a bounded access-repair payload. The fixed capture helper,
-  runtime source, service unit, and host-only tests now exist in the repo, but
-  are not installed on the clone and have never run on the Pod. Read
-  `notes/emmc-hardware-region-capture-design-20260727.md`. Clone installation,
-  capture-boot power, and later eMMC hardening remain separate review and
-  authorization gates.
+  runtime source, service unit, dry-run-first installer, and host-only tests
+  now exist in the repo. The installer source has passed an exact-clone dry
+  run but has not run in execute mode; Stage A is not installed and has never
+  run on the Pod. Read
+  `notes/emmc-hardware-region-capture-design-20260727.md` and
+  `notes/emmc-hardware-capture-installer-review-20260727.md`. Clone
+  installation, capture-boot power, and later eMMC hardening remain separate
+  review and authorization gates.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -224,8 +228,10 @@ normal or recovery boot:
   repair have been independently reviewed.
 - Before that recovery repair writes eMMC, capture `boot0`/`boot1` and relevant
   EXT_CSD boot-selection evidence read-only. The reviewed-source checkpoint is
-  `notes/emmc-hardware-region-capture-design-20260727.md`; it is not yet an
-  installed or authorized recovery payload.
+  `notes/emmc-hardware-region-capture-design-20260727.md`; the installer review
+  packet is `notes/emmc-hardware-capture-installer-review-20260727.md`. The
+  dry run passed, but it is not yet an installed or authorized recovery
+  payload.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -284,6 +290,11 @@ Do not mount eMMC or its image read-write. See
   A/B, access, network, MCU-update, mapping, and local-control findings.
 - `notes/claude-review-3133292-disposition-20260727.md` - checked disposition
   of the latest independent review and corrected first-access gate.
+- `notes/emmc-hardware-region-capture-design-20260727.md` - fixed read-only
+  EXT_CSD/boot-region payload, write boundary, and Stage B prerequisites.
+- `notes/emmc-hardware-capture-installer-review-20260727.md` - exact-clone
+  installer gates, bounded p1 write window, dry-run result, and review
+  questions.
 - `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
   design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate

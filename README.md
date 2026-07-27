@@ -34,11 +34,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   complete. Coverage is complete for the eMMC user area, not the separate
   `boot0`, `boot1`, or RPMB hardware regions.
 - Hardware-region capture: a fixed read-only EXT_CSD helper, boot0/boot1
-  capture runtime, recovery unit, and host-only tests now exist. They are
-  source-only: not installed on the clone and never run on the Pod. The next
-  gate is independent review of
-  `notes/emmc-hardware-region-capture-design-20260727.md`, then a separately
-  authorized clone-only installer.
+  capture runtime, recovery unit, dry-run-first clone installer, and host-only
+  tests now exist. The exact-clone dry run passed and wrote nothing; Stage A
+  is not installed and has never run on the Pod. The next gate is independent
+  review of `notes/emmc-hardware-region-capture-design-20260727.md` and
+  `notes/emmc-hardware-capture-installer-review-20260727.md`, followed by
+  separate authorization for the clone-only write.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -186,6 +187,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-hardware-region-capture-design-20260727.md` - fixed read-only
   EXT_CSD and boot0/boot1 capture boundary, Stage A artifacts, Stage B
   pre-write gates, and review questions.
+- `notes/emmc-hardware-capture-installer-review-20260727.md` - exact clone
+  gates, bounded p1 write window, recovery-network masks, rollback evidence,
+  reproduced dry run, and installer review questions.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected
@@ -243,8 +247,12 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `scripts/prepare_oncard_backup_partition.sh` - fixed-identity, two-phase
   host tool for rescuing the complete clone prefix before adding and formatting
   only the reviewed fourth backup-staging partition.
+- `scripts/prepare_emmc_hardware_capture.sh` - dry-run-first, exact-identity
+  clone-p1 installer for the separately reviewed read-only Stage A payload.
 - `tests/test_oncard_backup_safety.sh` and
   `tests/test_recovery_backup_template.sh` - sparse-MBR arithmetic/byte-scope
   test and rendered-runtime safety-invariant test.
+- `tests/test_prepare_emmc_hardware_capture.sh` - installer identity,
+  write-window, mask, ordering, and forbidden-primitive invariants.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

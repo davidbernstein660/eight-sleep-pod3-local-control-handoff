@@ -2,8 +2,14 @@
 
 ## Status
 
-This note specifies the next two recovery stages. Only the source and host-side
-tests for Stage A exist at this checkpoint.
+This note specifies the next two recovery stages. The Stage A payload,
+host-side tests, and dry-run-first clone installer source now exist. The
+installer has passed one exact-clone dry run without writing media. Review its
+separate packet:
+
+```text
+notes/emmc-hardware-capture-installer-review-20260727.md
+```
 
 Nothing in this checkpoint has been installed on the recovery clone, enabled
 as a service, run on the Pod, or used to write eMMC. Installing Stage A on the
@@ -258,19 +264,15 @@ rollback operation require their own independent review.
 
 ## Remaining Work Before a Capture Boot
 
-1. Build a dry-run-first host preparation operation that installs only the
-   two Stage A executables and unit onto clone p1.
-2. Prove the installed files are byte-identical to the reviewed sources.
-3. Run `systemd-analyze verify` against the recovery root with the reviewed
-   Stage A unit staged in a disposable validation root; reject any ordering
-   cycle or Stage A unit error.
-4. Disable the completed full-backup unit and enable only the Stage A unit.
-5. Mask recovery `variscite-wifi.service`, `systemd-networkd.service`,
-   `systemd-networkd.socket`, and `sshd.socket`, with rollback evidence and
-   exact post-write verification.
-6. Recheck factory-reset masking and the recovery fstab cage line.
-7. Independently review the installer, runtime, unit, helper, and tests.
-8. Obtain explicit authorization for the clone write.
+1. Independently review the installer, runtime, unit, helper, and tests.
+2. Apply and reverify any required correction.
+3. Repeat the exact-clone dry run from the reviewed source state.
+4. Obtain explicit authorization for the clone write.
+5. Prove the installed files are byte-identical to reviewed sources.
+6. Prove the completed full-backup unit is disabled and only Stage A enabled.
+7. Prove recovery Wi-Fi, networkd, wpa_supplicant, SSH socket, and networkd's
+   D-Bus alias are masked with rollback evidence.
+8. Recheck factory-reset masking and the recovery fstab cage line.
 9. Only after post-write verification, create a physical runbook and request
    separate authorization for Pod power.
 
