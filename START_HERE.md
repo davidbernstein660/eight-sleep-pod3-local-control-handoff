@@ -7,6 +7,7 @@ Read START_HERE.md first, then README.md, SESSION_PAUSE_STATUS.md,
 NEXT_PHYSICAL_STEPS.md, docs/privacy-and-update-policy.md,
 notes/offline-stock-image-inspection-plan-20260726.md,
 notes/offline-stock-image-inspection-results-20260726.md,
+notes/claude-review-3133292-disposition-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
@@ -25,7 +26,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Pod internal eMMC: still stock under the controlled Linux path, successfully
-  imaged read-only, and not deliberately modified.
+  imaged read-only across its complete user area, and not deliberately
+  modified. Separate `boot0`, `boot1`, and RPMB hardware regions were not
+  captured.
 - J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. A corrected, calibrated sweep completed on
   2026-07-25 and found no credible 115200-baud normal-boot console output on
@@ -50,9 +53,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   capture time with high confidence. The named decision is to harden both
   slots and retain rollback. No owner-access change is installed yet.
 - Pause point: the next persistent milestone is a separately reviewed
-  access-only hardening payload followed by an attended isolated-network boot.
-  Do not perform general decompression on the historical SanDisk, boot the
-  Pod, or modify eMMC before that review and explicit authorization.
+  access-only hardening and bounded access-repair payload. A reviewed
+  read-only `boot0`/`boot1` and EXT_CSD capture must precede any eMMC write.
+  Only then can an attended isolated-network boot be considered. Do not
+  perform general decompression on the historical SanDisk, boot the Pod, or
+  modify eMMC before that review and explicit authorization.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -61,8 +66,12 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   disabled-by-default access-repair action must be ready before first SSH
   boot.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
-  Sensor from bundled local payloads on a version mismatch. Suppress that path
-  before any normal boot.
+  Sensor from bundled local payloads on a version mismatch. No backup of the
+  currently running MCU firmware exists. Mask `frank.service` outright in both
+  slots for the first owner-access boot.
+- Boot #1 must leave eMMC p3 unmounted. Both slots must redirect
+  NetworkManager from `/persistent/system-connections/` to a rootfs keyfile
+  directory containing exactly one intended permanent-MAC profile.
 - Controller direction: retain stock Frank/Frozen/Sensor hardware logic and
   replace cloud DAC with a narrow local `dac.sock` bridge first. Full
   opensleep-style replacement remains a later reference path after safety
@@ -204,8 +213,11 @@ normal or recovery boot:
   `notes/offline-stock-image-inspection-results-20260726.md` before designing
   access.
 - Do not execute a post-backup root-access path until equivalent A/B changes,
-  the safe p3 first-access policy, vendor-service suppression, local-time
-  policy, and owner-only access have been independently reviewed.
+  the no-p3/rootfs-NetworkManager first-access policy, vendor-service
+  suppression, local-time policy, owner-only access, and bounded recovery
+  repair have been independently reviewed.
+- Before that recovery repair writes eMMC, capture `boot0`/`boot1` and relevant
+  EXT_CSD boot-selection evidence read-only.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -262,8 +274,10 @@ Do not mount eMMC or its image read-write. See
   evidence rules, and risk tiers for the completed offline phase.
 - `notes/offline-stock-image-inspection-results-20260726.md` - authoritative
   A/B, access, network, MCU-update, mapping, and local-control findings.
-- `notes/emmc-restore-design-20260726.md` - non-executed whole-device restore
-  design and SD-environment boundary.
+- `notes/claude-review-3133292-disposition-20260727.md` - checked disposition
+  of the latest independent review and corrected first-access gate.
+- `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
+  design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate
   for the owner-managed WAN-blocked network.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - reported

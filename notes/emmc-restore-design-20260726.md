@@ -1,17 +1,25 @@
-# eMMC Restore Design
+# eMMC User-Area Restore Design
 
 ## Status
 
 **DESIGN ONLY — NOT IMPLEMENTED OR AUTHORIZED.**
 
 This note demonstrates a feasible recovery path for the verified stock eMMC
-backup. It deliberately does not contain a ready-to-paste destructive command.
-Any implementation is Tier 2; any physical restore is Tier 3 and requires
-independent review, an attended runbook, and explicit owner authorization.
+**user-area** backup. It deliberately does not contain a ready-to-paste
+destructive command. Any implementation is Tier 2; any physical restore is
+Tier 3 and requires independent review, an attended runbook, and explicit
+owner authorization.
+
+**Coverage limit:** the image contains every byte of `/dev/mmcblk2`, including
+the user-area boot container, A/B root filesystems, and persistent partition.
+It does not contain the separate eMMC `boot0`, `boot1`, or RPMB regions, and
+the captured evidence does not establish the device's EXT_CSD boot selection.
+This is a complete user-area restore design, not yet a complete device-level
+eMMC restore design or a guarantee of bootability.
 
 ## Authoritative Source
 
-Compressed stock image:
+Compressed stock user-area image:
 
 ```text
 emmc-stock-20210324T102521Z.img.gz
@@ -42,14 +50,40 @@ fallback source, not a sustained decompression workspace.
 
 ## Restore Scope
 
-The default recovery operation should restore the complete
-`15634268160`-byte eMMC image from byte zero through the exact device end.
-That restores the MBR, boot gap, both rootfs slots, and persistent partition as
-one internally consistent snapshot.
+The default user-area recovery operation should restore the complete
+`15634268160`-byte image from byte zero through the exact `/dev/mmcblk2` user
+area end. That restores the MBR, user-area boot gap, both rootfs slots, and
+persistent partition as one internally consistent snapshot.
 
 Per-partition recovery may be designed later for a known single-slot failure,
-but it should not be the first restore implementation. Whole-device restore
+but it should not be the first restore implementation. Whole-user-area restore
 has fewer state-consistency assumptions.
+
+## Missing Hardware Regions
+
+The successful backup boot also enumerated:
+
+```text
+mmcblk2boot0  4.00 MiB
+mmcblk2boot1  4.00 MiB
+mmcblk2rpmb   4.00 MiB, authenticated
+```
+
+They are not part of `/dev/mmcblk2` and were not captured. The first 8 MiB of
+the captured user area does contain U-Boot and SPL strings, with MiB 2–7
+entirely zero. That is useful recovery evidence but does not prove the ROM's
+selected boot region.
+
+Before implementing any eMMC write path:
+
+- capture `boot0` and `boot1` read-only, with exact size and hashes;
+- record their `ro`/`force_ro` state and keep them forced read-only;
+- capture the relevant EXT_CSD partition/boot-selection evidence using only a
+  separately verified read-only command;
+- decide whether a user-area-only restore is sufficient for the observed
+  configuration; and
+- document RPMB as non-clonable by ordinary `dd`, rather than improvising an
+  unauthenticated access method.
 
 ## Recovery-Media Boundary
 
@@ -92,12 +126,15 @@ The observed Linux name `/dev/mmcblk2` is evidence, not a hardcoded identity.
 
 The reviewed implementation should:
 
-1. start with the target disk and every target partition kernel read-only;
+1. start with the target user-area disk, every user-area partition, and both
+   hardware boot devices kernel read-only, with `boot0`/`boot1` forced
+   read-only;
 2. record current target geometry and sector 0 as failure evidence;
 3. verify the source completely before opening the write window;
-4. make only the selected target eMMC writable;
-5. stream-decompress the image from the read-only source into the whole target
-   with exact-length semantics and no error-skipping or zero-padding;
+4. make only the selected target user-area block device writable and reassert
+   that both hardware boot devices remain forced read-only;
+5. stream-decompress the image from the read-only source into the target user
+   area with exact-length semantics and no error-skipping or zero-padding;
 6. issue a final media flush;
 7. return the target disk and discovered partitions to kernel read-only;
 8. reread the partition table; and
@@ -110,8 +147,8 @@ hash.
 
 ## Interrupted Restore
 
-A power or target-I/O failure can leave eMMC unbootable. It does not destroy
-the recovery clone or either verified source copy.
+A power or target-I/O failure can leave the eMMC user area unbootable. It does
+not destroy the recovery clone or either verified source copy.
 
 Recovery policy:
 
@@ -119,17 +156,22 @@ Recovery policy:
 - boot the modified recovery clone again;
 - re-identify the partial target from immutable hardware/size evidence rather
   than filesystem labels that may be half-written;
-- rerun the complete restore from byte zero; and
+- rerun the complete user-area restore from byte zero; and
 - require the same full target reread.
 
 Stable upstream power and an attended run are mandatory because the full
 write plus reread is a long operation.
 
-## U-Boot Environment Is Separate
+## U-Boot Environment Boundary
 
-The normal saved U-Boot environment resides on the removable SD, not in the
-eMMC image's zeroed `0x400000` range. A whole-eMMC restore therefore does not
-restore normal boot selection.
+The observed recovery-button flow saved its environment on the removable SD,
+not in the eMMC user image's zeroed `0x400000` range. No saved environment was
+found anywhere in the captured 8 MiB user-area pre-partition gap. Because
+`boot0`/`boot1` and EXT_CSD were not captured, this does not prove where an
+ordinary eMMC boot obtains every environment value.
+
+A user-area restore therefore must not be assumed to restore normal boot
+selection.
 
 After a successful eMMC restore, choose one separately reviewed SD action:
 
@@ -150,7 +192,7 @@ The first networked boot has no proven physical console. A syntactically valid
 but ineffective SSH/network change could therefore leave the normal system
 unreachable even when eMMC remains healthy.
 
-Before that boot, prepare a much narrower recovery path than whole-device
+Before that boot, prepare a much narrower recovery path than whole-user-area
 restore: a disabled-by-default action on the modified recovery clone that can
 restore only the reviewed access/network files on both A/B slots after an
 explicit one-time activation.
@@ -175,6 +217,8 @@ this paragraph is not authorization or a ready recovery procedure.
 
 A future restore tool is acceptable only after:
 
+- read-only capture and review of `boot0`, `boot1`, and the relevant EXT_CSD
+  boot-selection evidence;
 - static destructive-primitive review;
 - mocked exact-size success and every handled-failure path;
 - proof that source and root disks are structurally excluded as targets;

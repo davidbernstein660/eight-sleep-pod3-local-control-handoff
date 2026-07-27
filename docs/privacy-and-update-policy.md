@@ -104,13 +104,15 @@ are understood.
 Scope correction: the recovery SD rootfs has a global
 `/etc/ssh/authorized_keys` containing three existing vendor keys by comment,
 including `eng@eightsleep.com`. Neither captured stock eMMC slot has an
-authorized-key file at any configured path. A normal-boot access plan should
-therefore use only an owner-controlled per-user key path and remove the global
-key path from the effective policy. The current preferred option is an owner
-key for `rewt`, retaining `PermitRootLogin no`, plus a separately reviewed
-owner-only privilege path. Key-only direct root has been proposed as an
-operationally simpler alternative but is not adopted without independent
-review.
+authorized-key file at any configured path. The recovery keys therefore do not
+create a vendor-key trap in stock A/B. A normal-boot access plan must ensure
+that every effective key location contains only the owner's intended key; a
+per-user-only path is useful defense in depth but is not required merely
+because the recovery image has a global file. The current preferred option is
+an owner key for `rewt`, retaining `PermitRootLogin no`, plus a separately
+reviewed owner-only privilege path. Key-only direct root has been proposed as
+an operationally simpler alternative but is not adopted without independent
+review and target-compatible locked-root/PAM validation.
 If recovery networking is ever enabled, its three existing keys must not
 become an accepted login or root path.
 
@@ -124,7 +126,10 @@ but bootable fallback.
 The selected policy is **harden both slots and retain rollback**:
 
 - apply equivalent access, network, telemetry, update, MCU-write, and safety
-  controls to A and B before either can boot on a network;
+  controls to A and B in the same offline pass before either can boot on a
+  network;
+- preserve per-slot before/after hashes rather than copying across different
+  stock builds;
 - do not make B unbootable merely to simplify privacy;
 - do not allow a stock or newly updated slot to become the automatic fallback
   until the same hardening has been applied and verified offline; and
@@ -244,12 +249,21 @@ current-version queries, local Frozen/Sensor payload paths, and explicit
 version-dependent firmware-update branches. Therefore a normal boot can flash
 either subsystem MCU on a detected version mismatch without WAN access.
 
-The current MCU versions are not present in the filesystem backup, so a
-no-write normal boot cannot be established offline. Before the next normal
-boot, reversibly prevent stock Frank from entering the update path while
-preserving a later route for read-only version discovery and reviewed thermal
-operation. No STM32 write is authorized merely because the vendor payload is
-present.
+The current MCU versions and currently running MCU firmware are not present in
+the filesystem backup. The bundled `.bbin` files are update payloads, not
+backups of the controllers' present contents. MCU readout protection or
+another access limitation may make an after-the-fact dump impossible; that
+state is untested. An automatic flash is therefore potentially irreversible
+with no rollback artifact and is the highest-severity persistent-write path
+found so far.
+
+For the first owner-access boot, mask `frank.service` outright in both slots.
+Do not infer missing-payload behavior by renaming files or hiding the update
+directory during a boot with no proven shell. No thermal daemon is needed to
+prove SSH. After access is established, read live versions without writing and
+design a separately reviewed long-term method that permits thermal operation
+while preventing automatic MCU updates. No STM32 write is authorized merely
+because the vendor payload is present.
 
 ## Acceptance Tests
 
@@ -273,7 +287,14 @@ Before calling the project privacy-complete:
 
 ## Current Evidence Boundary
 
-The completed eMMC backup and cage archive have passed integrity review.
+The completed eMMC **user-area** backup and cage archive have passed integrity
+review. The separate 4 MiB `boot0`, 4 MiB `boot1`, and authenticated RPMB
+hardware regions were not captured. Before any future eMMC write, capture and
+hash `boot0`/`boot1` read-only and record the relevant EXT_CSD boot-selection
+state. RPMB is not an ordinary `dd` target. Until that evidence exists, the
+restore claim is user-area complete rather than device-level complete or
+guaranteed bootable.
+
 Bounded read-only inspection found one saved WPA-PSK NetworkManager profile
 for `wlan0`, with DHCP/automatic addressing, plus three SSH host-key pairs.
 Secret values were suppressed and were not printed, committed, or used. The

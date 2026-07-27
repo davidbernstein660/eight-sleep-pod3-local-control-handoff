@@ -13,7 +13,7 @@ Treat claims with these grades:
 
 Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
 
-## Authoritative Offline-Image Update - 2026-07-26
+## Authoritative Offline-Image Update - 2026-07-27
 
 The backup-only recovery run, second physical copy, and bounded read-only
 inspection are complete. This section supersedes older unresolved/root-path
@@ -22,9 +22,17 @@ language retained later as chronology. Read
 access.
 
 - A/p1 was active at capture time with high confidence. B/p2 is a complete,
-  bootable stock fallback. Harden both slots equivalently and retain rollback.
-- Saved U-Boot environment state is on removable SD; the candidate eMMC range
-  at `0x400000` is zero.
+  bootable stock fallback. Harden both slots in the same offline pass, retain
+  rollback, and verify per-slot before/after hashes because their builds
+  differ.
+- The observed recovery-button environment state is on removable SD; the
+  candidate eMMC user-area range at `0x400000` is zero. Hardware boot-region
+  state remains unproven.
+- The verified image is complete for the 15.6 GB eMMC user area, including its
+  U-Boot/SPL container and A/B/persistent partitions. Separate 4 MiB `boot0`,
+  4 MiB `boot1`, and authenticated RPMB regions were not captured. Record
+  `boot0`/`boot1` and relevant EXT_CSD boot-selection evidence read-only before
+  any eMMC write.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -33,17 +41,20 @@ access.
   so set `cloned-mac-address=permanent`; remove the SSID-less open
   wpa_supplicant block from both slots.
 - The exact root-capable owner policy remains under independent review.
-  Whichever option wins must use only a per-user owner key, remove the global
-  key lookup, and match the Firewalla TCP 8822 administration allow.
+  Whichever option wins must admit only the owner key and match the Firewalla
+  TCP 8822 administration allow. Stock A/B contain no global key file, so the
+  recovery-SD vendor-key trap does not apply there.
 - Because no physical console is proven, prepare a reviewed
   disabled-by-default access-repair recovery action before first SSH boot.
 - Both slots enable `frankenfirmware`, whose version-dependent branches can
-  locally flash Frozen or Sensor. Suppress that path before a normal boot.
+  locally flash Frozen or Sensor. No current MCU firmware backup exists; mask
+  `frank.service` outright for the first owner-access boot.
 - Both stock configurations map Frozen to `/dev/ttymxc2` and Sensor to
   `/dev/ttymxc0`.
 - Stock persistent startup can fsck, mount with `discard`, or reformat p3
-  after an unaccepted fsck result. The first modified access boot must use a
-  reviewed safe p3 policy.
+  after an unaccepted fsck result. Boot #1 must leave p3 unmounted, mask its
+  manager/mount units, redirect NetworkManager to a rootfs keyfile directory,
+  and use exactly one intended permanent-MAC profile.
 - The preferred controller direction is a narrow local replacement for
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
@@ -1124,8 +1135,9 @@ Verified at reviewed commit:
 - Setup docs tell users to disable `dac`, `frank`, `capybara`, `swupdate-progress`, `swupdate`, and `defibrillator`.
 - Public opensleep source/docs contain conflicting mapping wording, but both
   captured stock configurations independently resolve Frozen to
-  `/dev/ttymxc2` and Sensor to `/dev/ttymxc0`. Use the local stock evidence
-  for this unit.
+  `/dev/ttymxc2` and Sensor to `/dev/ttymxc0`. The reviewed opensleep manager
+  source uses the same mapping; only its `BACKGROUND.md` subsystem prose says
+  the opposite. Use the local stock evidence for this unit.
 - It publishes MQTT availability `online` retained, but the Last Will `offline` is not retained at the reviewed commit. That can leave stale retained availability.
 - Temperature profile values are read from `config.ron` and converted to centidegrees without an obvious hard clamp in the reviewed source.
 
@@ -1440,6 +1452,21 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   `ttymxc3` UART4 on SoM pins 83/85, but their carrier breakout is not proven.
   At pause, Pod power and CP2102N USB are disconnected and every Pod LED is
   dark.
+- 2026-07-27 coverage correction: the raw backup is exact and complete for
+  `/dev/mmcblk2`, which is the eMMC user area. Recovery dmesg separately
+  enumerated `boot0`, `boot1`, and RPMB; those regions are not in the image.
+  U-Boot/SPL are present in the user area, but bootability after a restore
+  remains unproven until `boot0`/`boot1` and EXT_CSD boot selection are
+  captured read-only.
+- 2026-07-27 first-access correction: harden both slots in one offline pass;
+  mask `frank.service` outright; keep p3 unmounted; redirect NetworkManager's
+  keyfile path to each rootfs; and derive the minimalist suppression set from
+  each stock slot's actual unit symlinks. Stock uses Vector/Jetstream rather
+  than Journalbeat, and Burrow exists but is not enabled.
+- 2026-07-27 UART-source correction: A and B were read separately and both map
+  Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
+  source matches; its `BACKGROUND.md` contradicts itself. This does not block
+  the selected Frank-owned `dac.sock` bridge.
 
 Remaining questions for a second opinion after local forensics:
 
@@ -1453,9 +1480,10 @@ Remaining questions for a second opinion after local forensics:
   prefix-restore admissibility, MBR byte scope, exact pre-mkfs identity,
   cleanup read-only state, and runtime eMMC-p4 exclusion.
 - Review the proposed normal-boot owner-key path and equivalent A/B
-  hardening: per-user-only key lookup, chosen root-capable policy, safe p3
-  mount, explicit permanent MAC, open-profile removal, local NTP, bounded
-  access repair, and vendor/MCU-update suppression.
+  hardening: chosen root-capable policy, owner-only effective key lookup, p3
+  suppression plus rootfs NetworkManager path, explicit permanent MAC,
+  open-profile removal, local NTP, bounded access repair, and complete
+  first-boot vendor/MCU-update suppression.
 - For bootcount handling, is `upgrade_available=0` sufficient on this U-Boot build, or should a boot-success oneshot also set `bootcount=0` after live `fw_printenv` confirms the active env?
 - Which sidecar base is easiest to harden while preserving stock thermal behavior: ninesleep-go MITM fork or a minimal new `dac.sock` bridge?
 - What exact rootfs files prove the stock duration/deadman location, and what tests should confirm it without unsafe heat runs?

@@ -22,6 +22,10 @@ retry language retained later as chronology.
 - The raw image has a valid MBR with three contiguous Linux partitions ending
   at the exact captured-device byte length. No filesystem from the raw image
   was mounted during laptop-side verification.
+- Coverage correction: `/dev/mmcblk2` is the complete eMMC user area. The
+  separate 4 MiB `boot0`, 4 MiB `boot1`, and authenticated RPMB regions were
+  enumerated but not captured. Record their read-only evidence before any
+  future eMMC write; do not call the current restore device-level complete.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
@@ -44,8 +48,8 @@ retry language retained later as chronology.
   equivalently and retain rollback.
 - The likely first access path is offline owner-key injection into both
   normal-boot slots. The exact root-capable policy—`rewt` plus escalation or
-  key-only direct root with a per-user-only lookup—is awaiting independent
-  review. No access change has been installed.
+  target-validated key-only direct root—is awaiting independent review. No
+  access change has been installed.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -57,8 +61,12 @@ retry language retained later as chronology.
 - Before first networked boot, prepare a reviewed disabled-by-default recovery
   action that can repair only the A/B access/network files if SSH fails.
 - Stock `frankenfirmware` has confirmed version-dependent local update paths
-  for Frozen and Sensor. Prevent it from reaching that path before any normal
-  boot.
+  for Frozen and Sensor, and no backup of the MCUs' currently running firmware
+  exists. Mask `frank.service` outright in both slots for the first
+  owner-access boot.
+- Boot #1 must leave p3 unmounted, mask its manager/mount units, redirect
+  NetworkManager to a rootfs keyfile path in both slots, and use exactly one
+  permanent-MAC profile.
 - The future controller direction is a narrow local bridge to Frank's
   `/persistent/deviceinfo/dac.sock`, retaining stock subsystem logic while
   disabling cloud DAC. No bridge or actuation code has run.
@@ -131,8 +139,9 @@ retry language retained later as chronology.
   `230-00030 Rev-10.7-PRD` board.
 - OpenSleep independently corroborates the Frozen MCU part, function, and
   38400-baud link, but its own background file contradicts itself about
-  `/dev/ttymxc0` versus `/dev/ttymxc2`; the local node assignment remains
-  unresolved.
+  `/dev/ttymxc0` versus `/dev/ttymxc2`. Later per-slot inspection resolved the
+  local mapping as Sensor `/dev/ttymxc0`, Frozen `/dev/ttymxc2`; opensleep's
+  manager source matches that mapping.
 - The Variscite connector table independently confirms SoM pin 83 as
   `UART4_RXD`, pin 85 as `UART4_TXD`, and UART logic as 3.3 V LVCMOS. Pins
   89 and 95 are nearby grounds useful for checking a correctly oriented pin

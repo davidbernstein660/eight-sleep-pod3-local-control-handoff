@@ -1,9 +1,10 @@
 # Next Physical Steps
 
-The Pod is powered off. The stock eMMC backup completed and passed the current
-laptop-side verification. The modified clone is attached to the laptop,
-kernel read-only, with p3 and p4 mounted `ro,norecovery`. Read `START_HERE.md`
-and `notes/oncard-emmc-backup-result-20260726.md` before continuing.
+The Pod is powered off. The stock eMMC user-area backup completed and passed
+the current laptop-side verification. The modified clone is attached to the
+laptop, kernel read-only, with p3 and p4 mounted `ro,norecovery`. Read
+`START_HERE.md` and `notes/oncard-emmc-backup-result-20260726.md` before
+continuing.
 
 ## Authoritative Current Gate
 
@@ -19,6 +20,11 @@ The backup-only recovery boot is complete:
 - the clone environment sector and sector 0 are unchanged from their verified
   pre-run state.
 
+Coverage limit: `dd if=/dev/mmcblk2` captured the complete user area but not
+the separate 4 MiB `boot0`, 4 MiB `boot1`, or authenticated RPMB hardware
+regions. This does not invalidate the backup. It does mean no restore may yet
+be called device-level complete or guaranteed bootable.
+
 Do not repeat p4 creation, payload refresh, or the backup boot. Independent
 review of `notes/oncard-emmc-backup-result-20260726.md` passed. A second copy
 of the complete compressed run now exists on `POD3BACKUP` and passed hashes,
@@ -26,7 +32,10 @@ gzip tests, and full file-by-file comparison before and after reconnect.
 
 Pause state: two-device custody and bounded read-only stock-image inspection
 are complete. The next work is an offline access-only hardening design for
-both A/B slots. Do not begin a normal Pod boot or any network/eMMC change.
+both A/B slots plus its bounded recovery repair path. Before either path writes
+eMMC, add a reviewed read-only capture of `boot0`, `boot1`, and relevant
+EXT_CSD boot-selection evidence. Do not begin a normal Pod boot or any
+network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
@@ -107,8 +116,9 @@ copy-off runbook rather than improvised at attachment time.
 
 The read-only inspection established:
 
-- the saved U-Boot environment is on removable SD, not at the zeroed candidate
-  eMMC range;
+- the observed recovery-button U-Boot environment is on removable SD, not at
+  the zeroed candidate eMMC user-area range; ordinary eMMC-boot environment
+  storage remains unproven;
 - A/p1 was active at capture time and B/p2 is a bootable stock fallback;
 - both slots must receive equivalent privacy hardening while retaining
   rollback;
@@ -120,21 +130,23 @@ The read-only inspection established:
 - stock p3 startup can fsck, mount with `discard`, or reformat after an
   unaccepted fsck result;
 - stock `frankenfirmware` can locally flash Frozen or Sensor on a version
-  mismatch;
+  mismatch, while no backup of the currently running MCU firmware exists;
 - Frozen is `/dev/ttymxc2` and Sensor is `/dev/ttymxc0`; and
 - cloud DAC can be replaced later by a narrow local bridge to Frank's
   `/persistent/deviceinfo/dac.sock`.
 
 Before the first modified normal boot, the Tier-2 payload must:
 
-- apply the same access and privacy changes to A and B;
-- install an owner-only per-user key and the independently reviewed
-  root-capable policy without accepting a global key path;
-- replace the p3 fsck/format/discard startup path with a safe read-only
-  first-access policy;
+- apply equivalent-policy changes to A and B in one offline pass, with
+  per-slot before/after hashes;
+- install an owner-only key and the independently reviewed root-capable
+  policy;
+- mask `persistent-manager.service` and `persistent.mount`, leave p3
+  unmounted, and redirect NetworkManager to a rootfs keyfile path in both
+  slots;
 - set `cloned-mac-address=permanent`, retain exactly one intended WPA-PSK
   profile, and remove the SSID-less open block from both slots;
-- prevent automatic subsystem-firmware writes;
+- mask `frank.service` outright for boot #1;
 - neutralize DAC, Capybara, defibrillator, swupdate, Vector,
   jetstream-uploader, public DNS/NTP fallbacks, and any other vendor egress or
   actuation path needed for access-only commissioning;

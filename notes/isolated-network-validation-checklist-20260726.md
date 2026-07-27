@@ -60,8 +60,11 @@ Immediately before the first networked boot, confirm:
    `cloned-mac-address=permanent`.
 
 The stock p3 profile currently contains no MAC policy. It must be made
-explicit before boot. Retain exactly one intended WPA-PSK profile and remove
-the SSID-less `key_mgmt=NONE` block from both A/B rootfs slots.
+explicit before boot. For boot #1, keep p3 unmounted, redirect each slot's
+NetworkManager keyfile path from `/persistent/system-connections/` to
+`/etc/NetworkManager/system-connections/`, and put exactly one intended
+WPA-PSK profile there. Remove the SSID-less `key_mgmt=NONE` block from both
+A/B rootfs slots.
 
 ## Pod-Specific Deny Targets
 
@@ -95,10 +98,13 @@ Before the first modified normal boot:
 - verify the Firewalla state above;
 - ensure the Pod uses the permanent MAC and exactly one intended
   Firewalla-managed WPA-PSK profile;
+- keep p3 unmounted and use the reviewed rootfs NetworkManager keyfile path in
+  both slots;
 - remove the SSID-less open wpa_supplicant block from both slots;
 - install the owner-only SSH key offline;
-- neutralize vendor egress, automatic updates, defibrillator, and MCU-write
-  paths in both A/B slots;
+- mask `frank.service` outright and neutralize vendor egress, automatic
+  updates, defibrillator, and all other nonessential first-boot services in
+  both A/B slots;
 - configure local NTP and remove public fallbacks; and
 - prepare the reviewed bounded access-repair path; and
 - capture Firewalla flows during the attended boot.

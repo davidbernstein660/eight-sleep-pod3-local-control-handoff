@@ -5,9 +5,13 @@
 **PASS. Independent review completed successfully.**
 
 The attended recovery-button boot completed successfully. The modified clone's
-partition 4 contains one complete compressed image of the stock internal eMMC,
-one compressed archive of the eMMC cage partition, persistent success and
-device-selection evidence, and matching checksum files.
+partition 4 contains one complete compressed image of the stock eMMC **user
+area**, one compressed archive of the eMMC cage partition, persistent success
+and device-selection evidence, and matching checksum files.
+
+This is not yet a complete device-level eMMC backup. The separate 4 MiB
+`boot0`, 4 MiB `boot1`, and authenticated RPMB hardware regions were not
+captured by `dd if=/dev/mmcblk2`.
 
 The laptop-side verification in this note was read-only. The stock image was
 not mounted, modified, copied into Git, or opened for credential/provisioning
@@ -242,6 +246,51 @@ and internally consistent partition layout. Preserve
 `34538fa7351760729967dee2575fecd779faba0560269b033b630a43d8c7d00d`
 as the reference for any future independent source read.
 
+## Hardware Boot-Partition Coverage Boundary
+
+The successful run's saved kernel evidence enumerates:
+
+```text
+mmcblk2:      AJTD4R user area, 14.6 GiB
+mmcblk2boot0: AJTD4R hardware boot partition 0, 4.00 MiB
+mmcblk2boot1: AJTD4R hardware boot partition 1, 4.00 MiB
+mmcblk2rpmb:  AJTD4R authenticated RPMB region, 4.00 MiB
+```
+
+The runtime selected `/dev/mmcblk2` and executed `dd if="$EMMC"`. That captures
+the complete user area only. The hardware boot partitions are separate block
+devices, and RPMB is exposed through authenticated semantics rather than as
+ordinary user-area bytes. The saved `/proc/partitions` inventory also omitted
+them. Therefore all earlier “whole eMMC” wording must be read as “whole eMMC
+user area.”
+
+An independent read-only extraction of the captured user area's first 8 MiB
+found the expected U-Boot and SPL build strings. Non-zero-byte counts by MiB
+were:
+
+```text
+MiB 0: 710456
+MiB 1:  82919
+MiB 2 through MiB 7: 0 each
+```
+
+This proves that bootloader material exists in the captured user area and that
+the remainder of its 8 MiB pre-partition gap is zero. It does **not** prove
+which eMMC boot region the SoC selects at reset. The eMMC EXT_CSD boot
+partition configuration and `boot0`/`boot1` contents have not been captured,
+so a user-area restore must not yet be described as guaranteed bootable.
+
+Before any future eMMC write, a separately reviewed read-only recovery run
+should:
+
+1. record the relevant EXT_CSD boot-selection fields if a verified read-only
+   tool is available;
+2. record `size`, `ro`, and `force_ro` state for `boot0` and `boot1`;
+3. keep both boot devices forced read-only and dump their exact 4 MiB contents;
+4. hash and copy those 8 MiB of evidence to both backup devices; and
+5. record RPMB as an authenticated region that conventional `dd` cannot
+   preserve.
+
 ## Boot and Error Evidence
 
 The captured machine identity is:
@@ -344,7 +393,7 @@ The controlled Linux backup path:
 - prevented the recovery fstab from fscking or mounting eMMC cage;
 - selected the unique non-removable 15.6 GB A/B/cage device;
 - applied kernel read-only flags before imaging;
-- read the whole eMMC with `dd if=`;
+- read the complete eMMC user area with `dd if=`;
 - mounted cage only `ro,noload` for its archive; and
 - contains no eMMC write command.
 
@@ -365,8 +414,10 @@ comparison before and after physical reconnect. See
 Next:
 
 1. preserve both p4 and the secondary compressed copy read-only;
-2. inspect the stock image minimally and read-only to choose the least
+2. preserve the hardware-boot-partition gap as a named prerequisite before
+   any future eMMC write;
+3. inspect the stock image minimally and read-only to choose the least
    invasive owner-access path; and
-3. do not mount or modify live eMMC, boot the Pod normally, install owner SSH,
+4. do not mount or modify live eMMC, boot the Pod normally, install owner SSH,
    configure Wi-Fi, or begin Home Assistant work until that path is separately
    reviewed and authorized.

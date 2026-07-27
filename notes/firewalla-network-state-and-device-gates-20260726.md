@@ -106,12 +106,26 @@ owner intends to reuse that same Firewalla-managed network, update that profile
 in place rather than adding a duplicate. If the intended SSID changes, replace
 the old profile rather than retaining both.
 
-In either case:
+For boot #1, p3 must not be mounted. The stock `[keyfile]` override points only
+to `/persistent/system-connections/`; NetworkManager must not be assumed to
+also read its default rootfs directory. The access payload must therefore:
+
+- mask `persistent-manager.service` and `persistent.mount`;
+- change both A/B NetworkManager configurations to use
+  `/etc/NetworkManager/system-connections/`;
+- place the intended profile in that rootfs directory with root ownership and
+  mode `0600`; and
+- leave the saved p3 profile unchanged until owner access is proven.
+
+In all cases:
 
 - retain exactly one intended WPA-PSK profile;
 - remove the SSID-less `key_mgmt=NONE` block from both A and B;
 - do not enable a generic open-network or fallback profile; and
 - keep SSID and PSK out of Git and review messages.
+
+Before p3 is ever enabled again, remove or reconcile its old profile so a
+duplicate UUID or competing connection cannot silently return.
 
 ### 3. Neutralize Network-Dependent Vendor Behavior
 
@@ -121,10 +135,19 @@ Before boot:
   five-minute reboot loops or rewrite DNS;
 - disable cloud DAC, Vector, jetstream-uploader, swupdate, Capybara, and other
   reviewed vendor egress paths;
-- prevent `frankenfirmware` from entering its local automatic MCU-update path;
+- mask `frank.service` outright for boot #1 so `frankenfirmware` cannot enter
+  its local automatic MCU-update path;
+- keep p3 unmounted by masking `persistent-manager.service` and
+  `persistent.mount`;
 - remove `systemd-resolved` public DNS fallback behavior; and
 - configure `systemd-timesyncd` to use only the named local NTP server by IP,
   with public fallback servers neutralized.
+
+The stock A/B enablement manifests use Vector and `jetstream-uploader`, not
+Journalbeat. `burrow.service` exists but is not enabled; mask it defensively
+for the access-only boot so no dependency can invoke its provisioning writes.
+Build the final suppression set from each slot's actual unit symlinks rather
+than from the recovery image or a sibling Pod.
 
 ### 4. Match the Firewall's SSH Surface
 
@@ -136,13 +159,14 @@ possible designs are:
 
 1. retain `PermitRootLogin no`, install only the owner's per-user key for
    `rewt`, and add a reviewed owner-only escalation rule; or
-2. use key-only direct root with a per-user-only key path and deliberately
-   exclude the global key path.
+2. use key-only direct root after target-compatible validation of the locked
+   root/PAM behavior.
 
 Do not apply either by assumption. The stock A/B images contain no
 `/etc/ssh/authorized_keys` or per-user authorized-key file. The three vendor
-keys discussed earlier exist only on the recovery SD, so they do not justify
-or block either normal-boot design.
+keys discussed earlier exist only on the recovery SD. A newly created global
+file containing only the owner's key is therefore not a vendor-key trap on
+stock A/B; a per-user-only path remains a defense-in-depth option.
 
 Read-only follow-up also resolves the alternate config question:
 
@@ -194,9 +218,13 @@ Before power:
 3. Confirm the Firewalla Pod entry, group membership, historical permanent
    MAC, DHCP reservation, Internet block, local-network block, and absence of
    a WAN port forward.
-4. Confirm the reviewed device payload uses that permanent MAC and exactly one
+4. Confirm p3 will remain unmounted and each slot points NetworkManager to its
+   rootfs keyfile directory.
+5. Confirm the reviewed device payload uses that permanent MAC and exactly one
    intended Wi-Fi profile.
-5. Have the bounded access-repair path ready but inactive.
+6. Confirm `frank.service` and the exact per-slot access-only suppression set
+   are masked.
+7. Have the bounded access-repair path ready but inactive.
 
 During the attended boot:
 

@@ -31,19 +31,22 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   passed. The complete 20-file/619,434,776-byte compressed backup set now has
   a second physical copy on `POD3BACKUP`; hashes and gzip tests passed before
   and after a physical reconnect. Bounded read-only image inspection is now
-  complete.
+  complete. Coverage is complete for the eMMC user area, not the separate
+  `boot0`, `boot1`, or RPMB hardware regions.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
-  can locally update Frozen/Sensor firmware on a version mismatch, so that
-  path must be suppressed before a normal boot.
-- Access direction: install an owner-only per-user key in both slots. The
-  exact root-capable policy—`rewt` plus escalation or per-user-only key-based
-  root—is awaiting independent review. No access change has been made.
+  can locally update Frozen/Sensor firmware on a version mismatch, and no
+  backup of the MCUs' current firmware exists. Mask `frank.service` outright
+  for the first owner-access boot.
+- Access direction: install an owner-only key in both slots. The exact
+  root-capable policy—`rewt` plus escalation or validated key-only root—is
+  awaiting independent review. No access change has been made.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve
-  exactly one intended WPA-PSK profile. A bounded access-repair recovery path
-  must be ready before first SSH.
+  exactly one intended WPA-PSK profile. Boot #1 must leave p3 unmounted and
+  redirect NetworkManager to a rootfs keyfile directory in both slots. A
+  bounded access-repair recovery path must be ready before first SSH.
 - Controller direction later: retain stock Frank/Frozen/Sensor logic and
   replace cloud DAC with a narrow local `dac.sock` bridge. Opensleep/full
   replacement remains a reference path after safety proof.
@@ -116,6 +119,10 @@ or eMMC change:
   Require independent review of the access-only A/B hardening payload and
   attended first-boot runbook. Keep the historical SanDisk reliability
   limitation in force for sustained decompression or workspace use.
+- Before any future eMMC write, add a reviewed read-only capture of
+  `mmcblk2boot0`, `mmcblk2boot1`, and relevant EXT_CSD boot-selection evidence.
+  The current backup is user-area complete; RPMB remains outside conventional
+  image coverage.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -163,8 +170,12 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/offline-stock-image-inspection-results-20260726.md` - authoritative
   stock A/B, owner-access, network, MCU-update, subsystem-map, and local bridge
   findings.
-- `notes/emmc-restore-design-20260726.md` - non-executed whole-device restore
-  design with strict source/target verification.
+- `notes/claude-review-3133292-disposition-20260727.md` - independently checked
+  review disposition, accepted first-boot corrections, and corrections to the
+  NetworkManager, opensleep, service-list, and restore claims.
+- `notes/emmc-restore-design-20260726.md` - non-executed eMMC user-area
+  restore design, hardware-region limitation, and strict source/target
+  verification.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

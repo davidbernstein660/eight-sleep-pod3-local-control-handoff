@@ -16,8 +16,9 @@ only in the private backup/scratch evidence.
 
 ## Executive Findings
 
-- The saved U-Boot environment is on the removable SD, not inside the eMMC
-  image at `0x400000`.
+- The observed recovery-button U-Boot environment is on the removable SD, not
+  inside the eMMC user image at `0x400000`. Ordinary eMMC-boot environment
+  storage remains unproven until its hardware boot regions are captured.
 - Capture-time active rootfs was slot A/p1. Slot B/p2 is a complete bootable
   fallback with a different stock build.
 - Both slots have the same privacy and access problems. Hardening only A would
@@ -25,6 +26,9 @@ only in the private backup/scratch evidence.
 - Both slots map Frozen to `/dev/ttymxc2` and Sensor to `/dev/ttymxc0`.
 - Both slots start `frankenfirmware`, which contains local Frozen/Sensor
   payloads and automatic version-dependent firmware-update paths.
+- No backup of the firmware currently running on either subsystem MCU exists.
+  The first owner-access boot must mask `frank.service` outright rather than
+  infer how it behaves when a bundled payload is hidden.
 - Stock normal-boot SSH does not provide owner access. Root is locked and
   forbidden, `rewt` has no discovered sudo grant, and neither slot contains
   any authorized-key file.
@@ -35,9 +39,13 @@ only in the private backup/scratch evidence.
   failure, and normally reboots after about five minutes offline.
 - The stock persistent path can fsck, mount with `discard`, and reformat eMMC
   p3 after an fsck result it does not accept.
+- The first owner-access boot must leave p3 unmounted and redirect
+  NetworkManager's keyfile path to a rootfs profile in both slots.
 - The vendor DAC source discloses a simple local Unix-socket protocol to
   Frank. A small local bridge can replace the cloud-facing DAC while retaining
   stock thermal/subsystem logic.
+- The verified image covers the complete eMMC user area, but not the separate
+  4 MiB `boot0`, 4 MiB `boot1`, or authenticated RPMB hardware regions.
 
 ## Q1 — Boot Environment and Console
 
@@ -86,9 +94,10 @@ mmcautodetect=no
 ```
 
 That first button boot then changed the clone's raw 4 KiB environment sector
-to `mmcdev/mmcblk=1`. The eMMC sector is zero while the SD sector changed and
-decoded successfully, so the saved environment backend for this unit is the
-removable SD.
+to `mmcdev/mmcblk=1`. The eMMC user-area sector is zero while the SD sector
+changed and decoded successfully, so the observed recovery-button flow saved
+its environment on the removable SD. This does not locate any separate
+ordinary-eMMC-boot environment that could reside outside the user area.
 
 No saved `silent` variable was found in the earlier clone audit. Together with
 the embedded `setconsole`, this supports a normal kernel console on
@@ -138,6 +147,12 @@ Those choices sacrifice a useful recovery layer. Apply equivalent access,
 network, telemetry, update, MCU-write, and safety policies to both A and B.
 Every future slot update must be hardened offline before it can become a
 rollback target.
+
+Both slots must be hardened in the same offline pass before either can boot.
+There must be no iteration window in which `bootlimit=3` can automatically
+land on an unhardened fallback. Equivalent policy does not mean copying one
+slot's modified files over the other: the stock builds differ. Preserve and
+verify per-slot before/after hashes against each slot's own content.
 
 ## Q3 — Owner Access
 
@@ -189,12 +204,16 @@ The access design remains a reviewed choice between:
 
 - owner key for `rewt` in both slots, retaining `PermitRootLogin no` and
   adding a deliberate owner-only privilege path; or
-- key-only direct root with a per-user-only key lookup and no global
-  authorized-key path.
+- key-only direct root after target-compatible validation of locked-root/PAM
+  behavior.
 
 Either choice must keep port 8822 reachable only from the administration
-trust boundary and must remove the global authorized-key path from effective
-policy. No such change has been made.
+trust boundary and ensure that every effective authorized-key location
+contains only the owner's intended key. The global
+`/etc/ssh/authorized_keys` path is not a vendor-key trap on the captured stock
+slots because the file is absent there; using a per-user path remains useful
+defense in depth, not a requirement derived from recovery-SD vendor keys. No
+access change has been made.
 
 Do not ignore an SSH host-key mismatch. Record the intended final host-key
 fingerprints privately before first connection.
@@ -238,7 +257,10 @@ The rootfs config directs NetworkManager to:
 path=/persistent/system-connections/
 ```
 
-Normal network access therefore depends on mounting eMMC p3 at
+In NetworkManager 1.30, this `[keyfile] path` setting selects the location
+where keyfiles are read and stored. NetworkManager must not be assumed to read
+`/etc/NetworkManager/system-connections/` in addition to that override.
+Normal stock network access therefore depends on mounting eMMC p3 at
 `/persistent`. The stock mount path is unsafe for a first modified boot:
 
 - `persistent-manager.sh` hardcodes `/dev/mmcblk2p3`;
@@ -247,6 +269,19 @@ Normal network access therefore depends on mounting eMMC p3 at
 - it starts `persistent.mount`; and
 - that mount unit has an fsck requirement and options
   `nofail,noatime,discard`.
+
+For the first owner-access boot:
+
+- mask `persistent-manager.service` and `persistent.mount`;
+- do not mount or alter p3;
+- change each slot's NetworkManager keyfile path to
+  `/etc/NetworkManager/system-connections/`;
+- install exactly one intended WPA-PSK profile there with mode `0600`, root
+  ownership, and `cloned-mac-address=permanent`; and
+- remove the SSID-less `key_mgmt=NONE` block from both root filesystems.
+
+If p3 is reintroduced later, reconcile its old profile UUID and contents
+before enabling the mount so two competing profiles cannot reappear.
 
 Both slots enable:
 
@@ -267,6 +302,13 @@ capybara
 persistent-manager
 sshd.socket
 ```
+
+The per-slot enabled-unit manifests were checked independently and agree.
+This stock build uses Vector and `jetstream-uploader`; `journalbeat` is not the
+stock telemetry unit. `burrow.service` exists but is not enabled in either
+captured slot. A first-boot suppression list must be derived from these exact
+manifests rather than from the recovery image or another board's service
+names. Burrow may still be masked defensively so a dependency cannot start it.
 
 Privacy-relevant behavior:
 
@@ -317,26 +359,42 @@ Sensor-G0 payload and the Frank binaries differ between builds.
 Conclusion: an ordinary boot can write a subsystem MCU when its observed
 version does not match the bundled image. WAN is not required because the
 payloads are local. The current MCU versions are not in the filesystem
-backup, so a no-write outcome cannot be proven offline.
+backup, and the bundled payloads are not backups of the currently running MCU
+firmware. Readout protection or another access limitation may also prevent a
+future MCU dump; that state has not been tested. A no-write outcome cannot be
+proven offline, and an automatic flash could be irreversible with the evidence
+currently held.
 
-Before any normal boot, prevent stock Frank from entering this path. A later
-review must choose a reversible method that still allows read-only version
-discovery and eventual safe thermal service.
+For the first owner-access boot, mask `frank.service` outright in both slots.
+Do not rename payloads, bind-mount over the update directory, or depend on the
+binary's missing-payload behavior during the one boot with no proven shell.
+No thermal service is needed to prove SSH. After owner access works, inspect
+live versions read-only and design a separately reviewed long-term policy that
+allows safe thermal service without automatic MCU writes.
 
 ## Q6 — Frozen/Sensor Mapping
 
-Both builds independently resolve the local mapping:
+Each slot's own `machine.json` was read independently. Both resolve the local
+mapping:
 
 ```text
 Frozen: /dev/ttymxc2
 Sensor: /dev/ttymxc0
 ```
 
-This supersedes contradictory public descriptions for this unit. J10's two
-38400-baud directions are therefore the Frozen `/dev/ttymxc2` link.
+The public opensleep `BACKGROUND.md` is internally contradictory: its
+subsystem prose assigns Frozen to `ttymxc0`, while its service section assigns
+Frozen to `ttymxc2`. The reviewed opensleep source itself opens
+`/dev/ttymxc0` for Sensor and `/dev/ttymxc2` for Frozen, matching both local
+stock slots. J10's two 38400-baud directions are therefore the local
+Frozen-`/dev/ttymxc2` link.
 
 The configuration also records 38400 baud for relevant subsystem bootloaders
 and 115200 baud for their normal firmware paths.
+
+This mapping does not gate the selected `dac.sock` bridge because Frank owns
+the UARTs. It must still be rechecked before any full-replacement component
+takes direct UART ownership.
 
 ## Q7 — Thermal Safety and Local-Control Path
 
@@ -391,19 +449,31 @@ No bridge or thermal command has been built or run. Dynamic protocol tests,
 temperature limits, restart behavior, and a deadman acceptance test remain
 mandatory before actuation.
 
-## Q8 — Restore
+## Q8 — User-Area Restore and Missing Hardware Regions
 
-A feasible restore path exists but no restore payload is installed. The
-design is recorded in:
+A feasible complete **user-area** restore path exists but no restore payload
+is installed. The design is recorded in:
 
 ```text
 notes/emmc-restore-design-20260726.md
 ```
 
 It restores from clone p4 or the verified secondary copy, validates the exact
-compressed and raw hashes, writes only a uniquely identified eMMC of the
-captured size, and verifies a complete target reread. It also treats the
-removable-SD U-Boot environment as a separate recovery object.
+compressed and raw hashes, writes only a uniquely identified eMMC user area of
+the captured size, and verifies a complete target reread. It also treats the
+observed removable-SD U-Boot environment as a separate recovery object.
+
+The recovery-run dmesg also enumerates separate 4 MiB `mmcblk2boot0`,
+4 MiB `mmcblk2boot1`, and 4 MiB authenticated `mmcblk2rpmb` regions.
+`dd if=/dev/mmcblk2` did not capture them. U-Boot and SPL strings are present
+in the captured user area's first 2 MiB and MiB 2–7 are entirely zero, but the
+EXT_CSD boot selection is unknown. Therefore a user-area restore must not be
+called a guaranteed bootable device-level restore.
+
+Before any eMMC write, perform a separately reviewed read-only recovery step
+that records EXT_CSD boot-selection evidence and dumps/hashes `boot0` and
+`boot1` while they remain forced read-only. RPMB uses authenticated semantics
+and is not an ordinary `dd` target.
 
 The design is not authorization and contains no ready-to-run destructive
 command.
@@ -413,17 +483,21 @@ command.
 The next persistent milestone should be an **access-only hardened boot**, not
 Home Assistant actuation:
 
-1. prepare equivalent hardening for both A and B;
-2. install owner-only `rewt` SSH access;
-3. retain A/B rollback but make both slots privacy-equivalent;
-4. replace the p3 fsck/format path with a reviewed read-only first-access
-   mount;
-5. disable Frank, DAC, Capybara, defibrillator, swupdate, Vector,
-   jetstream-uploader, and other vendor egress/actuation services;
-6. explicitly preserve the permanent Wi-Fi MAC, remove the open profile, and
-   use only the owner's validated Firewalla-managed path and local NTP;
-7. prepare a disabled-by-default, bounded access-repair recovery path; and
-8. boot attended with hydraulics contained and no thermal daemon running.
+1. prepare equivalent-policy, per-slot-verified hardening for A and B in one
+   offline pass;
+2. prepare the disabled-by-default bounded access-repair recovery path;
+3. add read-only `boot0`/`boot1` and EXT_CSD capture before that recovery path
+   performs any eMMC write;
+4. install an owner-only, explicitly root-capable SSH policy;
+5. retain A/B rollback but make both slots privacy-equivalent;
+6. leave p3 unmounted on boot #1, redirect NetworkManager's keyfile path to
+   each rootfs, and install exactly one intended profile there;
+7. mask Frank outright, plus DAC, Capybara, persistent-manager,
+   defibrillator, swupdate, Vector, jetstream-uploader, and every other
+   reviewed vendor egress/actuation service;
+8. explicitly preserve the permanent Wi-Fi MAC, remove the open profile, and
+   use only the owner's validated Firewalla-managed path and local NTP; and
+9. boot attended with hydraulics contained and no thermal daemon running.
 
 That future work is Tier 2/Tier 3. It requires a bounded implementation,
 independent review, and new explicit authorization.
