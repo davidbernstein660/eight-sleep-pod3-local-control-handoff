@@ -73,16 +73,20 @@ while fully read-only. Read:
 - `notes/pod3-owner-access-and-repair-design-20260727.md`;
 - `notes/pod3-owner-access-physical-runbook-20260727.md`; and
 - `notes/pod3-owner-access-review-packet-20260727.md`; and
-- `notes/claude-review-4d402f9-disposition-20260727.md`.
+- `notes/claude-review-4d402f9-disposition-20260727.md`; and
+- `notes/claude-review-5495568-disposition-20260727.md`.
 
 Claude passed exact commit `4d402f9` with non-blocking notes. The firewall,
 `eight-kernel`, and wait-online questions were closed from exact A/B images.
 The safe-parent calls were made locally consistent, and the five directly
-executed target binaries are now individually pinned. There is still **no
-authorized physical step**: the narrow delta must be committed, pushed, and
-confirmed first. A pass authorizes nothing by itself: clone-p1 installation,
-Pod power/eMMC convergence, and the first normal isolated network boot each
-require their own later owner authorization.
+executed target binaries are now individually pinned. Claude then passed the
+exact resulting commit `5495568` with no blocking defect.
+
+There is still **no authorized physical step**. Prepare the three private
+inputs outside the repository, then run Gate B's actual-input exact-clone dry
+run without `--execute`. A source-review pass authorizes nothing by itself:
+clone-p1 installation, Pod power/eMMC convergence, and the first normal
+isolated-network boot each require their own later owner authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -131,9 +135,9 @@ read-only remount, and both media returned to kernel read-only. See
 `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
 Do not repeat Stage A. The access-repair and equivalent A/B owner-access
-source packet passed its first review, but there is no authorized physical
-operation. Request narrow review of the exact pushed post-review delta and
-stop.
+source packet and its exact post-review delta both passed independent review,
+but there is no authorized physical operation. Continue only with private
+input preparation and the no-write Gate B dry run.
 
 ## Completed Hardware Work
 
@@ -249,9 +253,10 @@ Before the first modified normal boot, the Tier-2 payload must:
 - preserve A/B rollback without permitting fallback to unhardened stock.
 
 The payload and attended runbook now exist and have passed local source,
-exact-stock, and exact-clone no-write validation. Independently review the
-exact pushed packet. Obtain new explicit authorization before any media write
-or Pod power.
+exact-stock, and exact-clone no-write validation. The exact source and its
+post-review delta passed independent review. Prepare private inputs locally
+and complete the actual-input no-write dry run, then obtain new explicit
+authorization before any media write or Pod power.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

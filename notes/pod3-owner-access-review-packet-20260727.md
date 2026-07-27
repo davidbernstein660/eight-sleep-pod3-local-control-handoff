@@ -5,9 +5,11 @@
 Historical status: Claude reviewed this exact packet at commit `4d402f9` and
 returned `PASS WITH NON-BLOCKING NOTES`. The source hashes below identify that
 reviewed commit. The resulting offline checks and narrow hardening delta are
-recorded in `notes/claude-review-4d402f9-disposition-20260727.md`; any later
-source hash must be reviewed from that disposition rather than compared
-against this historical table.
+recorded in `notes/claude-review-4d402f9-disposition-20260727.md`. Claude then
+returned `PASS` on the exact delta at commit `5495568`; see
+`notes/claude-review-5495568-disposition-20260727.md`. Any later source hash
+must be reviewed from those dispositions rather than compared against this
+historical table.
 
 Review the exact pushed commit identified in the handoff message and return
 one of:

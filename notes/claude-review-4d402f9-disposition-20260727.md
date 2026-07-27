@@ -143,7 +143,7 @@ PASS: exact-clone owner-access dry run wrote nothing and disclosed no secrets
 The clone remained unarmed, its owner tree absent, and the whole disk plus
 p1-p4 at kernel `RO=1`. The temporary sparse images were then deleted.
 
-## Narrow source delta requiring confirmation
+## Narrow source delta — confirmed
 
 The post-review source hashes are:
 
@@ -154,10 +154,17 @@ The post-review source hashes are:
 ```
 
 The runtime and installer changed only because their child-source hash pins
-had to follow the mutator hardening. The final commit hash will be supplied
-after tests, manifest refresh, commit, and push.
+had to follow the mutator hardening. The resulting exact commit was:
 
-Request one narrow independent confirmation before clone `--execute`:
+```text
+54955683e49bba52972cf902da205fc2a784c93e
+```
+
+Claude subsequently returned `PASS` on all six requested confirmation
+questions. See
+`notes/claude-review-5495568-disposition-20260727.md`.
+
+The reviewed questions were:
 
 1. the two `require_safe_parents()` changes preserve intended operation;
 2. the five executable pins match the exact A/B evidence and are enforced in
@@ -169,4 +176,5 @@ Request one narrow independent confirmation before clone `--execute`:
    `journalbeat` conclusions are accurately bounded; and
 6. no blocking defect was introduced.
 
-This delta confirmation still authorizes no physical or media action.
+That delta confirmation authorized no physical or media action. The next gate
+is preparation of private inputs followed by an actual-input no-write dry run.

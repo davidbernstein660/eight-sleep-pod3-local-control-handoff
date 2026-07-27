@@ -93,11 +93,12 @@ access.
   attended runbook. The exact-clone no-write dry run passed. The packet is
   not installed. Initial independent review passed with non-blocking notes.
   Exact A/B firewall, `eight-kernel`, and wait-online inspection is complete;
-  a narrow safe-parent and direct-executable-hash delta is pending
-  confirmation. Future convenience inventories must fall back from plural
+  the exact narrow safe-parent and direct-executable-hash delta at commit
+  `5495568` passed independent review with no blocking defect. Future
+  convenience inventories must fall back from plural
   `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
-  Media writes and Pod power require new explicit owner authorization after
-  review.
+  The next gate is the actual-input no-write dry run. Media writes and Pod
+  power require new explicit owner authorization.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1513,8 +1514,9 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   NTP, suppresses p3/cloud/update/MCU/thermal/Bluetooth paths, and converges
   both A and B through a fixed-path transaction with rollback. Source tests,
   exact-stock target-binary checks, and an exact-clone no-write dry run pass.
-  Independent review of the pushed packet is the current gate; no physical
-  installation is implied.
+  The pushed packet and its exact post-review hardening delta passed
+  independent review. Private-input preparation and the actual-input
+  no-write dry run are the current gate; no physical installation is implied.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block

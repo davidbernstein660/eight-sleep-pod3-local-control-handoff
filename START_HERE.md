@@ -23,7 +23,8 @@ notes/firewalla-network-state-and-device-gates-20260726.md,
 notes/pod3-owner-access-and-repair-design-20260727.md,
 notes/pod3-owner-access-physical-runbook-20260727.md, and
 notes/pod3-owner-access-review-packet-20260727.md, and
-notes/claude-review-4d402f9-disposition-20260727.md. Use the older
+notes/claude-review-4d402f9-disposition-20260727.md, and
+notes/claude-review-5495568-disposition-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -38,9 +39,11 @@ Stage A. Independent result review and verified second-copy custody are
 complete. The bounded access-repair and equivalent access-only hardening
 source for both A and B is complete and tested. Claude passed the first exact
 packet with non-blocking notes. Those notes were resolved read-only and a
-narrow consistency/executable-pin delta now requires confirmation; nothing
-has been installed on the clone. Do not execute its installer, power the Pod,
-or write eMMC until that delta review passes and the owner gives the next
+narrow consistency/executable-pin delta at exact commit 5495568 subsequently
+passed independent review with no blocking defect. Nothing has been installed
+on the clone. The next gate is to prepare the three private inputs outside the
+repository and run the actual-input exact-clone dry run without --execute.
+Do not execute its installer, power the Pod, or write eMMC without the next
 separate authorization. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
@@ -83,8 +86,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   permanent-MAC Wi-Fi profile, local NTP, p3 suppression, and first-access
   service masks. Its exact-stock A/B integration tests and an exact-clone
   no-write dry run pass. Initial independent review passed with non-blocking
-  notes; their source hardening delta is pending narrow confirmation. No
-  owner-access change is installed yet.
+  notes; the exact source-hardening delta at commit `5495568` then passed
+  independent review with no blocking defect. No owner-access change is
+  installed yet. The next gate is private-input preparation and an
+  actual-input no-write dry run.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -115,9 +120,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   A/B open-network blocks, and retain exactly one intended WPA-PSK profile.
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
-  boot. Source for that initial/repair convergence path passed its first
-  review and has one post-review hardening delta pending confirmation; it is
-  not installed or armed.
+  boot. Source for that initial/repair convergence path and its post-review
+  hardening delta have passed independent review; it is not installed or
+  armed.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. No backup of the
   currently running MCU firmware exists. Mask `frank.service` outright in both
@@ -138,8 +143,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or owner-SSH
-  change is installed on the Pod yet. Reviewed-candidate owner-access source
-  exists only in this repository pending independent review.
+  change is installed on the Pod yet. The reviewed owner-access source exists
+  only in this repository; no private payload has been built, installed, or
+  armed.
 
 ## Durable State That Survives The Live Session
 

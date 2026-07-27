@@ -122,8 +122,9 @@ the historical password field with an unknown generated SHA-512 crypt value
 so PAM does not treat the account as locked, and grants only `rewt`
 passwordless escalation to root through the existing `50-rewt` sudoers path.
 Target `sshd`, `sudo`, and `visudo` validation passed against disposable
-overlays of both exact stock slots. This remains source-only pending
-independent review; it is not installed or authorized for execution.
+overlays of both exact stock slots. The exact source and post-review
+hardening delta passed independent review. It remains source-only: no private
+payload is built, installed, or authorized for execution.
 If recovery networking is ever enabled, its three existing keys must not
 become an accepted login or root path.
 
