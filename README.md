@@ -72,8 +72,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   replaces the historical password hash with an unknown generated value, and
   grants only `rewt` passwordless root escalation. A source-only fixed-path
   A/B convergence/repair runtime, sealed-payload builder, dry-run-first clone
-  installer, tests, and attended runbook are ready for independent review.
-  No access change has been made.
+  installer, tests, and attended runbook passed initial independent review.
+  The non-blocking notes were resolved offline; one narrow hardening delta is
+  pending confirmation. No access change has been made.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve

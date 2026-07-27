@@ -72,12 +72,17 @@ while fully read-only. Read:
 
 - `notes/pod3-owner-access-and-repair-design-20260727.md`;
 - `notes/pod3-owner-access-physical-runbook-20260727.md`; and
-- `notes/pod3-owner-access-review-packet-20260727.md`.
+- `notes/pod3-owner-access-review-packet-20260727.md`; and
+- `notes/claude-review-4d402f9-disposition-20260727.md`.
 
-There is still **no authorized physical step**. Claude must review the exact
-clean pushed commit. A pass authorizes nothing by itself: clone-p1
-installation, Pod power/eMMC convergence, and the first normal isolated
-network boot each require their own later owner authorization.
+Claude passed exact commit `4d402f9` with non-blocking notes. The firewall,
+`eight-kernel`, and wait-online questions were closed from exact A/B images.
+The safe-parent calls were made locally consistent, and the five directly
+executed target binaries are now individually pinned. There is still **no
+authorized physical step**: the narrow delta must be committed, pushed, and
+confirmed first. A pass authorizes nothing by itself: clone-p1 installation,
+Pod power/eMMC convergence, and the first normal isolated network boot each
+require their own later owner authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -126,8 +131,9 @@ read-only remount, and both media returned to kernel read-only. See
 `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
 Do not repeat Stage A. The access-repair and equivalent A/B owner-access
-source packet is now ready, but there is no authorized physical operation.
-Request independent review of the exact pushed packet and stop.
+source packet passed its first review, but there is no authorized physical
+operation. Request narrow review of the exact pushed post-review delta and
+stop.
 
 ## Completed Hardware Work
 

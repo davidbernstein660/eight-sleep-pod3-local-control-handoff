@@ -22,7 +22,8 @@ notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md,
 notes/pod3-owner-access-and-repair-design-20260727.md,
 notes/pod3-owner-access-physical-runbook-20260727.md, and
-notes/pod3-owner-access-review-packet-20260727.md. Use the older
+notes/pod3-owner-access-review-packet-20260727.md, and
+notes/claude-review-4d402f9-disposition-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -35,10 +36,12 @@ authorized retry then completed successfully: EXT_CSD and both boot regions
 were captured and source-reread with eMMC protections intact. Do not repeat
 Stage A. Independent result review and verified second-copy custody are
 complete. The bounded access-repair and equivalent access-only hardening
-source for both A and B is now complete, tested, committed, and ready for
-independent review; it has not been installed on the clone. Do not execute its
-installer, power the Pod, or write eMMC until the review passes and the owner
-gives the next separate authorization. The final system must satisfy
+source for both A and B is complete and tested. Claude passed the first exact
+packet with non-blocking notes. Those notes were resolved read-only and a
+narrow consistency/executable-pin delta now requires confirmation; nothing
+has been installed on the clone. Do not execute its installer, power the Pod,
+or write eMMC until that delta review passes and the owner gives the next
+separate authorization. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -79,7 +82,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   recovery arm, key-only `rewt` access, passwordless owner escalation, one
   permanent-MAC Wi-Fi profile, local NTP, p3 suppression, and first-access
   service masks. Its exact-stock A/B integration tests and an exact-clone
-  no-write dry run pass. No owner-access change is installed yet.
+  no-write dry run pass. Initial independent review passed with non-blocking
+  notes; their source hardening delta is pending narrow confirmation. No
+  owner-access change is installed yet.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -110,8 +115,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   A/B open-network blocks, and retain exactly one intended WPA-PSK profile.
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
-  boot. Source for that initial/repair convergence path is now ready for
-  independent review; it is not installed or armed.
+  boot. Source for that initial/repair convergence path passed its first
+  review and has one post-review hardening delta pending confirmation; it is
+  not installed or armed.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. No backup of the
   currently running MCU firmware exists. Mask `frank.service` outright in both

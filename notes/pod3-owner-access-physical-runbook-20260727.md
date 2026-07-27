@@ -168,6 +168,12 @@ masked. The runtime first consumes its one-use arm, verifies the backup and
 Stage A artifacts, snapshots every managed path from both slots to p4, and
 only then opens the bounded eMMC write window.
 
+During each bounded slot write window, the mount intentionally permits
+execution so the recovery environment can run five individually pinned stock
+target binaries for `visudo`, effective sudo, SSH, host-key, and
+NetworkManager validation. It remains `nosuid,nodev`; no normal target
+service is started. This accepted trade is detailed in the design.
+
 There is no reliable live completion indicator. Control-board LEDs may go
 dark early and are not success evidence. The backup verification, two
 filesystem checks, two fixed-path transactions, and final checks can take
@@ -258,6 +264,15 @@ First-access acceptance includes:
 - Frank, DAC, Capybara, Defibrillator, update, telemetry, Bluetooth, and
   alternate network services are masked/inactive; and
 - no pump, valve, fan, heater, or MCU update is commanded.
+
+Both captured slots have zero-byte IPv4 and IPv6 iptables restore files, so
+their enabled firewall units install no inbound deny policy for TCP 8822.
+`eight-kernel.service` is intentionally retained and only runs `dmesg -W`;
+Vector remains masked. If Wi-Fi association fails or is slow,
+`NetworkManager-wait-online.service` can wait up to 60 seconds. Do not
+interpret that bounded delay as a failed hardening operation or filesystem
+damage; use Firewalla presence, SSH, and returned evidence rather than boot
+speed.
 
 Only after this gate closes should development of the local Frank-socket
 bridge and Home Assistant integration resume.

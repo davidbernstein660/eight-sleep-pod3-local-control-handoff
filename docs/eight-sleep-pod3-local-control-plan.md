@@ -91,10 +91,13 @@ access.
   fixed-path transaction/rollback, one-use arm, dry-run-first exact-clone
   installer, dummy tests, exact-stock A/B target-binary integration, and an
   attended runbook. The exact-clone no-write dry run passed. The packet is
-  pending independent review and is not installed. Future convenience
-  inventories must fall back from plural `lsblk MOUNTPOINTS` to singular
-  `MOUNTPOINT` on this older recovery image. Media writes and Pod power
-  require new explicit owner authorization after review.
+  not installed. Initial independent review passed with non-blocking notes.
+  Exact A/B firewall, `eight-kernel`, and wait-online inspection is complete;
+  a narrow safe-parent and direct-executable-hash delta is pending
+  confirmation. Future convenience inventories must fall back from plural
+  `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
+  Media writes and Pod power require new explicit owner authorization after
+  review.
 
 ## Post-Review Access Update - 2026-07-25
 

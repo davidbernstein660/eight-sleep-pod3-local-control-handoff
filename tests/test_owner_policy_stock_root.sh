@@ -48,6 +48,38 @@ if ! chroot "$STOCK_ROOT" /bin/bash --version >/dev/null 2>&1; then
   exit 0
 fi
 
+while read -r expected path; do
+  [[ "$(sha256sum "$STOCK_ROOT$path" | awk '{print $1}')" == "$expected" ]] \
+    || fail "exact stock target-binary hash mismatch: $path"
+done <<'EOF'
+09ff64fd669417cf92c5a30e4b8ecdf0e4df104eb21773f788a31319e94f4bf6 /usr/sbin/sshd
+353e41d3a636efb14f65c5b0b073f7654e5666876a750a216a3afa1ebfae227e /usr/sbin/visudo
+16859fb2667442eefeca9eab165dd0578c78815f3d7956370a74d070d8c4c294 /usr/bin/ssh-keygen
+89bba43124a4e866602c5b42452643495a309537cb159bb3b5dfd5228cc52228 /usr/bin/sudo
+5480443bc09a3365c39d742eff91852a4b4c4a27102e36d2d0ea48280316c2df /usr/sbin/NetworkManager
+EOF
+
+while read -r expected path; do
+  [[ "$(sha256sum "$STOCK_ROOT$path" | awk '{print $1}')" == "$expected" ]] \
+    || fail "exact stock first-boot evidence hash mismatch: $path"
+done <<'EOF'
+7841565c573f7f891dc0fa8d5fce8facb9ebaa255ace103c52b26e45704cf2e3 /lib/systemd/system/iptables.service
+3fb1cf82cfa6889a630bedaa0a36ab3550247abc0ff5e3fd9af4b12237aa08f4 /lib/systemd/system/ip6tables.service
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 /etc/iptables/iptables.rules
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 /etc/iptables/ip6tables.rules
+9a8376a5aeb9127ca5288c46160c56c9b8031b025311ef15ccf3dc042ea75a2c /lib/systemd/system/eight-kernel.service
+f8d801e08484fe1811ec53701275a5a49b19038ad10ac59c8d03c516daa4b34b /opt/eight/bin/eight-kernel.sh
+766569bd7420fab7af4e601c545311e34f71eb068dde6f94efcab32d8868e183 /lib/systemd/system/NetworkManager-wait-online.service
+EOF
+[[ ! -s "$STOCK_ROOT/etc/iptables/iptables.rules" \
+  && ! -s "$STOCK_ROOT/etc/iptables/ip6tables.rules" ]] \
+  || fail "stock firewall restore files are not empty"
+grep -Fqx 'dmesg -W' "$STOCK_ROOT/opt/eight/bin/eight-kernel.sh" \
+  || fail "eight-kernel action is no longer the reviewed local log stream"
+grep -Fqx 'Environment=NM_ONLINE_TIMEOUT=60' \
+  "$STOCK_ROOT/lib/systemd/system/NetworkManager-wait-online.service" \
+  || fail "NetworkManager wait-online timeout changed"
+
 FIXTURE_ROOT="$(mktemp -d /tmp/pod3-owner-policy-fixture-stock-XXXXXX)"
 mkdir -p \
   "$FIXTURE_ROOT/upper" \

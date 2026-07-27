@@ -58,12 +58,47 @@ COMMON_STOCK_HASHES = {
     "/etc/sudoers.d/50-rewt": "82299c0fdee1417459cc9b56917526cffb854598fa68e55c24cf8aa56228f6c4",
 }
 
-BASE_EXECUTABLES = (
-    "/usr/sbin/sshd",
-    "/usr/sbin/visudo",
-    "/usr/bin/ssh-keygen",
-    "/usr/bin/sudo",
-)
+EXECUTABLE_HASHES = {
+    "/usr/sbin/sshd": (
+        "09ff64fd669417cf92c5a30e4b8ecdf0e4df104eb21773f788a31319e94f4bf6"
+    ),
+    "/usr/sbin/visudo": (
+        "353e41d3a636efb14f65c5b0b073f7654e5666876a750a216a3afa1ebfae227e"
+    ),
+    "/usr/bin/ssh-keygen": (
+        "16859fb2667442eefeca9eab165dd0578c78815f3d7956370a74d070d8c4c294"
+    ),
+    "/usr/bin/sudo": (
+        "89bba43124a4e866602c5b42452643495a309537cb159bb3b5dfd5228cc52228"
+    ),
+    "/usr/sbin/NetworkManager": (
+        "5480443bc09a3365c39d742eff91852a4b4c4a27102e36d2d0ea48280316c2df"
+    ),
+}
+
+UNCHANGED_FIRST_BOOT_HASHES = {
+    "/lib/systemd/system/iptables.service": (
+        "7841565c573f7f891dc0fa8d5fce8facb9ebaa255ace103c52b26e45704cf2e3"
+    ),
+    "/lib/systemd/system/ip6tables.service": (
+        "3fb1cf82cfa6889a630bedaa0a36ab3550247abc0ff5e3fd9af4b12237aa08f4"
+    ),
+    "/etc/iptables/iptables.rules": (
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ),
+    "/etc/iptables/ip6tables.rules": (
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ),
+    "/lib/systemd/system/eight-kernel.service": (
+        "9a8376a5aeb9127ca5288c46160c56c9b8031b025311ef15ccf3dc042ea75a2c"
+    ),
+    "/opt/eight/bin/eight-kernel.sh": (
+        "f8d801e08484fe1811ec53701275a5a49b19038ad10ac59c8d03c516daa4b34b"
+    ),
+    "/lib/systemd/system/NetworkManager-wait-online.service": (
+        "766569bd7420fab7af4e601c545311e34f71eb068dde6f94efcab32d8868e183"
+    ),
+}
 
 EXPECTED_PAYLOAD_TARGETS = {
     "/etc/ssh/sshd_config": ("file", "0644", 0, 0),
@@ -452,11 +487,16 @@ def verify_base(root: Path, slot: str, mode: str, fixture: bool = False) -> None
         for target in ("/etc/passwd", "/etc/group", "/etc/sudoers"):
             read_regular(rooted(root, target), target)
     parse_accounts(root)
-    for target in BASE_EXECUTABLES:
+    for target, expected_hash in EXECUTABLE_HASHES.items():
         path = require_safe_parents(root, target)
         st = path.lstat()
         if not stat.S_ISREG(st.st_mode) or not (st.st_mode & stat.S_IXUSR):
             raise PolicyError(f"required target executable is unavailable: {target}")
+        if not fixture:
+            require_hash(root, target, expected_hash)
+    if not fixture:
+        for target, expected_hash in UNCHANGED_FIRST_BOOT_HASHES.items():
+            require_hash(root, target, expected_hash)
     manifest, manifest_hash = enabled_manifest(root)
     if manifest_hash != ENABLED_MANIFEST_SHA256 or manifest.count(b"\n") != 51:
         raise PolicyError("enabled systemd unit manifest does not match stock")
@@ -674,7 +714,7 @@ def atomic_symlink(path: Path, target: str) -> None:
 
 
 def replace_shadow_field(root: Path, replacement: bytes) -> None:
-    path = rooted(root, "/etc/shadow")
+    path = require_safe_parents(root, "/etc/shadow")
     original = read_regular(path, "/etc/shadow")
     replacement_text = replacement.decode("ascii").strip()
     lines = original.decode("utf-8").splitlines()
@@ -714,7 +754,8 @@ def write_state_marker(
         f"mask_list_sha256={mask_hash}\n"
         f"policy_source_sha256={source_hash}\n"
     ).encode("ascii")
-    atomic_write_raw(rooted(root, STATE_PATH), data, 0o600, 0, 0)
+    state_path = require_safe_parents(root, STATE_PATH)
+    atomic_write_raw(state_path, data, 0o600, 0, 0)
     return data
 
 

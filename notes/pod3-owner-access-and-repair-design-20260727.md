@@ -349,6 +349,18 @@ be mounted read-write on this kernel. During that window:
 
 `force_ro` is read and verified but never cleared.
 
+The writable slot is mounted `rw,nosuid,nodev`, intentionally without
+`noexec`, because validation executes the slot's own `visudo`, `sudo`,
+`sshd`, `ssh-keygen`, and NetworkManager binaries under `chroot`. Running
+stock vendor binaries as recovery root is an accepted execution trade, not an
+accidental mount omission. The five directly invoked binaries are
+individually SHA-256-pinned and identical in A and B. Their dynamic loader and
+shared libraries are not individually enumerated; they remain bounded by the
+exact eMMC geometry/UUID, slot `rat_version`, stock-file hashes, enabled-unit
+manifest, and the verified backup. The mount retains `nosuid,nodev`, binds
+only `/dev`, `/proc`, and `/run` for validation, removes those binds before
+unmount, and never launches a normal service from the slot.
+
 ### Per-slot transaction
 
 Before changing either slot, the runtime mounts it `ro,noload`, records a
@@ -424,6 +436,16 @@ Both A and B accepted:
 - NetworkManager's `dns=none` and rootfs keyfile path; and
 - the masked stock systemd graph without a new ordering cycle.
 
+The direct target-binary hashes common to both captured slots are:
+
+```text
+09ff64fd669417cf92c5a30e4b8ecdf0e4df104eb21773f788a31319e94f4bf6  /usr/sbin/sshd
+353e41d3a636efb14f65c5b0b073f7654e5666876a750a216a3afa1ebfae227e  /usr/sbin/visudo
+16859fb2667442eefeca9eab165dd0578c78815f3d7956370a74d070d8c4c294  /usr/bin/ssh-keygen
+89bba43124a4e866602c5b42452643495a309537cb159bb3b5dfd5228cc52228  /usr/bin/sudo
+5480443bc09a3365c39d742eff91852a4b4c4a27102e36d2d0ea48280316c2df  /usr/sbin/NetworkManager
+```
+
 The exact-clone dry run was then executed with fixture credentials while p1,
 p3, and p4 were mounted `ro,norecovery` and the whole clone plus all
 partitions were kernel-read-only. It wrote nothing, disclosed no fixture
@@ -439,6 +461,39 @@ the live clone and the committed 512-byte post-p4 artifact:
 
 The temporary stock images and read-only p3 mount were removed after testing.
 The clone remains at the pre-install Stage A-complete state.
+
+## Post-review offline first-boot checks
+
+After the first independent review, exact A and B images were re-extracted
+from the verified user-area backup and mounted only
+`ro,noload,nosuid,nodev,noexec`.
+
+- Both slots' `iptables.service` and `ip6tables.service` units are
+  byte-identical.
+- `/etc/iptables/iptables.rules` and
+  `/etc/iptables/ip6tables.rules` are zero-byte regular files in both slots.
+  A fresh network namespace begins with IPv4 and IPv6 `INPUT ACCEPT`, and
+  empty `iptables-restore` and `ip6tables-restore` inputs leave those policies
+  unchanged. No other text configuration under `/etc`, `/lib/systemd`, or
+  `/opt/eight/bin` installs firewall rules. Therefore the stock units do not
+  block first-boot inbound TCP 8822.
+- `eight-kernel.service` is byte-identical in both slots and invokes only
+  `/opt/eight/bin/eight-kernel.sh`, whose complete executable content is
+  `dmesg -W`. It has no network, update, storage-format, thermal, or MCU
+  action. It is deliberately retained as a local kernel-log producer while
+  Vector remains masked.
+- Both slots use the same `NetworkManager-wait-online.service` with
+  `NM_ONLINE_TIMEOUT=60`. A failed or slow Wi-Fi association can therefore
+  delay the first normal boot's online milestone by up to roughly 60 seconds;
+  that delay is not evidence of eMMC damage or a recovery-runtime hang.
+- `journalbeat` is absent from the captured slots' enabled-unit fixture and
+  therefore correctly absent from the mask list. Its earlier appearance came
+  from recovery/installer material, not normal-boot A/B.
+
+The mutator requires exact hashes for the two firewall units, two empty rule
+files, `eight-kernel` unit/script, and wait-online unit in both initial and
+repair modes. These conclusions are therefore runtime preconditions, not only
+documentation.
 
 ## Persistent evidence and interpretation
 

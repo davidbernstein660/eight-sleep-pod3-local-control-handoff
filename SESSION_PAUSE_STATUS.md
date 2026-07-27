@@ -90,7 +90,10 @@ retry language retained later as chronology.
   tests, and physical runbook are ready for independent review. Both exact
   stock slots accepted the target `visudo`, effective `sudo`, `sshd`,
   NetworkManager, and systemd checks; the installer also passed a no-write
-  dry run against the real clone. No access change is installed or armed.
+  dry run against the real clone. Claude passed exact commit `4d402f9` with
+  non-blocking notes. Read-only firewall, `eight-kernel`, and wait-online
+  checks are complete; a narrow safe-parent and direct-executable-hash delta
+  is pending confirmation. No access change is installed or armed.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -114,9 +117,9 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
-- Current gate: commit and push the sanitized source packet, obtain an
-  independent Claude review of that exact commit, and stop. Clone writes,
-  Pod power, eMMC writes, and the first normal boot remain separate explicit
+- Current gate: commit and push the narrow post-review hardening delta, obtain
+  Claude confirmation of that exact delta, and stop. Clone writes, Pod power,
+  eMMC writes, and the first normal boot remain separate explicit
   authorizations.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no

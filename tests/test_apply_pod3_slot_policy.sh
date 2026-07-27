@@ -22,6 +22,15 @@ fail() {
   exit 1
 }
 
+grep -Fqx '    for target, expected_hash in EXECUTABLE_HASHES.items():' \
+  "$MUTATOR" \
+  || fail "mutator no longer checks the exact target-executable set"
+grep -Fqx '            require_hash(root, target, expected_hash)' "$MUTATOR" \
+  || fail "production target-executable hash enforcement is missing"
+grep -Fqx '        for target, expected_hash in UNCHANGED_FIRST_BOOT_HASHES.items():' \
+  "$MUTATOR" \
+  || fail "mutator no longer checks the reviewed first-boot evidence set"
+
 run_mutator() {
   sudo "$MUTATOR" \
     --fixture \
@@ -76,6 +85,7 @@ printf 'stock-timesyncd\n' > "$ROOT/etc/systemd/timesyncd.conf"
 for executable in \
   "$ROOT/usr/sbin/sshd" \
   "$ROOT/usr/sbin/visudo" \
+  "$ROOT/usr/sbin/NetworkManager" \
   "$ROOT/usr/bin/ssh-keygen" \
   "$ROOT/usr/bin/sudo"; do
   printf '#!/bin/sh\nexit 0\n' > "$executable"
@@ -251,5 +261,51 @@ sudo grep -qx 'rewt ALL=(ALL) ALL' "$ROOT/etc/sudoers.d/50-rewt" \
 connection_dir_mode="$(sudo stat -c %a "$ROOT/etc/NetworkManager/system-connections")"
 [[ "$connection_dir_mode" == "755" ]] \
   || fail "initial rollback did not restore stock connection-dir mode: $connection_dir_mode"
+
+PYTHONDONTWRITEBYTECODE=1 python3 - "$MUTATOR" "$FIXTURE_ROOT" <<'PY'
+import importlib.util
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+fixture = Path(sys.argv[2])
+spec = importlib.util.spec_from_file_location("pod3_slot_policy", source)
+if spec is None or spec.loader is None:
+    raise SystemExit("could not import slot mutator")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+shadow_root = fixture / "safe-parent-shadow"
+outside_etc = fixture / "outside-etc"
+shadow_root.mkdir()
+outside_etc.mkdir()
+(outside_etc / "shadow").write_text(
+    "root:!:19000:0:99999:7:::\n"
+    "rewt:$6$old$fixture:19000:0:99999:7:::\n",
+    encoding="utf-8",
+)
+(shadow_root / "etc").symlink_to(outside_etc, target_is_directory=True)
+try:
+    module.replace_shadow_field(shadow_root, b"$6$new$fixture\n")
+except module.PolicyError:
+    pass
+else:
+    raise SystemExit("replace_shadow_field accepted a symlinked parent")
+
+state_root = fixture / "safe-parent-state"
+outside_state = fixture / "outside-state"
+(state_root / "etc").mkdir(parents=True)
+outside_state.mkdir()
+(state_root / "etc" / "eight-local").symlink_to(
+    outside_state,
+    target_is_directory=True,
+)
+try:
+    module.write_state_marker(state_root, "A", "a" * 64, "b" * 64)
+except module.PolicyError:
+    pass
+else:
+    raise SystemExit("write_state_marker accepted a symlinked parent")
+PY
 
 echo "PASS: fixed-path slot mutation, repair convergence, and rollback checks"
