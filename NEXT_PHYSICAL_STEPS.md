@@ -151,12 +151,17 @@ B-0 is closed. Do not repeat it automatically. The next engineering work is
 offline B-1 design: establish an exact, structurally non-actuating Frozen
 query allowlist from public source and retained captures, test it against
 fixtures, and obtain a new independent review plus owner authorization before
-any UART transmission.
+any UART transmission. Opcode `0x40` is excluded in every form, including a
+disabled payload. Read-only post-B-0 checks found cleanly idle Frozen counters
+but did not prove its RX path. Wi-Fi power saving is on/default; design a
+reviewed symmetric A/B correction before long-running control, but do not
+apply it ad hoc to the live slot. See
+`notes/post-b0-link-and-uart-counter-findings-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
-This permits the receive-only B-0 retry after its remaining gates, but no
-pump, TEC, target-temperature, solenoid, fan, vibration, Frank, or other
-actuator command. See
+This permits structurally non-actuating Tier-2 work, but no pump, TEC,
+target-temperature, solenoid, fan, vibration, Frank, or other actuator
+command. B-0 is already complete and is not awaiting a retry. See
 `notes/current-open-bench-no-hydraulics-state-20260727.md`.
 
 ## Stage A First Attempt — Closed

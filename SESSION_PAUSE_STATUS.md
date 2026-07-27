@@ -173,10 +173,20 @@ retry language retained later as chronology.
   the permanent device identity and current WAN/vendor blocking. The Pod was
   physically idle at approximately 5 W with no abnormality. See
   `notes/gate-f-first-normal-boot-result-20260727.md`.
-- The next controller decision compares a safely no-flash stock
-  Frank/`dac.sock` path with a strict query-only UART telemetry process. No
-  bridge, live UART query, service unmask, or actuation code has run. See
-  `docs/local-control-commissioning-plan.md`.
+- The selected first telemetry direction is the capability-minimized custom
+  UART path. Stock Frank/`dac.sock` remains parked until its automatic MCU
+  update behavior can be bounded. No bridge, live UART query, service unmask,
+  or actuation code has run. See `docs/local-control-commissioning-plan.md`.
+- B-0 is now closed after an accepted 60.033-second receive-only Frozen
+  observation returned zero bytes with exact termios restoration and no
+  physical change. Read-only follow-up found Frozen UART counters
+  `tx:0 rx:0` with no nonzero error indication; this is consistent with
+  silence but does not prove end-to-end RX delivery. Wi-Fi power saving is
+  live and left at the profile default. Its symmetric A/B correction is a
+  separately reviewed future reliability change, not a live-session tweak.
+  Opcode `0x40`, including disabled payloads, remains excluded from B-1.
+  See `notes/pod3-b0-passive-frozen-capture-result-20260727.md` and
+  `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.

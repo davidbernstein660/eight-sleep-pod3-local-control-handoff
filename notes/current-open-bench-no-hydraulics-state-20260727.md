@@ -54,6 +54,10 @@ The current physical state permits:
 B-0 does not relax this constraint. Any later B-1 query transmitter must
 remain structurally unable to issue an actuator command.
 
+In particular, `SetTargetTemperature` opcode `0x40` remains prohibited even
+when its payload carries an `enabled=0` or “disabled” flag. It is an
+actuator-family command and is not an admissible dry-bench query.
+
 ## Physical Gate Before Any Tier-3 Test
 
 Before the first command that could actuate hardware:
@@ -71,6 +75,9 @@ Before the first command that could actuate hardware:
 8. retain the smart-plug emergency cutoff;
 9. validate the exact bounded off/disable command before any on command; and
 10. review the watchdog/deadman behavior and maximum duration.
+
+The empirical deadman test necessarily uses an enabled command. It therefore
+cannot run before this entire physical gate passes.
 
 The first energized experiment must begin at a modest bound. “Fast cool,”
 overshoot control, pump tuning, or other performance experiments come only

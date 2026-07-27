@@ -89,9 +89,13 @@ independent delta review also passed. Fresh owner authorization was then
 provided, and the retry completed successfully:
 60.033 seconds, zero bytes, exact termios restoration, and no physical change.
 B-0 is closed. The next telemetry question is a separately reviewed exact
-non-actuating B-1 query allowlist; no transmit path is authorized. Continue
-with the telemetry-first commissioning plan. The Pod is currently open on a
-bench with no water or tubes connected, so every actuator command is
+non-actuating B-1 query allowlist; no transmit path is authorized. Post-B-0
+read-only checks found `tx:0 rx:0` on Frozen with no nonzero UART error
+indication, but did not prove end-to-end RX delivery. Wi-Fi power saving is
+currently on/default and needs a separately reviewed symmetric A/B correction
+before long-running control. Continue with the telemetry-first commissioning
+plan. The Pod is currently open on a bench with no water or tubes connected,
+so every actuator command—including opcode `0x40` with a disabled payload—is
 prohibited. The final system must satisfy docs/privacy-and-update-policy.md.
 ```
 

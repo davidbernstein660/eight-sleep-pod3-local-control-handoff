@@ -112,11 +112,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   idle at approximately 5 W. Independent review passed with no blocking
   correction. See `notes/gate-f-first-normal-boot-result-20260727.md` and
   `notes/claude-review-22acf55-gate-f-disposition-20260727.md`.
-- Controller direction next: Frank remains masked. Review and, only after
-  separate authorization, run B-0: a fixed Frozen-only passive UART listener
-  with no transmit-capable descriptor. Add an exact query allowlist only if
-  passive data is insufficient.
-  Telemetry-only commissioning comes before Home Assistant actuation. See
+- Controller direction: Frank remains masked. B-0 used a fixed Frozen-only
+  passive UART listener with no transmit-capable descriptor and is now
+  complete. The next possible step is offline design of an exact,
+  non-actuating B-1 query allowlist. Telemetry-only commissioning comes
+  before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
   passing host-only tests, and attended procedure passed independent review
   without a blocking correction. See
@@ -124,10 +124,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART open
   occurred on the first authorized attempt: target Python stopped at a
   missing `dataclasses` import before defining or invoking the UART path. A
-  dependency-free correction passes all host tests and a target import-only
-  probe. Independent delta review passed with no blocking correction; only
-  fresh owner retry authorization remained. The separately authorized B-0
-  run then completed successfully: 60.033 seconds, zero received bytes,
+  dependency-free correction passed all host tests and a target import-only
+  probe. Independent delta review passed with no blocking correction. The
+  separately authorized B-0 run then completed successfully: 60.033 seconds,
+  zero received bytes,
   258 owner checks, exact termios restoration, unchanged approximately 5 W
   physical idle state, and no UART transmission. See
   `notes/pod3-b0-first-attempt-import-failure-20260727.md` and
@@ -136,10 +136,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - B-0 conclusion: Frozen provided no autonomous bytes in the accepted
   one-minute steady-state window with Frank masked. There is no automatic
   longer run. The next design gate is a structurally non-actuating B-1 exact
-  query allowlist; no transmission is currently authorized.
+  query allowlist; no transmission is currently authorized. Read-only
+  follow-up found Frozen UART counters `tx:0 rx:0` with no nonzero error
+  indication, which is consistent with silence but does not prove the RX
+  path. Wi-Fi power saving is on/default and must receive a symmetric,
+  reviewed A/B correction before long-running control commissioning. See
+  `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
-  loop is deliberately restored and passes a new physical/safety gate. See
+  loop is deliberately restored and passes a new physical/safety gate.
+  Opcode `0x40` remains prohibited even with a disabled payload. See
   `notes/current-open-bench-no-hydraulics-state-20260727.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.

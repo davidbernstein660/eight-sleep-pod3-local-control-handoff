@@ -39,7 +39,8 @@ Until commissioning is complete:
 Before any Tier-3 command, the complete hydraulic loop must be reconnected,
 filled, primed, bled, leak-checked, and instrumented for independent
 temperature and flow/pump-current observation. The present open/no-hose state
-is suitable only for non-actuating work such as B-0.
+is suitable only for structurally non-actuating work. A disabled argument
+does not make an actuator-family opcode suitable for the dry bench.
 
 The smart plug is an emergency stop. It should not automatically hard-cut the
 Pod for every brief broker, Wi-Fi, Home Assistant, or bridge outage. Repeated
@@ -104,10 +105,14 @@ If B-0 does not provide adequate telemetry, separately design a minimal
 query-only writer. Every exact frame/opcode and argument shape must be
 established from public source plus the project's recorded captures. No
 opcode may be inferred from wire appearance. Actuating opcode `0x40` and
-every firmware/bootloader path remain structurally absent.
+every firmware/bootloader path remain structurally absent. Opcode `0x40`
+remains excluded even with an `enabled=0`/disabled payload: it is an
+actuator-family command, not a status query.
 
-B-1 is a later Tier-2/Tier-3 boundary and receives its own review and
-authorization. B-0 does not authorize it.
+A strictly non-actuating B-1 is Tier 2 and receives its own review and
+authorization. Any actuator-family transmission is outside B-1, belongs to
+Tier 3, and cannot occur in the current physical state. B-0 does not
+authorize either.
 
 ### Modem-Control Prerequisite — Closed
 
@@ -159,6 +164,46 @@ B-0 is therefore complete. See
 `notes/pod3-b0-passive-frozen-capture-result-20260727.md`. The bounded
 conclusion is no autonomous Frozen bytes during the accepted steady-state
 window with Frank masked. There is no automatic longer run.
+
+### Post-B-0 Counter Boundary
+
+Read-only follow-up showed Frozen's IMX-UART line at `0x30880000` with
+`tx:0 rx:0` and no nonzero framing, parity, break, or overrun indication
+printed. This is consistent with clean silence and corroborates that B-0
+transmitted nothing. It does not establish end-to-end MCU-to-SoC receive
+delivery. A later proven non-actuating query/response may exercise that path;
+an unanswered query would still be ambiguous.
+
+See `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+
+## Network Reliability Prerequisite
+
+The accepted Pod experienced one transient loss of ARP/SSH reachability that
+self-recovered without a power cycle. A later read-only check showed:
+
+```text
+driver Wi-Fi power save: on
+profile Wi-Fi powersave: default
+```
+
+That is a plausible contributor, not an established cause. Before a
+long-running bridge is commissioned:
+
+1. design a reviewed persistent profile change that explicitly disables
+   Wi-Fi power saving on both A/B slots;
+2. preserve the sole WPA-PSK profile, permanent MAC, WAN isolation, IPv6/DNS
+   restrictions, local NTP, file modes, and rollback evidence;
+3. validate against the installed NetworkManager 1.30 implementation;
+4. run an attended reachability soak; and
+5. treat future dropouts as measured reliability data rather than masking
+   them by lengthening a safety timeout.
+
+The safety architecture must not depend on Wi-Fi being perfect. The Pod-side
+bridge must own a finite local command lease and local fail-off behavior.
+Home Assistant or Wi-Fi loss may yield a bounded safe-off; it must never
+leave stale actuation active indefinitely. The upstream smart plug remains a
+separate emergency layer and should not hard-cut power for every brief
+network interruption.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -285,8 +330,11 @@ With Gate F closed, the next safe work is:
 2. treat B-0 and its zero-byte result as complete;
 3. inventory exact query candidates from public source and retained captures;
 4. exclude every actuator, firmware, bootloader, generic-opcode, and arbitrary
-   payload path structurally;
+   payload path structurally, including every opcode `0x40` payload;
 5. build and test B-1 entirely against fixtures;
 6. independently review the exact allowlist and source;
 7. obtain fresh owner authorization before any UART transmission; and
-8. preserve the open-bench/no-hydraulics actuation prohibition.
+8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
+9. preserve the open-bench/no-hydraulics actuation prohibition; and
+10. defer every deadman/actuation experiment until the complete hydraulic
+    gate passes.

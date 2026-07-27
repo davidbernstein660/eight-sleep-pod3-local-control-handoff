@@ -161,6 +161,7 @@ Not established:
 
 - that Frozen can never emit autonomous output;
 - that no bytes would appear during a longer window;
+- that the MCU-to-SoC receive path can deliver a byte;
 - that the RX electrical path is faulty;
 - that Frozen will not answer a valid query;
 - that any candidate opcode is non-actuating;
@@ -185,6 +186,24 @@ For reliable Home Assistant telemetry, a source that produces nothing during
 an accepted one-minute steady-state observation is insufficient by itself.
 That practical conclusion does not require claiming permanent MCU silence.
 
+## Read-Only Post-B-0 Follow-Up
+
+A later read-only inspection found:
+
+- live Wi-Fi power saving enabled, with the NetworkManager profile leaving
+  the property at its default;
+- Frozen `/dev/ttymxc2` represented by the `0x30880000` IMX UART line;
+- Frozen UART cumulative counters `tx:0 rx:0`; and
+- no nonzero framing, parity, break, or overrun indication printed for that
+  line.
+
+This is consistent with clean silence and independently corroborates the
+absence of B-0 transmission. It does not prove the Frozen receive path works.
+The Wi-Fi finding is also not by itself proof that power saving caused the
+preceding self-recovering reachability loss.
+
+See `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+
 ## Next Gate
 
 B-0 is complete. There is no automatic longer run.
@@ -198,8 +217,9 @@ Before any B-1 transmission:
 1. derive every candidate opcode and argument shape from public source, not
    inference from raw bytes;
 2. cross-check each against the retained command/response captures;
-3. structurally exclude target-temperature opcode `0x40`, firmware,
-   bootloader, generic opcode, arbitrary payload, and actuator paths;
+3. structurally exclude target-temperature opcode `0x40` in every payload
+   form—including an `enabled=0`/disabled payload—plus firmware, bootloader,
+   generic opcode, arbitrary payload, and actuator paths;
 4. test framing, CRC, timeout, stale-data, and parser behavior entirely
    against fixtures;
 5. independently review the exact source and exact frame allowlist;
