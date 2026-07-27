@@ -30,19 +30,23 @@ retry language retained later as chronology.
   dry-run-first clone installer, and host-only safety tests now exist in the
   repo. Independent installer review passed with no blocking correction.
   Stage A was then installed on clone p1 under separate authorization; its
-  persistent audit and independent read-only post-verification passed. It has
-  never run on the Pod. Independent installed-state/runbook review passed
-  after correcting the Stage A timing and Bluetooth boundary. The helper pins
-  one `MMC_SEND_EXT_CSD` read transaction and exposes no generic/write command
-  interface. Read
-  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
-  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
+  persistent audit and independent read-only post-verification passed.
+  Independent installed-state/runbook review passed after correcting timing
+  and the Bluetooth boundary. The first authorized Pod run then failed safely
+  before invoking the helper or reading either boot region: the recovery
+  kernel returned no `lsblk PKNAME` for `/dev/mmcblk2boot0`. Exact failure and
+  eMMC read-only evidence are preserved on p4. A corrected name-plus-sysfs
+  identity gate, synthetic fixtures, and exact one-file repair path pass the
+  complete offline suite and a real-clone no-write dry run. The clone still
+  contains the failed-v1 runtime. Read
+  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+  Repair and retry remain separately unauthorized.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
   warnings are two Unix-domain sockets correctly ignored.
 - The modified clone is now on the laptop, with the whole card and p1-p4
-  kernel read-only and p3/p4 mounted `ro,norecovery`.
+  kernel read-only, p1/p3/p4 mounted `ro,norecovery`, and p2 unmounted.
 - Independent review of
   `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
   small superblock-header follow-up checks also pass with the limits recorded
@@ -362,19 +366,27 @@ Full sanitized evidence and the test matrix are in
 Partition A changes already written to the working clone:
 
 - `factory-reset.service` masked and its multi-user wants link removed.
-- `pod3-recovery-backup.service` installed and enabled.
+- completed `pod3-recovery-backup.service` payload preserved but disabled;
 - `disable-serialgetty.service` masked and its sysinit wants link removed.
 - `serial-getty@ttymxc3.service` enabled with recovery-only root autologin.
+- failed-v1 Stage A runtime, fixed EXT_CSD helper, and capture unit installed;
+- only the capture unit enabled;
+- recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket, and
+  networkd's D-Bus alias masked; and
+- the eMMC-cage fstab entry fixed at `noauto,ro,noload 0 0`.
 
-The installed backup payload is the earlier version. Do not button-boot it
-until the repo-side refresh mode has been reviewed, dry-run, executed against
-the verified clone, and verified offline.
+The first Stage A attempt is recorded on p4 as an exact handled failure. Do
+not button-boot the clone again until the parent-identity correction passes
+independent review, its one-file p1 repair is separately authorized and
+verified, and the retry receives another explicit authorization.
 
 Clone identity:
 
 ```text
 CLONE_TOKEN_20260701T084019Z_2a1b2995
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
+/mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
+/mnt/podA/opt/eight-local/backups/20260727T023540Z-hardware-capture-install/
 ```
 
 ## Durable And Regenerable State
@@ -411,19 +423,17 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 
 Next:
 
-1. Read `notes/offline-stock-image-inspection-results-20260726.md`,
-   `notes/emmc-restore-design-20260726.md`, and
-   `notes/isolated-network-validation-checklist-20260726.md`.
-2. Keep clone p4 and `POD3BACKUP` read-only.
-3. Design an access-only payload that applies equivalent privacy hardening to
-   both A/B slots, implements the independently selected owner-only
-   root-capable SSH policy, pins the permanent MAC, removes the open profile,
-   mounts p3 safely for first access, suppresses vendor egress and MCU-update
-   paths, and uses local-only time.
-4. Independently review that Tier-2 payload and the Tier-3 attended boot
-   runbook, including the bounded access-repair path.
-5. Obtain new explicit authorization before any clone/eMMC write, Pod power,
-   network admission, or thermal action.
+1. Keep the clone and `POD3BACKUP` read-only.
+2. Independently review
+   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+   and its exact source commit.
+3. Only after a pass and new explicit authorization, replace the exact
+   failed-v1 runtime on clone p1 and reverify the installed state read-only.
+4. Only after that installed-state review and another explicit authorization,
+   repeat the short Stage A recovery boot and require authoritative p4
+   success artifacts.
+5. After successful hardware-region capture, resume design/review of the
+   equivalent A/B access-only hardening and bounded repair payload.
 
 The owner will provide and validate the isolated network. No Home Assistant,
 MQTT, local bridge, or owner SSH access is installed yet.

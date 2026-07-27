@@ -2,12 +2,23 @@
 
 ## Status
 
-**Independent review passed subject to the timing/radio corrections now
-incorporated below. Do not power the Pod without separate owner
-authorization.**
+**The first authorized run is complete and failed safely at the old
+boot-region parent check. Do not repeat it with the currently installed
+runtime.**
 
-The reviewed Stage A payload is installed on the modified recovery clone, but
-it has never run. Pod power is a separate authorization gate.
+The returned clone contains one exact `STATUS_FAILED` run and still has the
+failed-v1 runtime installed. A corrected source-only runtime and exact
+one-file clone-repair path await independent review. This runbook may be used
+for a future retry only after:
+
+1. the correction passes independent review;
+2. the clone repair receives separate authorization and is executed;
+3. the installed correction is verified read-only and independently
+   reviewed; and
+4. the retry receives a new explicit Pod-power authorization.
+
+See
+`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
 
 ## Purpose and Boundaries
 
@@ -37,6 +48,8 @@ read-only boot is low. Do not pair with or use Bluetooth during the run.
 Do not begin unless all are true:
 
 - the owner has explicitly authorized this specific Pod-power operation;
+- the corrected runtime—not the failed-v1 runtime—is installed at its exact
+  reviewed hash and the historical failed run remains intact;
 - the modified clone is the only SD card near the Pod and the original is
   physically separate and labeled;
 - the clone was safely unmounted from the laptop and removed only after all
@@ -120,13 +133,15 @@ Do not attempt a normal Pod boot after this run.
 
 ## Post-Hoc Acceptance Criteria
 
-Exactly one new directory is expected beneath:
+For a reviewed retry, exactly one additional new directory is expected
+beneath:
 
 ```text
 eight-pod3-hardware-region-capture/
 ```
 
-Success requires all of the following:
+The historical failed-v1 directory must remain byte-identical. Success
+requires all of the following in the new directory:
 
 - `STATUS_SUCCESS` exists;
 - `STATUS_IN_PROGRESS` and `STATUS_FAILED` are absent;

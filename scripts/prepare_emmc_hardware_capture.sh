@@ -16,13 +16,18 @@ Usage:
 
 Purpose:
   Prepare only partition A of the exact modified recovery clone for the
-  separately reviewed, read-only eMMC EXT_CSD/boot0/boot1 capture boot.
+  separately reviewed, read-only eMMC EXT_CSD/boot0/boot1 capture boot, or
+  replace only the exact failed-v1 runtime after its reviewed PKNAME failure.
 
 Default is dry-run. The execute mode writes only recovery-clone partition 1:
   - installs the fixed capture runtime, fixed EXT_CSD helper, and service;
   - disables the completed backup service;
   - masks recovery networking, Wi-Fi, and SSH entry points; and
   - enables the capture service.
+
+For the exact reviewed failed-v1 state, execute mode preserves the failure
+evidence and replaces only the capture runtime. It does not reinstall or
+change the helper, unit, masks, wants links, or fstab.
 
 It never writes the Pod eMMC, clone partition table, clone p2/p3/p4, backup
 artifacts, Wi-Fi credentials, or owner SSH material.
@@ -98,9 +103,16 @@ BACKUP_UNIT_SHA256="0cbe4dbdc0866f4dafbe3790508047c76a74255f7cf91a0d0e5939a9b43b
 CAPTURE_RUNTIME_SOURCE="$REPO_ROOT/scripts/capture_emmc_hardware_regions.sh"
 EXTCSD_HELPER_SOURCE="$REPO_ROOT/scripts/read_mmc_extcsd.py"
 CAPTURE_UNIT_SOURCE="$REPO_ROOT/recovery/pod3-emmc-hardware-capture.service"
-CAPTURE_RUNTIME_SHA256="6ae55829b9e13bdeb312a31f785629b211438111ce266bd99c78cad1e9b876fb"
+CAPTURE_RUNTIME_SHA256="0a6b830a3492094f89c4dc60763e165135ff009d9a459f24d400a7b070d78f40"
+CAPTURE_RUNTIME_FAILED_V1_SHA256="6ae55829b9e13bdeb312a31f785629b211438111ce266bd99c78cad1e9b876fb"
 EXTCSD_HELPER_SHA256="caa6cb2d31dd95c1a917f372cafabf8ce447c730f57092be05580f663b5c9499"
 CAPTURE_UNIT_SHA256="4f82616afebe6e609115422f1f045243590c295acc7ce3bc8e04d4796f2da203"
+
+FAILED_PARENT_V1_RUN_NAME="20210324T102521Z-118d9cc2"
+FAILED_PARENT_V1_STATUS_SHA256="f8056ec50b3773a3d88086420d3b7b0d88979ac24eabe588ab1fcec7282c12c2"
+FAILED_PARENT_V1_LOG_SHA256="8f33b7449102e0a61884486bbf1e496b0a5cb6764efe7362e66aef5f1fe8cefa"
+FAILED_PARENT_V1_RO_SHA256="4212898b28d4e3553599382b4ea7a650a703d2002f28bd887d7c6c66e3bb84b9"
+EMPTY_SHA256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 declare -A STOCK_UNIT_SHA256=(
   [variscite-wifi.service]="0229356f0adabb669440c609072163d9b3518f3cbc91254fc0796eb5d0e0733f"
@@ -499,6 +511,47 @@ validate_stage_marker() {
   fi
 }
 
+validate_failed_parent_v1_evidence() {
+  local parent="$STAGE_MOUNT/eight-pod3-hardware-region-capture"
+  local run_dir="$parent/$FAILED_PARENT_V1_RUN_NAME"
+  local runs=() entries=()
+
+  [[ -d "$parent" ]] \
+    || die "expected failed Stage A capture parent is missing: $parent"
+  mapfile -t runs < <(
+    find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+  )
+  [[ "${#runs[@]}" -eq 1 && "${runs[0]}" == "$FAILED_PARENT_V1_RUN_NAME" ]] \
+    || die "failed Stage A evidence set is not the exact reviewed single run"
+
+  mapfile -t entries < <(
+    find "$run_dir" -mindepth 1 -maxdepth 1 -printf '%f:%y\n' | sort
+  )
+  [[ "${#entries[@]}" -eq 4 \
+    && "${entries[0]}" == "STATUS_FAILED:f" \
+    && "${entries[1]}" == "emmc-hardware-regions.txt:f" \
+    && "${entries[2]}" == "emmc-kernel-readonly.txt:f" \
+    && "${entries[3]}" == "run.log:f" ]] \
+    || die "failed Stage A run does not contain the exact reviewed file set"
+
+  require_hash "$run_dir/STATUS_FAILED" "$FAILED_PARENT_V1_STATUS_SHA256"
+  require_hash "$run_dir/run.log" "$FAILED_PARENT_V1_LOG_SHA256"
+  require_hash \
+    "$run_dir/emmc-kernel-readonly.txt" "$FAILED_PARENT_V1_RO_SHA256"
+  require_hash "$run_dir/emmc-hardware-regions.txt" "$EMPTY_SHA256"
+
+  for path in \
+    "$run_dir/STATUS_SUCCESS" \
+    "$run_dir/STATUS_IN_PROGRESS" \
+    "$run_dir/CAPTURE_COMPLETE" \
+    "$run_dir/ext_csd.bin" \
+    "$run_dir/boot0.bin" \
+    "$run_dir/boot1.bin"; do
+    [[ ! -e "$path" && ! -L "$path" ]] \
+      || die "unexpected artifact exists in reviewed failed Stage A run: $path"
+  done
+}
+
 validate_safe_recovery_state() {
   local fstab="$MOUNT_A/etc/fstab"
   local factory_mask="$MOUNT_A/etc/systemd/system/factory-reset.service"
@@ -540,6 +593,8 @@ validate_reviewed_sources() {
     || die "reviewed EXT_CSD helper fails Python syntax validation"
   bash "$REPO_ROOT/tests/test_emmc_hardware_capture_safety.sh" \
     || die "capture safety test failed"
+  bash "$REPO_ROOT/tests/test_mmc_hardware_region_identity.sh" \
+    || die "MMC hardware-region identity fixture tests failed"
   PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q \
     "$REPO_ROOT/tests/test_read_mmc_extcsd.py" \
     || die "EXT_CSD helper tests failed"
@@ -571,7 +626,8 @@ capture_state() {
   local networkd_alias="$MOUNT_A/etc/systemd/system/$NETWORKD_DBUS_ALIAS"
   local path mask_count=0 absent_mask_count=0
   local alias_masked=0 alias_stock=0
-  local runtime_identity=0 helper_identity=0 unit_identity=0
+  local runtime_identity=0 runtime_failed_v1_identity=0
+  local helper_identity=0 unit_identity=0 prepared_common=0
   local backup_links=() backup_text_refs=() capture_links=()
 
   require_hash "$backup_runtime" "$BACKUP_RUNTIME_SHA256"
@@ -600,6 +656,10 @@ capture_state() {
       :
     elif [[ "$path" == "$runtime" ]] \
       && [[ -f "$path" && "$(sha256_of "$path")" == "$CAPTURE_RUNTIME_SHA256" ]]; then
+      :
+    elif [[ "$path" == "$runtime" ]] \
+      && [[ -f "$path" \
+      && "$(sha256_of "$path")" == "$CAPTURE_RUNTIME_FAILED_V1_SHA256" ]]; then
       :
     elif [[ "$path" == "$helper" ]] \
       && [[ -f "$path" && "$(sha256_of "$path")" == "$EXTCSD_HELPER_SHA256" ]]; then
@@ -640,6 +700,11 @@ capture_state() {
     && has_mode_owner "$runtime" "755:0:0"; then
     runtime_identity=1
   fi
+  if [[ -f "$runtime" \
+    && "$(sha256_of "$runtime")" == "$CAPTURE_RUNTIME_FAILED_V1_SHA256" ]] \
+    && has_mode_owner "$runtime" "755:0:0"; then
+    runtime_failed_v1_identity=1
+  fi
   if [[ -f "$helper" && "$(sha256_of "$helper")" == "$EXTCSD_HELPER_SHA256" ]] \
     && has_mode_owner "$helper" "755:0:0"; then
     helper_identity=1
@@ -664,8 +729,7 @@ capture_state() {
     return 0
   fi
 
-  if [[ "$runtime_identity" -eq 1 \
-    && "$helper_identity" -eq 1 \
+  if [[ "$helper_identity" -eq 1 \
     && "$unit_identity" -eq 1 \
     && -L "$capture_wants" \
     && "$(readlink "$capture_wants")" == \
@@ -676,7 +740,17 @@ capture_state() {
     && "${capture_links[0]}" == "$capture_wants" \
     && "$mask_count" -eq "${#MASK_UNITS[@]}" \
     && "$alias_masked" -eq 1 ]]; then
+    prepared_common=1
+  fi
+
+  if [[ "$runtime_identity" -eq 1 && "$prepared_common" -eq 1 ]]; then
     printf '%s\n' "prepared"
+    return 0
+  fi
+
+  if [[ "$runtime_failed_v1_identity" -eq 1 \
+    && "$prepared_common" -eq 1 ]]; then
+    printf '%s\n' "prepared-parent-v1-failed"
     return 0
   fi
 
@@ -733,6 +807,48 @@ Do not improvise or execute those removals from this note.
 ROLLBACK
 }
 
+write_parent_fix_manifest_before() {
+  local audit_dir="$1"
+  local runtime="$MOUNT_A/opt/eight-local/bin/capture_emmc_hardware_regions.sh"
+  local helper="$MOUNT_A/opt/eight-local/bin/read_mmc_extcsd.py"
+  local unit="$MOUNT_A/etc/systemd/system/pod3-emmc-hardware-capture.service"
+
+  {
+    echo "timestamp_utc=$STAMP"
+    echo "operation=repair-stage-a-mmc-hardware-region-parent-check"
+    echo "target=$TARGET"
+    echo "target_bytes=$(blockdev --getsize64 "$TARGET")"
+    echo "target_disk_id=$(sfdisk --disk-id "$TARGET")"
+    echo "state_before=prepared-parent-v1-failed"
+    echo "capture_runtime_before_sha256=$(sha256_of "$runtime")"
+    echo "capture_runtime_after_expected_sha256=$CAPTURE_RUNTIME_SHA256"
+    echo "extcsd_helper_unchanged_sha256=$(sha256_of "$helper")"
+    echo "capture_unit_unchanged_sha256=$(sha256_of "$unit")"
+    echo "fstab_unchanged_sha256=$(sha256_of "$MOUNT_A/etc/fstab")"
+    echo "failed_run_name=$FAILED_PARENT_V1_RUN_NAME"
+    echo "failed_status_sha256=$FAILED_PARENT_V1_STATUS_SHA256"
+    echo "failed_log_sha256=$FAILED_PARENT_V1_LOG_SHA256"
+    echo "failed_readonly_sha256=$FAILED_PARENT_V1_RO_SHA256"
+    echo "failed_empty_hardware_regions_sha256=$EMPTY_SHA256"
+    echo "intended_change=replace-only-capture-runtime"
+  } > "$audit_dir/manifest.before.txt"
+}
+
+write_parent_fix_rollback_note() {
+  local audit_dir="$1"
+  cat > "$audit_dir/ROLLBACK-NOT-EXECUTABLE.txt" <<'ROLLBACK'
+This is evidence, not an executable rollback.
+
+This repair replaces only the exact failed-v1 Stage A runtime. The preserved
+before-copy contains the known-invalid lsblk-PKNAME parent check and must not
+be restored and booted. Any rollback or removal of Stage A requires a separate
+reviewed operation with the same bounded whole-disk write window, p2/p3/p4
+locks, p1-only rw mount, and unconditional read-only cleanup.
+
+Do not improvise or execute a rollback from this note.
+ROLLBACK
+}
+
 install_atomic() {
   local source="$1"
   local destination="$2"
@@ -748,7 +864,7 @@ install_atomic() {
 apply_changes() {
   local state="$1"
   local audit_parent="$MOUNT_A/opt/eight-local/backups"
-  local audit_dir="$audit_parent/${STAMP}-hardware-capture-install"
+  local audit_dir=""
   local runtime="$MOUNT_A/opt/eight-local/bin/capture_emmc_hardware_regions.sh"
   local helper="$MOUNT_A/opt/eight-local/bin/read_mmc_extcsd.py"
   local unit="$MOUNT_A/etc/systemd/system/pod3-emmc-hardware-capture.service"
@@ -756,6 +872,20 @@ apply_changes() {
   local backup_wants="$MOUNT_A/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service"
   local networkd_alias="$MOUNT_A/etc/systemd/system/$NETWORKD_DBUS_ALIAS"
   local device mask_path source_options unit_name
+
+  case "$state" in
+    unprepared)
+      audit_dir="$audit_parent/${STAMP}-hardware-capture-install"
+      ;;
+    prepared-parent-v1-failed)
+      audit_dir="$audit_parent/${STAMP}-hardware-capture-parent-fix"
+      ;;
+    prepared)
+      ;;
+    *)
+      die "unsupported Stage A state at apply boundary: $state"
+      ;;
+  esac
 
   if [[ "$state" == "prepared" ]]; then
     log "clone already matches the exact reviewed Stage A prepared state"
@@ -766,6 +896,11 @@ apply_changes() {
   if [[ "$EXECUTE" -eq 0 ]]; then
     log "dry-run PASS; no files were written"
     log "would write rollback evidence under: $audit_dir"
+    if [[ "$state" == "prepared-parent-v1-failed" ]]; then
+      log "would preserve the exact failed-v1 runtime and replace only: $runtime"
+      log "would not alter helper, unit, masks, wants links, fstab, or p2/p3/p4"
+      return 0
+    fi
     log "would install: $runtime"
     log "would install: $helper"
     log "would install: $unit"
@@ -776,6 +911,10 @@ apply_changes() {
     log "would mask recovery D-Bus alias: $NETWORKD_DBUS_ALIAS"
     log "would enable: $capture_wants"
     return 0
+  fi
+
+  if [[ "$state" == "prepared-parent-v1-failed" ]]; then
+    validate_failed_parent_v1_evidence
   fi
 
   source_options="$(findmnt -n -o OPTIONS --target "$MOUNT_A")"
@@ -813,52 +952,63 @@ apply_changes() {
 
   [[ -d "$audit_parent" ]] || die "existing audit parent is missing: $audit_parent"
   mkdir "$audit_dir"
-  write_manifest_before "$audit_dir"
-  write_rollback_note "$audit_dir"
-  cp -a --no-dereference \
-    "$MOUNT_A/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service" \
-    "$audit_dir/pod3-recovery-backup.service.wants.before"
-  cp -a \
-    "$MOUNT_A/etc/systemd/system/pod3-recovery-backup.service" \
-    "$audit_dir/pod3-recovery-backup.service.before"
-  cp -a \
-    "$MOUNT_A/opt/eight-local/bin/pod3-recovery-backup.sh" \
-    "$audit_dir/pod3-recovery-backup.sh.before"
-  cp -a "$MOUNT_A/etc/fstab" "$audit_dir/fstab.before"
-  cp -a --no-dereference \
-    "$networkd_alias" \
-    "$audit_dir/${NETWORKD_DBUS_ALIAS}.before"
+  if [[ "$state" == "unprepared" ]]; then
+    write_manifest_before "$audit_dir"
+    write_rollback_note "$audit_dir"
+    cp -a --no-dereference \
+      "$MOUNT_A/etc/systemd/system/multi-user.target.wants/pod3-recovery-backup.service" \
+      "$audit_dir/pod3-recovery-backup.service.wants.before"
+    cp -a \
+      "$MOUNT_A/etc/systemd/system/pod3-recovery-backup.service" \
+      "$audit_dir/pod3-recovery-backup.service.before"
+    cp -a \
+      "$MOUNT_A/opt/eight-local/bin/pod3-recovery-backup.sh" \
+      "$audit_dir/pod3-recovery-backup.sh.before"
+    cp -a "$MOUNT_A/etc/fstab" "$audit_dir/fstab.before"
+    cp -a --no-dereference \
+      "$networkd_alias" \
+      "$audit_dir/${NETWORKD_DBUS_ALIAS}.before"
+  else
+    write_parent_fix_manifest_before "$audit_dir"
+    write_parent_fix_rollback_note "$audit_dir"
+    cp -a "$runtime" \
+      "$audit_dir/capture_emmc_hardware_regions.sh.failed-v1.before"
+  fi
 
   install_atomic "$CAPTURE_RUNTIME_SOURCE" "$runtime" 0755
-  install_atomic "$EXTCSD_HELPER_SOURCE" "$helper" 0755
-  install_atomic "$CAPTURE_UNIT_SOURCE" "$unit" 0644
 
-  [[ -L "$backup_wants" \
-    && "$(readlink "$backup_wants")" == "../pod3-recovery-backup.service" ]] \
-    || die "backup wants link changed before removal"
-  unlink "$backup_wants"
+  if [[ "$state" == "unprepared" ]]; then
+    install_atomic "$EXTCSD_HELPER_SOURCE" "$helper" 0755
+    install_atomic "$CAPTURE_UNIT_SOURCE" "$unit" 0644
 
-  for unit_name in "${MASK_UNITS[@]}"; do
-    mask_path="$MOUNT_A/etc/systemd/system/$unit_name"
-    [[ ! -e "$mask_path" && ! -L "$mask_path" ]] \
-      || die "refusing to replace existing recovery override: $mask_path"
-    ln -s /dev/null "$mask_path"
-  done
-  [[ -L "$networkd_alias" \
-    && "$(readlink "$networkd_alias")" == "$NETWORKD_DBUS_ALIAS_TARGET" ]] \
-    || die "networkd D-Bus alias changed before masking"
-  unlink "$networkd_alias"
-  ln -s /dev/null "$networkd_alias"
+    [[ -L "$backup_wants" \
+      && "$(readlink "$backup_wants")" == "../pod3-recovery-backup.service" ]] \
+      || die "backup wants link changed before removal"
+    unlink "$backup_wants"
 
-  [[ ! -e "$capture_wants" && ! -L "$capture_wants" ]] \
-    || die "capture wants path unexpectedly exists"
-  ln -s ../pod3-emmc-hardware-capture.service "$capture_wants"
+    for unit_name in "${MASK_UNITS[@]}"; do
+      mask_path="$MOUNT_A/etc/systemd/system/$unit_name"
+      [[ ! -e "$mask_path" && ! -L "$mask_path" ]] \
+        || die "refusing to replace existing recovery override: $mask_path"
+      ln -s /dev/null "$mask_path"
+    done
+    [[ -L "$networkd_alias" \
+      && "$(readlink "$networkd_alias")" == "$NETWORKD_DBUS_ALIAS_TARGET" ]] \
+      || die "networkd D-Bus alias changed before masking"
+    unlink "$networkd_alias"
+    ln -s /dev/null "$networkd_alias"
+
+    [[ ! -e "$capture_wants" && ! -L "$capture_wants" ]] \
+      || die "capture wants path unexpectedly exists"
+    ln -s ../pod3-emmc-hardware-capture.service "$capture_wants"
+  fi
 
   [[ "$(capture_state)" == "prepared" ]] \
     || die "post-write Stage A state verification failed"
   require_hash "$MOUNT_A/etc/fstab" "$SAFE_FSTAB_SHA256"
 
   {
+    echo "state_before=$state"
     echo "fstab_after_sha256=$(sha256_of "$MOUNT_A/etc/fstab")"
     echo "capture_runtime_after_sha256=$(sha256_of "$runtime")"
     echo "extcsd_helper_after_sha256=$(sha256_of "$helper")"
@@ -869,6 +1019,10 @@ apply_changes() {
       echo "mask_after_${unit_name}=$(readlink "$MOUNT_A/etc/systemd/system/$unit_name")"
     done
     echo "mask_after_${NETWORKD_DBUS_ALIAS}=$(readlink "$networkd_alias")"
+    if [[ "$state" == "prepared-parent-v1-failed" ]]; then
+      echo "failed_v1_runtime_preserved_sha256=$(sha256_of "$audit_dir/capture_emmc_hardware_regions.sh.failed-v1.before")"
+      echo "failure_evidence_preserved=yes"
+    fi
     echo "content_verification=PASS"
   } > "$audit_dir/manifest.after.txt"
   touch "$audit_dir/CONTENT_VERIFIED_BEFORE_RELOCK"
@@ -899,6 +1053,9 @@ apply_changes() {
   validate_sentinel
   validate_stage_marker
   validate_safe_recovery_state
+  if [[ "$state" == "prepared-parent-v1-failed" ]]; then
+    validate_failed_parent_v1_evidence
+  fi
   [[ "$(capture_state)" == "prepared" ]] \
     || die "read-only post-install Stage A verification failed"
   bash "$REPO_ROOT/tests/verify_emmc_hardware_capture_systemd.sh" "$MOUNT_A" \
@@ -916,6 +1073,9 @@ validate_safe_recovery_state
 validate_reviewed_sources
 
 STATE="$(capture_state)"
+if [[ "$STATE" == "prepared-parent-v1-failed" ]]; then
+  validate_failed_parent_v1_evidence
+fi
 log "current Stage A state: $STATE"
 log "target: $TARGET"
 log "partition A: $P1 at $MOUNT_A"

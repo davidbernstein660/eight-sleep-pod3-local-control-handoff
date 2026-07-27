@@ -461,9 +461,55 @@ lock_block_device_readonly() {
     || fail "failed to record eMMC read-only state"
 }
 
+assert_mmc_hardware_region_identity() {
+  local emmc="$1"
+  local region="$2"
+  local expected_suffix="$3"
+  local sys_block_root="$4"
+  local emmc_name region_name emmc_sysfs region_sysfs region_device
+  local card_type_file card_type
+
+  [[ "$expected_suffix" == "boot0" || "$expected_suffix" == "boot1" ]] \
+    || fail "invalid expected MMC hardware-region suffix: $expected_suffix"
+
+  emmc_name="$(basename "$(readlink -f "$emmc")")"
+  region_name="$(basename "$(readlink -f "$region")")"
+  [[ "$emmc_name" =~ ^mmcblk[0-9]+$ ]] \
+    || fail "selected eMMC has an invalid kernel name: $emmc_name"
+  [[ "$region_name" == "${emmc_name}${expected_suffix}" ]] \
+    || fail "MMC hardware-region name does not match selected eMMC: $region_name"
+
+  [[ -d "$sys_block_root" ]] \
+    || fail "sysfs block root is unavailable: $sys_block_root"
+  emmc_sysfs="$(
+    readlink -f "$sys_block_root/$emmc_name" 2>/dev/null || true
+  )"
+  region_sysfs="$(
+    readlink -f "$sys_block_root/$region_name" 2>/dev/null || true
+  )"
+  region_device="$(
+    readlink -f "$sys_block_root/$region_name/device" 2>/dev/null || true
+  )"
+  [[ -n "$emmc_sysfs" && -d "$emmc_sysfs" ]] \
+    || fail "selected eMMC sysfs path is unavailable: $emmc_name"
+  [[ -n "$region_sysfs" && -d "$region_sysfs" ]] \
+    || fail "MMC hardware-region sysfs path is unavailable: $region_name"
+  [[ "$region_sysfs" == "$emmc_sysfs/$region_name" ]] \
+    || fail "MMC hardware region is not nested under selected eMMC: $region_name"
+  [[ "$region_device" == "$emmc_sysfs" ]] \
+    || fail "MMC hardware-region device link does not resolve to selected eMMC: $region_name"
+
+  card_type_file="$emmc_sysfs/device/type"
+  [[ -r "$card_type_file" ]] \
+    || fail "selected eMMC card type is unavailable: $card_type_file"
+  card_type="$(tr -d '[:space:]' < "$card_type_file")"
+  [[ "$card_type" == "MMC" ]] \
+    || fail "selected hardware region does not belong to an MMC card: $card_type"
+}
+
 resolve_and_lock_emmc_regions() {
-  local emmc_name boot_name parent force_ro_file force_ro_value size sectors
-  local device
+  local emmc_name boot_name expected_suffix force_ro_file force_ro_value
+  local size sectors device
   local user_devices=(
     "$EMMC"
     "$(part_path "$EMMC" 1)"
@@ -487,12 +533,12 @@ resolve_and_lock_emmc_regions() {
   emmc_name="$(basename "$EMMC")"
   BOOT0="/dev/${emmc_name}boot0"
   BOOT1="/dev/${emmc_name}boot1"
-  for device in "$BOOT0" "$BOOT1"; do
+  for expected_suffix in boot0 boot1; do
+    device="/dev/${emmc_name}${expected_suffix}"
     [[ -b "$device" ]] \
       || fail "expected eMMC hardware boot block device is missing: $device"
-    parent="$(disk_from_part "$device")"
-    [[ "$parent" == "$EMMC" ]] \
-      || fail "hardware boot device has wrong parent: $device -> $parent"
+    assert_mmc_hardware_region_identity \
+      "$EMMC" "$device" "$expected_suffix" "/sys/block"
     boot_name="$(basename "$device")"
     force_ro_file="/sys/class/block/$boot_name/force_ro"
     [[ -r "$force_ro_file" ]] \
@@ -508,7 +554,7 @@ resolve_and_lock_emmc_regions() {
       || fail "$device sectors are $sectors, expected $EMMC_BOOT_SECTORS"
     lock_block_device_readonly "$device"
     printf '%s force_ro=%s bytes=%s sectors=%s parent=%s\n' \
-      "$device" "$force_ro_value" "$size" "$sectors" "$parent" \
+      "$device" "$force_ro_value" "$size" "$sectors" "$EMMC" \
       >> "$OUT_DIR/emmc-hardware-regions.txt" \
       || fail "failed to record hardware-region identity"
   done

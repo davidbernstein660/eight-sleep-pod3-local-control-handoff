@@ -41,10 +41,14 @@ access.
   blocking correction. The separately authorized clone-p1 installation and
   its read-only post-verification passed. Independent installed-state/runbook
   review passed after correcting Stage A timing and the Bluetooth boundary.
-  Stage A is installed but has never run and is not authorized for a physical
-  boot; see
-  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
-  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
+  The first authorized physical run failed safely before any EXT_CSD or
+  boot-region read because the recovery kernel supplies no `lsblk PKNAME` for
+  `mmcblk2boot0`. The exact failed evidence is preserved. The corrected
+  source uses a name-plus-sysfs parent identity gate; its tests and exact
+  one-file repair dry run pass. The clone still contains the failed-v1
+  runtime. Independent correction review, clone-repair authorization,
+  installed-state review, and retry authorization remain separate; see
+  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -70,9 +74,11 @@ access.
 - The preferred controller direction is a narrow local replacement for
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
-- The next persistent milestone is an access-only A/B hardening payload.
-  Media writes and Pod power require independent review and new explicit owner
-  authorization.
+- The next persistent milestone is successful reviewed Stage A completion,
+  beginning with independent review of the parent-identity correction and a
+  separately authorized one-file clone repair. The access-only A/B hardening
+  payload follows. Media writes and Pod power require independent review and
+  new explicit owner authorization.
 
 ## Post-Review Access Update - 2026-07-25
 

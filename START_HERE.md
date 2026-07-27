@@ -10,18 +10,20 @@ notes/offline-stock-image-inspection-results-20260726.md,
 notes/claude-review-3133292-disposition-20260727.md,
 notes/emmc-hardware-region-capture-design-20260727.md,
 notes/emmc-hardware-capture-installer-review-20260727.md,
+notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
-read-only stock inspection are complete. Do not repeat the boot, boot the Pod
-normally, or write either eMMC slot. The next eligible physical operation is
-the separate read-only hardware-region capture, but only after its now-written
-dry-run-first installer and runtime have been independently reviewed, written
-to the clone under a separate authorization, and reverified. Access-only
-hardening of both A and B comes afterward. The final system must satisfy
-docs/privacy-and-update-policy.md.
+read-only stock inspection are complete. Do not repeat the backup boot, boot
+the Pod normally, or write either eMMC slot. The first hardware-region capture
+attempt failed safely at an invalid `PKNAME` parent check before reading
+EXT_CSD/boot0/boot1. The corrected source and exact one-file clone-repair path
+await independent review. Do not repair the clone or rerun the Pod without
+their own later authorizations. Access-only hardening of both A and B comes
+after a successful reviewed hardware-region capture. The final system must
+satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -59,17 +61,16 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   slots and retain rollback. No owner-access change is installed yet.
 - Pause point: the next persistent milestone is a separately reviewed
   read-only `boot0`/`boot1` and EXT_CSD capture, followed by access-only
-  hardening and a bounded access-repair payload. The fixed capture helper,
-  runtime source, service unit, dry-run-first installer, and host-only tests
-  now exist in the repo. Independent installer review passed with no blocking
-  correction. The separately authorized clone-p1 installation and its
-  read-only post-verification passed. Independent installed-state/runbook
-  review also passed after correcting the Stage A timing and Bluetooth
-  boundary; Stage A has never run on the Pod. Read
-  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
-  `notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`.
-  Capture-boot power and later eMMC hardening remain separate review and
-  authorization gates.
+  hardening and a bounded access-repair payload. The originally reviewed
+  helper, unit, and clone-p1 installation remain intact, but the first
+  authorized Stage A Pod run failed safely before capture because boot-region
+  logical devices have no `lsblk PKNAME` on this recovery kernel. Exact
+  failed evidence is preserved. The corrected runtime uses a fail-closed
+  name-plus-sysfs identity gate; its tests and exact failed-state repair dry
+  run pass. The clone still contains the failed-v1 runtime. Read
+  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+  Independent correction review, clone-repair authorization, installed-state
+  review, and retry Pod-power authorization remain separate gates.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -232,10 +233,11 @@ normal or recovery boot:
   EXT_CSD boot-selection evidence read-only. The reviewed-source checkpoint is
   `notes/emmc-hardware-region-capture-design-20260727.md`; the installer review
   packet is `notes/emmc-hardware-capture-installer-review-20260727.md`. The
-  dry run, independent review, immediate reviewed-source repeat dry run, and
-  separately authorized clone-p1 installation passed. It is installed but has
-  not run; independent installed-state/runbook review passed and Pod power
-  remains separately unauthorized.
+  original install passed, but the first Pod run failed safely at the
+  boot-region parent check. The correction review packet is
+  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+  The corrected runtime is not installed; its one-file repair and later Pod
+  retry are separately unauthorized.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -299,6 +301,9 @@ Do not mount eMMC or its image read-write. See
 - `notes/emmc-hardware-capture-installer-review-20260727.md` - exact-clone
   installer gates, bounded p1 write window, dry-run result, and review
   questions.
+- `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+  - first Pod-run evidence, safe failure boundary, corrected MMC sysfs
+  identity, exact one-file repair path, and current review gate.
 - `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
   design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate

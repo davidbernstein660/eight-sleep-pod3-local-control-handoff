@@ -1,5 +1,16 @@
 # Stage A Clone Installation Result — 2026-07-27
 
+## Later First-Run Update
+
+This installation result remains the authoritative record of the original
+clone-p1 write, but its installed runtime has now been exercised once. The
+first authorized Pod run failed safely before any EXT_CSD or boot-region read
+because `lsblk` returned no `PKNAME` for `/dev/mmcblk2boot0`. The exact failed
+evidence is preserved on p4. The clone still contains this failed-v1 runtime.
+Do not repeat the Pod run. See
+`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+for the source-only correction and current review gate.
+
 ## Outcome
 
 **PASS.** The independently reviewed Stage A payload was installed only on

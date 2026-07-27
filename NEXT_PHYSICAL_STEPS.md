@@ -2,9 +2,11 @@
 
 The Pod is powered off. The stock eMMC user-area backup completed and passed
 the current laptop-side verification. The modified clone is attached to the
-laptop, kernel read-only, with p3 and p4 mounted `ro,norecovery`. Read
-`START_HERE.md` and `notes/oncard-emmc-backup-result-20260726.md` before
-continuing.
+laptop, kernel read-only, with p1, p3, and p4 mounted `ro,norecovery` and p2
+unmounted. Read `START_HERE.md`,
+`notes/oncard-emmc-backup-result-20260726.md`, and
+`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+before continuing.
 
 ## Authoritative Current Gate
 
@@ -36,18 +38,42 @@ for a separate read-only capture of `boot0`, `boot1`, and relevant EXT_CSD
 boot-selection evidence. The exact-clone dry run passed and wrote nothing.
 Independent installer review passed with no blocking correction. Stage A has
 now been installed on clone p1 under separate authorization and its read-only
-post-verification passed; it has not run on the Pod. Read
-`notes/emmc-hardware-capture-stage-a-install-result-20260727.md` and
-`notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md`. Independent
-installed-state/runbook review passed after correcting Stage A timing and the
-Bluetooth boundary. The next gate is separate explicit authorization for the
-blind recovery boot. Do not begin a normal Pod boot or any network/eMMC
-change.
+post-verification passed. The first authorized blind recovery run then failed
+safely before any EXT_CSD or boot-region read because `lsblk` reported no
+`PKNAME` for `mmcblk2boot0`. Exact failure evidence is preserved on p4. The
+corrected source, fixture tests, and exact one-file repair path pass a
+real-clone no-write dry run, but the clone still contains the failed-v1
+runtime. Read
+`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+There is no eligible physical Pod step now. Independent review and a separate
+clone-repair authorization come first; any later Pod retry requires another
+installed-state review and separate authorization. Do not begin a normal Pod
+boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
 `notes/firewalla-network-state-and-device-gates-20260726.md`. Network readiness
 does not remove the device-side gates or authorize a boot.
+
+## Stage A First Attempt — Closed
+
+The first Stage A run used the reviewed factory-reset-button sequence. All
+control-board LEDs went dark at about 20 seconds, no physical hazard occurred,
+and the returned clone contains one exact `STATUS_FAILED` run. The runtime
+stopped at:
+
+```text
+expected exactly one parent disk for /dev/mmcblk2boot0, found 0
+```
+
+It had already recorded `RO=1` for `/dev/mmcblk2` and p1-p3. It did not invoke
+the EXT_CSD helper or create boot-region images. Do not repeat the run with
+the installed failed-v1 runtime.
+
+The next operation, after independent review and explicit authorization, is a
+bounded one-file repair on clone p1—not Pod power. The existing physical
+runbook becomes eligible again only after that repair is verified read-only
+and its installed state independently reviewed.
 
 ## Completed Hardware Work
 

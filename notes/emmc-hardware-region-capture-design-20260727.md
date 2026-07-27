@@ -19,8 +19,12 @@ power remains a separate authorization gate.
 At the time of this design checkpoint, nothing had been installed on the
 recovery clone, enabled as a service, run on the Pod, or used to write eMMC.
 The later separately authorized Stage A clone installation is recorded in
-`notes/emmc-hardware-capture-stage-a-install-result-20260727.md`. Stage A has
-still never run on the Pod; running it remains a separate gate.
+`notes/emmc-hardware-capture-stage-a-install-result-20260727.md`. The first
+authorized Pod run subsequently failed safely at an invalid `lsblk PKNAME`
+parent check before reading EXT_CSD or either boot region. The corrected
+source and exact failed-state repair review are recorded in
+`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
+That correction is not installed and no retry is authorized.
 
 ## Why This Stage Exists
 

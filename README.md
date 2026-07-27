@@ -37,11 +37,15 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   capture runtime, recovery unit, dry-run-first clone installer, and host-only
   tests now exist. Independent installer review passed with no blocking
   correction. The separately authorized clone-p1 installation passed, its
-  read-only post-verification passed, and Stage A has never run on the Pod.
-  Independent installed-state/runbook review passed after correcting the
-  Stage A timing and Bluetooth boundary. The next gate is separate Pod-power
-  authorization; see
-  `notes/emmc-hardware-capture-stage-a-install-result-20260727.md`.
+  read-only post-verification passed, and independent installed-state/runbook
+  review passed. The first authorized Pod run then failed safely before any
+  EXT_CSD or boot-region read because `lsblk` exposes no `PKNAME` for
+  `mmcblk2boot0`. Its exact `STATUS_FAILED`, log, and read-only evidence are
+  preserved on p4. A source-only name-plus-sysfs parent correction, fixture
+  tests, and an exact failed-state one-file repair path now pass the full
+  offline suite and a real-clone no-write dry run. The clone still contains
+  the failed-v1 runtime; neither repair nor rerun is authorized. See
+  `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -76,11 +80,17 @@ The clone has been modified on partition A only:
 
 - `factory-reset.service` masked to `/dev/null`.
 - `multi-user.target.wants/factory-reset.service` removed.
-- `pod3-recovery-backup.service` installed and enabled.
+- completed `pod3-recovery-backup.service` payload preserved but its wants
+  link disabled;
 - `disable-serialgetty.service` masked to `/dev/null`.
 - `sysinit.target.wants/disable-serialgetty.service` removed.
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
+- failed-v1 `pod3-emmc-hardware-capture.service`, runtime, and fixed EXT_CSD
+  helper installed, with only the capture service enabled;
+- recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket, and the
+  networkd D-Bus alias masked to `/dev/null`; and
+- `/dev/mmcblk2p3 /cage` constrained to `noauto,ro,noload 0 0`.
 
 Read-only audit found that recovery `/etc/fstab` automatically fscked/mounted
 eMMC cage before the old backup unit started. The independently reviewed
@@ -95,7 +105,11 @@ Manifest on the clone:
 ```text
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
+/mnt/podA/opt/eight-local/backups/20260727T023540Z-hardware-capture-install/
 ```
+
+The failed first-run evidence is on clone p4 under
+`eight-pod3-hardware-region-capture/20210324T102521Z-118d9cc2/`.
 
 ## Hard Stop
 
@@ -131,8 +145,10 @@ or eMMC change:
 - Before any future eMMC write, add a reviewed read-only capture of
   `mmcblk2boot0`, `mmcblk2boot1`, and relevant EXT_CSD boot-selection evidence.
   The current backup is user-area complete; RPMB remains outside conventional
-  image coverage. Capture source exists in the repo, but its installation and
-  physical boot are not authorized by source review alone.
+  image coverage. The first Stage A attempt failed safely at an invalid
+  `PKNAME` parent check. The corrected source and exact one-file clone-repair
+  path await independent review. Do not repair the clone or repeat the
+  physical boot from source review alone.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -192,6 +208,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-hardware-capture-installer-review-20260727.md` - exact clone
   gates, bounded p1 write window, recovery-network masks, rollback evidence,
   reproduced dry run, and installer review questions.
+- `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+  - exact failed-run evidence, root cause, corrected sysfs identity gate,
+  one-file clone-repair boundary, tests, dry-run result, and review questions.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected
@@ -250,11 +269,14 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   host tool for rescuing the complete clone prefix before adding and formatting
   only the reviewed fourth backup-staging partition.
 - `scripts/prepare_emmc_hardware_capture.sh` - dry-run-first, exact-identity
-  clone-p1 installer for the separately reviewed read-only Stage A payload.
+  clone-p1 installer for the separately reviewed read-only Stage A payload,
+  including a pinned one-file repair path for the exact failed-v1 state.
 - `tests/test_oncard_backup_safety.sh` and
   `tests/test_recovery_backup_template.sh` - sparse-MBR arithmetic/byte-scope
   test and rendered-runtime safety-invariant test.
 - `tests/test_prepare_emmc_hardware_capture.sh` - installer identity,
   write-window, mask, ordering, and forbidden-primitive invariants.
+- `tests/test_mmc_hardware_region_identity.sh` - positive and negative
+  synthetic-sysfs fixtures for the boot0/boot1-to-parent identity gate.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.
