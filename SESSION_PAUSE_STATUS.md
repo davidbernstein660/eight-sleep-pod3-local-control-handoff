@@ -122,33 +122,44 @@ retry language retained later as chronology.
   subsequently provided separate authorization for Gate D Pod power and
   bounded eMMC convergence. See
   `notes/claude-review-b7e126c-gate-c-disposition-20260727.md`.
+- The attended Gate D boot then completed with exactly one
+  `STATUS_SUCCESS`/`ACCESS_POLICY_COMPLETE` run. The arm is consumed and the
+  owner wants link is absent. Both A/B rollback sets, stored pre-state hashes,
+  mutation/desired-state records, target `visudo`/sudo/SSH/NetworkManager
+  validation, host-key evidence, preen and final read-only filesystem checks,
+  operation ordering, and final eMMC/boot-region protections pass. p3,
+  boot0/boot1, raw devices, partition table, U-Boot environment, and MCUs were
+  not written. The stock backups and Stage A prerequisites reverify after the
+  run. See `notes/pod3-owner-access-gate-d-result-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
   an existing DHCP reservation support first access.
-- The saved p3 NetworkManager profile has no MAC override. The future payload
-  must explicitly set `cloned-mac-address=permanent` so Firewalla continues to
-  recognize the same device. Both A/B also contain an SSID-less
-  `key_mgmt=NONE` block that must be removed.
-- Before first networked boot, install only after review the
-  disabled-by-default recovery action that can converge or repair only the
-  fixed A/B access/network paths if SSH fails.
+- The original saved p3 NetworkManager profile had no MAC override. Gate D
+  installed the reviewed rootfs profile with
+  `cloned-mac-address=permanent`, and desired-state verification confirms
+  exactly one profile in both slots with the historical SSID-less open block
+  removed.
+- Before first networked boot, the reviewed disabled-by-default recovery
+  action has converged the fixed A/B access/network paths and disarmed. Its
+  repair mode remains available but is not armed.
 - Stock `frankenfirmware` has confirmed version-dependent local update paths
   for Frozen and Sensor, and no backup of the MCUs' currently running firmware
-  exists. Mask `frank.service` outright in both slots for the first
-  owner-access boot.
-- Boot #1 must leave p3 unmounted, mask its manager/mount units, redirect
-  NetworkManager to a rootfs keyfile path in both slots, and use exactly one
-  permanent-MAC profile.
+  exists. Gate D masked `frank.service` in both slots; Gate F must confirm it
+  remains inactive.
+- Gate D verified that both slots now mask the p3 manager/mount path, redirect
+  NetworkManager to a rootfs keyfile directory, and contain exactly the
+  intended permanent-MAC profile. Gate F must confirm those properties at
+  runtime while p3 remains unmounted.
 - The future controller direction is a narrow local bridge to Frank's
   `/persistent/deviceinfo/dac.sock`, retaining stock subsystem logic while
   disabling cloud DAC. No bridge or actuation code has run.
-- No general decompression, normal boot, network/eMMC change, or thermal
-  action is in progress.
-- Current gate: Gate D is authorized but has not begun. The armed clone
-  remains on the laptop pending verified unmount and physical handoff. Only
-  the attended recovery-button convergence is authorized; the first normal
-  isolated-network boot remains a separate later authorization.
+- No general decompression, normal boot, network activity, or thermal action
+  is in progress. The bounded Gate D eMMC change is complete.
+- Current gate: keep the Pod unpowered and the returned clone on the laptop
+  with only p1/p4 mounted `ro,norecovery`. Obtain independent review of the
+  Gate D result. The first normal isolated-network boot remains a separate
+  later authorization.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and
@@ -157,8 +168,8 @@ retry language retained later as chronology.
   secret handling of backup artifacts, and a default of no vendor updates.
   Scope correction: the three existing vendor SSH keys are in the recovery
   SD rootfs; neither captured stock eMMC slot has an authorized-key file.
-- Before a normal eMMC boot, suppress the now-confirmed
-  `frankenfirmware` version-dependent local Frozen/Sensor update path.
+- Gate D suppressed the confirmed `frankenfirmware` version-dependent local
+  Frozen/Sensor update path before any normal eMMC boot.
 - The owner waived the unreliable full-prefix prerequisite and accepted the
   committed exact 512-byte sector-0 rollback basis.
 - The first authorized p4 attempt stopped before `mkfs` when physical-device

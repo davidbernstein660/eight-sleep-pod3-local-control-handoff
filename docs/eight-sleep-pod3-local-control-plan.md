@@ -90,11 +90,11 @@ access.
   hardening payload are now implemented with a sealed-payload builder,
   fixed-path transaction/rollback, one-use arm, dry-run-first exact-clone
   installer, dummy tests, exact-stock A/B target-binary integration, and an
-  attended runbook. The exact-clone no-write dry run passed. The packet is
-  now installed and armed on clone p1 only after separate Gate C
-  authorization; it has not run against eMMC. Initial independent review
-  passed with non-blocking notes. Exact A/B firewall, `eight-kernel`, and
-  wait-online inspection is complete; the exact narrow safe-parent and
+  attended runbook. The exact-clone no-write dry run passed. Gate C installed
+  and armed the packet on clone p1; Gate D then consumed that arm and
+  converged the policy onto both eMMC rootfs slots. Initial independent
+  review passed with non-blocking notes. Exact A/B firewall, `eight-kernel`,
+  and wait-online inspection is complete; the exact narrow safe-parent and
   direct-executable-hash delta at commit `5495568` passed independent review
   with no blocking defect. Future
   convenience inventories must fall back from plural
@@ -103,8 +103,11 @@ access.
   surviving temporary sealed payload. Independent result review cleared Gate
   C; the separately authorized installation and independent local post-write
   checks then passed. Installed-state independent review also passed, and the
-  owner separately authorized the attended Gate D convergence boot. The first
-  normal isolated-network boot remains a later authorization.
+  owner separately authorized the attended Gate D convergence boot. Gate D
+  then completed locally: both slots have complete rollback and desired-state
+  evidence, passed stock target-tool validation and read-only filesystem
+  checks, and were relocked. Independent result review precedes the still
+  separately gated first normal isolated-network boot.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1525,8 +1528,10 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   no-write dry run are complete. Independent review of that checkpoint also
   passed. Separately authorized Gate C clone-p1 installation then completed
   with independent local verification and restored read-only state. The
-  clone is armed but has not been booted; installed-state review passed and
-  the owner separately authorized Gate D.
+  installed-state review passed and the owner separately authorized Gate D.
+  The attended Gate D run subsequently returned local success for both A and
+  B, consumed the arm, preserved complete rollback evidence, and relocked all
+  eMMC regions. Independent result review is the current gate.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block

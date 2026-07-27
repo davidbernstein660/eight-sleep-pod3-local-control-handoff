@@ -249,6 +249,14 @@ Any failure means: do not normally boot. Preserve the clone and p4 evidence,
 review the run, and use a newly authorized `--mode repair` re-arm only if the
 evidence supports it.
 
+Gate D and Gate E completed on 2026-07-27. Exactly one nonce-qualified run
+contains `STATUS_SUCCESS` and `ACCESS_POLICY_COMPLETE`; all listed Gate E
+criteria pass locally, the arm is now `CONSUMED`, and both pre-write backup
+sets reverify. See
+`notes/pod3-owner-access-gate-d-result-20260727.md`. Keep the Pod off and the
+returned clone mounted p1/p4 read-only until independent result review passes.
+Do not proceed to Gate F yet.
+
 ## Gate F — first normal, isolated-network boot
 
 This is a later Tier-3 authorization, not part of the eMMC convergence boot.

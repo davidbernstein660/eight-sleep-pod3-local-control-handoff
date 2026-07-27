@@ -10,9 +10,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
-- Internal pod eMMC: still stock under the controlled Linux path, now captured
-  in a verified read-only user-area image plus verified read-only
-  EXT_CSD/boot0/boot1 evidence, and not deliberately modified.
+- Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
+  boot0/boot1 evidence are preserved. Gate D has deliberately converged the
+  reviewed access/privacy policy onto rootfs A and B only. Returned evidence
+  verifies both slots, both rollback sets, clean filesystems, and final
+  relock; p3, boot regions, raw devices, partition table, U-Boot environment,
+  and MCUs were not written.
 - J10 hardware: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux, both at 38400 baud. U19 beside J10 is an
   `STM32F030CCT6`; J10 is now strongly suspected to be its factory/debug/test
@@ -81,16 +84,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   Gate C clone-p1 installation has now passed, including independent local
   checks of the installed hashes, one-use arm, recovery isolation, systemd
   graph, audit evidence, unchanged immutable boundaries, and restored
-  read-only state. The Pod remained off and eMMC is still stock. See
+  read-only state. The Pod remained off and eMMC was still stock at that
+  checkpoint. See
   `notes/pod3-owner-access-gate-c-install-result-20260727.md`. Independent
   installed-clone review then passed, and the owner separately authorized the
-  attended Gate D recovery boot; it has not begun yet.
+  attended Gate D recovery boot. Gate D has now returned a local PASS with
+  both slots verified and relocked. See
+  `notes/pod3-owner-access-gate-d-result-20260727.md`.
 - Network state: the owner reports more than a year of successful
-  MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
-  the permanent MAC, remove the A/B SSID-less open profiles, and preserve
-  exactly one intended WPA-PSK profile. Boot #1 must leave p3 unmounted and
-  redirect NetworkManager to a rootfs keyfile directory in both slots. A
-  bounded access-repair recovery path must be ready before first SSH.
+  MAC-scoped Firewalla blocking. Gate D verified that both slots now use the
+  permanent-MAC rootfs profile, contain exactly one intended WPA-PSK profile,
+  and no longer contain the historical open profile. The p3 manager/mount
+  paths are masked. Gate F must verify this runtime state before accepting
+  first SSH.
 - Controller direction later: retain stock Frank/Frozen/Sensor logic and
   replace cloud DAC with a narrow local `dac.sock` bridge. Opensleep/full
   replacement remains a reference path after safety proof.
@@ -103,10 +109,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   and transferred locally. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or live owner SSH access exists
-  yet. The deterministic recovery owner-access payload is installed and
-  armed on clone p1 only; it has not run against eMMC. The next gate is
-  the already-authorized attended Gate D recovery boot. A first normal
-  isolated-network boot remains separately gated.
+  yet. Owner access and first-boot privacy policy are installed on both eMMC
+  slots, but neither has been normally booted. Independent Gate D result
+  review is next; the first isolated-network boot remains separately gated.
 
 ## Prepared Clone State
 
@@ -123,8 +128,9 @@ The clone has been modified on partition A only:
 - corrected `pod3-emmc-hardware-capture.service` runtime and fixed EXT_CSD
   helper preserved, with its completed Stage A wants link now removed; the
   failed-v1 runtime is preserved in the repair audit;
-- the reviewed owner-access recovery tree, root-only sealed payload, one-use
-  `ARMED` record, unit, and sole owner wants link installed;
+- the reviewed owner-access recovery tree and root-only sealed payload
+  preserved, with `CONSUMED` replacing the one-use `ARMED` record and no
+  owner wants link remaining;
 - recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket,
   Bluetooth entry points, resolved entry points, and their D-Bus aliases
   masked to `/dev/null`; and
@@ -183,16 +189,16 @@ or eMMC change:
 - Two-device custody and bounded read-only image inspection are complete.
   The access-only A/B hardening payload and attended runbook passed source
   review, Gate C installation, and independent installed-state review. Gate D
-  now has separate owner authorization. Keep the historical SanDisk
-  reliability limitation in force for sustained decompression or workspace
-  use.
+  then completed with a local PASS. Require independent result review before
+  Gate F. Keep the historical SanDisk reliability limitation in force for
+  sustained decompression or workspace use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
   relevant EXT_CSD boot-selection evidence is complete and independently
   accepted.
   Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
   RPMB remains outside ordinary image coverage. The raw result has verified
   two-device custody. Do not repeat Stage A. Gate C installed-state review
-  passed and Gate D is authorized but has not begun.
+  passed; Gate D is complete and awaits independent result review.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.

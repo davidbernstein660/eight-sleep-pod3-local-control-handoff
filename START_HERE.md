@@ -28,7 +28,8 @@ notes/claude-review-5495568-disposition-20260727.md, and
 notes/pod3-owner-access-actual-input-dry-run-result-20260727.md, and
 notes/claude-review-3831b20-disposition-20260727.md, and
 notes/pod3-owner-access-gate-c-install-result-20260727.md, and
-notes/claude-review-b7e126c-gate-c-disposition-20260727.md. Use the older
+notes/claude-review-b7e126c-gate-c-disposition-20260727.md, and
+notes/pod3-owner-access-gate-d-result-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -52,10 +53,13 @@ reviewed owner-access payload on clone p1, disarmed Stage A, created the
 one-use arm and owner wants link, passed independent local post-write checks,
 and returned the whole clone plus p1-p4 to kernel read-only. The Pod remained
 off and eMMC was untouched. Independent installed-clone review passed, and
-the owner separately authorized Gate D Pod power and bounded eMMC
-convergence. The clone remains on the laptop pending a verified unmount and
-physical handoff; do not insert or power it except through the attended Gate D
-sequence. The final system must satisfy
+the owner separately authorized Gate D. The attended convergence boot then
+returned exactly one clean success: both eMMC rootfs slots have complete
+rollback sets, passed internal and stock target-tool validation, and were
+relocked; p3, boot regions, raw devices, U-Boot environment, and MCUs were not
+written. The clone is back on the laptop with p1/p4 mounted read-only for
+independent result review. Do not normally boot the Pod. The final system must
+satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -65,10 +69,13 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
-- Pod internal eMMC: still stock under the controlled Linux path, successfully
-  imaged read-only across its complete user area, with EXT_CSD and both
-  conventional boot regions also captured read-only, and not deliberately
-  modified. RPMB contents were not captured.
+- Pod internal eMMC: the verified pre-change stock image, cage archive,
+  EXT_CSD, and conventional boot-region captures remain intact. Gate D has
+  now deliberately converged the reviewed access/privacy policy onto rootfs
+  slots A and B only. Returned evidence verifies both slots, complete
+  rollback sets, clean filesystems, and final relock. p3, boot0/boot1, raw
+  devices, partition table, U-Boot environment, and MCUs were not written.
+  RPMB contents were not captured.
 - J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. A corrected, calibrated sweep completed on
   2026-07-25 and found no credible 115200-baud normal-boot console output on
@@ -103,7 +110,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   installed and armed the reviewed recovery payload on clone p1 only; the Pod
   remained off and eMMC was untouched. Local post-write verification passes.
   Independent installed-state review subsequently passed, and the owner
-  separately authorized the attended Gate D convergence boot.
+  separately authorized the attended Gate D convergence boot. Gate D then
+  completed with `STATUS_SUCCESS`, `ACCESS_POLICY_COMPLETE`, both rollback
+  sets, both slots' desired-state and target-tool validation, and final
+  all-region read-only evidence. Independent result review is next.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -135,8 +145,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
   boot. Source for that initial/repair convergence path and its post-review
-  hardening delta passed independent review and is now installed and armed on
-  the recovery clone only. It has not run against eMMC.
+  hardening delta passed independent review. The initial action has now
+  converged both eMMC slots and consumed/disarmed itself; the bounded repair
+  mode remains available but unarmed.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. No backup of the
   currently running MCU firmware exists. Mask `frank.service` outright in both
@@ -157,10 +168,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or live owner SSH access is
-  installed on the Pod yet. The real private owner-access payload is sealed
-  and armed on clone p1, but it has not been inserted or executed. Gate D is
-  authorized only through the attended recovery-button sequence; no normal
-  boot is authorized.
+  proven yet. Owner access and first-boot privacy policy are now installed on
+  both eMMC slots, but neither slot has been normally booted. Keep the Pod
+  off pending independent Gate D result review and later Gate F
+  authorization.
 
 ## Durable State That Survives The Live Session
 
