@@ -50,12 +50,13 @@ last layer for a sustained hazard or failed local shutdown.
   firmware command. Independent review, explicit owner authorization, an
   attended physical runbook, and an emergency-stop path.
 
-## Stage 1 — Choose A Telemetry Path
+## Stage 1 — Selected Telemetry Path
 
-The first controller must expose telemetry only. Two candidate paths require
-comparison before either is enabled.
+The first controller exposes telemetry only. Independent Gate F review
+selected the capability-minimized custom UART path, beginning with a passive
+listener that cannot transmit.
 
-### Candidate A — Retain Stock Frank
+### Parked Alternative A — Retain Stock Frank
 
 Keep the intended long-term architecture: Frank owns Frozen/Sensor and a
 small local component replaces cloud DAC over
@@ -65,27 +66,59 @@ The blocker is Frank's version-dependent local MCU-update behavior. Before
 unmasking it, prove a deterministic way to prevent a firmware write while
 retaining state queries. Missing or renamed `.bbin` files are not sufficient
 without proving how Frank behaves if an update is needed. Merely possessing
-the bundled payloads is not a verified recovery path.
+the bundled payloads is not a verified recovery path. Frank remains masked;
+this is not the first telemetry path.
 
-### Candidate B — Strict Query-Only UART Reader
+### B-0 — Passive Frozen Listener
 
-Keep Frank masked and use a minimal process that can emit only independently
-reviewed, non-actuating state-query frames to the confirmed ports:
+Keep Frank masked and listen first without transmitting a protocol byte. The
+initial scope is only:
 
 ```text
-Frozen  /dev/ttymxc2
-Sensor  /dev/ttymxc0
+Frozen  /dev/ttymxc2 at 38400 baud
 ```
 
-The implementation must have no generic opcode argument, firmware-update
-mode, target-temperature command, or arbitrary serial-write endpoint. Test it
-against PTY fixtures and recorded captures before it can open a real UART.
+The UART descriptor must be opened `O_RDONLY | O_NOCTTY`; no UART write,
+generic ioctl, opcode, break, firmware-update, target-temperature, or
+arbitrary serial endpoint may exist. Test exact descriptor handling,
+termios restoration, timeout/byte limits, signal cleanup, and raw capture
+against PTY fixtures before opening the real port.
 
-### Decision Gate
+The earlier J10 capture contained response frames and human-readable `FW:`
+diagnostics while Frank was polling. B-0 determines which, if any, are
+autonomous. Silence is an admissible result.
 
-Choose the path with the smaller proven write surface, not the path requiring
-the least code. Do not start Frank merely because it is stock, and do not
-take UART ownership merely because a public project documents the protocol.
+### B-1 — Exact Query Allowlist, Only If Needed
+
+If B-0 does not provide adequate telemetry, separately design a minimal
+query-only writer. Every exact frame/opcode and argument shape must be
+established from public source plus the project's recorded captures. No
+opcode may be inferred from wire appearance. Actuating opcode `0x40` and
+every firmware/bootloader path remain structurally absent.
+
+B-1 is a later Tier-2/Tier-3 boundary and receives its own review and
+authorization. B-0 does not authorize it.
+
+### Modem-Control Prerequisite — Closed
+
+The captured active DTS and live device tree agree:
+
+- Sensor `serial0`/`ttymxc0` uses `serial@30860000` and a two-pin
+  `uart1grp`;
+- Frozen `serial2`/`ttymxc2` uses `serial@30880000` and a two-pin
+  `uart3grp`;
+- neither target has `uart-has-rtscts`, RTS/CTS GPIOs, DTR/DSR GPIOs,
+  reset GPIOs, or BOOT0 GPIOs; and
+- the DTS port with hardware flow control is a different serial node.
+
+This closes the device-tree-exposed reset/boot/modem-line concern. B-0 still
+requires Tier-2 review and owner authorization because it changes live UART
+termios and opens the device.
+
+The exact fixed-purpose source, eleven passing host-only tests, capability
+audit, and proposed attended procedure are frozen in
+`notes/pod3-b0-passive-frozen-capture-review-20260727.md`. Independent review
+is pending; no live UART use is authorized.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -208,13 +241,11 @@ parity before observing what this hardware and firmware actually expose.
 
 With Gate F closed, the next safe work is:
 
-1. preserve the sanitized Gate F result;
-2. inspect the exact Frank binary/configuration and public reference
-   implementations offline;
-3. enumerate the `dac.sock` request/response schema and recorded Frozen
-   telemetry fields;
-4. determine whether a query-only UART path or a no-flash Frank path has the
-   smaller demonstrable write surface;
-5. build PTY fixtures and replay recorded frames;
-6. specify the telemetry schema and stale-data behavior; and
-7. obtain independent review before any live UART or service change.
+1. preserve the independently accepted Gate F result;
+2. treat the fixed Frozen-only B-0 receive helper, eleven host-only tests,
+   attended procedure, and negative source audit as frozen for review;
+3. obtain independent review of the exact source and procedure;
+4. obtain explicit owner authorization before the first live UART open;
+5. run only one fixed 60-second attended capture;
+6. preserve raw bytes, metadata, and hashes before interpretation; and
+7. decode offline, with no automatic query or actuation escalation.

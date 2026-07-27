@@ -109,12 +109,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   set; owner-key SSH as `rewt` and passwordless root escalation succeeded;
   all reviewed privacy/update/Bluetooth/thermal masks held; Frank never
   started; and neither subsystem UART was opened. The Pod remained physically
-  idle at approximately 5 W. See
-  `notes/gate-f-first-normal-boot-result-20260727.md`.
-- Controller direction next: compare a no-flash stock-Frank/`dac.sock` path
-  against a strict query-only UART telemetry path before unmasking anything.
+  idle at approximately 5 W. Independent review passed with no blocking
+  correction. See `notes/gate-f-first-normal-boot-result-20260727.md` and
+  `notes/claude-review-22acf55-gate-f-disposition-20260727.md`.
+- Controller direction next: Frank remains masked. Review and, only after
+  separate authorization, run B-0: a fixed Frozen-only passive UART listener
+  with no transmit-capable descriptor. Add an exact query allowlist only if
+  passive data is insufficient.
   Telemetry-only commissioning comes before Home Assistant actuation. See
-  `docs/local-control-commissioning-plan.md`.
+  `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
+  passing host-only tests, and proposed attended procedure are frozen for
+  independent review in
+  `notes/pod3-b0-passive-frozen-capture-review-20260727.md`; no live UART open
+  is authorized.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must

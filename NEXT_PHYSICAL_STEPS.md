@@ -126,8 +126,14 @@ completed on normal eMMC slot A with that clone and no button held. Strict
 owner SSH, passwordless root, permanent-MAC isolation, local time, p3
 suppression, and the complete reviewed mask set passed live checks. Frank
 never started, neither subsystem UART was opened, and the Pod remained
-physically idle at approximately 5 W. See
-`notes/gate-f-first-normal-boot-result-20260727.md`.
+physically idle at approximately 5 W. Independent review passed without a
+blocking correction and selected a separately gated B-0 passive Frozen
+listener as the next telemetry step. The exact helper and eleven host-only
+tests are now a review candidate; opening the live UART remains unauthorized.
+See
+`notes/gate-f-first-normal-boot-result-20260727.md` and
+`notes/claude-review-22acf55-gate-f-disposition-20260727.md`, then
+`notes/pod3-b0-passive-frozen-capture-review-20260727.md`.
 
 ## Stage A First Attempt — Closed
 

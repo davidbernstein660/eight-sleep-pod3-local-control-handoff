@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**Local PASS. Independent review is pending.**
+**PASS. Independent review accepted with no blocking correction.**
 
 The reviewed modified clone was used as the normal-boot carrier. The Pod
 performed an ordinary power-up with no button held, booted eMMC rootfs slot
@@ -36,7 +36,8 @@ Observed during the accepted boot:
 
 These physical observations are owner-reported. They are consistent with the
 intended access-only state in which all thermal-control services remain
-suppressed.
+suppressed. The approximately 5 W wall reading is physical evidence,
+independent of systemd, that there was no meaningful TEC load.
 
 ## Boot And Authentication Evidence
 
@@ -133,6 +134,17 @@ The old image has no `ss` utility. `/proc/net/tcp*` was used instead:
 The owner-provided Firewalla flow evidence remains the authoritative WAN
 enforcement observation.
 
+A subsequent read-only raw reread of the carrier environment after Gate F
+still hashed exactly:
+
+```text
+080ba98f5185cbbae92eb736e974d44f65febfd1730a82a525e991d2f56af92a
+```
+
+This proves no net content change across the normal boot. It does not prove
+the absence of a same-byte physical rewrite, and `bootcount=0` must not be
+used alone to infer the exact compiled U-Boot bootcount backend.
+
 ## Privacy And Safety Runtime Evidence
 
 All 45 reviewed system-level mask entries were both masked and inactive. All
@@ -182,6 +194,11 @@ upgrade_available=0
 
 This confirms that the exact 4 KiB carrier correction survived the boot and
 still selects normal eMMC slot A.
+
+The owner heard no fan. An earlier J10 capture taken while stock Frank was
+running/polling reported a bottom-fan diagnostic near 312 rpm. A small fan at
+that speed may be inaudible. Gate F did not sample live Frozen telemetry, so
+it does not establish whether that fan was stopped or running.
 
 ## Live Hardware-Configuration Confirmation
 
@@ -235,7 +252,7 @@ removed; no reviewed path or persistent policy was changed.
 
 ## Conclusion And Boundary
 
-Gate F is locally closed:
+Gate F is closed:
 
 - owner access works;
 - owner root escalation works;
@@ -252,4 +269,6 @@ Gate F is locally closed:
 The next milestone is not immediate thermal actuation. It is an independently
 reviewed, telemetry-first local-control design that preserves a default-off
 state and resolves how to obtain telemetry without exposing Frank's automatic
-MCU-update path.
+MCU-update path. The accepted review and B-0/B-1 controller decision are
+recorded in
+`notes/claude-review-22acf55-gate-f-disposition-20260727.md`.

@@ -186,10 +186,11 @@ retry language retained later as chronology.
   onto the factory-reset-masked, disarmed modified clone. The 4 KiB
   postimage, full 8 MiB byte scope, partition table, sector 0, archive custody,
   and final RO state all verify. That clone is now the reviewed normal-boot
-  carrier. Gate F later used that clone with no button held and passed locally.
-  An unexpected future recovery-button boot can still rewrite the carrier
-  environment back to SD selection, so recheck the environment before a
-  retry if the recovery path is ever entered.
+  carrier. Gate F later used that clone with no button held and passed
+  independent review without a blocking correction. An unexpected future
+  recovery-button boot can still rewrite the carrier environment back to SD
+  selection, so recheck the environment before a retry if the recovery path
+  is ever entered.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and
@@ -528,14 +529,16 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Treat Stage A, Gate D/Gate E, carrier correction, and Gate F as complete.
-2. Preserve the Gate F evidence and obtain the pending independent review.
-3. Perform only Tier-0 offline/read-only controller analysis until the
-   telemetry path is selected.
-4. Compare a no-flash Frank/`dac.sock` design with a query-only UART design;
-   do not unmask Frank or open a subsystem UART without a new review and
-   authorization.
-5. Build and test telemetry against PTY/recorded-frame fixtures before any
-   Home Assistant actuation surface.
+2. Treat independent Gate F acceptance and raw carrier environment stability
+   as complete.
+3. Treat the exact fixed Frozen-only B-0 listener and eleven host-only tests
+   as a review candidate, not as authorization.
+4. Obtain independent exact-source/procedure review; do not open a live
+   subsystem UART without that review and separate owner authorization.
+5. Preserve and decode any B-0 result offline. Add a query allowlist only if
+   passive data is insufficient, under a new review.
+6. Keep every Home Assistant actuation surface absent until telemetry and
+   failure behavior are accepted.
 
 The owner has provided and live-validated the isolated network. Owner SSH is
 proven. No Home Assistant, MQTT, local bridge, or thermal actuation exists
