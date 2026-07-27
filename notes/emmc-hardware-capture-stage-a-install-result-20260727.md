@@ -6,12 +6,14 @@ This installation result remains the authoritative record of the original
 clone-p1 write, but its installed runtime has now been exercised once. The
 first authorized Pod run failed safely before any EXT_CSD or boot-region read
 because `lsblk` returned no `PKNAME` for `/dev/mmcblk2boot0`. The exact failed
-evidence is preserved on p4. The clone still contains this failed-v1 runtime.
-Do not repeat the Pod run. See
+evidence is preserved on p4. The separately authorized parent-fix repair has
+since installed the corrected runtime and preserved this failed-v1 runtime in
+its p1 audit. Do not repeat the Pod run until the repaired state is
+independently reviewed and separately authorized. See
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
-for the source-only correction. Independent review passed without changes in
-`notes/claude-review-17e472f-disposition-20260727.md`; the clone repair still
-requires explicit owner authorization.
+for the source-only correction and
+`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` for the
+later repair result.
 
 ## Outcome
 
@@ -145,17 +147,18 @@ recovery systemd graph. Final storage state:
 /dev/sdb1 /mnt/pod3backup:         ro,norecovery
 ```
 
-## Remaining Gate
+## Superseded Remaining Gate
 
-The next operation is a separate, blind recovery boot that will read EXT_CSD,
-eMMC `boot0`, and eMMC `boot1`, and write only the small evidence set to clone
-p4. Independent installed-state/runbook review passed after its required
-timing and Bluetooth-boundary corrections were incorporated. The remaining
-requirements are:
+At the time of the original installation, the next operation was a separate,
+blind recovery boot that would read EXT_CSD, eMMC `boot0`, and eMMC `boot1`
+and write only the small evidence set to clone p4. That first run has since
+failed safely, and the corrected runtime has been installed. The current
+remaining requirements are:
 
-1. safe unmount and removal of the clone from the laptop;
-2. physical preflight; and
-3. separate explicit owner authorization for Pod power.
+1. independent review of the repaired installed state;
+2. safe unmount and removal of the clone from the laptop;
+3. physical preflight; and
+4. separate explicit owner authorization for Pod power.
 
 No normal boot, network boot, eMMC write, or thermal-control action is
 authorized by this result.

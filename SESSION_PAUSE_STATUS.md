@@ -37,13 +37,17 @@ retry language retained later as chronology.
   kernel returned no `lsblk PKNAME` for `/dev/mmcblk2boot0`. Exact failure and
   eMMC read-only evidence are preserved on p4. A corrected name-plus-sysfs
   identity gate, synthetic fixtures, and exact one-file repair path pass the
-  complete offline suite and a real-clone no-write dry run. The clone still
-  contains the failed-v1 runtime. Read
+  complete offline suite and a real-clone no-write dry run. Independent
+  correction review passed and confirmed the Linux 5.4 parent topology. The
+  separately authorized one-file repair then installed the corrected runtime,
+  preserved the failed-v1 runtime and exact first-run evidence, left sector 0
+  and all unrelated reviewed files unchanged, and returned the whole clone
+  and p1-p4 to `RO=1`. Read
   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
-  Independent review of commit `17e472f` passed without correction and
-  confirmed the Linux 5.4 parent topology; see
-  `notes/claude-review-17e472f-disposition-20260727.md`. Repair and retry
-  remain separately unauthorized.
+  The execution result is
+  `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+  Independent installed-state review is pending and no Pod retry is
+  authorized.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
@@ -372,16 +376,18 @@ Partition A changes already written to the working clone:
 - completed `pod3-recovery-backup.service` payload preserved but disabled;
 - `disable-serialgetty.service` masked and its sysinit wants link removed.
 - `serial-getty@ttymxc3.service` enabled with recovery-only root autologin.
-- failed-v1 Stage A runtime, fixed EXT_CSD helper, and capture unit installed;
+- corrected Stage A runtime, fixed EXT_CSD helper, and capture unit installed;
+  the failed-v1 runtime is preserved in the repair audit;
 - only the capture unit enabled;
 - recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket, and
   networkd's D-Bus alias masked; and
 - the eMMC-cage fstab entry fixed at `noauto,ro,noload 0 0`.
 
-The first Stage A attempt is recorded on p4 as an exact handled failure. Do
-not button-boot the clone again until the parent-identity correction passes
-independent review, its one-file p1 repair is separately authorized and
-verified, and the retry receives another explicit authorization.
+The first Stage A attempt is recorded on p4 as an exact handled failure. The
+parent-identity correction and separately authorized one-file p1 repair are
+complete and locally verified. Do not button-boot the clone again until the
+repaired installed state passes independent review and the retry receives
+another explicit authorization.
 
 Clone identity:
 
@@ -390,6 +396,7 @@ CLONE_TOKEN_20260701T084019Z_2a1b2995
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260727T023540Z-hardware-capture-install/
+/mnt/podA/opt/eight-local/backups/20260727T041258Z-hardware-capture-parent-fix/
 ```
 
 ## Durable And Regenerable State
@@ -427,9 +434,10 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Only after new explicit owner authorization, replace the exact
-   failed-v1 runtime on clone p1 and reverify the installed state read-only.
-3. Only after that installed-state review and another explicit authorization,
+2. Independently review the completed one-file repair and exact installed
+   state recorded in
+   `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+3. Only after that review and another explicit authorization,
    repeat the short Stage A recovery boot and require authoritative p4
    success artifacts.
 4. After successful hardware-region capture, resume design/review of the

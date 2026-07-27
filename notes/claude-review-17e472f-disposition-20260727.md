@@ -21,6 +21,14 @@ This pass closes the source-review gate only. It makes the exact one-file
 clone-p1 repair eligible for a new explicit owner authorization. It does not
 authorize that write or a later Pod boot.
 
+Later execution update: the owner separately authorized the exact repair. It
+completed and passed local read-only verification, with the failed-v1 runtime
+and first-run evidence preserved. See
+`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. This
+review remains the authoritative source-review record; the current gate is
+independent review of the repaired installed state, followed by a separate
+Pod-power authorization.
+
 ## Challenged Kernel Relationship
 
 The reviewer initially attempted to block the change on the theory that
@@ -147,9 +155,9 @@ this capture:
 This is a future restore-design requirement, not permission to implement or
 execute such a path now.
 
-## Current Gate
+## Historical Gate at Review Time
 
-The source-review gate is complete. Next:
+At the time of this source review, the required sequence was:
 
 1. obtain explicit owner authorization for the exact one-file clone-p1
    repair;
@@ -160,3 +168,5 @@ The source-review gate is complete. Next:
 5. independently review that installed state; and
 6. obtain a separate explicit owner authorization before retrying Stage A on
    the Pod.
+
+Steps 1–4 later completed under separate authorization. Steps 5–6 remain.

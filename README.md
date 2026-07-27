@@ -45,9 +45,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   tests, and an exact failed-state one-file repair path now pass the full
   offline suite and a real-clone no-write dry run. Independent review of
   commit `17e472f` passed with no correction required and specifically
-  validated the Linux 5.4 sysfs relationship. The clone still contains the
-  failed-v1 runtime; neither repair nor rerun is authorized. See
-  `notes/claude-review-17e472f-disposition-20260727.md`.
+  validated the Linux 5.4 sysfs relationship. The separately authorized
+  one-file repair has now installed the corrected runtime, preserved the
+  failed-v1 runtime and first-run evidence, left sector 0 and every unrelated
+  reviewed payload unchanged, and returned the clone and p1-p4 to `RO=1`.
+  Independent review of this installed state is still required; no Pod retry
+  is authorized. See
+  `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -88,8 +92,9 @@ The clone has been modified on partition A only:
 - `sysinit.target.wants/disable-serialgetty.service` removed.
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
-- failed-v1 `pod3-emmc-hardware-capture.service`, runtime, and fixed EXT_CSD
-  helper installed, with only the capture service enabled;
+- corrected `pod3-emmc-hardware-capture.service` runtime and fixed EXT_CSD
+  helper installed, with only the capture service enabled; the failed-v1
+  runtime is preserved in the repair audit;
 - recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket, and the
   networkd D-Bus alias masked to `/dev/null`; and
 - `/dev/mmcblk2p3 /cage` constrained to `noauto,ro,noload 0 0`.
@@ -108,6 +113,7 @@ Manifest on the clone:
 /mnt/podA/opt/eight-local/backups/20260701T090039Z/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260727T023540Z-hardware-capture-install/
+/mnt/podA/opt/eight-local/backups/20260727T041258Z-hardware-capture-parent-fix/
 ```
 
 The failed first-run evidence is on clone p4 under
@@ -149,10 +155,10 @@ or eMMC change:
   The current backup is user-area complete; RPMB remains outside conventional
   image coverage. The first Stage A attempt failed safely at an invalid
   `PKNAME` parent check. Independent review passed the corrected source and
-  exact one-file clone-repair path without changes. Do not repair the clone
-  without explicit owner authorization, and do not repeat the physical boot
-  until the repaired installed state is independently reviewed and separately
-  authorized.
+  exact one-file clone-repair path without changes. The separately authorized
+  repair is complete and locally verified. Do not repeat the physical boot
+  until the repaired installed state is independently reviewed and the retry
+  receives a separate explicit owner authorization.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -218,6 +224,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/claude-review-17e472f-disposition-20260727.md` - independent PASS on
   the Linux 5.4 parent topology, runtime boundaries, fixture accuracy,
   one-file repair scope, blind-failure architecture, and restore follow-up.
+- `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` -
+  authorized one-file repair execution, installed hashes, persistent audit,
+  preserved failed-run evidence, and the remaining pre-retry review gate.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

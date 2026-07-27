@@ -45,11 +45,12 @@ access.
   boot-region read because the recovery kernel supplies no `lsblk PKNAME` for
   `mmcblk2boot0`. The exact failed evidence is preserved. The corrected
   source uses a name-plus-sysfs parent identity gate; its tests and exact
-  one-file repair dry run pass. The clone still contains the failed-v1
-  runtime. Independent correction review passed without changes and confirmed
-  the Linux 5.4 sysfs topology. Clone-repair authorization, installed-state
-  review, and retry authorization remain separate; see
-  `notes/claude-review-17e472f-disposition-20260727.md`.
+  one-file repair dry run pass. Independent correction review passed without
+  changes and confirmed the Linux 5.4 sysfs topology. The separately
+  authorized repair installed the corrected runtime, preserved the failed-v1
+  runtime and first-run evidence, and passed local read-only verification.
+  Independent installed-state review and retry authorization remain separate;
+  see `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -76,9 +77,10 @@ access.
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
 - The next persistent milestone is successful reviewed Stage A completion,
-  beginning with the now-eligible but separately authorized one-file clone
-  repair. The access-only A/B hardening payload follows. Media writes and Pod
-  power require independent review and new explicit owner authorization.
+  beginning with independent review of the completed one-file clone repair
+  and then a separately authorized retry. The access-only A/B hardening
+  payload follows. Media writes and Pod power require independent review and
+  new explicit owner authorization.
 
 ## Post-Review Access Update - 2026-07-25
 

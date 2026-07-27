@@ -5,7 +5,7 @@ the current laptop-side verification. The modified clone is attached to the
 laptop, kernel read-only, with p1, p3, and p4 mounted `ro,norecovery` and p2
 unmounted. Read `START_HERE.md`,
 `notes/oncard-emmc-backup-result-20260726.md`, and
-`notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`
+`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`
 before continuing.
 
 ## Authoritative Current Gate
@@ -42,13 +42,15 @@ post-verification passed. The first authorized blind recovery run then failed
 safely before any EXT_CSD or boot-region read because `lsblk` reported no
 `PKNAME` for `mmcblk2boot0`. Exact failure evidence is preserved on p4. The
 corrected source, fixture tests, and exact one-file repair path pass a
-real-clone no-write dry run, but the clone still contains the failed-v1
-runtime. Read
+real-clone no-write dry run. Independent correction review passed without
+changes. The separately authorized repair has now installed the corrected
+runtime, preserved the failed-v1 runtime and first-run evidence, and passed
+local read-only verification. Read
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
-Independent review of commit `17e472f` passed without correction; see
-`notes/claude-review-17e472f-disposition-20260727.md`. There is no eligible
-physical Pod step now. A separate clone-repair authorization comes first; any
-later Pod retry requires another installed-state review and separate
+The execution record is
+`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. There is
+no eligible physical Pod step now. Independent review of the repaired
+installed state comes first; any later Pod retry requires a separate explicit
 authorization. Do not begin a normal Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
@@ -68,14 +70,13 @@ expected exactly one parent disk for /dev/mmcblk2boot0, found 0
 ```
 
 It had already recorded `RO=1` for `/dev/mmcblk2` and p1-p3. It did not invoke
-the EXT_CSD helper or create boot-region images. Do not repeat the run with
-the installed failed-v1 runtime.
+the EXT_CSD helper or create boot-region images. The failed-v1 runtime is no
+longer installed; it is preserved in the p1 repair audit.
 
-Independent review of the correction has passed. The next operation, only
-after explicit owner authorization, is a bounded one-file repair on clone
-p1—not Pod power. The existing physical runbook becomes eligible again only
-after that repair is verified read-only and its installed state independently
-reviewed.
+Independent review of the correction passed, and the separately authorized
+bounded one-file clone-p1 repair is complete. The existing physical runbook
+becomes eligible again only after the repaired installed state is
+independently reviewed and a new explicit Pod-power authorization is given.
 
 ## Completed Hardware Work
 

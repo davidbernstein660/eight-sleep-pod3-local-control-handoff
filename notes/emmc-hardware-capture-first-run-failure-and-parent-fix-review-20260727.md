@@ -3,26 +3,31 @@
 ## Disposition
 
 **The first Stage A Pod run failed safely and is closed. Independent review
-of commit `17e472f` passed with no correction required. Nothing in this note
-or that review authorizes the clone repair or another Pod boot.**
+of commit `17e472f` passed with no correction required. At this review
+checkpoint, nothing in this note or that review authorized the clone repair
+or another Pod boot.**
 
-The modified clone still contains the original failed-v1 runtime. The
-corrected runtime exists only in this repository. The completed review is
-recorded in:
+The completed source review is recorded in:
 
 ```text
 notes/claude-review-17e472f-disposition-20260727.md
 ```
 
-Remaining required order:
+Later execution update: the owner separately authorized the exact one-file
+repair, which completed and passed local read-only verification. The
+failed-v1 runtime and exact first-run evidence remain preserved. See:
 
-1. obtain a new explicit authorization to replace the runtime on clone p1;
-2. execute that one-file repair and verify the clone read-only afterward;
-3. independently review the installed state; and
-4. obtain a separate explicit authorization for a second Stage A Pod boot.
+```text
+notes/emmc-hardware-capture-parent-fix-install-result-20260727.md
+```
 
-The authorization used for the first run is exhausted. Do not treat it as
-authorization for either later operation.
+Current required order:
+
+1. independently review the repaired installed state; and
+2. obtain a separate explicit authorization for a second Stage A Pod boot.
+
+The authorizations used for the first run and clone repair are exhausted. Do
+not treat either as authorization for another Pod boot.
 
 ## Physical Run Record
 
@@ -190,10 +195,10 @@ was added.
 Runtime hashes:
 
 ```text
-failed-v1 installed:
+failed-v1 installed at this historical review checkpoint:
 6ae55829b9e13bdeb312a31f785629b211438111ce266bd99c78cad1e9b876fb
 
-corrected source proposed:
+corrected source proposed at this historical review checkpoint:
 0a6b830a3492094f89c4dc60763e165135ff009d9a459f24d400a7b070d78f40
 ```
 
@@ -298,9 +303,11 @@ would preserve the exact failed-v1 runtime and replace only:
 would not alter helper, unit, masks, wants links, fstab, or p2/p3/p4
 ```
 
-Afterward, `/dev/sdc` and p1-p4 all remained `RO=1`; p1, p3, and p4 remained
-mounted `ro,norecovery`; p2 remained unmounted. The installed runtime still
-has the failed-v1 hash. No repair audit directory was created.
+After that historical dry run, `/dev/sdc` and p1-p4 all remained `RO=1`; p1,
+p3, and p4 remained mounted `ro,norecovery`; p2 remained unmounted. The
+installed runtime still had the failed-v1 hash. No repair audit directory was
+created by the dry run. The later authorized execution is recorded separately
+in `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
 
 ## Review Questions
 
@@ -323,9 +330,9 @@ has the failed-v1 hash. No repair audit directory was created.
 9. Is any additional offline check required before authorizing the one-file
    clone repair?
 
-## Hard Stop
+## Current Hard Stop
 
-Do not run the installer with `--execute`, remove the clone for another Pod
-boot, or apply any eMMC/access hardening yet. The current checkpoint is
-independently reviewed source, immediately before the separately authorized
-clone-p1 repair.
+The separately authorized installer execution is complete. Do not remove the
+clone for another Pod boot or apply any eMMC/access hardening yet. The current
+checkpoint is a locally verified repaired clone awaiting independent
+installed-state review and, afterward, a separate Pod-power authorization.

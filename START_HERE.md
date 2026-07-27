@@ -12,6 +12,7 @@ notes/emmc-hardware-region-capture-design-20260727.md,
 notes/emmc-hardware-capture-installer-review-20260727.md,
 notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md,
 notes/claude-review-17e472f-disposition-20260727.md,
+notes/emmc-hardware-capture-parent-fix-install-result-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
@@ -21,9 +22,10 @@ read-only stock inspection are complete. Do not repeat the backup boot, boot
 the Pod normally, or write either eMMC slot. The first hardware-region capture
 attempt failed safely at an invalid `PKNAME` parent check before reading
 EXT_CSD/boot0/boot1. The corrected source and exact one-file clone-repair path
-passed independent review with no correction. Do not repair the clone without
-explicit owner authorization, and do not rerun the Pod until the repaired
-installed state is independently reviewed and separately authorized.
+passed independent review with no correction. The separately authorized
+one-file repair is complete and locally verified. Do not rerun the Pod until
+the repaired installed state is independently reviewed and the retry is
+separately authorized.
 Access-only hardening of both A and B comes after a successful reviewed
 hardware-region capture. The final system must satisfy
 docs/privacy-and-update-policy.md.
@@ -70,12 +72,15 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   logical devices have no `lsblk PKNAME` on this recovery kernel. Exact
   failed evidence is preserved. The corrected runtime uses a fail-closed
   name-plus-sysfs identity gate; its tests and exact failed-state repair dry
-  run pass. The clone still contains the failed-v1 runtime. Read
+  run pass. The separately authorized repair installed that corrected runtime,
+  preserved the failed-v1 runtime and first-run evidence, and passed local
+  read-only verification. Read
   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
   Independent correction review passed with no required change; see
-  `notes/claude-review-17e472f-disposition-20260727.md`. Clone-repair
-  authorization, installed-state review, and retry Pod-power authorization
-  remain separate gates.
+  `notes/claude-review-17e472f-disposition-20260727.md`. The repair result is
+  in `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+  Independent installed-state review and retry Pod-power authorization remain
+  separate gates.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -243,8 +248,10 @@ normal or recovery boot:
   `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
   Independent review passed without correction in
   `notes/claude-review-17e472f-disposition-20260727.md`. The corrected runtime
-  is not installed; its one-file repair and later Pod retry are separately
-  unauthorized.
+  is installed and locally verified under separate authorization; see
+  `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+  Independent installed-state review and later Pod retry authorization remain
+  outstanding.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -313,7 +320,10 @@ Do not mount eMMC or its image read-write. See
   identity, exact one-file repair path, and current review gate.
 - `notes/claude-review-17e472f-disposition-20260727.md` - independent PASS on
   the correction, validated Linux 5.4 sysfs relationship, and remaining
-  pre-repair authorization gate.
+  historical pre-repair authorization gate.
+- `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md` -
+  bounded repair execution, installed identities, persistent audit, preserved
+  failed-run evidence, and the current independent-review hard stop.
 - `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
   design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate

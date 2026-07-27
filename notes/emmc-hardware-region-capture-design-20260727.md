@@ -25,8 +25,11 @@ parent check before reading EXT_CSD or either boot region. The corrected
 source and exact failed-state repair review are recorded in
 `notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md`.
 Independent review passed without correction in
-`notes/claude-review-17e472f-disposition-20260727.md`. The correction is not
-installed and no retry is authorized.
+`notes/claude-review-17e472f-disposition-20260727.md`. The correction was
+subsequently installed under separate authorization and passed local
+read-only verification; see
+`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
+Independent installed-state review is pending and no retry is authorized.
 
 ## Why This Stage Exists
 
