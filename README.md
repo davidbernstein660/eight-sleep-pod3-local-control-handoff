@@ -122,7 +122,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   without a blocking correction. See
   `notes/pod3-b0-passive-frozen-capture-review-20260727.md` and
   `notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART open
-  is yet authorized.
+  occurred on the first authorized attempt: target Python stopped at a
+  missing `dataclasses` import before defining or invoking the UART path. A
+  dependency-free correction passes all host tests and a target import-only
+  probe; it awaits independent delta review and fresh retry authorization.
+  See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must

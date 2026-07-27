@@ -531,12 +531,13 @@ Next:
 1. Treat Stage A, Gate D/Gate E, carrier correction, and Gate F as complete.
 2. Treat independent Gate F acceptance and raw carrier environment stability
    as complete.
-3. Treat the exact fixed Frozen-only B-0 listener, eleven host-only tests,
-   and independent PASS as complete review—not as live authorization.
-4. Do not open a live subsystem UART without separate owner authorization
-   for the one fixed 60-second B-0 run.
-5. Preserve and decode the B-0 result offline. Add a query allowlist only if
-   passive data is insufficient, under a new review.
+3. Preserve the first B-0 attempt as a safe pre-open import failure:
+   target Python lacked `dataclasses`, raw output is empty, and no UART path
+   was defined or invoked.
+4. Obtain independent delta review of the dependency-free correction, then
+   fresh owner authorization before one fixed 60-second retry.
+5. Preserve and decode any successful B-0 result offline. Add a query
+   allowlist only if passive data is insufficient, under a new review.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 

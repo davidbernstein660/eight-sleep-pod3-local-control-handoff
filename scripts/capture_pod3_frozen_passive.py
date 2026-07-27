@@ -23,7 +23,6 @@ import stat
 import sys
 import termios
 import time
-from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 
@@ -59,13 +58,30 @@ class CaptureInterrupted(CaptureError):
         self.signum = signum
 
 
-@dataclass(frozen=True)
 class CaptureResult:
-    data: bytes
-    elapsed_ms: int
-    stop_reason: str
-    termios_before_sha256: str
-    termios_after_sha256: str
+    """Minimal capture record without optional target modules."""
+
+    __slots__ = (
+        "data",
+        "elapsed_ms",
+        "stop_reason",
+        "termios_before_sha256",
+        "termios_after_sha256",
+    )
+
+    def __init__(
+        self,
+        data: bytes,
+        elapsed_ms: int,
+        stop_reason: str,
+        termios_before_sha256: str,
+        termios_after_sha256: str,
+    ):
+        self.data = data
+        self.elapsed_ms = elapsed_ms
+        self.stop_reason = stop_reason
+        self.termios_before_sha256 = termios_before_sha256
+        self.termios_after_sha256 = termios_after_sha256
 
 
 def _sha256_bytes(data: bytes) -> str:

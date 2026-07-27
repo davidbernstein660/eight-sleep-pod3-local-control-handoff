@@ -130,13 +130,18 @@ physically idle at approximately 5 W. Independent review passed without a
 blocking correction and selected a separately gated B-0 passive Frozen
 listener as the next telemetry step. The exact helper and eleven host-only
 tests passed independent review with no blocking correction; opening the live
-UART remains unauthorized until the owner separately approves the one fixed
-60-second run.
+UART was then attempted once but target Python failed on the unavailable
+`dataclasses` import before defining or invoking the UART path. Raw output is
+empty and the Pod was not touched. The dependency-free correction passes
+eleven host tests plus a live target import-only/argument-rejection probe.
+A retry remains unauthorized pending independent delta review and fresh owner
+approval.
 See
 `notes/gate-f-first-normal-boot-result-20260727.md` and
 `notes/claude-review-22acf55-gate-f-disposition-20260727.md`, then
 `notes/pod3-b0-passive-frozen-capture-review-20260727.md` and
-`notes/claude-review-76975c7-b0-disposition-20260727.md`.
+`notes/claude-review-76975c7-b0-disposition-20260727.md`, then
+`notes/pod3-b0-first-attempt-import-failure-20260727.md`.
 
 ## Stage A First Attempt — Closed
 

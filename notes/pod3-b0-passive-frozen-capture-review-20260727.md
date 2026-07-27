@@ -2,8 +2,9 @@
 
 ## Disposition
 
-**PASS. Independent review found no blocking correction. Live UART use is not
-yet authorized.**
+**The original source passed independent review, then stopped safely before
+opening the UART because target Python lacks `dataclasses`. A portability-only
+correction is pending independent delta review. No retry is authorized.**
 
 No Pod UART was opened while preparing or testing this candidate. The Pod
 remains in the accepted Gate F access-only state, with Frank masked and no
@@ -21,6 +22,8 @@ actuation automatically.
 The accepted review and bounded interpretation of the 60-second window are
 recorded in
 `notes/claude-review-76975c7-b0-disposition-20260727.md`.
+The safe first-attempt failure and exact correction are recorded in
+`notes/pod3-b0-first-attempt-import-failure-20260727.md`.
 
 ## Exact Candidate
 
@@ -28,17 +31,17 @@ Production source:
 
 ```text
 scripts/capture_pod3_frozen_passive.py
-SHA256  771ee5122bb9f20c00e80c9140a76d1a93e442f13f78a3daca2ba165cb29156a
+SHA256  d90b7e3ebb8306c0c74d53446faf014a4d281468e04c5867ca23f851b9d19a95
 ```
 
 Host-only tests:
 
 ```text
 tests/test_capture_pod3_frozen_passive.py
-SHA256  ca58bd5ce382f6ce782a03ac4f6f241ca3f2470dae60ff099f2406cea50b1223
+SHA256  ec0df946e7b51913d92a97c4544a00a1d9164014db29eb916ce662b08096d855
 ```
 
-The production source accepts no arguments. For the proposed run it is
+The production source accepts no arguments. For a reviewed retry it is
 streamed over the already authenticated SSH connection to:
 
 ```text
@@ -258,8 +261,9 @@ No forbidden source primitive matched.
 
 ## Proposed Attended Live Procedure
 
-This is the independently accepted procedure. It still requires explicit
-owner authorization before execution.
+This procedure passed review for the original source. The portability
+correction must pass independent delta review, followed by fresh explicit
+owner authorization, before a retry.
 
 1. Keep the Pod in the current successful Gate F boot. Do not press either
    button and do not power-cycle.

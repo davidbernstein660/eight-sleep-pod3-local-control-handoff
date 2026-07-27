@@ -119,8 +119,17 @@ The exact fixed-purpose source, eleven passing host-only tests, capability
 audit, and attended procedure are frozen in
 `notes/pod3-b0-passive-frozen-capture-review-20260727.md`. Independent review
 passed without a blocking correction; see
-`notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART use is
-yet authorized.
+`notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART open
+has occurred.
+
+The first authorized invocation stopped during top-level import because the
+target's minimal Python lacks `dataclasses`. Python had not yet defined or
+invoked the UART-open function, and raw output is empty. A dependency-free
+result record now passes all eleven host tests and a live target import-only
+probe that deliberately exits at the no-argument gate before platform or UART
+access. See `notes/pod3-b0-first-attempt-import-failure-20260727.md`.
+Independent delta review and fresh owner authorization are required before a
+retry.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -244,11 +253,11 @@ parity before observing what this hardware and firmware actually expose.
 With Gate F closed, the next safe work is:
 
 1. preserve the independently accepted Gate F result;
-2. treat the fixed Frozen-only B-0 receive helper, eleven host-only tests,
-   attended procedure, negative source audit, and independent PASS as frozen;
-3. obtain explicit owner authorization before the first live UART open;
-4. run only one fixed 60-second attended capture;
-5. preserve raw bytes, metadata, and hashes before interpretation;
-6. decode offline, with no automatic query or actuation escalation; and
-7. treat a zero-byte result as no bytes in that window, not proof of permanent
+2. preserve the first B-0 invocation as a safe pre-open import failure;
+3. independently review the dependency-free correction;
+4. obtain fresh explicit owner authorization before a live UART open;
+5. run only one fixed 60-second attended retry;
+6. preserve raw bytes, metadata, and hashes before interpretation;
+7. decode offline, with no automatic query or actuation escalation; and
+8. treat a zero-byte result as no bytes in that window, not proof of permanent
    MCU silence.

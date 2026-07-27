@@ -55,6 +55,7 @@ class PassiveCaptureTests(unittest.TestCase):
         self.assertNotIn("tcsendbreak", text)
         self.assertNotIn("subprocess", text)
         self.assertNotIn("argparse", text)
+        self.assertNotIn("dataclasses", text)
         self.assertIn('FROZEN_DEVICE = "/dev/ttymxc2"', text)
         self.assertIn("os.O_RDONLY", text)
         self.assertIn("os.O_NOCTTY", text)
