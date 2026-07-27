@@ -125,7 +125,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   one live execution. It completed mechanically with one five-byte write,
   zero response bytes, exact termios restoration, Frozen counters
   `tx:0 -> tx:5` and `rx:0 -> rx:0`, and no physical change. B-1 is complete
-  and must not be retried automatically.
+  and must not be retried automatically. Post-result offline analysis found
+  the missing mode boundary: the local J10 boot capture says
+  `Auto-jump to FW (DISABLED)`, records bootloader Pong `81 00 42`, then the
+  stock jump exchange and firmware Pong `81 00 46`. Frank was masked and the
+  pre-B-1 Linux TX counter was zero, so Frozen was almost certainly still in
+  its bootloader when B-1 sent the application-only `0x41`. Exact application
+  tracing shows `0x01` is a mode-reporting Ping rather than a session opener.
+  No Ping or mode transition is yet authorized.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -148,14 +155,21 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   one-minute steady-state window with Frank masked. There is no automatic
   longer run. B-1 is also complete with a mechanically accepted
   `negative-no-bytes` result; neither stage is awaiting a retry. The B-1 TX
-  counter delta confirms five bytes at the driver level, while unchanged
-  `rx:0` leaves MCU state and the return path unresolved. Wi-Fi power saving
-  is on/default and must receive a symmetric, reviewed A/B correction before
-  long-running control commissioning. See
+  counter delta confirms five bytes at the driver level. Omitted Linux UART
+  error fields establish zero framing/parity/break/overrun counters, but do
+  not alone prove electrical connectivity. The retained boot sequence and
+  current no-Frank/zero-prior-TX state now explain the silence as a
+  firmware-only request sent to the Frozen bootloader. The next proposed
+  diagnostic is a separately reviewed, one-shot fixed Ping used only to
+  report bootloader versus firmware state. It is not yet implemented or
+  authorized. Wi-Fi power saving is on/default and must receive a symmetric,
+  reviewed A/B correction before long-running control commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
-  `notes/pod3-b1-single-temperature-query-result-20260727.md`.
+  `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline
+  resolution is
+  `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

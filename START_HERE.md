@@ -101,15 +101,22 @@ review at commit `50093d6` without a blocking correction. The owner then
 authorized exactly one execution. It passed mechanically with one five-byte
 write, zero received bytes, exact cleanup, a Frozen counter delta of
 `tx:0 -> tx:5` with `rx:0 -> rx:0`, and no physical change. B-1 is complete
-and closed against retries.
-Post-B-0
-read-only checks found `tx:0 rx:0` on Frozen with no nonzero UART error
-indication, but did not prove end-to-end RX delivery. Wi-Fi power saving is
-currently on/default and needs a separately reviewed symmetric A/B correction
-before long-running control. Continue with the telemetry-first commissioning
-plan. The Pod is currently open on a bench with no water or tubes connected,
-so every actuator command—including opcode `0x40` with a disabled payload—is
-prohibited. The final system must satisfy docs/privacy-and-update-policy.md.
+and closed against retries. Offline follow-up then found the explanation in
+the retained J10 boot record: Frozen starts in bootloader command mode,
+reports `Auto-jump to FW (DISABLED)`, returns bootloader Pong `81 00 42`, and
+transitions only after the stock host's jump-to-firmware exchange. With Frank
+masked and the pre-B-1 Linux TX counter still zero, B-1's firmware-only
+`0x41` query was almost certainly sent while Frozen remained in its
+bootloader. Exact application disassembly further shows `0x01` is only a
+mode-reporting Ping, not a session unlock, and that the application receive
+path is initialized unconditionally. A separately reviewed one-shot Ping is
+the smallest proposed next diagnostic, but no new transmitter or live action
+is authorized. Wi-Fi power saving is currently on/default and needs a
+separately reviewed symmetric A/B correction before long-running control.
+Continue with the telemetry-first commissioning plan. The Pod is currently
+open on a bench with no water or tubes connected, so every actuator
+command—including opcode `0x40` with a disabled payload—is prohibited. The
+final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

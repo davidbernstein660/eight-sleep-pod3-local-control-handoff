@@ -160,14 +160,27 @@ independent review at exact commit `50093d6` with no blocking correction.
 The owner separately authorized one execution. It passed mechanically with
 one five-byte write, zero response bytes, `tx:0 -> tx:5`,
 `rx:0 -> rx:0`, exact cleanup, and no physical change. B-1 is complete and
-closed against retries. Opcode `0x40` remains excluded in every form,
-including a disabled payload. Wi-Fi power saving is on/default; design a
-reviewed symmetric A/B correction before long-running control, but do not
-apply it ad hoc to the live slot. See
+closed against retries.
+
+Offline follow-up found that Frozen starts in its bootloader, explicitly
+reports `Auto-jump to FW (DISABLED)`, and reaches the application only after
+the stock host's jump exchange. Because Frank was masked and the pre-B-1
+Frozen TX counter was zero, the `0x41` application query was almost certainly
+sent to the bootloader. Exact application tracing also shows `0x01` is a
+mode-reporting Ping, not a session opener. Do not retry `0x41` and do not
+combine Ping with a jump. The smallest proposed next experiment is one exact,
+separately reviewed Ping used only to distinguish `81 00 42` bootloader from
+`81 00 46` firmware state. No helper, live UART action, or authorization for
+that proposal exists yet.
+
+Opcode `0x40` remains excluded in every form, including a disabled payload.
+Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
+before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/post-b0-link-and-uart-counter-findings-20260727.md` and
 `notes/pod3-b1-single-temperature-query-review-20260727.md`, then
 `notes/claude-review-50093d6-b1-disposition-20260727.md` and
-`notes/pod3-b1-single-temperature-query-result-20260727.md`.
+`notes/pod3-b1-single-temperature-query-result-20260727.md`, followed by
+`notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

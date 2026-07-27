@@ -222,6 +222,43 @@ no physical change. B-1 is complete and closed against retries. See
 `notes/claude-review-50093d6-b1-disposition-20260727.md` and
 `notes/pod3-b1-single-temperature-query-result-20260727.md`.
 
+### Post-B-1 Mode Resolution
+
+The retained CRC-valid J10 boot capture resolves why the valid application
+query received nothing:
+
+```text
+BL: Auto-jump to FW (DISABLED)
+81 00 42                  bootloader Pong
+90 00
+BL: Jumping to FW
+FW: Firmware initialized v1.4.122
+81 00 46                  firmware Pong
+```
+
+Stock Frank normally performs that mode transition. During Gate F/B-0/B-1 it
+was masked, no competing UART owner existed, and the Frozen Linux TX counter
+remained zero until B-1. Frozen was therefore almost certainly still in the
+bootloader when the firmware-only `0x41` request arrived.
+
+Exact application-image tracing also rejects the idea that Ping unlocks the
+dispatcher. The application `0x01` branch returns literal `0x46`, mutates no
+persistent state, and uses the same parse-success callback path as `0x41`.
+The application USART1/38400 receive path is initialized before its main
+loop. Ping is useful because its response reports the current mode, not
+because it creates a session.
+
+The next proposed stage is therefore one fixed Ping
+`7e 01 01 dc bd`, on its own, to distinguish bootloader response
+`81 00 42` from firmware response `81 00 46` and exercise both UART
+directions. It requires a new fixed helper, independent review, physical
+state report, and explicit authorization. It must not include
+`JumpToFirmware`. Any later jump is a separate controller-mode transition
+with its own review and authorization.
+
+See `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`. No live action
+is authorized by this analysis.
+
 ## Network Reliability Prerequisite
 
 The accepted Pod experienced one transient loss of ARP/SSH reachability that
@@ -381,8 +418,9 @@ With Gate F closed, the next safe work is:
 5. treat the published fixed B-1 helper, checker, fixtures, and one accepted
    negative execution as complete;
 6. do not repeat B-0 or B-1;
-7. interpret the unresolved MCU-state/return-path boundary offline before
-   proposing another UART experiment;
+7. treat B-1 as an application query sent while Frozen was almost certainly
+   still in its bootloader, and leave current-mode/end-to-end return proof to
+   a new, separately reviewed one-shot Ping;
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
 9. preserve the open-bench/no-hydraulics actuation prohibition; and
 10. defer every deadman/actuation experiment until the complete hydraulic

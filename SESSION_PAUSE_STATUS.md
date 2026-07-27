@@ -202,6 +202,18 @@ retry language retained later as chronology.
   `notes/pod3-b1-single-temperature-query-review-20260727.md` and
   `notes/claude-review-50093d6-b1-disposition-20260727.md`, then
   `notes/pod3-b1-single-temperature-query-result-20260727.md`.
+- Post-B-1 offline analysis found the mode boundary that the query packet
+  lacked. The retained J10 boot capture reports
+  `Auto-jump to FW (DISABLED)`, bootloader Pong `81 00 42`, the stock
+  jump-to-firmware response/diagnostic, and later firmware Pong `81 00 46`.
+  Frank was masked and the pre-B-1 Frozen TX counter was zero, so the
+  application-only `0x41` was almost certainly sent while Frozen remained in
+  its bootloader. Exact application disassembly shows `0x01` is only a
+  mode-reporting Ping and does not unlock or initialize the already-enabled
+  application receive dispatcher. The smallest proposed next diagnostic is a
+  new, independently reviewed one-shot Ping; it has not been implemented or
+  authorized and must not be combined with `JumpToFirmware`. See
+  `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -565,8 +577,10 @@ Next:
    physical change.
 5. Treat B-0 and B-1 as complete negative observations. B-1 transmitted
    exactly one reviewed query and received zero bytes; do not repeat it.
-   Interpret the unresolved MCU-state/return-path boundary offline before
-   designing any new live experiment.
+   Treat the retained boot sequence plus zero prior host TX as strong evidence
+   that B-1 reached Frozen's bootloader, not its application. Current mode and
+   end-to-end return delivery remain unobserved; resolve those only through a
+   new, separately reviewed one-shot Ping before designing any transition.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 7. Treat the current open-workbench/no-water/no-tubes configuration as a hard

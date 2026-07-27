@@ -144,12 +144,17 @@ after:  tx:5 rx:0
 ```
 
 No framing, parity, break, or overrun field was printed in either line.
+Linux `serial_core` prints those four fields only when their counters are
+nonzero, so their absence establishes zero framing errors, zero parity
+errors, zero breaks, and zero overruns during the observed counter window.
 
 The exact `tx` delta corroborates the helper's one-call/five-byte result at
 the SoC UART-driver level. It does not independently prove the electrical
 waveform at the MCU pin or MCU receipt. The unchanged `rx:0` agrees with the
-zero-byte response file but does not distinguish a clean idle line from an
-unavailable return path.
+zero-byte response file. Together with the absent error counters it
+establishes that no reply or receive-error event reached the driver. It still
+does not distinguish a connected idle line from an unavailable input held at
+idle-high.
 
 ## Bounded Conclusion
 
@@ -181,3 +186,35 @@ Frank, Sensor access, or any actuator.
 The next work is offline interpretation and independent result review. Any
 new live experiment must begin with a new hypothesis, exact source/procedure,
 independent review, fresh physical state, and separate owner authorization.
+
+## Post-Result Offline Resolution
+
+Subsequent offline review found the missing mode distinction in the already
+retained, CRC-valid J10 boot capture:
+
+```text
+BL: Auto-jump to FW (DISABLED)
+81 00 42
+90 00
+BL: Jumping to FW
+FW: Firmware initialized v1.4.122
+81 00 46
+```
+
+Frank normally performs the bootloader-to-application transition. Frank was
+masked for Gate F/B-0/B-1, no competing UART owner existed, and the
+pre-B-1 Frozen counter was `tx:0`. Frozen was therefore almost certainly
+still in its bootloader when the application-only `0x41` query was sent.
+That provides a strong expected explanation for the zero-byte result.
+
+Exact application-image tracing also establishes that `0x01` is a mode
+query/Ping, not a session opener: its application handler returns literal
+`0x46`, mutates no persistent state, and reaches the same already-enabled
+dispatcher path as `0x41`.
+
+This does not reopen B-1 or authorize Ping. The complete evidence and the
+strictly staged next decision are recorded in:
+
+```text
+notes/post-b1-frozen-mode-and-uart-analysis-20260727.md
+```

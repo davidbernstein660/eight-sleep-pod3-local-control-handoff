@@ -68,9 +68,10 @@ tx:0 rx:0
 No framing, parity, break, or overrun field was printed for that line. This
 is consistent with a cleanly idle input and corroborates that the accepted
 B-0 helper did not transmit. It does not prove electrical continuity or prove
-that the MCU-to-SoC receive path can deliver a byte. The procfs format may
-omit zero-valued error counters, so the precise claim is that no nonzero
-error indication was reported.
+that the MCU-to-SoC receive path can deliver a byte. Linux `serial_core`
+prints each error field only when its counter is nonzero, so the omitted
+fields establish zero framing, parity, break, and overrun counts at this
+snapshot.
 
 The console line's nonzero `tx` count is a useful internal contrast: the
 driver inventory is capable of reporting traffic on an active UART.
@@ -94,8 +95,16 @@ remains unproven.
 
 ## B-1 Boundary
 
-The next possible UART experiment remains an exact, independently reviewed
-allowlist of proven non-actuating query frames.
+This section records the historical pre-B-1 boundary. B-1 later ran once and
+is closed. Its result and subsequent mode resolution are:
+
+```text
+notes/pod3-b1-single-temperature-query-result-20260727.md
+notes/post-b1-frozen-mode-and-uart-analysis-20260727.md
+```
+
+At this checkpoint, the next possible UART experiment was constrained to an
+exact, independently reviewed allowlist of proven non-actuating query frames.
 
 Opcode `0x40` (`SetTargetTemperature`) is excluded in every payload form.
 An `enabled=0` or “disabled” argument does not turn an actuator-family opcode
