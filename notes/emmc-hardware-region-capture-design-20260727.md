@@ -81,6 +81,17 @@ ioctl. It dispatches `write_flag=0` as an input/read request and
 ioctl, Stage A fails closed and records failure. Changing to `O_RDWR` is not an
 automatic fallback and would require new review.
 
+`O_RDONLY` is **not** the write barrier for `MMC_IOC_CMD`. Upstream Linux 5.4
+does not inspect the open mode in this ioctl path; a process with
+`CAP_SYS_RAWIO` could still submit a write through an `O_RDONLY` descriptor if
+it could construct a write command. The reviewed barrier is instead the
+helper's closed command construction: it has no opcode parameter,
+`write_flag` is hardcoded to zero, CMD8 is the only opcode, there is no
+`MMC_SWITCH` or `force_ro` write path, and the exact helper source hash is
+pinned by the runtime. Adding a caller-controlled opcode or write flag
+invalidates this review even if the helper continues to open the device
+`O_RDONLY`.
+
 ## Stage A — Read-Only Capture Boot
 
 Runtime source:
@@ -93,6 +104,14 @@ Tests:
 
 - `tests/test_emmc_hardware_capture_safety.sh`
 - `tests/test_read_mmc_extcsd.py`
+- `tests/verify_emmc_hardware_capture_systemd.sh`
+
+The systemd test copies the mounted recovery unit graph into a disposable
+temporary root, stages the reviewed unit and runtime there, and runs
+`systemd-analyze verify` on the resulting `multi-user.target` transaction. It
+does not modify the mounted recovery filesystem. During review, restoring the
+two rejected `Before=...socket` edges reproduced `Found ordering cycle`; the
+corrected unit verifies with no cycle.
 
 ### Identity Gates
 
@@ -160,8 +179,11 @@ Success requires `STATUS_SUCCESS` and absence of `STATUS_IN_PROGRESS` and
 
 Stage A needs no network. The current recovery root enables
 `variscite-wifi.service`, `systemd-networkd.service`/socket, and
-`sshd.socket`. Unit ordering delays them but is not a complete failure-path
-privacy control. The installer must therefore preserve rollback evidence and
+`sshd.socket`. Service-unit ordering delays the network services but is not a
+complete failure-path privacy control. The capture unit intentionally does not
+order itself before socket units: socket units' implicit placement before
+`sockets.target` can cycle with a normal service's implicit placement after
+`basic.target`. The installer must therefore preserve rollback evidence and
 mask those exact recovery-only entry points before enabling Stage A; it must
 verify the masks after the clone returns read-only. This does not change the
 normal eMMC slots.
@@ -239,14 +261,17 @@ rollback operation require their own independent review.
 1. Build a dry-run-first host preparation operation that installs only the
    two Stage A executables and unit onto clone p1.
 2. Prove the installed files are byte-identical to the reviewed sources.
-3. Disable the completed full-backup unit and enable only the Stage A unit.
-4. Mask recovery `variscite-wifi.service`, `systemd-networkd.service`,
+3. Run `systemd-analyze verify` against the recovery root with the reviewed
+   Stage A unit staged in a disposable validation root; reject any ordering
+   cycle or Stage A unit error.
+4. Disable the completed full-backup unit and enable only the Stage A unit.
+5. Mask recovery `variscite-wifi.service`, `systemd-networkd.service`,
    `systemd-networkd.socket`, and `sshd.socket`, with rollback evidence and
    exact post-write verification.
-5. Recheck factory-reset masking and the recovery fstab cage line.
-6. Independently review the installer, runtime, unit, helper, and tests.
-7. Obtain explicit authorization for the clone write.
-8. Only after post-write verification, create a physical runbook and request
+6. Recheck factory-reset masking and the recovery fstab cage line.
+7. Independently review the installer, runtime, unit, helper, and tests.
+8. Obtain explicit authorization for the clone write.
+9. Only after post-write verification, create a physical runbook and request
    separate authorization for Pod power.
 
 ## Review Questions

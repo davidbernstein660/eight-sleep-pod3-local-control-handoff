@@ -121,7 +121,12 @@ require_unit_line 'ExecStart=/opt/eight-local/bin/capture_emmc_hardware_regions.
 require_unit_line 'TimeoutStartSec=infinity'
 require_unit_line 'WantedBy=multi-user.target'
 require_unit_line 'Wants=systemd-udev-settle.service network-pre.target'
-require_unit_line 'Before=network-pre.target network.target systemd-networkd.service systemd-networkd.socket variscite-wifi.service wpa_supplicant.service sshd.socket factory-reset.service'
+require_unit_line 'Before=network-pre.target network.target systemd-networkd.service variscite-wifi.service wpa_supplicant.service factory-reset.service'
+
+if grep -Eq '^Before=.*\.socket([[:space:]]|$)' "$UNIT"; then
+  echo "TEST FAILURE: capture unit orders itself before a socket unit and may form a default-dependency cycle" >&2
+  exit 1
+fi
 
 if grep -Eq '^ExecStart=.*(--execute|--write|--setrw)' "$UNIT"; then
   echo "TEST FAILURE: capture unit invokes a write-capable mode" >&2

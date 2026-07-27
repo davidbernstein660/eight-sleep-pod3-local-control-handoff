@@ -2,7 +2,7 @@
 Description=Pod3 read-only eMMC boot-region and EXT_CSD capture
 After=local-fs.target systemd-udev-settle.service
 Wants=systemd-udev-settle.service network-pre.target
-Before=network-pre.target network.target systemd-networkd.service systemd-networkd.socket variscite-wifi.service wpa_supplicant.service sshd.socket factory-reset.service
+Before=network-pre.target network.target systemd-networkd.service variscite-wifi.service wpa_supplicant.service factory-reset.service
 
 [Service]
 Type=oneshot
