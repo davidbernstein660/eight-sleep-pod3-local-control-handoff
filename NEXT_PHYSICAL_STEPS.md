@@ -1,12 +1,15 @@
 # Next Physical Steps
 
-The Pod is powered off. The stock eMMC user-area backup completed and passed
-the current laptop-side verification. The modified clone is attached to the
-laptop, kernel read-only, with p1 and p4 mounted `ro,norecovery` and p2/p3
-unmounted. Read `START_HERE.md`,
-`notes/oncard-emmc-backup-result-20260726.md`, and
-`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`
-before continuing.
+The Pod is powered in the accepted hardened normal eMMC slot-A boot, using
+the corrected modified clone as its normal-boot carrier. Strict owner SSH is
+available. The Pod is open on the bench with no hoses or intended water
+connected, and all external debug fixtures are disconnected. The stock eMMC
+backup, Stage A capture, A/B access hardening, and second-copy custody gates
+are complete. Read `START_HERE.md`,
+`notes/gate-f-first-normal-boot-result-20260727.md`,
+`notes/pod3-b0-passive-frozen-capture-result-20260727.md`, and
+`notes/pod3-b1-single-temperature-query-review-20260727.md` before
+continuing.
 
 ## Authoritative Current Gate
 
@@ -147,16 +150,21 @@ See
 `notes/claude-review-dd6cba1-b0-portability-disposition-20260727.md`, then
 `notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
 
-B-0 is closed. Do not repeat it automatically. The next engineering work is
-offline B-1 design: establish an exact, structurally non-actuating Frozen
-query allowlist from public source and retained captures, test it against
-fixtures, and obtain a new independent review plus owner authorization before
-any UART transmission. Opcode `0x40` is excluded in every form, including a
-disabled payload. Read-only post-B-0 checks found cleanly idle Frozen counters
-but did not prove its RX path. Wi-Fi power saving is on/default; design a
-reviewed symmetric A/B correction before long-running control, but do not
-apply it ad hoc to the live slot. See
-`notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+B-0 is closed. Do not repeat it automatically. Offline B-1 design now has one
+candidate only: Frozen `GetTemperatures` opcode `0x41`, exact frame
+`7e 01 41 94 79`. This Pod's exact bundled Frozen image has a unique `0x41`
+handler that reads and serializes four temperature values, and the retained
+live boot capture matches its version/build identifiers. A fixed one-write
+helper, laptop-side evidence checker, and 25 host-only tests are being
+published for independent review. No B-1 UART transmission is authorized
+until that exact checkpoint passes and the owner separately authorizes the
+live run. Opcode `0x40` remains excluded in every form, including a disabled
+payload. Read-only post-B-0 checks found cleanly idle Frozen counters but did
+not prove its RX path. Wi-Fi power saving is on/default; design a reviewed
+symmetric A/B correction before long-running control, but do not apply it ad
+hoc to the live slot. See
+`notes/post-b0-link-and-uart-counter-findings-20260727.md` and
+`notes/pod3-b1-single-temperature-query-review-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

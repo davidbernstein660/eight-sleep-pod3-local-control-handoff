@@ -131,11 +131,11 @@ requires Tier-2 review and owner authorization because it changes live UART
 termios and opens the device.
 
 The exact fixed-purpose source, eleven passing host-only tests, capability
-audit, and attended procedure are frozen in
+audit, and attended procedure were frozen in
 `notes/pod3-b0-passive-frozen-capture-review-20260727.md`. Independent review
 passed without a blocking correction; see
-`notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART open
-has occurred.
+`notes/claude-review-76975c7-b0-disposition-20260727.md`. At that review
+checkpoint, no live UART open had occurred.
 
 The first authorized invocation stopped during top-level import because the
 target's minimal Python lacks `dataclasses`. Python had not yet defined or
@@ -175,6 +175,48 @@ delivery. A later proven non-actuating query/response may exercise that path;
 an unanswered query would still be ambiguous.
 
 See `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+
+### B-1 — One Fixed Temperature Query
+
+Offline B-1 design has selected one candidate only:
+
+```text
+Frozen opcode:  0x41
+exact frame:    7e 01 41 94 79
+purpose:        GetTemperatures
+```
+
+The evidence is stronger than the public protocol name alone. Read-only
+inspection of this Pod's exact bundled
+`/opt/eight/lib/subsystem_updates/firmware-frozen.bbin` found a unique
+`0x41` dispatcher branch. Its handler reads four temperature fields,
+multiplies each by `100.0`, serializes marker/value pairs `1` through `4`,
+and builds a response. It does not consume a command payload or enter the
+separate `0x40` setter branch. The retained live J10 boot capture reports
+Frozen version `1.4.122` and build identifier `d5b41de*`; the bundled image
+contains the same version and identifier. This strongly connects the static
+handler to the running build, while honestly stopping short of claiming a
+cryptographic MCU readback.
+
+The proposed helper contains one literal five-byte write and no opcode/frame
+builder, retry, parameter, firmware path, or actuator-family command. It has
+two pre-write quiet gates and conservative failure metadata that
+distinguishes `not-sent`, unknown write outcome, short write, and one complete
+write. A separate laptop-side checker validates the complete mechanical
+record, exact framing/CRC/response layout, and unsigned temperature values.
+Twenty-five host-only tests pass. An ambiguous result never authorizes a
+retry.
+
+Exact source, vendor-image evidence, safety boundary, test method, and review
+questions are in:
+
+```text
+notes/pod3-b1-single-temperature-query-review-20260727.md
+```
+
+This remains an offline review candidate. No B-1 UART transmission is
+authorized until its exact committed checkpoint passes independent review
+and the owner gives a separate live-run authorization.
 
 ## Network Reliability Prerequisite
 
@@ -328,11 +370,12 @@ With Gate F closed, the next safe work is:
 
 1. preserve the independently accepted Gate F result;
 2. treat B-0 and its zero-byte result as complete;
-3. inventory exact query candidates from public source and retained captures;
-4. exclude every actuator, firmware, bootloader, generic-opcode, and arbitrary
-   payload path structurally, including every opcode `0x40` payload;
-5. build and test B-1 entirely against fixtures;
-6. independently review the exact allowlist and source;
+3. preserve the exact vendor-Frozen `0x41` handler analysis and matching live
+   version/build identifiers;
+4. keep every actuator, firmware, bootloader, generic-opcode, and arbitrary
+   payload path structurally absent, including every opcode `0x40` payload;
+5. publish the fixed B-1 helper, laptop-side checker, and host-only fixtures;
+6. independently review the exact allowlist, firmware evidence, and source;
 7. obtain fresh owner authorization before any UART transmission; and
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
 9. preserve the open-bench/no-hydraulics actuation prohibition; and

@@ -187,6 +187,16 @@ retry language retained later as chronology.
   Opcode `0x40`, including disabled payloads, remains excluded from B-1.
   See `notes/pod3-b0-passive-frozen-capture-result-20260727.md` and
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+- Offline B-1 design has one exact candidate: `GetTemperatures` opcode
+  `0x41`, frame `7e 01 41 94 79`. Read-only inspection of this Pod's bundled
+  Frozen payload found its unique dispatcher branch reading four temperature
+  fields and constructing a response. The live J10 boot capture and bundled
+  image both identify version `1.4.122` and build `d5b41de*`. A fixed
+  one-write/no-retry helper, dual quiet gates, conservative transmit-state
+  failure evidence, laptop-side acceptance checker, and 25 host fixtures are
+  ready for independent review.
+  No B-1 UART transmission is authorized. See
+  `notes/pod3-b1-single-temperature-query-review-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -549,8 +559,9 @@ Next:
    with zero bytes, exact termios restoration, 258 owner checks, and no
    physical change.
 5. Treat B-0 as complete and passive data as insufficient for reliable
-   steady-state telemetry. Design B-1 only as an exact non-actuating query
-   allowlist under a new independent review and authorization.
+   steady-state telemetry. B-1 now has one exact non-actuating query
+   candidate, helper, acceptance checker, and fixtures; obtain independent
+   review and separate owner authorization before any live transmit.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 7. Treat the current open-workbench/no-water/no-tubes configuration as a hard

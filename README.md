@@ -114,8 +114,15 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-22acf55-gate-f-disposition-20260727.md`.
 - Controller direction: Frank remains masked. B-0 used a fixed Frozen-only
   passive UART listener with no transmit-capable descriptor and is now
-  complete. The next possible step is offline design of an exact,
-  non-actuating B-1 query allowlist. Telemetry-only commissioning comes
+  complete. Offline B-1 design has selected exactly one candidate:
+  `GetTemperatures` opcode `0x41`, frame `7e 01 41 94 79`. Static inspection
+  of this Pod's exact bundled Frozen image found the unique `0x41` handler
+  reading four temperature fields and constructing a response, while the
+  retained live boot capture matches its version `1.4.122` and build
+  identifier `d5b41de*`. The fixed one-write helper, laptop-side acceptance
+  checker, and 25 host-only tests are prepared for independent review; no
+  live B-1 transmission is authorized.
+  Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
   passing host-only tests, and attended procedure passed independent review
@@ -135,8 +142,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/pod3-b0-passive-frozen-capture-result-20260727.md`.
 - B-0 conclusion: Frozen provided no autonomous bytes in the accepted
   one-minute steady-state window with Frank masked. There is no automatic
-  longer run. The next design gate is a structurally non-actuating B-1 exact
-  query allowlist; no transmission is currently authorized. Read-only
+  longer run. The next gate is independent review of the exact B-1 firmware
+  evidence, helper, and fixture tests; no transmission is currently
+  authorized. Read-only
   follow-up found Frozen UART counters `tx:0 rx:0` with no nonzero error
   indication, which is consistent with silence but does not prove the RX
   path. Wi-Fi power saving is on/default and must receive a symmetric,
