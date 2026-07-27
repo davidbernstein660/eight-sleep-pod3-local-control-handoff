@@ -1,9 +1,9 @@
-# Pod 3 B-0 Passive Frozen Capture — Review Candidate — 2026-07-27
+# Pod 3 B-0 Passive Frozen Capture — Reviewed Procedure — 2026-07-27
 
 ## Disposition
 
-**Host-only candidate ready for independent review. Live UART use is not
-authorized.**
+**PASS. Independent review found no blocking correction. Live UART use is not
+yet authorized.**
 
 No Pod UART was opened while preparing or testing this candidate. The Pod
 remains in the accepted Gate F access-only state, with Frank masked and no
@@ -17,6 +17,10 @@ The single question for B-0 is:
 Silence is an admissible result. It will mean that later telemetry needs a
 separately reviewed exact query allowlist; it will not trigger a query or
 actuation automatically.
+
+The accepted review and bounded interpretation of the 60-second window are
+recorded in
+`notes/claude-review-76975c7-b0-disposition-20260727.md`.
 
 ## Exact Candidate
 
@@ -254,7 +258,8 @@ No forbidden source primitive matched.
 
 ## Proposed Attended Live Procedure
 
-This is a proposal for review, not authorization.
+This is the independently accepted procedure. It still requires explicit
+owner authorization before execution.
 
 1. Keep the Pod in the current successful Gate F boot. Do not press either
    button and do not power-cycle.

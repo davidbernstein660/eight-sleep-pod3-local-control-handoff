@@ -118,10 +118,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   passive data is insufficient.
   Telemetry-only commissioning comes before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
-  passing host-only tests, and proposed attended procedure are frozen for
-  independent review in
-  `notes/pod3-b0-passive-frozen-capture-review-20260727.md`; no live UART open
-  is authorized.
+  passing host-only tests, and attended procedure passed independent review
+  without a blocking correction. See
+  `notes/pod3-b0-passive-frozen-capture-review-20260727.md` and
+  `notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART open
+  is yet authorized.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must

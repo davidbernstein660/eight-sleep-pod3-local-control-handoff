@@ -35,7 +35,8 @@ notes/pod3-owner-access-gate-d-second-copy-result-20260727.md,
 notes/pod3-normal-boot-carrier-correction-result-20260727.md,
 notes/gate-f-first-normal-boot-result-20260727.md,
 notes/claude-review-22acf55-gate-f-disposition-20260727.md,
-notes/pod3-b0-passive-frozen-capture-review-20260727.md, and
+notes/pod3-b0-passive-frozen-capture-review-20260727.md,
+notes/claude-review-76975c7-b0-disposition-20260727.md, and
 docs/local-control-commissioning-plan.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
@@ -76,10 +77,11 @@ mask passed live checks; Frank never started and neither subsystem UART was
 opened. Independent Gate F review passed without a blocking correction and
 selected B-0 passive Frozen listening before any query frame. No Home
 Assistant bridge or actuation exists. The fixed B-0 source and eleven
-host-only tests are ready for independent review, but no live UART open is
-authorized. Continue with the telemetry-first commissioning plan, and keep
-any UART/service change or physical actuation separately gated. The final
-system must satisfy docs/privacy-and-update-policy.md.
+host-only tests passed independent review with no blocking correction. No
+live UART open is yet authorized. Continue with the telemetry-first
+commissioning plan, and keep any UART/service change or physical actuation
+separately gated. The final system must satisfy
+docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

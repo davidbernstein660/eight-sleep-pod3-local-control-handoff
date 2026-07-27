@@ -116,9 +116,11 @@ requires Tier-2 review and owner authorization because it changes live UART
 termios and opens the device.
 
 The exact fixed-purpose source, eleven passing host-only tests, capability
-audit, and proposed attended procedure are frozen in
+audit, and attended procedure are frozen in
 `notes/pod3-b0-passive-frozen-capture-review-20260727.md`. Independent review
-is pending; no live UART use is authorized.
+passed without a blocking correction; see
+`notes/claude-review-76975c7-b0-disposition-20260727.md`. No live UART use is
+yet authorized.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
@@ -243,9 +245,10 @@ With Gate F closed, the next safe work is:
 
 1. preserve the independently accepted Gate F result;
 2. treat the fixed Frozen-only B-0 receive helper, eleven host-only tests,
-   attended procedure, and negative source audit as frozen for review;
-3. obtain independent review of the exact source and procedure;
-4. obtain explicit owner authorization before the first live UART open;
-5. run only one fixed 60-second attended capture;
-6. preserve raw bytes, metadata, and hashes before interpretation; and
-7. decode offline, with no automatic query or actuation escalation.
+   attended procedure, negative source audit, and independent PASS as frozen;
+3. obtain explicit owner authorization before the first live UART open;
+4. run only one fixed 60-second attended capture;
+5. preserve raw bytes, metadata, and hashes before interpretation;
+6. decode offline, with no automatic query or actuation escalation; and
+7. treat a zero-byte result as no bytes in that window, not proof of permanent
+   MCU silence.

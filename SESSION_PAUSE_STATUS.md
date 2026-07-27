@@ -531,11 +531,11 @@ Next:
 1. Treat Stage A, Gate D/Gate E, carrier correction, and Gate F as complete.
 2. Treat independent Gate F acceptance and raw carrier environment stability
    as complete.
-3. Treat the exact fixed Frozen-only B-0 listener and eleven host-only tests
-   as a review candidate, not as authorization.
-4. Obtain independent exact-source/procedure review; do not open a live
-   subsystem UART without that review and separate owner authorization.
-5. Preserve and decode any B-0 result offline. Add a query allowlist only if
+3. Treat the exact fixed Frozen-only B-0 listener, eleven host-only tests,
+   and independent PASS as complete review—not as live authorization.
+4. Do not open a live subsystem UART without separate owner authorization
+   for the one fixed 60-second B-0 run.
+5. Preserve and decode the B-0 result offline. Add a query allowlist only if
    passive data is insufficient, under a new review.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
