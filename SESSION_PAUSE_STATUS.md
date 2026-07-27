@@ -65,7 +65,8 @@ retry language retained later as chronology.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
   warnings are two Unix-domain sockets correctly ignored.
 - The modified clone is now on the laptop, with the whole card and p1-p4
-  kernel read-only, p1/p4 mounted `ro,norecovery`, and p2/p3 unmounted.
+  kernel read-only, p1/p3/p4 mounted read-only (`norecovery`), and p2
+  unmounted.
 - Independent review of
   `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
   small superblock-header follow-up checks also pass with the limits recorded
@@ -103,6 +104,16 @@ retry language retained later as chronology.
   source changed, reverified the untouched clone/secret boundary, and cleared
   Gate C for explicit owner authorization. See
   `notes/claude-review-3831b20-disposition-20260727.md`.
+- The owner then explicitly authorized Gate C. The exact reviewed installer
+  wrote clone p1 only, installed the sealed owner-access tree and recovery
+  isolation masks, removed the completed Stage A wants link, created the
+  owner wants link last, and exited `0` with no `CRITICAL` output.
+  Independent post-write checks verify the one-use initial arm, exact
+  installed-source hashes, manifest-bound sealed payload, systemd graph,
+  isolation masks, persistent audit evidence, unchanged sector 0/fstab, and
+  `RO=1` on the whole clone and p1-p4. The Pod remained off and eMMC was not
+  accessed. See
+  `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -126,10 +137,10 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
-- Current gate: obtain explicit authorization before Gate C clone-p1
-  installation with `--execute`. Independent review is complete, but neither
-  the review nor dry run authorized a write. Clone installation, Pod power,
-  eMMC writes, and the first normal boot remain separate explicit
+- Current gate: the modified clone is now armed. Do not insert it into the
+  Pod or power the Pod. Obtain independent review of the installed-clone
+  evidence first. Gate D Pod power plus bounded eMMC convergence and the
+  first normal isolated-network boot remain separate explicit
   authorizations.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no

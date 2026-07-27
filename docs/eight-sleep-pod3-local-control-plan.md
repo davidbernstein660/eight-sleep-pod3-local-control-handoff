@@ -91,16 +91,19 @@ access.
   fixed-path transaction/rollback, one-use arm, dry-run-first exact-clone
   installer, dummy tests, exact-stock A/B target-binary integration, and an
   attended runbook. The exact-clone no-write dry run passed. The packet is
-  not installed. Initial independent review passed with non-blocking notes.
-  Exact A/B firewall, `eight-kernel`, and wait-online inspection is complete;
-  the exact narrow safe-parent and direct-executable-hash delta at commit
-  `5495568` passed independent review with no blocking defect. Future
+  now installed and armed on clone p1 only after separate Gate C
+  authorization; it has not run against eMMC. Initial independent review
+  passed with non-blocking notes. Exact A/B firewall, `eight-kernel`, and
+  wait-online inspection is complete; the exact narrow safe-parent and
+  direct-executable-hash delta at commit `5495568` passed independent review
+  with no blocking defect. Future
   convenience inventories must fall back from plural
   `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
   The actual-input no-write dry run passed with no secret leakage and no
-  surviving sealed payload. Independent result review cleared Gate C for a
-  separately authorized clone-p1 installation. Pod power requires another
-  later authorization.
+  surviving temporary sealed payload. Independent result review cleared Gate
+  C; the separately authorized installation and independent local post-write
+  checks then passed. Installed-state independent review is next. Pod power
+  requires another later authorization.
 
 ## Post-Review Access Update - 2026-07-25
 
@@ -1519,8 +1522,10 @@ Claude's earlier reviews were useful, but several specifics were public-source i
   The pushed packet and its exact post-review hardening delta passed
   independent review. Private-input preparation and the actual-input
   no-write dry run are complete. Independent review of that checkpoint also
-  passed. Separately authorized clone-p1 installation is the current gate; no
-  physical installation is implied.
+  passed. Separately authorized Gate C clone-p1 installation then completed
+  with independent local verification and restored read-only state. The
+  clone is armed but has not been booted; installed-state review precedes any
+  Gate D authorization.
 - 2026-07-27 UART-source correction: A and B were read separately and both map
   Sensor to `/dev/ttymxc0` and Frozen to `/dev/ttymxc2`. Opensleep's manager
   source matches; its `BACKGROUND.md` contradicts itself. This does not block

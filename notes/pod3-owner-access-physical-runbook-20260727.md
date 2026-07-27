@@ -146,6 +146,14 @@ After execute, independently recheck the exact sector-0/fstab hashes, mounts,
 RO flags, owner source hashes, one-use arm, isolation masks, and systemd graph.
 Then unmount p1, p3, and p4 before removing the clone.
 
+Gate C completed under separate owner authorization on 2026-07-27. The
+installer exited `0` with no `CRITICAL` output, and every listed independent
+post-write check passed. The clone is armed and remains attached read-only
+for independent installed-state review. See
+`notes/pod3-owner-access-gate-c-install-result-20260727.md`. Do not remove the
+clone for Pod use or proceed to Gate D until that review passes and the owner
+provides a new explicit authorization.
+
 ## Gate D — attended recovery-button eMMC convergence
 
 Prerequisites:

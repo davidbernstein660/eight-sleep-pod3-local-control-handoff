@@ -77,8 +77,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   hardening delta at commit `5495568` passed independent review with no
   blocking defect. The actual-input exact-clone dry run also passed with no
   write or secret leakage. Independent review of that exact checkpoint
-  cleared Gate C for explicit owner authorization. No access change has been
-  made.
+  cleared Gate C for explicit owner authorization. The separately authorized
+  Gate C clone-p1 installation has now passed, including independent local
+  checks of the installed hashes, one-use arm, recovery isolation, systemd
+  graph, audit evidence, unchanged immutable boundaries, and restored
+  read-only state. The Pod remained off and eMMC is still stock. See
+  `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve
@@ -96,11 +100,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   updates, when chosen, are fetched and verified on a separate workstation
   and transferred locally. See
   `docs/privacy-and-update-policy.md`.
-- No Home Assistant, MQTT, local controller, deterministic recovery Wi-Fi, or
-  owner SSH access is installed yet. The source packet is reviewed and the
-  actual-input no-write dry run passed; its transient sealed payload was
-  cleaned and nothing is armed or installed. The next gate is a separately
-  authorized clone-p1 installation.
+- No Home Assistant, MQTT, local controller, or live owner SSH access exists
+  yet. The deterministic recovery owner-access payload is installed and
+  armed on clone p1 only; it has not run against eMMC. The next gate is
+  independent installed-clone review, followed only if passed by separate
+  owner authorization for the attended Gate D recovery boot.
 
 ## Prepared Clone State
 
@@ -115,10 +119,13 @@ The clone has been modified on partition A only:
 - `serial-getty@ttymxc3.service` enabled.
 - `serial-getty@ttymxc3.service.d/override.conf` installed for recovery-only root autologin.
 - corrected `pod3-emmc-hardware-capture.service` runtime and fixed EXT_CSD
-  helper installed, with only the capture service enabled; the failed-v1
-  runtime is preserved in the repair audit;
-- recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket, and the
-  networkd D-Bus alias masked to `/dev/null`; and
+  helper preserved, with its completed Stage A wants link now removed; the
+  failed-v1 runtime is preserved in the repair audit;
+- the reviewed owner-access recovery tree, root-only sealed payload, one-use
+  `ARMED` record, unit, and sole owner wants link installed;
+- recovery Wi-Fi, networkd service/socket, wpa_supplicant, SSH socket,
+  Bluetooth entry points, resolved entry points, and their D-Bus aliases
+  masked to `/dev/null`; and
 - `/dev/mmcblk2p3 /cage` constrained to `noauto,ro,noload 0 0`.
 
 Read-only audit found that recovery `/etc/fstab` automatically fscked/mounted
@@ -136,6 +143,7 @@ Manifest on the clone:
 /mnt/podA/opt/eight-local/backups/20260726T081635Z-backup-refresh/manifest.txt
 /mnt/podA/opt/eight-local/backups/20260727T023540Z-hardware-capture-install/
 /mnt/podA/opt/eight-local/backups/20260727T041258Z-hardware-capture-parent-fix/
+/mnt/podA/opt/eight-local/backups/20260727T164304Z-owner-access-initial-e182d67f/
 ```
 
 The failed first-run evidence is on clone p4 under
@@ -171,17 +179,17 @@ or eMMC change:
   checks before and after reconnect. Exact p4 creation, audit preservation,
   and the fixed partition-A payload refresh are complete and verified.
 - Two-device custody and bounded read-only image inspection are complete.
-  Require independent review of the access-only A/B hardening payload and
-  attended first-boot runbook. Keep the historical SanDisk reliability
-  limitation in force for sustained decompression or workspace use.
+  The access-only A/B hardening payload and attended runbook passed source
+  review and Gate C installation. Require independent review of the installed
+  clone before Gate D. Keep the historical SanDisk reliability limitation in
+  force for sustained decompression or workspace use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
   relevant EXT_CSD boot-selection evidence is complete and independently
   accepted.
   Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
   RPMB remains outside ordinary image coverage. The raw result has verified
-  two-device custody. Do not repeat Stage A. The next independent review is
-  due when the concrete access-repair and equivalent A/B owner-access payload,
-  tests, installer, and attended runbook are ready.
+  two-device custody. Do not repeat Stage A. The current independent review is
+  the armed clone's Gate C installed state; Gate D remains unauthorized.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.

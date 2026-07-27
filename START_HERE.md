@@ -26,7 +26,8 @@ notes/pod3-owner-access-review-packet-20260727.md, and
 notes/claude-review-4d402f9-disposition-20260727.md, and
 notes/claude-review-5495568-disposition-20260727.md, and
 notes/pod3-owner-access-actual-input-dry-run-result-20260727.md, and
-notes/claude-review-3831b20-disposition-20260727.md. Use the older
+notes/claude-review-3831b20-disposition-20260727.md, and
+notes/pod3-owner-access-gate-c-install-result-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -42,14 +43,17 @@ complete. The bounded access-repair and equivalent access-only hardening
 source for both A and B is complete and tested. Claude passed the first exact
 packet with non-blocking notes. Those notes were resolved read-only and a
 narrow consistency/executable-pin delta at exact commit 5495568 subsequently
-passed independent review with no blocking defect. Nothing has been installed
-on the clone. The three private inputs were prepared outside the repository,
-and the actual-input exact-clone dry run passed with no write or secret
-leakage. Independent review of that checkpoint found no new source change and
-cleared Gate C for owner authorization. The next gate is a separately
-authorized clone-p1 installation with --execute. Do not execute it, power the
-Pod, or write eMMC without the next separate authorization. The final system
-must satisfy
+passed independent review with no blocking defect. The three private inputs
+were prepared outside the repository, and the actual-input exact-clone dry
+run passed with no write or secret leakage. Independent review cleared Gate
+C, and the owner separately authorized it. Gate C then installed the exact
+reviewed owner-access payload on clone p1, disarmed Stage A, created the
+one-use arm and owner wants link, passed independent local post-write checks,
+and returned the whole clone plus p1-p4 to kernel read-only. The Pod remained
+off and eMMC was untouched. The clone is now armed: do not insert or boot it.
+The next gate is independent installed-clone review followed, only if it
+passes, by separate owner authorization for Gate D Pod power and bounded eMMC
+convergence. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -92,10 +96,11 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   service masks. Its exact-stock A/B integration tests and an exact-clone
   no-write dry run pass. Initial independent review passed with non-blocking
   notes; the exact source-hardening delta at commit `5495568` then passed
-  independent review with no blocking defect. No owner-access change is
-  installed yet. The actual-input no-write dry run now passes; the next gate
-  is a separately authorized clone-p1 installation. Independent review of
-  the Gate B checkpoint is complete.
+  independent review with no blocking defect. The actual-input no-write dry
+  run and its independent review passed. Separately authorized Gate C then
+  installed and armed the reviewed recovery payload on clone p1 only; the Pod
+  remained off and eMMC was untouched. Local post-write verification passes.
+  Independent installed-state review is the next gate.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -127,8 +132,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Because there is no proven physical console, a reviewed
   disabled-by-default access-repair action must be ready before first SSH
   boot. Source for that initial/repair convergence path and its post-review
-  hardening delta have passed independent review; it is not installed or
-  armed.
+  hardening delta passed independent review and is now installed and armed on
+  the recovery clone only. It has not run against eMMC.
 - Offline inspection confirms stock `frankenfirmware` can flash Frozen or
   Sensor from bundled local payloads on a version mismatch. No backup of the
   currently running MCU firmware exists. Mask `frank.service` outright in both
@@ -148,11 +153,10 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   are disabled by default; any local software update must use a manually
   approved, locally transferred, hash-pinned workflow. See
   `docs/privacy-and-update-policy.md`.
-- No Home Assistant, MQTT, local-controller, recovery-Wi-Fi, or owner-SSH
-  change is installed on the Pod yet. The reviewed owner-access source exists
-  only in this repository. A real private payload was built transiently for
-  the successful no-write dry run, removed by cleanup, and was not installed
-  or armed.
+- No Home Assistant, MQTT, local controller, or live owner SSH access is
+  installed on the Pod yet. The real private owner-access payload is sealed
+  and armed on clone p1, but it has not been inserted or executed. Do not boot
+  it before installed-state review and separate Gate D authorization.
 
 ## Durable State That Survives The Live Session
 

@@ -76,7 +76,8 @@ while fully read-only. Read:
 - `notes/claude-review-4d402f9-disposition-20260727.md`; and
 - `notes/claude-review-5495568-disposition-20260727.md`; and
 - `notes/pod3-owner-access-actual-input-dry-run-result-20260727.md`; and
-- `notes/claude-review-3831b20-disposition-20260727.md`.
+- `notes/claude-review-3831b20-disposition-20260727.md`; and
+- `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
 
 Claude passed exact commit `4d402f9` with non-blocking notes. The firewall,
 `eight-kernel`, and wait-online questions were closed from exact A/B images.
@@ -88,9 +89,14 @@ The three private inputs were prepared outside the repository, and Gate B's
 actual-input exact-clone dry run passed with no write or secret leakage.
 Independent review confirmed no source change, reverified the untouched
 clone and secret boundary, and cleared Gate C for owner authorization. There
-is still **no authorized physical step**. Gate C clone-p1 installation, Pod
-power/eMMC convergence, and the first normal isolated-network boot each
-require their own later owner authorization.
+was then a separate owner authorization for Gate C, and clone-p1 installation
+completed with exit `0`. Independent local checks verify the one-use arm,
+exact installed hashes, isolation masks, systemd graph, persistent audit,
+unchanged sector 0/fstab, and restored read-only state. The Pod stayed off
+and eMMC was untouched. The clone is now armed, so do not insert or boot it.
+Independent installed-state review is the current gate; Gate D Pod
+power/eMMC convergence and the first normal isolated-network boot each still
+require separate owner authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -139,9 +145,11 @@ read-only remount, and both media returned to kernel read-only. See
 `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
 Do not repeat Stage A. The access-repair and equivalent A/B owner-access
-source packet and its exact post-review delta both passed independent review,
-and the actual-input Gate B dry run passed, but there is no authorized
-physical operation. Stop before Gate C clone-p1 installation.
+source packet and its exact post-review delta both passed independent review.
+The actual-input Gate B dry run and separately authorized Gate C clone-p1
+installation both passed. Stop with the armed clone on the laptop for
+independent installed-state review; do not insert it into the Pod or proceed
+to Gate D.
 
 ## Completed Hardware Work
 
@@ -259,8 +267,9 @@ Before the first modified normal boot, the Tier-2 payload must:
 The payload and attended runbook now exist and have passed local source,
 exact-stock, and exact-clone no-write validation. The exact source and its
 post-review delta passed independent review. The actual-input no-write dry run
-also passed. Obtain new explicit authorization before Gate C media write or
-any Pod power.
+and separately authorized Gate C media installation also passed. Obtain
+independent installed-state review before any Pod use, then obtain new
+explicit authorization before Gate D Pod power or eMMC writes.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.
