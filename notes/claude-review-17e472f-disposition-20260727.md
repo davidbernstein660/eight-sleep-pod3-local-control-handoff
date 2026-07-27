@@ -25,10 +25,11 @@ Later execution update: the owner separately authorized the exact repair. It
 completed and passed local read-only verification, with the failed-v1 runtime
 and first-run evidence preserved. See
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. This
-review remains the authoritative source-review record; the current gate is
-now the separate Pod-power authorization. Independent installed-state review
-later accepted the repair in
-`notes/claude-review-f13e919-disposition-20260727.md`.
+review remains the authoritative source-review record. Independent
+installed-state review later accepted the repair in
+`notes/claude-review-f13e919-disposition-20260727.md`, and the separately
+authorized retry later completed successfully as recorded in
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
 
 ## Challenged Kernel Relationship
 

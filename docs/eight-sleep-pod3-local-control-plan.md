@@ -27,12 +27,12 @@ access.
   differ.
 - The observed recovery-button environment state is on removable SD; the
   candidate eMMC user-area range at `0x400000` is zero. Hardware boot-region
-  state remains unproven.
+  state is now captured: boot0/boot1 are all-zero and neither is enabled.
 - The verified image is complete for the 15.6 GB eMMC user area, including its
-  U-Boot/SPL container and A/B/persistent partitions. Separate 4 MiB `boot0`,
-  4 MiB `boot1`, and authenticated RPMB regions were not captured. Record
-  `boot0`/`boot1` and relevant EXT_CSD boot-selection evidence read-only before
-  any eMMC write.
+  U-Boot/SPL container and A/B/persistent partitions. Separate 4 MiB `boot0`
+  and `boot1` were subsequently captured and independently reread; both are
+  entirely zero. EXT_CSD `PARTITION_CONFIG=0x00` enables neither. Authenticated
+  RPMB contents remain outside ordinary imaging.
 - The source-only Stage A capture now uses a fixed `O_RDONLY` CMD8 helper,
   forced/read-verified kernel RO state, exact device geometry, boot-region
   source rereads, and persistent status on clone p4. It exposes no generic MMC
@@ -52,8 +52,10 @@ access.
   Independent installed-state review accepted the repair and corrected the
   retry verification rule to distinguish the preserved failed run from one
   new successful nonce-suffixed run without relying on RTC timestamps. Retry
-  authorization remains separate; see
-  `notes/claude-review-f13e919-disposition-20260727.md`.
+  authorization remained separate. The separately authorized retry passed
+  locally: status/completion markers, checksums, source rereads, exact sizes,
+  before/after RO evidence, and clone post-checks all pass. See
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -79,10 +81,10 @@ access.
 - The preferred controller direction is a narrow local replacement for
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
-- The next persistent milestone is successful reviewed Stage A completion,
-  beginning with the separately authorized retry now that the repair review
-  has passed. The access-only A/B hardening payload follows. Media writes and
-  Pod power require independent review and new explicit owner authorization.
+- The next persistent milestone is independent acceptance and second-copy
+  custody of the successful Stage A result. The access-only A/B hardening
+  payload follows. Media writes and Pod power require independent review and
+  new explicit owner authorization.
 
 ## Post-Review Access Update - 2026-07-25
 

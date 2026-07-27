@@ -4,6 +4,14 @@
 
 **ACCEPTED WITH CORRECTIONS. No media, Pod, or backup was modified.**
 
+Later update: the boot-region gap identified by this review has now been
+closed locally. The separately authorized Stage A capture found boot0 and
+boot1 entirely zero and EXT_CSD `PARTITION_CONFIG=0x00`, with saved/source-
+reread hashes and read-only protections verified. This note remains the
+historical review record; see
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md` for the new
+evidence.
+
 The review correctly changed the first-owner-access posture and exposed one
 real backup-coverage gap. Its conclusions were checked against the captured
 run evidence, both extracted stock slots, the exact recovery script, upstream

@@ -10,12 +10,14 @@ destructive command. Any implementation is Tier 2; any physical restore is
 Tier 3 and requires independent review, an attended runbook, and explicit
 owner authorization.
 
-**Coverage limit:** the image contains every byte of `/dev/mmcblk2`, including
-the user-area boot container, A/B root filesystems, and persistent partition.
-It does not contain the separate eMMC `boot0`, `boot1`, or RPMB regions, and
-the captured evidence does not establish the device's EXT_CSD boot selection.
-This is a complete user-area restore design, not yet a complete device-level
-eMMC restore design or a guarantee of bootability.
+**Updated coverage:** the image contains every byte of `/dev/mmcblk2`,
+including the user-area boot container, A/B root filesystems, and persistent
+partition. Stage A subsequently captured and independently reread the separate
+boot0 and boot1 regions and EXT_CSD. Both 4 MiB boot regions are entirely zero,
+and `PARTITION_CONFIG=0x00` enables neither one. RPMB remains outside ordinary
+imaging. This now supports a same-device user-area restore for the observed
+boot configuration; it is not a replacement-eMMC provisioning design or an
+RPMB clone.
 
 ## Authoritative Source
 
@@ -59,7 +61,7 @@ Per-partition recovery may be designed later for a known single-slot failure,
 but it should not be the first restore implementation. Whole-user-area restore
 has fewer state-consistency assumptions.
 
-## Missing Hardware Regions
+## Captured Hardware Regions
 
 The successful backup boot also enumerated:
 
@@ -69,26 +71,46 @@ mmcblk2boot1  4.00 MiB
 mmcblk2rpmb   4.00 MiB, authenticated
 ```
 
-They are not part of `/dev/mmcblk2` and were not captured. The first 8 MiB of
-the captured user area does contain U-Boot and SPL strings, with MiB 2–7
-entirely zero. That is useful recovery evidence but does not prove the ROM's
-selected boot region.
+They are not part of `/dev/mmcblk2`. Stage A later established:
+
+```text
+boot0 bytes:       4194304, entirely zero
+boot1 bytes:       4194304, entirely zero
+boot0/boot1 SHA-256:
+bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8
+PARTITION_CONFIG:  0x00
+enabled boot area: none
+RPMB bytes:        4194304, contents not captured
+```
+
+Saved and independent source-reread hashes match for EXT_CSD, boot0, and
+boot1, with `read_only=1` and `force_ro=1` verified. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+
+The first 8 MiB of the captured user area contains the U-Boot/SPL container,
+while MiB 2–7 are entirely zero. Together, the evidence establishes that
+boot0/boot1 do not hold this unit's bootloader and are not enabled as eMMC
+hardware boot sources.
 
 Before implementing any eMMC write path:
 
-- capture `boot0` and `boot1` read-only, with exact size and hashes;
-- record their `ro`/`force_ro` state and keep them forced read-only;
-- capture the relevant EXT_CSD partition/boot-selection evidence using only a
-  separately verified read-only command;
-- decide whether a user-area-only restore is sufficient for the observed
-  configuration; and
+- independently accept the completed Stage A result;
+- verify its p4 artifacts or a second raw copy against the recorded hashes;
+- keep boot0 and boot1 forced and kernel read-only;
+- default to a user-area-only restore for this same device; and
 - document RPMB as non-clonable by ordinary `dd`, rather than improvising an
   unauthenticated access method.
 
 ## Future Boot-Region Restore Boundary
 
+No boot-region write is required for a default same-device restore: both
+regions are zero, neither is enabled, and the user-area image holds the known
+boot material. The design below is retained only for an exceptional future
+case such as replacement-media provisioning or independently proven
+boot-region corruption.
+
 Independent review of the Stage A parent-identity correction exposed two
-requirements for any future `boot0`/`boot1` restore design.
+requirements for any such future `boot0`/`boot1` restore design.
 
 First, MMC hardware boot regions are separate disks, not conventional
 partitions. `lsblk PKNAME` is therefore not a valid parent relationship for
@@ -208,12 +230,15 @@ write plus reread is a long operation.
 
 The observed recovery-button flow saved its environment on the removable SD,
 not in the eMMC user image's zeroed `0x400000` range. No saved environment was
-found anywhere in the captured 8 MiB user-area pre-partition gap. Because
-`boot0`/`boot1` and EXT_CSD were not captured, this does not prove where an
-ordinary eMMC boot obtains every environment value.
+found anywhere in the captured 8 MiB user-area pre-partition gap. Stage A now
+also proves boot0 and boot1 are zero and disabled, so they do not contain a
+second saved environment.
 
-A user-area restore therefore must not be assumed to restore normal boot
-selection.
+A same-device user-area restore leaves the eMMC's existing EXT_CSD
+configuration unchanged and restores the complete user-area boot material.
+Initial recovery-versus-normal boot selection can still depend on which
+removable SD is inserted and its saved environment; do not infer that policy
+from the eMMC image alone.
 
 After a successful eMMC restore, choose one separately reviewed SD action:
 
@@ -259,8 +284,8 @@ this paragraph is not authorization or a ready recovery procedure.
 
 A future restore tool is acceptable only after:
 
-- read-only capture and review of `boot0`, `boot1`, and the relevant EXT_CSD
-  boot-selection evidence;
+- independent review of the completed read-only `boot0`, `boot1`, and EXT_CSD
+  result;
 - if boot-region writes are in scope, separate review of the non-`PKNAME`
   sysfs identity gate and every `force_ro` clear/reassert path;
 - static destructive-primitive review;

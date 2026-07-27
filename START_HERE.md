@@ -14,6 +14,7 @@ notes/emmc-hardware-capture-first-run-failure-and-parent-fix-review-20260727.md,
 notes/claude-review-17e472f-disposition-20260727.md,
 notes/emmc-hardware-capture-parent-fix-install-result-20260727.md,
 notes/claude-review-f13e919-disposition-20260727.md,
+notes/emmc-hardware-capture-stage-a-success-result-20260727.md,
 notes/emmc-restore-design-20260726.md, and
 notes/isolated-network-validation-checklist-20260726.md, and
 notes/firewalla-network-state-and-device-gates-20260726.md. Use the older
@@ -24,12 +25,11 @@ the Pod normally, or write either eMMC slot. The first hardware-region capture
 attempt failed safely at an invalid `PKNAME` parent check before reading
 EXT_CSD/boot0/boot1. The corrected source and exact one-file clone-repair path
 passed independent review with no correction. The separately authorized
-one-file repair is complete and locally verified. Do not rerun the Pod until
-the retry is separately authorized. Independent installed-state review has
-accepted the repair; its two-directory post-run criterion is authoritative.
-Access-only hardening of both A and B comes after a successful reviewed
-hardware-region capture. The final system must satisfy
-docs/privacy-and-update-policy.md.
+one-file repair is complete and independently accepted. The separately
+authorized retry then completed successfully: EXT_CSD and both boot regions
+were captured and source-reread with eMMC protections intact. Do not repeat
+Stage A. Independently review its result before access-only hardening of both
+A and B. The final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.
@@ -39,9 +39,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
 - Original Eight Sleep SD card: stored away and must not be modified.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Pod internal eMMC: still stock under the controlled Linux path, successfully
-  imaged read-only across its complete user area, and not deliberately
-  modified. Separate `boot0`, `boot1`, and RPMB hardware regions were not
-  captured.
+  imaged read-only across its complete user area, with EXT_CSD and both
+  conventional boot regions also captured read-only, and not deliberately
+  modified. RPMB contents were not captured.
 - J10 fixture: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux at 38400. A corrected, calibrated sweep completed on
   2026-07-25 and found no credible 115200-baud normal-boot console output on
@@ -65,9 +65,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   are complete. Both A/p1 and B/p2 are bootable stock systems; A was active at
   capture time with high confidence. The named decision is to harden both
   slots and retain rollback. No owner-access change is installed yet.
-- Pause point: the next persistent milestone is a separately reviewed
-  read-only `boot0`/`boot1` and EXT_CSD capture, followed by access-only
-  hardening and a bounded access-repair payload. The originally reviewed
+- Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
+  complete, followed later by access-only hardening and a bounded
+  access-repair payload. The originally reviewed
   helper, unit, and clone-p1 installation remain intact, but the first
   authorized Stage A Pod run failed safely before capture because boot-region
   logical devices have no `lsblk PKNAME` on this recovery kernel. Exact
@@ -81,8 +81,12 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `notes/claude-review-17e472f-disposition-20260727.md`. The repair result is
   in `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
   Independent installed-state review accepted the repair in
-  `notes/claude-review-f13e919-disposition-20260727.md`. Only a new explicit
-  retry Pod-power authorization remains before the physical run.
+  `notes/claude-review-f13e919-disposition-20260727.md`. The separately
+  authorized retry produced the exact historical failure plus one new
+  `STATUS_SUCCESS` run. All hashes, source rereads, RO evidence, and clone
+  post-checks pass. Read
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`;
+  independent result review is the current gate.
 - Network state: the owner reports that existing Firewalla MAC-scoped rules
   have blocked millions of Eight Sleep requests for more than a year. The
   future profile must explicitly use the permanent hardware MAC, remove both
@@ -241,8 +245,9 @@ normal or recovery boot:
   the no-p3/rootfs-NetworkManager first-access policy, vendor-service
   suppression, local-time policy, owner-only access, and bounded recovery
   repair have been independently reviewed.
-- Before that recovery repair writes eMMC, capture `boot0`/`boot1` and relevant
-  EXT_CSD boot-selection evidence read-only. The reviewed-source checkpoint is
+- Before that recovery repair writes eMMC, require independent acceptance of
+  the completed `boot0`/`boot1` and EXT_CSD result. The reviewed-source
+  checkpoint is
   `notes/emmc-hardware-region-capture-design-20260727.md`; the installer review
   packet is `notes/emmc-hardware-capture-installer-review-20260727.md`. The
   original install passed, but the first Pod run failed safely at the
@@ -254,7 +259,9 @@ normal or recovery boot:
   `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
   Independent installed-state review accepted the repair in
   `notes/claude-review-f13e919-disposition-20260727.md`. The later Pod retry
-  remains separately unauthorized.
+  completed successfully under separate authorization; see
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`. Do not
+  repeat it.
 - The first modified normal boot is Tier 3: it requires explicit owner
   authorization, the owner-managed isolated network to pass
   `notes/isolated-network-validation-checklist-20260726.md`, and an attended
@@ -273,7 +280,7 @@ normal or recovery boot:
   `400554cb-10ab-446c-9100-cfcf327df0d9`, size `50293899264`, with marker
   `POD3_ONCARD_STAGE_TARGET_OK`.
 - The modified clone is currently attached to the laptop, kernel read-only,
-  with p3 and p4 mounted `ro,norecovery`.
+  with p1 and p4 mounted `ro,norecovery`; p2 and p3 are unmounted.
 - `POD3BACKUP` is also attached, kernel read-only, and mounted
   `ro,norecovery,nosuid,nodev,noexec`. Its verified second copy is documented
   in `notes/sandisk-secondary-backup-copy-result-20260726.md`.
@@ -330,6 +337,9 @@ Do not mount eMMC or its image read-write. See
 - `notes/claude-review-f13e919-disposition-20260727.md` - independent
   installed-state acceptance and the exact failed-plus-new-success directory
   rule for interpreting the retry.
+- `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` -
+  successful retry evidence, hashes, EXT_CSD configuration, all-zero boot
+  regions, and the current independent-review questions.
 - `notes/emmc-restore-design-20260726.md` - non-executed user-area restore
   design, hardware-region limitation, and SD-environment boundary.
 - `notes/isolated-network-validation-checklist-20260726.md` - acceptance gate

@@ -116,8 +116,10 @@ The runtime uses `mkdir` without `-p` and includes a random nonce, so an exact
 collision fails rather than overwriting an earlier run. This correction is an
 operator-verification rule, not a runtime defect.
 
-## Current Gate
+## Later Run Update
 
-No further offline check is required before retry eligibility. The physical
-run remains unauthorized until the owner gives a new explicit authorization
-for this specific Stage A Pod-power operation.
+No further offline check was required before retry eligibility. The owner
+later separately authorized the Stage A Pod-power operation, and the
+corrected run completed successfully. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`. This note
+remains the authoritative installed-state and retry-interpretation review.

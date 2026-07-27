@@ -332,8 +332,8 @@ in `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
 
 ## Current Hard Stop
 
-The separately authorized installer execution is complete. Do not remove the
-clone for another Pod boot or apply any eMMC/access hardening yet. The current
-checkpoint is an independently accepted repaired clone awaiting a separate
-Pod-power authorization. See
-`notes/claude-review-f13e919-disposition-20260727.md`.
+The separately authorized installer execution and installed-state review
+completed. The later separately authorized retry also completed successfully;
+see `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`. This
+note remains the historical failure/correction record. Do not repeat Stage A
+or apply any eMMC/access hardening before independent result review.

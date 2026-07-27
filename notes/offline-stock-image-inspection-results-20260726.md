@@ -4,6 +4,13 @@
 
 **PASS for bounded read-only inspection. No device or backup was modified.**
 
+Later update: this note correctly recorded the hardware-region gap as it
+existed during offline inspection. The separately authorized Stage A capture
+has since closed it locally: boot0 and boot1 are captured, independently
+reread, and entirely zero; EXT_CSD `PARTITION_CONFIG=0x00` enables neither
+one. RPMB contents remain outside ordinary imaging. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+
 The inspection answered the named Q1–Q8 questions far enough to select the
 next design direction. Both backup devices remained kernel read-only. The
 compressed image was never mounted. Small ranges and two disposable sparse
@@ -44,8 +51,9 @@ only in the private backup/scratch evidence.
 - The vendor DAC source discloses a simple local Unix-socket protocol to
   Frank. A small local bridge can replace the cloud-facing DAC while retaining
   stock thermal/subsystem logic.
-- The verified image covers the complete eMMC user area, but not the separate
-  4 MiB `boot0`, 4 MiB `boot1`, or authenticated RPMB hardware regions.
+- At inspection time, the verified image covered the complete eMMC user area
+  but not the separate hardware regions. The later Stage A update above
+  supersedes that coverage gap for boot0/boot1 and EXT_CSD, but not RPMB.
 
 ## Q1 — Boot Environment and Console
 

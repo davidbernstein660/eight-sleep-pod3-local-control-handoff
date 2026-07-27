@@ -296,18 +296,17 @@ Before calling the project privacy-complete:
 ## Current Evidence Boundary
 
 The completed eMMC **user-area** backup and cage archive have passed integrity
-review. The separate 4 MiB `boot0`, 4 MiB `boot1`, and authenticated RPMB
-hardware regions were not captured. Before any future eMMC write, capture and
-hash `boot0`/`boot1` read-only and record the relevant EXT_CSD boot-selection
-state. RPMB is not an ordinary `dd` target. Until that evidence exists, the
-restore claim is user-area complete rather than device-level complete or
-guaranteed bootable.
+review. A later read-only Stage A run captured and independently reread both
+separate 4 MiB boot regions and EXT_CSD while retaining `force_ro=1` and
+kernel RO. Boot0 and boot1 are entirely zero; `PARTITION_CONFIG=0x00` enables
+neither one. RPMB is an authenticated 4 MiB region and remains outside
+ordinary imaging.
 
-Source and host-only tests for that separate capture now exist. They use a
-fixed `O_RDONLY` EXT_CSD read helper, require `boot0`/`boot1` `force_ro=1`,
-and independently reread both boot-region sources. They are not installed on
-the clone and do not authorize a recovery boot. See
-`notes/emmc-hardware-region-capture-design-20260727.md`.
+This supports a same-device user-area restore for the captured boot
+configuration without write-enabling boot0/boot1. It does not claim
+replacement-eMMC provisioning or RPMB cloning. Independent review of the
+successful result is still required before any eMMC/access write. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
 
 Bounded read-only inspection found one saved WPA-PSK NetworkManager profile
 for `wlan0`, with DHCP/automatic addressing, plus three SSH host-key pairs.

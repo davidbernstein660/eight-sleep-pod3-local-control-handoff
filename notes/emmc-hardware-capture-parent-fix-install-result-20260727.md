@@ -294,8 +294,10 @@ PASS: repository manifest
    physical retry becomes eligible for a separate owner authorization?
 4. Does any observation suggest that p2, p3, p4, or Pod eMMC was modified?
 
-## Updated Hard Stop
+## Later Run Update
 
-Do not remove the clone for a Pod boot yet. Independent installed-state review
-has passed, but a later Stage A retry still requires a new explicit Pod-power
-authorization.
+Independent installed-state review passed, the owner later gave a new
+explicit Pod-power authorization, and the corrected Stage A retry completed
+successfully. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`. Do not
+repeat Stage A.

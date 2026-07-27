@@ -11,7 +11,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal pod eMMC: still stock under the controlled Linux path, now captured
-  in a verified read-only image, and not deliberately modified.
+  in a verified read-only user-area image plus verified read-only
+  EXT_CSD/boot0/boot1 evidence, and not deliberately modified.
 - J10 hardware: terminal 3/B3 is Linux-to-Frozen and terminal 5/B1 is
   Frozen-to-Linux, both at 38400 baud. U19 beside J10 is an
   `STM32F030CCT6`; J10 is now strongly suspected to be its factory/debug/test
@@ -31,8 +32,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   passed. The complete 20-file/619,434,776-byte compressed backup set now has
   a second physical copy on `POD3BACKUP`; hashes and gzip tests passed before
   and after a physical reconnect. Bounded read-only image inspection is now
-  complete. Coverage is complete for the eMMC user area, not the separate
-  `boot0`, `boot1`, or RPMB hardware regions.
+  complete. Coverage is complete for the eMMC user area and conventional
+  boot0/boot1 regions. RPMB remains outside ordinary imaging.
 - Hardware-region capture: a fixed read-only EXT_CSD helper, boot0/boot1
   capture runtime, recovery unit, dry-run-first clone installer, and host-only
   tests now exist. Independent installer review passed with no blocking
@@ -52,8 +53,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   Independent installed-state review accepted the repair. The retry
   acceptance rule now requires the exact historical failed run plus exactly
   one new successful nonce-suffixed run; timestamps and `ls -t` are not
-  authoritative because the Pod RTC resets. No Pod retry is authorized. See
-  `notes/claude-review-f13e919-disposition-20260727.md`.
+  authoritative because the Pod RTC resets. The separately authorized retry
+  then passed every local criterion. EXT_CSD is eMMC 5.1 with
+  `PARTITION_CONFIG=0x00`; boot0 and boot1 are each 4 MiB of verified zeros;
+  saved/source-reread hashes match; and all eMMC regions remained read-only
+  before and after. Independent result review is pending. See
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -120,6 +125,8 @@ Manifest on the clone:
 
 The failed first-run evidence is on clone p4 under
 `eight-pod3-hardware-region-capture/20210324T102521Z-118d9cc2/`.
+The successful corrected run is beside it under
+`eight-pod3-hardware-region-capture/20210324T102521Z-baf9a577/`.
 
 ## Hard Stop
 
@@ -152,15 +159,13 @@ or eMMC change:
   Require independent review of the access-only A/B hardening payload and
   attended first-boot runbook. Keep the historical SanDisk reliability
   limitation in force for sustained decompression or workspace use.
-- Before any future eMMC write, add a reviewed read-only capture of
-  `mmcblk2boot0`, `mmcblk2boot1`, and relevant EXT_CSD boot-selection evidence.
-  The current backup is user-area complete; RPMB remains outside conventional
-  image coverage. The first Stage A attempt failed safely at an invalid
-  `PKNAME` parent check. Independent review passed the corrected source and
-  exact one-file clone-repair path without changes. The separately authorized
-  repair is complete, locally verified, and independently accepted. Do not
-  repeat the physical boot until the retry receives a separate explicit owner
-  authorization.
+- The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
+  relevant EXT_CSD boot-selection evidence is complete and locally passes.
+  Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
+  RPMB remains outside ordinary image coverage. Do not repeat Stage A.
+  Require independent review of
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` before any
+  eMMC/access write.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -232,6 +237,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/claude-review-f13e919-disposition-20260727.md` - independent
   installed-state PASS, partition-A change sweep, final media state, and the
   corrected two-directory retry acceptance rule.
+- `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` -
+  authorized successful retry, exact artifacts and hashes, EXT_CSD decode,
+  all-zero boot regions, read-only evidence, and restore-scope conclusion.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

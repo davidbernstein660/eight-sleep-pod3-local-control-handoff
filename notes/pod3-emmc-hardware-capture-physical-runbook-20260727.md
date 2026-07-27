@@ -2,21 +2,21 @@
 
 ## Status
 
-**The first authorized run is complete and failed safely at the old
-boot-region parent check. The corrected runtime is installed, locally
-verified, and independently accepted, but no retry is authorized.**
+**COMPLETE. The first run failed safely at the old parent check; the corrected
+retry later completed successfully and passes all local post-hoc criteria.
+Do not repeat Stage A.**
 
 The returned clone contains one exact `STATUS_FAILED` run. Independent review
 passed the corrected source-only runtime and exact one-file clone-repair path
 without changes. The separately authorized repair installed the corrected
 runtime and preserved the failed-v1 runtime in its p1 audit. Independent
-installed-state review accepted the repair. This runbook may be used for a
-future retry only after:
+installed-state review accepted the repair. The separately authorized retry
+produced the exact historical failed directory plus one new successful
+directory. Its result is recorded in:
 
-1. the retry receives a new explicit Pod-power authorization.
-
-See
-`notes/claude-review-f13e919-disposition-20260727.md`.
+```text
+notes/emmc-hardware-capture-stage-a-success-result-20260727.md
+```
 
 ## Purpose and Boundaries
 
@@ -172,3 +172,7 @@ Success requires all of the following in the one new directory:
 Any `STATUS_FAILED`, leftover `STATUS_IN_PROGRESS`, missing checksum, size
 mismatch, ambiguous device identity, or missing post-capture read-only proof is
 a hard stop. Do not rerun or proceed to Stage B without review.
+
+Observed result: all criteria above pass for
+`20210324T102521Z-baf9a577`. Independent result review remains required before
+Stage B.

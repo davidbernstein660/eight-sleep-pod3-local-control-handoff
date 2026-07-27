@@ -2,10 +2,10 @@
 
 The Pod is powered off. The stock eMMC user-area backup completed and passed
 the current laptop-side verification. The modified clone is attached to the
-laptop, kernel read-only, with p1, p3, and p4 mounted `ro,norecovery` and p2
+laptop, kernel read-only, with p1 and p4 mounted `ro,norecovery` and p2/p3
 unmounted. Read `START_HERE.md`,
 `notes/oncard-emmc-backup-result-20260726.md`, and
-`notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`
 before continuing.
 
 ## Authoritative Current Gate
@@ -22,10 +22,10 @@ The backup-only recovery boot is complete:
 - the clone environment sector and sector 0 are unchanged from their verified
   pre-run state.
 
-Coverage limit: `dd if=/dev/mmcblk2` captured the complete user area but not
-the separate 4 MiB `boot0`, 4 MiB `boot1`, or authenticated RPMB hardware
-regions. This does not invalidate the backup. It does mean no restore may yet
-be called device-level complete or guaranteed bootable.
+Coverage result: `dd if=/dev/mmcblk2` captured the complete user area. Stage A
+later captured and source-reread both 4 MiB boot regions and EXT_CSD. Both
+boot regions are entirely zero and disabled by `PARTITION_CONFIG=0x00`.
+Authenticated RPMB remains outside ordinary imaging.
 
 Do not repeat p4 creation, payload refresh, or the backup boot. Independent
 review of `notes/oncard-emmc-backup-result-20260726.md` passed. A second copy
@@ -51,8 +51,9 @@ The execution record is
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`. There is
 no currently authorized physical Pod step. Independent review accepted the
 repaired installed state and corrected the post-run directory-count rule; see
-`notes/claude-review-f13e919-disposition-20260727.md`. The Stage A retry is
-eligible only after a separate explicit authorization. Do not begin a normal
+`notes/claude-review-f13e919-disposition-20260727.md`. The separately
+authorized retry then completed successfully and passes local verification.
+Independent result review is pending. Do not repeat Stage A or begin a normal
 Pod boot or any network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
@@ -77,8 +78,32 @@ longer installed; it is preserved in the p1 repair audit.
 
 Independent review of the correction passed, and the separately authorized
 bounded one-file clone-p1 repair is complete. The existing physical runbook
-has now passed repaired installed-state review. It becomes eligible only after
-a new explicit Pod-power authorization is given.
+passed repaired installed-state review. At that historical checkpoint it
+became eligible only after a new explicit Pod-power authorization. The
+completed retry below supersedes that gate.
+
+## Stage A Corrected Retry — Complete
+
+The owner separately authorized the corrected retry. The factory-reset button
+was released at 10 seconds; control-board LEDs went dark at approximately 24
+seconds; and no physical abnormality occurred.
+
+Returned p4 has exactly:
+
+```text
+20210324T102521Z-118d9cc2  STATUS_FAILED (historical, unchanged)
+20210324T102521Z-baf9a577  STATUS_SUCCESS + CAPTURE_COMPLETE
+```
+
+Every core checksum, source reread, size, before/after RO assertion, clone
+sector/environment hash, and pre-existing backup integrity check passes.
+Boot0 and boot1 are each 4 MiB of zeros; EXT_CSD reports no enabled hardware
+boot partition. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+
+Do not repeat Stage A. The next physical operation is undecided pending
+independent result review and a separate decision about copying its raw
+artifacts to `POD3BACKUP`.
 
 ## Completed Hardware Work
 

@@ -153,8 +153,8 @@ recovery systemd graph. Final storage state:
 At the time of the original installation, the next operation was a separate,
 blind recovery boot that would read EXT_CSD, eMMC `boot0`, and eMMC `boot1`
 and write only the small evidence set to clone p4. That first run has since
-failed safely, and the corrected runtime has been installed. The current
-remaining requirements are:
+failed safely, and the corrected runtime was installed. At that historical
+checkpoint, the remaining requirements were:
 
 1. separate explicit owner authorization for Pod power;
 2. safe unmount and removal of the clone from the laptop; and
@@ -162,3 +162,7 @@ remaining requirements are:
 
 No normal boot, network boot, eMMC write, or thermal-control action is
 authorized by this result.
+
+The owner later separately authorized the corrected retry, which completed
+successfully. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.

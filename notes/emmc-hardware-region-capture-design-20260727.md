@@ -30,7 +30,11 @@ subsequently installed under separate authorization and passed local
 read-only verification; see
 `notes/emmc-hardware-capture-parent-fix-install-result-20260727.md`.
 Independent installed-state review accepted the repair in
-`notes/claude-review-f13e919-disposition-20260727.md`. No retry is authorized.
+`notes/claude-review-f13e919-disposition-20260727.md`. The separately
+authorized corrected retry later completed successfully and passes all local
+acceptance checks. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+Independent result review is pending; Stage A must not be repeated.
 
 ## Why This Stage Exists
 
@@ -43,10 +47,10 @@ mmcblk2boot1   4194304 bytes
 mmcblk2rpmb    4194304 bytes, authenticated character device
 ```
 
-The user-area image contains U-Boot/SPL material, but it does not establish
-which eMMC hardware region the ROM selects. A restore cannot be called
-device-level complete until the two conventional boot regions and the
-boot-selection configuration are recorded.
+The user-area image contains U-Boot/SPL material. The completed Stage A result
+now establishes that both conventional boot regions are entirely zero and
+EXT_CSD enables neither one. The normal boot material for this unit is
+therefore in the captured user area.
 
 RPMB is not an ordinary readable block image. Stage A records the RPMB size
 reported by EXT_CSD and explicitly does not attempt to dump it.

@@ -23,9 +23,9 @@ retry language retained later as chronology.
   at the exact captured-device byte length. No filesystem from the raw image
   was mounted during laptop-side verification.
 - Coverage correction: `/dev/mmcblk2` is the complete eMMC user area. The
-  separate 4 MiB `boot0`, 4 MiB `boot1`, and authenticated RPMB regions were
-  enumerated but not captured. Record their read-only evidence before any
-  future eMMC write; do not call the current restore device-level complete.
+  separate 4 MiB boot0 and boot1 regions and EXT_CSD configuration have now
+  also been captured and source-reread read-only. RPMB remains an
+  authenticated region outside ordinary imaging.
 - A fixed, read-only EXT_CSD helper, boot0/boot1 capture runtime, systemd unit,
   dry-run-first clone installer, and host-only safety tests now exist in the
   repo. Independent installer review passed with no blocking correction.
@@ -50,14 +50,19 @@ retry language retained later as chronology.
   offline check required. It corrected the retry verification rule to require
   the exact historical failed run plus exactly one new successful
   nonce-suffixed run; see
-  `notes/claude-review-f13e919-disposition-20260727.md`. No Pod retry is
-  authorized.
+  `notes/claude-review-f13e919-disposition-20260727.md`. The separately
+  authorized retry then passed every local criterion. The new run has
+  `STATUS_SUCCESS`/`CAPTURE_COMPLETE`, exact hashes and source rereads,
+  before/after RO evidence, `PARTITION_CONFIG=0x00`, and two all-zero 4 MiB
+  boot regions. See
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+  Independent result review is pending; do not repeat Stage A.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
   warnings are two Unix-domain sockets correctly ignored.
 - The modified clone is now on the laptop, with the whole card and p1-p4
-  kernel read-only, p1/p3/p4 mounted `ro,norecovery`, and p2 unmounted.
+  kernel read-only, p1/p4 mounted `ro,norecovery`, and p2/p3 unmounted.
 - Independent review of
   `notes/oncard-emmc-backup-result-20260726.md` passed. Complete-journal and
   small superblock-header follow-up checks also pass with the limits recorded
@@ -437,14 +442,12 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Treat the accepted installed-state review and corrected two-directory
-   verification rule in
-   `notes/claude-review-f13e919-disposition-20260727.md` as authoritative.
-3. Only after another explicit owner authorization,
-   repeat the short Stage A recovery boot and require authoritative p4
-   success artifacts.
-4. After successful hardware-region capture, resume design/review of the
-   equivalent A/B access-only hardening and bounded repair payload.
+2. Independently review
+   `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+3. Decide under separate media-write authorization whether to copy the raw
+   Stage A directory from p4 to `POD3BACKUP`.
+4. After result acceptance and custody, resume design/review of the equivalent
+   A/B access-only hardening and bounded repair payload.
 
 The owner will provide and validate the isolated network. No Home Assistant,
 MQTT, local bridge, or owner SSH access is installed yet.
