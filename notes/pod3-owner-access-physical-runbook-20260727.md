@@ -154,6 +154,12 @@ for independent installed-state review. See
 clone for Pod use or proceed to Gate D until that review passes and the owner
 provides a new explicit authorization.
 
+Independent review of exact checkpoint `b7e126c` and the installed clone then
+passed with no blocking correction. The owner subsequently provided separate
+authorization for Gate D Pod power and bounded eMMC convergence. Final
+pre-removal identity, arm, immutable-boundary, mount, and read-only checks
+passed; the clone remains on the laptop until verified unmount.
+
 ## Gate D — attended recovery-button eMMC convergence
 
 Prerequisites:

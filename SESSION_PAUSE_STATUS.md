@@ -114,6 +114,14 @@ retry language retained later as chronology.
   `RO=1` on the whole clone and p1-p4. The Pod remained off and eMMC was not
   accessed. See
   `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
+- Independent inspection of exact checkpoint `b7e126c` and the armed clone
+  then passed with no blocking correction. It confirmed source identity,
+  intended-only p1 writes, the intact unspent arm, rollback evidence,
+  isolation, secret containment, unchanged sector 0/fstab, and restored
+  read-only state. The reviewer did not authorize a boot. The owner
+  subsequently provided separate authorization for Gate D Pod power and
+  bounded eMMC convergence. See
+  `notes/claude-review-b7e126c-gate-c-disposition-20260727.md`.
 - The owner reports that existing Firewalla MAC-scoped rules have blocked
   millions of Eight Sleep-domain requests for more than a year. The Pod group
   blocks WAN and lateral traffic; a temporary admin-laptop TCP 8822 allow and
@@ -137,11 +145,10 @@ retry language retained later as chronology.
   disabling cloud DAC. No bridge or actuation code has run.
 - No general decompression, normal boot, network/eMMC change, or thermal
   action is in progress.
-- Current gate: the modified clone is now armed. Do not insert it into the
-  Pod or power the Pod. Obtain independent review of the installed-clone
-  evidence first. Gate D Pod power plus bounded eMMC convergence and the
-  first normal isolated-network boot remain separate explicit
-  authorizations.
+- Current gate: Gate D is authorized but has not begun. The armed clone
+  remains on the laptop pending verified unmount and physical handoff. Only
+  the attended recovery-button convergence is authorized; the first normal
+  isolated-network boot remains a separate later authorization.
 - The final architecture must satisfy
   `docs/privacy-and-update-policy.md`: full function with WAN blocked, no
   vendor telemetry/cloud/remote-access path, owner-only local access, and

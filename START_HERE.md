@@ -27,7 +27,8 @@ notes/claude-review-4d402f9-disposition-20260727.md, and
 notes/claude-review-5495568-disposition-20260727.md, and
 notes/pod3-owner-access-actual-input-dry-run-result-20260727.md, and
 notes/claude-review-3831b20-disposition-20260727.md, and
-notes/pod3-owner-access-gate-c-install-result-20260727.md. Use the older
+notes/pod3-owner-access-gate-c-install-result-20260727.md, and
+notes/claude-review-b7e126c-gate-c-disposition-20260727.md. Use the older
 backup, J10, and recovery notes linked from START_HERE.md only when their
 history is needed. The backup-only boot, verified second copy, and bounded
 read-only stock inspection are complete. Do not repeat the backup boot, boot
@@ -50,10 +51,11 @@ C, and the owner separately authorized it. Gate C then installed the exact
 reviewed owner-access payload on clone p1, disarmed Stage A, created the
 one-use arm and owner wants link, passed independent local post-write checks,
 and returned the whole clone plus p1-p4 to kernel read-only. The Pod remained
-off and eMMC was untouched. The clone is now armed: do not insert or boot it.
-The next gate is independent installed-clone review followed, only if it
-passes, by separate owner authorization for Gate D Pod power and bounded eMMC
-convergence. The final system must satisfy
+off and eMMC was untouched. Independent installed-clone review passed, and
+the owner separately authorized Gate D Pod power and bounded eMMC
+convergence. The clone remains on the laptop pending a verified unmount and
+physical handoff; do not insert or power it except through the attended Gate D
+sequence. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 
@@ -100,7 +102,8 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   run and its independent review passed. Separately authorized Gate C then
   installed and armed the reviewed recovery payload on clone p1 only; the Pod
   remained off and eMMC was untouched. Local post-write verification passes.
-  Independent installed-state review is the next gate.
+  Independent installed-state review subsequently passed, and the owner
+  separately authorized the attended Gate D convergence boot.
 - Pause point: the read-only `boot0`/`boot1` and EXT_CSD milestone is locally
   complete, followed later by access-only hardening and a bounded
   access-repair payload. The originally reviewed
@@ -155,8 +158,9 @@ This repository is the durable, sanitized source of truth for resuming the Eight
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or live owner SSH access is
   installed on the Pod yet. The real private owner-access payload is sealed
-  and armed on clone p1, but it has not been inserted or executed. Do not boot
-  it before installed-state review and separate Gate D authorization.
+  and armed on clone p1, but it has not been inserted or executed. Gate D is
+  authorized only through the attended recovery-button sequence; no normal
+  boot is authorized.
 
 ## Durable State That Survives The Live Session
 

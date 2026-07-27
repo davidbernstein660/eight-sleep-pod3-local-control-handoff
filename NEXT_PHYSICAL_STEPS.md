@@ -94,9 +94,11 @@ completed with exit `0`. Independent local checks verify the one-use arm,
 exact installed hashes, isolation masks, systemd graph, persistent audit,
 unchanged sector 0/fstab, and restored read-only state. The Pod stayed off
 and eMMC was untouched. The clone is now armed, so do not insert or boot it.
-Independent installed-state review is the current gate; Gate D Pod
-power/eMMC convergence and the first normal isolated-network boot each still
-require separate owner authorization.
+Independent installed-state review subsequently passed with no blocking
+correction, and the owner separately authorized Gate D Pod power plus bounded
+eMMC convergence. The armed clone is still on the laptop pending a verified
+unmount and physical handoff. The first normal isolated-network boot remains
+a separate later authorization.
 
 ## Stage A First Attempt — Closed
 
@@ -148,8 +150,9 @@ Do not repeat Stage A. The access-repair and equivalent A/B owner-access
 source packet and its exact post-review delta both passed independent review.
 The actual-input Gate B dry run and separately authorized Gate C clone-p1
 installation both passed. Stop with the armed clone on the laptop for
-independent installed-state review; do not insert it into the Pod or proceed
-to Gate D.
+independent installed-state review. That review has now passed and Gate D has
+separate owner authorization. Proceed only through the attended sequence
+below; no normal boot is authorized.
 
 ## Completed Hardware Work
 
@@ -268,8 +271,9 @@ The payload and attended runbook now exist and have passed local source,
 exact-stock, and exact-clone no-write validation. The exact source and its
 post-review delta passed independent review. The actual-input no-write dry run
 and separately authorized Gate C media installation also passed. Obtain
-independent installed-state review before any Pod use, then obtain new
-explicit authorization before Gate D Pod power or eMMC writes.
+independent installed-state review before any Pod use. That review and the
+separate Gate D authorization are now complete; proceed only through the
+attended sequence, not a normal boot.
 
 The photo-based J10-as-STM32-header interpretation remains a strong hypothesis,
 not a complete pinout. It does not authorize STM32 flashing.

@@ -82,7 +82,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   checks of the installed hashes, one-use arm, recovery isolation, systemd
   graph, audit evidence, unchanged immutable boundaries, and restored
   read-only state. The Pod remained off and eMMC is still stock. See
-  `notes/pod3-owner-access-gate-c-install-result-20260727.md`.
+  `notes/pod3-owner-access-gate-c-install-result-20260727.md`. Independent
+  installed-clone review then passed, and the owner separately authorized the
+  attended Gate D recovery boot; it has not begun yet.
 - Network state: the owner reports more than a year of successful
   MAC-scoped Firewalla blocking. The first-boot payload must explicitly retain
   the permanent MAC, remove the A/B SSID-less open profiles, and preserve
@@ -103,8 +105,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - No Home Assistant, MQTT, local controller, or live owner SSH access exists
   yet. The deterministic recovery owner-access payload is installed and
   armed on clone p1 only; it has not run against eMMC. The next gate is
-  independent installed-clone review, followed only if passed by separate
-  owner authorization for the attended Gate D recovery boot.
+  the already-authorized attended Gate D recovery boot. A first normal
+  isolated-network boot remains separately gated.
 
 ## Prepared Clone State
 
@@ -180,16 +182,17 @@ or eMMC change:
   and the fixed partition-A payload refresh are complete and verified.
 - Two-device custody and bounded read-only image inspection are complete.
   The access-only A/B hardening payload and attended runbook passed source
-  review and Gate C installation. Require independent review of the installed
-  clone before Gate D. Keep the historical SanDisk reliability limitation in
-  force for sustained decompression or workspace use.
+  review, Gate C installation, and independent installed-state review. Gate D
+  now has separate owner authorization. Keep the historical SanDisk
+  reliability limitation in force for sustained decompression or workspace
+  use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
   relevant EXT_CSD boot-selection evidence is complete and independently
   accepted.
   Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
   RPMB remains outside ordinary image coverage. The raw result has verified
-  two-device custody. Do not repeat Stage A. The current independent review is
-  the armed clone's Gate C installed state; Gate D remains unauthorized.
+  two-device custody. Do not repeat Stage A. Gate C installed-state review
+  passed and Gate D is authorized but has not begun.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
