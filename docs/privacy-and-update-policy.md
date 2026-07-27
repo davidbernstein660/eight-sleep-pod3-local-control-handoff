@@ -304,9 +304,16 @@ ordinary imaging.
 
 This supports a same-device user-area restore for the captured boot
 configuration without write-enabling boot0/boot1. It does not claim
-replacement-eMMC provisioning or RPMB cloning. Independent review of the
-successful result is still required before any eMMC/access write. See
-`notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+replacement-eMMC provisioning or RPMB cloning. Independent review passed.
+The exact raw Stage A result now has a verified second copy on
+`POD3BACKUP`.
+
+This restore conclusion is conditional on the captured device state. After
+any vendor update or operation capable of changing eMMC boot configuration,
+recapture EXT_CSD and boot0/boot1 read-only before relying on a user-area-only
+restore. See
+`notes/emmc-hardware-capture-stage-a-success-result-20260727.md` and
+`notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
 Bounded read-only inspection found one saved WPA-PSK NetworkManager profile
 for `wlan0`, with DHCP/automatic addressing, plus three SSH host-key pairs.

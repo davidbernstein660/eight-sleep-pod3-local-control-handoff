@@ -53,8 +53,10 @@ no currently authorized physical Pod step. Independent review accepted the
 repaired installed state and corrected the post-run directory-count rule; see
 `notes/claude-review-f13e919-disposition-20260727.md`. The separately
 authorized retry then completed successfully and passes local verification.
-Independent result review is pending. Do not repeat Stage A or begin a normal
-Pod boot or any network/eMMC change.
+Independent result review passed without blocking correction, and the exact
+successful raw directory now has a verified second copy on `POD3BACKUP`.
+Stage A is closed. Do not repeat it or begin a normal Pod boot or any
+network/eMMC change.
 
 The owner reports that the Firewalla MAC-scoped Pod policy is already built
 and has more than a year of successful block history. Read
@@ -101,9 +103,16 @@ Boot0 and boot1 are each 4 MiB of zeros; EXT_CSD reports no enabled hardware
 boot partition. See
 `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
 
-Do not repeat Stage A. The next physical operation is undecided pending
-independent result review and a separate decision about copying its raw
-artifacts to `POD3BACKUP`.
+Independent review passed. The exact 25-file/8,427,457-byte successful
+directory was copied to `POD3BACKUP`, fully compared after a clean unmount and
+read-only remount, and both media returned to kernel read-only. See
+`notes/claude-review-b3d67a7-disposition-20260727.md` and
+`notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
+
+Do not repeat Stage A. There is no authorized physical operation. Next,
+design and test the access-repair and equivalent A/B owner-access payload
+without touching media. Request independent review only when that concrete
+source, installer, tests, and runbook are ready.
 
 ## Completed Hardware Work
 

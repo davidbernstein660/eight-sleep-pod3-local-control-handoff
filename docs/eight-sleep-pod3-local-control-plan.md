@@ -56,6 +56,9 @@ access.
   locally: status/completion markers, checksums, source rereads, exact sizes,
   before/after RO evidence, and clone post-checks all pass. See
   `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+  Independent result review then passed without blocking correction, and the
+  exact successful raw directory was copied and reverified on
+  `POD3BACKUP`. Stage A is closed.
 - Both stock slots use SSH TCP 8822, `AllowUsers rewt`, and
   `PermitRootLogin no`, but neither contains an authorized-key file. The three
   vendor keys previously discussed belong to the recovery SD rootfs.
@@ -81,10 +84,13 @@ access.
 - The preferred controller direction is a narrow local replacement for
   cloud-facing DAC over Frank's `/persistent/deviceinfo/dac.sock`, retaining
   the stock subsystem/hardware layer.
-- The next persistent milestone is independent acceptance and second-copy
-  custody of the successful Stage A result. The access-only A/B hardening
-  payload follows. Media writes and Pod power require independent review and
-  new explicit owner authorization.
+- The next persistent milestone is source-only design and testing of the
+  bounded access-repair action and equivalent access-only A/B hardening
+  payload. Future convenience inventories must fall back from plural
+  `lsblk MOUNTPOINTS` to singular `MOUNTPOINT` on this older recovery image.
+  Require independent review when the concrete source, tests, installer, and
+  runbook are ready. Media writes and Pod power require new explicit owner
+  authorization.
 
 ## Post-Review Access Update - 2026-07-25
 

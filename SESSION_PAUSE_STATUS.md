@@ -56,7 +56,10 @@ retry language retained later as chronology.
   before/after RO evidence, `PARTITION_CONFIG=0x00`, and two all-zero 4 MiB
   boot regions. See
   `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
-  Independent result review is pending; do not repeat Stage A.
+  Independent result review passed with no blocking correction. The exact
+  25-file/8,427,457-byte successful directory was then copied and fully
+  reverified on `POD3BACKUP`. Both media are kernel read-only. Do not repeat
+  Stage A.
 - Clone sector 0 and the 4096-byte raw U-Boot environment range at `0x400000`
   are unchanged from their verified pre-run hashes.
 - The captured logs contain no MMC, I/O, timeout, or ext4 error. The only tar
@@ -442,12 +445,13 @@ actual-device no-write plan/prefix dry runs, and mock MBR/runtime tests.
 Next:
 
 1. Keep the clone and `POD3BACKUP` read-only.
-2. Independently review
-   `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
-3. Decide under separate media-write authorization whether to copy the raw
-   Stage A directory from p4 to `POD3BACKUP`.
-4. After result acceptance and custody, resume design/review of the equivalent
-   A/B access-only hardening and bounded repair payload.
+2. Treat Stage A capture, independent acceptance, and two-device custody as
+   complete.
+3. Resume source-only design and testing of the bounded access-repair action
+   and equivalent A/B access-only hardening payload.
+4. Request Claude review when the concrete source, tests, installer, and
+   attended runbook are ready—before any clone installation, Pod power, or
+   eMMC write.
 
 The owner will provide and validate the isolated network. No Home Assistant,
 MQTT, local bridge, or owner SSH access is installed yet.

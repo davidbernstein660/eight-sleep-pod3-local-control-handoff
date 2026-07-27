@@ -19,6 +19,13 @@ imaging. This now supports a same-device user-area restore for the observed
 boot configuration; it is not a replacement-eMMC provisioning design or an
 RPMB clone.
 
+That conclusion is conditional on device state. Before relying on this design
+after any vendor update or other operation capable of changing eMMC boot
+configuration, recapture EXT_CSD, boot0, and boot1 read-only. Require
+`PARTITION_CONFIG=0x00`, exact all-zero boot regions, and the reviewed region
+identity/RO gates again. If those facts change, this design must be
+re-derived.
+
 ## Authoritative Source
 
 Compressed stock user-area image:
@@ -94,8 +101,11 @@ hardware boot sources.
 
 Before implementing any eMMC write path:
 
-- independently accept the completed Stage A result;
-- verify its p4 artifacts or a second raw copy against the recorded hashes;
+- use the independently accepted Stage A result;
+- verify its p4 artifacts or the verified `POD3BACKUP` second copy against the
+  recorded hashes;
+- re-establish the captured boot state if any intervening vendor update or
+  boot-configuration operation occurred;
 - keep boot0 and boot1 forced and kernel read-only;
 - default to a user-area-only restore for this same device; and
 - document RPMB as non-clonable by ordinary `dd`, rather than improvising an

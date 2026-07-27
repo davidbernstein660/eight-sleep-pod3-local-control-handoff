@@ -57,8 +57,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   then passed every local criterion. EXT_CSD is eMMC 5.1 with
   `PARTITION_CONFIG=0x00`; boot0 and boot1 are each 4 MiB of verified zeros;
   saved/source-reread hashes match; and all eMMC regions remained read-only
-  before and after. Independent result review is pending. See
-  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
+  before and after. Independent result review passed with no blocking
+  correction. The exact 25-file/8,427,457-byte successful directory now has
+  a fully verified second copy on `POD3BACKUP`; both media are read-only. See
+  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` and
+  `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 - Stock state: A/p1 was active at capture time; B/p2 is a bootable fallback.
   The selected policy is to harden both slots and retain rollback. Stock Frank
   can locally update Frozen/Sensor firmware on a version mismatch, and no
@@ -160,12 +163,13 @@ or eMMC change:
   attended first-boot runbook. Keep the historical SanDisk reliability
   limitation in force for sustained decompression or workspace use.
 - The reviewed read-only capture of `mmcblk2boot0`, `mmcblk2boot1`, and
-  relevant EXT_CSD boot-selection evidence is complete and locally passes.
+  relevant EXT_CSD boot-selection evidence is complete and independently
+  accepted.
   Both boot regions are all-zero and disabled by `PARTITION_CONFIG=0x00`;
-  RPMB remains outside ordinary image coverage. Do not repeat Stage A.
-  Require independent review of
-  `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` before any
-  eMMC/access write.
+  RPMB remains outside ordinary image coverage. The raw result has verified
+  two-device custody. Do not repeat Stage A. The next independent review is
+  due when the concrete access-repair and equivalent A/B owner-access payload,
+  tests, installer, and attended runbook are ready.
 
 The first recovery boot failed safely before target mount: the active DTB
 disables both USB controllers, so the external thumb drive never enumerated.
@@ -240,6 +244,12 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/emmc-hardware-capture-stage-a-success-result-20260727.md` -
   authorized successful retry, exact artifacts and hashes, EXT_CSD decode,
   all-zero boot regions, read-only evidence, and restore-scope conclusion.
+- `notes/claude-review-b3d67a7-disposition-20260727.md` - independent
+  no-blocker acceptance, nonce/status reasoning, permission boundary, and
+  state-specific restore condition.
+- `notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md` -
+  authorized 8.43 MB raw-evidence copy, exact media gates, full comparison,
+  post-write filesystem check, and final read-only state.
 - `notes/isolated-network-validation-checklist-20260726.md` - owner-run
   firewall acceptance gate before the first modified normal boot.
 - `notes/firewalla-network-state-and-device-gates-20260726.md` - selected

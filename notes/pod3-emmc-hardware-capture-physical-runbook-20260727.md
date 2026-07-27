@@ -174,5 +174,6 @@ mismatch, ambiguous device identity, or missing post-capture read-only proof is
 a hard stop. Do not rerun or proceed to Stage B without review.
 
 Observed result: all criteria above pass for
-`20210324T102521Z-baf9a577`. Independent result review remains required before
-Stage B.
+`20210324T102521Z-baf9a577`. Independent result review passed, and the exact
+raw directory now has a verified second copy on `POD3BACKUP`. Stage A is
+closed; do not rerun this runbook.

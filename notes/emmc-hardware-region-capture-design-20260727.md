@@ -34,7 +34,11 @@ Independent installed-state review accepted the repair in
 authorized corrected retry later completed successfully and passes all local
 acceptance checks. See
 `notes/emmc-hardware-capture-stage-a-success-result-20260727.md`.
-Independent result review is pending; Stage A must not be repeated.
+Independent result review passed without blocking correction, and the exact
+raw result now has verified two-device custody. See
+`notes/claude-review-b3d67a7-disposition-20260727.md` and
+`notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`. Stage A
+must not be repeated.
 
 ## Why This Stage Exists
 

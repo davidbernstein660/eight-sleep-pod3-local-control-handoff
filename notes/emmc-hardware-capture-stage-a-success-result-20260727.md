@@ -2,8 +2,7 @@
 
 ## Outcome
 
-**PASS on complete local verification; independent result review is
-pending.**
+**PASS on complete local verification and independent result review.**
 
 The separately authorized corrected Stage A recovery run:
 
@@ -157,6 +156,11 @@ SHA-256: 55cb4a37dd7cb5d851f25399c6c8733aa50657f4035c3cb55a6e43ffcb138d13
 
 The saved hash and independent source-reread hash are identical.
 
+`ext_csd.bin` is intentionally root-owned mode `0600`. Its portable checksum
+therefore reports `FAILED open or read` when run as an ordinary user and
+passes when run with privilege. That behavior is a permission boundary, not
+an integrity failure.
+
 The decoded values were independently checked against the raw byte offsets:
 
 ```text
@@ -259,24 +263,32 @@ restore. It does **not** claim that a replacement eMMC can be provisioned from
 these artifacts alone, that RPMB has been cloned, or that a restore payload
 has been implemented or tested.
 
+This conclusion is device-state-specific. It rests on the captured
+`PARTITION_CONFIG=0x00` and all-zero boot0/boot1 contents. After any vendor
+update or other operation capable of changing eMMC boot configuration, repeat
+the read-only EXT_CSD and boot-region checks before relying on a
+user-area-only restore.
+
 ## Custody and Current Gate
 
-The new raw Stage A directory currently exists only on clone p4. Its decoded
-non-secret findings and integrity hashes are recorded here, but those are not
-a second raw copy. Any copy to `POD3BACKUP` is a separate media write and has
-not been authorized or performed.
+Independent review passed with no blocking correction; see
+`notes/claude-review-b3d67a7-disposition-20260727.md`.
 
-Next:
+After separate authorization, the exact 25-file/8,427,457-byte successful
+directory was copied to `POD3BACKUP`. The complete trees, portable checksums,
+status markers, ownership, and mode `0600` all passed after a clean unmount,
+read-only filesystem check, and read-only remount. Both devices are again
+kernel read-only. See
+`notes/emmc-hardware-capture-stage-a-second-copy-result-20260727.md`.
 
-1. independently review this success result and its restore-scope inference;
-2. decide whether to make a verified second raw copy to `POD3BACKUP`; and
-3. only afterward resume design/review of the access-repair and equivalent
-   A/B access-only hardening payload.
+Stage A is closed. Resume source-only design and testing of the access-repair
+and equivalent A/B access-only hardening payload. Require independent review
+when that concrete payload and runbook are ready.
 
 No normal Pod boot, eMMC write, network admission, or thermal actuation is
 authorized by this result.
 
-## Review Questions
+## Resolved Review Questions
 
 1. Does the exact two-directory/status evidence establish a successful retry
    without relying on RTC ordering?
@@ -288,3 +300,7 @@ authorized by this result.
    non-blocking best-effort inventory limitation?
 5. Is any further read-only verification needed before proceeding to raw
    second-copy custody and access-payload design?
+
+Independent disposition: yes to questions 1–4; no further Stage A
+verification was required for question 5. The second-copy custody step is now
+also complete.
