@@ -132,9 +132,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   pre-B-1 Linux TX counter was zero, so Frozen was almost certainly still in
   its bootloader when B-1 sent the application-only `0x41`. Exact application
   tracing shows `0x01` is a mode-reporting Ping rather than a session opener.
-  A fixed literal-only B-2 Ping helper, strict laptop-side checker, and 25
-  host-only tests now exist offline for independent review; no B-2 UART open
-  or transmission has occurred. The bootloader command set remains unknown,
+  The fixed literal-only B-2 Ping helper, strict laptop-side checker, and 25
+  host-only tests passed independent review at exact commit `802bfde` with no
+  blocking correction; no B-2 UART open or transmission has occurred. The
+  bootloader command set remains unknown,
   so the accepted proposal is only replay of the exact locally observed
   `7e 01 01 dc bd` frame—not a claim that arbitrary bootloader opcodes are
   safe. No Ping or mode transition is authorized.
@@ -167,7 +168,7 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   firmware-only request sent to the Frozen bootloader. The next proposed
   diagnostic is a separately reviewed, one-shot fixed Ping used only to
   report bootloader versus firmware state. Its offline source and 25 tests
-  are implemented but await independent review; it has not run and is not
+  passed independent review at `802bfde`; it has not run and is not
   authorized. Targeted application tracing separately finds no auto-prime
   path, identifies `0x53` as an outbound status heartbeat, and the retained
   stock jump shows pumps/TECs/valves remaining off while a low bottom-fan
@@ -181,8 +182,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline
   resolution is
   `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`; the B-2 packet
-  and jump analysis are
+  disposition and jump analysis are
   `notes/pod3-b2-frozen-mode-ping-review-20260727.md` and
+  `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
   `notes/frozen-application-jump-safety-analysis-20260727.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic

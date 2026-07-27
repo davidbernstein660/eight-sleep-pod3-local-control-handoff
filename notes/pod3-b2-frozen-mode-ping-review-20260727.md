@@ -61,7 +61,7 @@ One run discriminates:
 |---|---|
 | one CRC-valid `81 00 42` | Frozen is in bootloader mode and MCU TX through SoC RX reaches `/dev/ttymxc2` |
 | one CRC-valid `81 00 46` | Frozen is already in application firmware and MCU TX through SoC RX reaches `/dev/ttymxc2` |
-| zero response bytes | no response reached the Linux reader during the fixed window; electrical idle-high/disconnection versus MCU non-response remains unresolved |
+| zero response bytes | no response reached the Linux reader during the fixed window; electrical idle-high/disconnection, MCU non-response, or expired bootloader command mode remain unresolved |
 | malformed, CRC-invalid, unexpected, or multiple frames | protocol-invalid; stop without interpretation or retry |
 
 The Ping does not create a session. Exact application tracing shows the
@@ -102,8 +102,9 @@ At that commit:
 
 - `src/frozen/command.rs` maps Ping to `0x01`,
   `JumpToFirmware` to `0x10`, and `GetTemperatures` to `0x41`;
-- `src/frozen/manager.rs` first sends Ping, waits 200 ms, and decides whether
-  a separate jump is needed; and
+- `src/frozen/manager.rs` sends Ping followed by a fixed 200 ms delay; its
+  wake attempts then send `JumpToFirmware` without waiting for a Pong, so it
+  provides no evidence for or against single-Ping response reliability; and
 - `src/frozen/packet.rs` maps Pong byte `0x42` to bootloader and `0x46` to
   firmware.
 
@@ -212,7 +213,18 @@ Zero response bytes are a mechanically successful negative observation, not
 a helper failure. Driver counters should be retained before and after. If RX
 remains unchanged and `fe`, `pe`, `brk`, and `oe` remain absent, the driver
 observed a clean idle line; a disconnected input held high is still not
-excluded.
+excluded. A fourth alternative is bootloader command-mode timeout: the
+retained startup says `BL: Switched to command mode`, but nothing establishes
+that the mode persists indefinitely during the present long-running power
+session. A negative B-2 must not be interpreted as MCU failure or used to
+justify an immediate power cycle/retry.
+
+The checker intentionally requires exactly one Pong and treats any additional
+frame as protocol-invalid. That strict automated verdict does not erase a
+mechanically accepted one-shot run. The raw bytes remain authoritative and
+must be inspected manually for a valid Pong if extra data appears. Regardless
+of that inspection, the one transmission consumes the authorization and
+must not be repeated automatically.
 
 ## Proposed Attended Procedure
 
@@ -236,6 +248,24 @@ Only after independent source review and separate owner authorization:
 
 No helper is installed on the Pod. No result authorizes
 `JumpToFirmware`, another opcode, a retry, or an actuator command.
+
+## Independent Review Result
+
+Exact commit `802bfdef7089c4619fb680a7aed3ad62d2ca1d21` received
+**PASS — no blocking correction**. The reviewer independently recomputed the
+frame and hashes, verified the local replay basis, inspected the capability
+boundary, ran all 25 tests, and accepted the jump-safety analysis.
+
+The two interpretation clarifications above—possible bootloader command-mode
+timeout after a silent result, and manual raw-byte review if the strict
+checker sees extra frames—were added without changing any reviewed source.
+See:
+
+```text
+notes/claude-review-802bfde-b2-disposition-20260727.md
+```
+
+The PASS does not authorize execution.
 
 ## Current Physical Boundary
 

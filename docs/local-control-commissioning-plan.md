@@ -252,9 +252,10 @@ The next proposed stage is therefore one fixed Ping
 `7e 01 01 dc bd`, on its own, to distinguish bootloader response
 `81 00 42` from firmware response `81 00 46` and exercise both UART
 directions. A fixed literal-only helper, laptop-side checker, and 25 host
-tests now exist offline. They still require independent review, a fresh
-physical-state report, and explicit authorization. They have not opened the
-UART or run on the Pod. B-2 must not include `JumpToFirmware`.
+tests passed independent review at exact commit `802bfde` without a blocking
+correction. They still require a fresh physical-state report and explicit
+authorization. They have not opened the UART or run on the Pod. B-2 must not
+include `JumpToFirmware`.
 
 The lower-address bootloader is not present in the bundled application image
 and has not been disassembled. Its full update-capable command set remains
@@ -274,6 +275,7 @@ its own review and authorization.
 
 See `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
 `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
+`notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
 `notes/frozen-application-jump-safety-analysis-20260727.md`. No live action
 is authorized by this analysis.
 
@@ -437,8 +439,8 @@ With Gate F closed, the next safe work is:
    negative execution as complete;
 6. do not repeat B-0 or B-1;
 7. treat B-1 as an application query sent while Frozen was almost certainly
-   still in its bootloader, and submit the completed literal-only B-2
-   one-shot Ping packet for independent review;
+   still in its bootloader, and treat the independently accepted literal-only
+   B-2 one-shot Ping as awaiting fresh physical state and owner authorization;
 8. preserve the targeted jump-safety analysis while keeping
    `JumpToFirmware` separately gated and unauthorized;
 9. design—not yet apply—the symmetric Wi-Fi power-save policy correction;

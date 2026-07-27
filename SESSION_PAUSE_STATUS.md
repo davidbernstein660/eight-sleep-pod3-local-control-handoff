@@ -211,9 +211,10 @@ retry language retained later as chronology.
   its bootloader. Exact application disassembly shows `0x01` is only a
   mode-reporting Ping and does not unlock or initialize the already-enabled
   application receive dispatcher. The smallest proposed next diagnostic is a
-  new, independently reviewed one-shot Ping. Its literal-only helper,
-  acceptance checker, and 25 host tests now exist offline, but no B-2 UART
-  open or transmission has occurred and it is not authorized. The bootloader
+  one-shot Ping. Its literal-only helper, acceptance checker, and 25 host
+  tests passed independent review at exact commit `802bfde` with no blocking
+  correction, but no B-2 UART open or transmission has occurred and it is not
+  authorized. The bootloader
   command set remains unknown; the scope is only exact replay of the locally
   observed Ping. Targeted application tracing separately finds no auto-prime
   path, identifies `0x53` as MCU-to-host status, and corroborates a safe stock
@@ -221,6 +222,7 @@ retry language retained later as chronology.
   authorize `JumpToFirmware`. See
   `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
   `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
+  `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
   `notes/frozen-application-jump-safety-analysis-20260727.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
@@ -589,7 +591,8 @@ Next:
    that B-1 reached Frozen's bootloader, not its application. Current mode and
    end-to-end return delivery remain unobserved; resolve those only through a
    separately reviewed one-shot Ping before designing any transition. The
-   fixed B-2 source and 25 tests are ready for that review but have not run.
+   fixed B-2 source and 25 tests passed that review at `802bfde` but have not
+   run.
 6. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 7. Preserve the offline finding that prime is `0x52` command-gated, `0x53`

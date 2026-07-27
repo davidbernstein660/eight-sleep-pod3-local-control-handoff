@@ -171,8 +171,9 @@ mode-reporting Ping, not a session opener. Do not retry `0x41` and do not
 combine Ping with a jump. The smallest proposed next experiment is one exact,
 separately reviewed Ping used only to distinguish `81 00 42` bootloader from
 `81 00 46` firmware state. The literal-only helper, laptop-side checker, and
-25 host tests now exist offline and await independent review. No B-2 UART
-open, transmission, or authorization has occurred.
+25 host tests passed independent review at exact commit `802bfde` with no
+blocking correction. No B-2 UART open, transmission, or authorization has
+occurred.
 
 The lower-address bootloader has not been disassembled, so its command set is
 unknown. B-2 is justified only as a byte-for-byte replay of the exact
@@ -192,6 +193,7 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/pod3-b1-single-temperature-query-result-20260727.md`, followed by
 `notes/post-b1-frozen-mode-and-uart-analysis-20260727.md`,
 `notes/pod3-b2-frozen-mode-ping-review-20260727.md`, and
+`notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
 `notes/frozen-application-jump-safety-analysis-20260727.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
