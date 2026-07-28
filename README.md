@@ -12,10 +12,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   with owner SSH and WAN isolation. Hydraulics are reconnected and the
   reservoir is filled; the gravity leak check passed, but the drained loop is
   unprimed and not pressure-tested. The Frozen communications gate is
-  enabled. Exactly one later R-1 released Frozen from the accepted reset-held
-  state and parked the latch safely at `fd 7f fd 77`; Frozen is now in
-  bootloader and the application is not running. Before the reset/release
-  sequence, application `1.4.122` / `d5b41de` ran behind the gate. T-1c
+  enabled at `fd 7f fd 77`. After the accepted R-0/R-1 stop cycle and
+  post-release Ping, exactly one reviewed transition returned Frozen to
+  application `1.4.122` / `d5b41de`; the application is now running. T-1c
   passed its exact protocol evidence and
   five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water movement,
@@ -28,8 +27,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   acknowledgements, and passed counter and physical acceptance with no
   actuation. Vendor thermal/cloud services remain masked. No Home Assistant
   bridge or enable path exists. The next work is receive-only telemetry
-  decoding, the separately gated R-1/application restoration chain, and the
-  first-prime safety path. Independent
+  decoding and bridge design, followed separately by the first-prime safety
+  path. Independent
   A-0 and S-0 result reviews and verified second-copy custody are complete.
   The fixed-source, pre/post-stream-bracketed idle R-0 procedure passed
   independent review. Exactly one R0-P pre-bracket then passed with exact
@@ -77,8 +76,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `0e12b4f`. A final offline refinement accepts and records at most `1,036`
   excess bytes, rejects a larger anomaly, and passes 17 focused tests.
   Focused review passed with no further correction at `a527fcc`. The
-  firmware transition remains a separate live gate requiring a fresh
-  physical report and explicit authorization.
+  separately authorized transition then passed: 37 CRC-valid frames, one
+  expected Jump acceptance, exact `tx:+5 rx:+1309`, zero RX excess,
+  unchanged PCAL/boot state, and a stable five-minute physical watch at
+  `6 W` with only the low bottom fan. Independent result review and
+  second-copy evidence custody remain pending.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

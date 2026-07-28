@@ -7,14 +7,12 @@ reconnected and the reservoir filled. A five-minute unpowered gravity leak
 check passed, but the deliberately drained loop is still unprimed and not
 pressure-tested. The Frozen communications gate is enabled. Exactly one R-1
 released Frozen from the accepted reset hold and parked the latch at
-`fd 7f fd 77`; Frozen is now in bootloader and application firmware is not
-running. Application `1.4.122` / `d5b41de` ran before the reset/release
-sequence. The current accepted physical state is approximately `5 W`, with
-the bottom and rear fans off, all four control-board indicators steadily on
-(main blue, main green, and two small green), no pump/water motion, and no
-leak or abnormality. This matches the previously repeated aged-idle
-bootloader pattern; exact LED semantics remain unresolved. All external
-debug fixtures are disconnected. The stock eMMC backup, Stage A capture,
+`fd 7f fd 77`. After the accepted post-release Ping, exactly one reviewed
+transition returned Frozen to application `1.4.122` / `d5b41de`. The
+current accepted physical state is approximately `6 W`, with the low bottom
+fan on, rear fan off, one large green indicator, no pump/water motion, and
+no leak or abnormality. LED state is non-gating. All external debug
+fixtures are disconnected. The stock eMMC backup, Stage A capture,
 A/B access hardening, and second-copy
 custody gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
@@ -112,9 +110,13 @@ review at `0e12b4f`. A final offline refinement accepts and records at most
 `1,036` excess bytes, rejects a larger anomaly, and passes 17 focused tests.
 Focused review passed with no further correction at `a527fcc`; see
 `notes/claude-review-a527fcc-transition-rx-ceiling-disposition-20260728.md`.
-Firmware transition remains another later gate with its own fresh report and
-authorization. At that transition, any LED change is a non-gating
-observation, not an acceptance requirement.
+Exactly one later authorized transition passed mechanically and physically:
+37 CRC-valid frames, one expected Jump acceptance, exact
+`tx:+5 rx:+1309`, zero RX excess, unchanged PCAL/boot state, and a stable
+five-minute watch at `6 W` with only the low bottom fan. Read
+`notes/pod3-reviewed-firmware-transition-result-20260728.md`. Do not repeat
+the transition. Independent result review and second-copy custody remain
+pending. Any LED change remains a non-gating observation.
 
 Source-review history:
 

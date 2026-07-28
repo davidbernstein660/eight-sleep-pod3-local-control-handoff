@@ -14,11 +14,10 @@ retry language retained later as chronology.
   Wi-Fi power saving disabled for this boot. Hydraulics are reconnected and
   the reservoir is filled; a five-minute unpowered gravity check passed, but
   the drained loop is unprimed and not pressure-tested. The Frozen
-  communications gate is enabled. Exactly one R-1 later released Frozen from
-  the accepted reset hold and parked the latch safely at PCAL state
-  `fd 7f fd 77`; Frozen is now in bootloader and the application is not
-  running. Before the reset/release sequence, application `1.4.122` /
-  `d5b41de` ran behind that gate. T-1c passed its exact
+  communications gate is enabled at PCAL state `fd 7f fd 77`. After the
+  accepted R-0/R-1 stop cycle and post-release Ping, exactly one reviewed
+  transition returned Frozen to application `1.4.122` / `d5b41de`; the
+  application is now running. T-1c passed its exact
   transition evidence and five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water motion,
   and no leak or abnormality. A-0 then completed one fixed three-minute
@@ -124,9 +123,13 @@ retry language retained later as chronology.
   bytes, rejects a larger anomaly, and passes 17 focused tests. Focused
   review passed with no further correction at `a527fcc`; see
   `notes/claude-review-a527fcc-transition-rx-ceiling-disposition-20260728.md`.
-  The next live gate requires a fresh physical report and separate
-  authorization for exactly one firmware transition.
-  No live step is currently authorized.
+  Exactly one later authorized transition then passed: 37 CRC-valid frames,
+  one expected Jump acceptance, exact `tx:+5 rx:+1309`, zero RX excess,
+  unchanged PCAL/boot state, and a stable five-minute physical watch at
+  `6 W` with only the low bottom fan. See
+  `notes/pod3-reviewed-firmware-transition-result-20260728.md`. Independent
+  result review and second-copy custody remain pending. No further live step
+  is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

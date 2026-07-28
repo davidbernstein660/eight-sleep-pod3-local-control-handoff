@@ -112,8 +112,12 @@ step.
   positive timing excess and passed focused review at `0e12b4f`. A final
   offline refinement accepts and records at most `1,036` excess bytes,
   rejects a larger anomaly, and passes 17 focused tests. Focused review
-  passed with no further correction at `a527fcc`. The firmware transition
-  remains a separately authorized live gate.
+  passed with no further correction at `a527fcc`. Exactly one later
+  separately authorized transition passed with 37 CRC-valid frames, one
+  expected Jump acceptance, exact `tx:+5 rx:+1309`, zero RX excess,
+  unchanged PCAL/boot state, and a stable five-minute physical watch at
+  `6 W` with only the low bottom fan. Independent result review and
+  second-copy custody remain pending.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

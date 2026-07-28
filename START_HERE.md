@@ -5,11 +5,10 @@
 The Pod is powered on hardened normal eMMC slot A with private owner SSH and
 WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
 gravity leak check passed, but the deliberately drained loop is unprimed and
-not pressure-tested. The Frozen communications gate is enabled. Exactly one
-R-1 has now released Frozen from the accepted reset hold and parked the
-latch safely at PCAL state `fd 7f fd 77`; Frozen is in bootloader and the
-application is not running. Before the reset/release sequence, application
-`1.4.122` / `d5b41de` ran behind that gate. T-1c
+not pressure-tested. The Frozen communications gate is enabled at PCAL state
+`fd 7f fd 77`. After the accepted R-0/R-1 stop cycle and post-release Ping,
+exactly one reviewed transition returned Frozen to application
+`1.4.122` / `d5b41de`. The application is now running. T-1c
 passed 39 CRC-valid frames and a five-minute physical watch at approximately
 `6 W`, with only the low bottom fan, no pump/water movement, and no leak or
 abnormality. Vendor thermal/cloud services remain masked. A-0 is now
@@ -26,8 +25,7 @@ abnormal sound. No Home Assistant bridge or enable/actuation path exists.
 
 Independent A-0 and S-0 result reviews and verified second-copy custody are
 complete. The next work is status-field decoding, a receive-only telemetry
-bridge design, the separately gated R-1/application restoration chain, and
-the first-prime safety path. The exact
+bridge design, and the first-prime safety path. The exact
 R-0 source is reviewed, and a new fixed-source bracketed live procedure now
 passed independent review. It separates a non-mutating R0-P C-0/A-0
 pre-bracket from the later separately authorized R0-W reset hold and
@@ -82,9 +80,13 @@ unbounded-excess asymmetry. A final offline ceiling now accepts and records
 `0..1,036` excess bytes, rejects anything larger, and passes 17 focused
 tests. Focused review passed with no further correction at `a527fcc`; see
 `notes/claude-review-a527fcc-transition-rx-ceiling-disposition-20260728.md`.
-The next live gate remains a fresh physical report and separate
-authorization for exactly one firmware transition.
-No repeat Ping, transition, UART/I2C action, reset, or actuator action is
+Exactly one later authorized transition then passed: 37 CRC-valid frames,
+one expected Jump acceptance, application version/build observed once,
+exact `tx:+5 rx:+1309`, zero RX excess, unchanged PCAL/boot state, and a
+stable five-minute physical watch at `6 W` with only the low bottom fan.
+See `notes/pod3-reviewed-firmware-transition-result-20260728.md`.
+Independent result review and second-copy custody remain pending. No repeat
+Ping, transition, UART/I2C action, reset, prime, or actuator action is
 currently authorized.
 
 ## Time-Limited Owner SSH Gate
