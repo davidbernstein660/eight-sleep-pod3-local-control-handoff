@@ -181,16 +181,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   communications gate is enabled. UART counters stayed `tx:10 rx:0`, and
   the approximately 5 W physical state remained unchanged. C-1 is complete;
   independent result review also passes. The unchanged, already-reviewed
-  B-0 listener and B-2 Ping helpers are now prospective C-2 and C-3
-  experiments and need no new source review. Separately authorized C-2
+  B-0 listener and B-2 Ping helpers were reused as C-2 and C-3 without
+  another source review. Separately authorized C-2
   completed receive-only for 60.033 seconds with zero bytes, exact cleanup,
   unchanged UART counters, and unchanged approximately 5 W physical state.
   The result is the pre-declared inconclusive passive silence. C-2 is
-  complete. C-3 still requires separate authorization. Independent C-2
-  review requires C-3 to bracket Ping with
+  complete. Separately authorized C-3 completed exactly once, bracketed by
   exact read-only PCAL states `fd 7f fd 77`, unchanged boot ID, and
-  monotonic uptime. The fresh physical report is recorded, but explicit
-  C-3 authorization is missing. No Ping is authorized. See
+  monotonic uptime. UART counters changed by exactly `tx:+5 rx:+7`, and one
+  CRC-valid response `7e 03 81 00 42 75 e0` proved the end-to-end link and
+  reported Frozen bootloader mode. Physical state remained approximately
+  5 W with normal LEDs, no sounds, and nothing abnormal. C-3 is complete
+  and must not be repeated. No firmware transition or actuator action is
+  authorized. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
   `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
@@ -198,7 +201,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
   by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
   `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
-  `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+  `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
+  by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven

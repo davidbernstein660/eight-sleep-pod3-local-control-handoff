@@ -235,27 +235,27 @@ helper remain byte-identical to their reviewed sources; 36 combined tests
 pass. Reuse does not require another source-review cycle.
 
 The new experiment identities are C-2, passive post-enable observation, and
-C-3, one post-enable Ping. Each still requires its own fresh physical report
-and explicit authorization. The owner separately authorized C-2, which
+C-3, one post-enable Ping. Each required its own fresh physical report and
+explicit authorization. The owner separately authorized C-2, which
 completed for 60.033 seconds with zero bytes, exact cleanup, unchanged
 `tx:10 rx:0` counters, and unchanged approximately 5 W physical state. C-2
 silence is inconclusive, as pre-declared, and C-2 is now complete.
 
-C-3 is the next gate, but remains unauthorized. A valid Pong `81 00 42`
-means bootloader; `81 00 46` means application firmware; silence is a
-stronger negative and stops the sequence. Do not power-cycle as an
-experiment, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
-pulse reset, or perform another I2C state write.
+C-3 then received its own fresh physical report and explicit authorization
+and completed exactly once. Its bracket proved PCAL state `fd 7f fd 77`
+before and after, unchanged boot ID, monotonic uptime, and exact UART
+counter deltas `tx:+5 rx:+7`. The response
+`7e 03 81 00 42 75 e0` is one CRC-valid Pong reporting bootloader mode.
+Post-run state remained approximately 5 W with normal LEDs, no sounds, and
+nothing abnormal. C-3 is complete and must not be repeated.
 
-Before C-3, independent review identified a cheap load-bearing correction:
-bracket Ping with the unchanged read-only PCAL helper and require exact
-`fd 7f fd 77` before and after. Retain uptime and kernel boot ID on both
-sides as no-reboot proof. The exact composite procedure is
-`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
-
-The fresh C-3 physical report is now recorded: PSU LED green, all four
-control-board LEDs on, nothing abnormal, hydraulics disconnected. Explicit
-C-3 authorization is still missing.
+The immediate next step is offline result review and a deliberate decision
+about hydraulic restoration and firmware-state handling. Do not
+power-cycle as an experiment, retry Ping, start Capybara or Frank, issue
+`JumpToFirmware`, pulse reset, or perform another I2C state write. The exact
+procedure and result are
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md` and
+`notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
 
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
@@ -269,7 +269,8 @@ not claimed as equivalent. See
 `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
 by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
-`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
+by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

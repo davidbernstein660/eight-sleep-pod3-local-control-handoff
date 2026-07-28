@@ -2,8 +2,8 @@
 
 ## Status
 
-**READY FROM EXISTING REVIEWED SOURCES. FRESH PHYSICAL REPORT RECORDED.
-EXPLICIT C-3 AUTHORIZATION MISSING.**
+**COMPLETED ONCE. BRACKET, PROTOCOL, AND PHYSICAL ACCEPTANCE PASSED.
+DO NOT REPEAT.**
 
 C-3 is one composite, fail-closed experiment:
 
@@ -23,7 +23,9 @@ The owner currently reports:
 - nothing abnormal; and
 - hydraulics disconnected.
 
-This satisfies the physical-report content, but is not authorization.
+This physical report was followed by separate explicit C-3 authorization.
+The completed run then retained approximately 5 W, normal LEDs, no sounds,
+and nothing abnormal.
 
 ## Exact Existing Sources
 
@@ -127,7 +129,7 @@ RX/error counters supplement but do not replace raw response evidence.
 
 ## Hard Boundary
 
-One C-3 authorization, if later given, covers only:
+The consumed one-C-3 authorization covered only:
 
 - two read-only PCAL state captures;
 - boot ID, uptime, and UART-counter reads;
@@ -145,3 +147,16 @@ It does not cover:
 - any thermal, hydraulic, fan, vibration, or other actuator command.
 
 Hydraulics remain disconnected.
+
+## Result
+
+C-3 completed exactly once. PCAL state was `fd 7f fd 77` before and after,
+the boot ID was unchanged, uptime increased monotonically, and the UART
+counters changed by exactly `tx:+5 rx:+7`. The response was:
+
+```text
+7e 03 81 00 42 75 e0
+```
+
+It is one CRC-valid Pong reporting mode byte `0x42` (`'B'`), bootloader.
+See `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.

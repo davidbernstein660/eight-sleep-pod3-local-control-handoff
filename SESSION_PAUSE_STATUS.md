@@ -270,21 +270,23 @@ retry language retained later as chronology.
   `fd 7f fd 77` sequence; only P0_1 changed, reset remained safe, Port 1
   remained unchanged, and communications is now enabled. Frozen UART
   counters remained `tx:10 rx:0`, and physical state remained approximately
-  5 W with normal LEDs, no sounds, and nothing abnormal. C-1 is complete; no
-  later UART/Ping stage is authorized. Independent result review accepted
-  the complete chain with no blocking correction. The unchanged,
-  already-reviewed B-0 listener and B-2 Ping helpers may be reused as C-2
-  and C-3 without another source-review cycle. Each live experiment requires
-  its own physical report and authorization. The owner separately authorized
+  5 W with normal LEDs, no sounds, and nothing abnormal. C-1 is complete.
+  Independent result review accepted the complete chain with no blocking
+  correction. The unchanged, already-reviewed B-0 listener and B-2 Ping
+  helpers were reused as C-2 and C-3 without another source-review cycle.
+  Each live experiment required its own physical report and authorization.
+  The owner separately authorized
   C-2; its receive-only run completed for 60.033 seconds with
   zero bytes, exact cleanup, unchanged `tx:10 rx:0` counters, and unchanged
   approximately 5 W physical state. C-2 is the pre-declared inconclusive
-  passive-silence outcome and is now complete. C-3 remains unauthorized.
-  Independent C-2 review requires C-3 to bracket Ping with exact read-only
-  PCAL states `fd 7f fd 77`, unchanged boot ID, and monotonic uptime. A
-  fresh report records PSU LED green, all four board LEDs on, nothing
-  abnormal, and hydraulics disconnected; explicit C-3 authorization is
-  still missing.
+  passive-silence outcome and is now complete. After its own fresh physical
+  report and explicit authorization, C-3 completed exactly once. PCAL state
+  was `fd 7f fd 77` before and after, boot ID was unchanged, uptime increased
+  monotonically, and UART counters changed exactly `tx:+5 rx:+7`. One
+  CRC-valid response `7e 03 81 00 42 75 e0` proved the end-to-end link and
+  reported Frozen bootloader mode. Post-run state remained approximately
+  5 W with normal LEDs, no sounds, and nothing abnormal. C-3 is complete and
+  must not be repeated.
   See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
@@ -293,7 +295,8 @@ retry language retained later as chronology.
   `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
   by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
   `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
-  `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+  `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
+  by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -664,12 +667,13 @@ Next:
    complete. Independent review passed the fixed P0_1-only C-1 source packet
    at exact commit `9af6bf8`; the separately authorized live run also passed
    and left final state `fd 7f fd 77`. Preserve that communications-enabled
-   state and do not repeat C-1. The next candidate is separately authorized
-   C-2 passive post-enable observation using the unchanged B-0 helper. C-2
-   has now completed with passive silence and must not be repeated. The next
-   candidate is separately authorized C-3 Ping bracketed by exact read-only
-   PCAL state and boot-instance checks. Do not substitute a power cycle,
-   Ping retry, service start, reset pulse, or `JumpToFirmware`.
+   state and do not repeat C-1. C-2 then completed with passive silence and
+   must not be repeated. C-3 completed exactly once with exact PCAL and
+   boot-instance brackets and returned the CRC-valid bootloader Pong
+   `7e 03 81 00 42 75 e0`; do not repeat it. The next work is offline result
+   review and a deliberate hydraulic-restoration/firmware-transition
+   decision. Do not substitute a power cycle, Ping retry, service start,
+   reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`

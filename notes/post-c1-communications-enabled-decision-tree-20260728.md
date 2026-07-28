@@ -36,7 +36,7 @@ The helper opens only `/dev/ttymxc2` read-only, transmits nothing, captures
 for a fixed 60 seconds, restores termios, closes, and only then emits raw
 bytes to the laptop.
 
-Prospective interpretation:
+Pre-committed interpretation:
 
 | Result | Meaning |
 |---|---|
@@ -89,33 +89,41 @@ Prospective interpretation:
 | no bytes | stronger negative than B-2 because communications is now enabled; do not retry |
 | other or malformed data | preserve raw evidence and interpret offline; do not retry automatically |
 
-C-3 is the decisive communications test. It is not authorized.
+C-3 completed exactly once after a fresh physical report and separate
+authorization. It returned one CRC-valid bootloader Pong:
 
-Independent review of C-2 identified one required evidence improvement:
-C-3 must bracket Ping with the unchanged read-only PCAL helper and require
-exact state `fd 7f fd 77` both before and after. It must also retain uptime
-and kernel boot ID before and after, proving the same boot instance. See
-`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+```text
+7e 03 81 00 42 75 e0
+```
+
+The unchanged read-only PCAL helper proved exact state `fd 7f fd 77` before
+and after. The boot ID was unchanged, uptime increased monotonically, and
+the UART counters changed by exactly `tx:+5 rx:+7`, independently matching
+the five-byte request and seven-byte response. Physical state remained
+approximately 5 W with normal LEDs, no sounds, and nothing abnormal.
+
+This closes the complete causal chain: B-0, B-1, and B-2 were silent while
+Frozen communications were gated off; after C-1 enabled that gate, the same
+reviewed Ping received the expected response. Frozen is alive in bootloader
+mode. See
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md` and
+`notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
 
 ## Gate Sequence
 
-Current gate sequence:
+Completed gate sequence:
 
 1. C-2 fresh physical report and separate authorization — complete.
 2. C-2 execution and physical/result closure — complete, passive silence.
-3. C-3 fresh physical report — recorded; explicit authorization is the next
-   gate.
-4. C-3 execution and physical/result closure — not authorized.
+3. C-3 fresh physical report and separate authorization — complete.
+4. C-3 execution and physical/result closure — complete, bootloader Pong.
 
 No outcome automatically authorizes the next step.
 
-If C-3 returns a valid Pong, the next problem is firmware-state handling. It
-does not authorize `JumpToFirmware`, `GetTemperatures`, Frank, or any
-actuator.
-
-If C-3 is silent, stop. The next candidate is a minimal P0_0 reset pulse
-that should produce a bootloader banner, but it requires a new fixed design,
-source review, physical report, and authorization.
+The next problem is firmware-state handling. The positive C-3 result does
+not authorize `JumpToFirmware`, `GetTemperatures`, Frank, or any actuator.
+The prospective silent-result/reset-pulse branch is retired; C-3 was
+positive and must not be repeated.
 
 ## Dry-Bench Boundary
 

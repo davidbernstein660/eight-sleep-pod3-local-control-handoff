@@ -173,12 +173,14 @@ receive-only helper completed for 60.033 seconds with zero bytes, exact
 termios restoration, 258 ownership checks, unchanged `tx:10 rx:0` counters,
 and unchanged approximately 5 W physical state. This is the pre-declared
 inconclusive passive-silence result. C-2 is complete and must not be
-repeated. C-3 still requires separate authorization; no Ping is authorized.
-Independent C-2 result review now
-requires C-3 to bracket Ping with exact read-only PCAL states
-`fd 7f fd 77`, plus unchanged boot ID and monotonic uptime. A fresh report
-records PSU LED green, all four control-board LEDs on, nothing abnormal, and
-hydraulics disconnected. Explicit C-3 authorization is still missing.
+repeated. After a fresh physical report and separate authorization, C-3
+completed exactly once. Exact read-only PCAL state was `fd 7f fd 77` before
+and after, the boot ID was unchanged, uptime increased monotonically, and
+UART counters changed by exactly `tx:+5 rx:+7`. Frozen returned one
+CRC-valid Pong `7e 03 81 00 42 75 e0`, proving the end-to-end link and
+reporting bootloader mode. Post-run state remained approximately 5 W with
+normal LEDs, no sounds, and nothing abnormal. C-3 is complete and must not
+be repeated. No firmware transition or actuator action is authorized.
 
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
@@ -197,7 +199,8 @@ review and cause analysis are
 `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
 by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
-`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
+by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The
