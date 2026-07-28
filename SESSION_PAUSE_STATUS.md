@@ -107,8 +107,12 @@ retry language retained later as chronology.
   `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
   The access command is
   `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
-  Media preflight, a fresh concise physical report, and a separate one-Ping
-  authorization remain next. No live step is currently authorized.
+  Exactly one later separately authorized Ping passed with one CRC-valid
+  bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service state,
+  and no physical change. See
+  `notes/pod3-reviewed-bootloader-ping-result-20260728.md`. Independent
+  result review and second-copy evidence custody remain before any separately
+  gated firmware transition. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

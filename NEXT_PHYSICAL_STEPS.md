@@ -100,10 +100,13 @@ See
 `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
 Run
 `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519` when a new
-access window is needed. The fixed media preflight, a fresh concise physical
-report, and separate authorization for one Ping still apply. Firmware
-transition remains another later gate. At that transition, any LED change is
-a non-gating observation, not an acceptance requirement.
+access window is needed. Exactly one later authorized Ping passed with one
+CRC-valid bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service
+state, and no physical change. Do not repeat it. Independent result review
+and separately authorized evidence custody are next. Firmware transition
+remains another later gate with its own fresh report and authorization. At
+that transition, any LED change is a non-gating observation, not an
+acceptance requirement.
 
 Source-review history:
 

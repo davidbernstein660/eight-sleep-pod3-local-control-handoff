@@ -63,10 +63,12 @@ time-limited `ssh-agent` signature for the protected local `.pub` file
 mandatory. Focused independent review passed; see
 `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
 The Pod's `authorized_keys`, not the local `.pub` path, remains the
-authoritative remote identity gate. The fixed media preflight, a fresh
-concise physical report, and separate one-Ping authorization remain
-required. No further UART, I2C, reset, or actuator action is currently
-authorized.
+authoritative remote identity gate. Exactly one later authorized Ping then
+returned one CRC-valid bootloader Pong with exact `tx:+5 rx:+7`, unchanged
+PCAL/boot/service state, and no physical change. It awaits independent result
+review; see `notes/pod3-reviewed-bootloader-ping-result-20260728.md`.
+No repeat Ping, firmware transition, UART/I2C action, reset, or actuator
+action is currently authorized.
 
 ## Time-Limited Owner SSH Gate
 

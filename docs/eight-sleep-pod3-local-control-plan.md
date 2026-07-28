@@ -102,8 +102,11 @@ step.
   authoritative remote identity gate. The access window is opened with
   `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
   LEDs remain non-gating observations rather than protocol or mode
-  acceptance evidence. Ping remains separately authorized after media
-  preflight and a fresh physical report.
+  acceptance evidence. Exactly one later authorized Ping returned one
+  CRC-valid bootloader Pong with exact `tx:+5 rx:+7`, unchanged
+  PCAL/boot/service state, and no physical change. Independent result review
+  and evidence custody remain before the separately gated firmware
+  transition.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
