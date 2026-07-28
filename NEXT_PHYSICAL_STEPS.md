@@ -14,8 +14,32 @@ gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
 `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
-`notes/pod3-a0-passive-application-capture-result-20260728.md`, before
-continuing. No physical or UART step is currently authorized.
+`notes/pod3-a0-passive-application-capture-result-20260728.md` and
+`notes/stop-before-first-actuation-design-20260728.md`, before continuing.
+The A-0 raw evidence now has verified second-copy custody on `POD3BACKUP`;
+that drive is unmounted and kernel read-only. No physical, UART, I2C, pump,
+reset, or Pod-power step is currently authorized.
+
+## Immediate Stop-Before-Actuation Gate
+
+Do not prime yet. The next work is offline source and independent review for
+three distinct controls:
+
+1. fixed two-side `0x40 enabled=0` thermal disable;
+2. fixed `0x52 0x01` prime cancel, first tested while prime is already
+   inactive; and
+3. separate P0_0 reset-hold and deliberate-release helpers.
+
+Thermal disable does not cancel prime. Reset hold is abrupt and is not a
+graceful off command. Each will be tested as a physical no-op/interruption
+while pumps and TECs are already off before any prime-start helper is
+implemented.
+
+The later first prime remains behind the explicit operator pump hold. Tell
+the owner plainly before the pump is about to start so the requested observer
+can come to the bench. After every fixed interval, positively confirm pump
+off, conduct the first pressure leak inspection, and allow reservoir refill
+before any separately authorized later interval.
 
 ## Authoritative Current Gate
 

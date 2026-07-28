@@ -77,6 +77,19 @@ the update's metadata byte, which remained `9`. Initial priming remains
 permissible to design without TECs; every TEC or target remains blocked until
 that metadata and the post-prime temperature/flow interlocks are reviewed.
 
+“Off” must be subsystem-specific. The exact normal thermal-side disable is
+the two-side `0x40 enabled=0` operation. It does not cancel the prime
+routine. Exact local firmware analysis identifies a separate prime-cancel
+shape, `0x52 0x01`, and periodic `0x53` byte 1 as the prime-active bit.
+Both paths must be independently reviewed and first exercised as no-ops
+while the system is already idle/inactive before any prime start exists.
+
+The P0_0 hardware fallback is also separate. Holding reset low abruptly
+halts Frozen; a pulse releases it into the bootloader. Neither is a normal
+off command, and neither may be called graceful until physical output
+behavior has been observed. See
+`notes/stop-before-first-actuation-design-20260728.md`.
+
 During each prime interval:
 
 - continuously watch reservoir level and every visible fitting;
@@ -112,7 +125,12 @@ temperature-target experiment, require:
 - reservoir level stable after the final refill;
 - no visible leak during an attended observation period;
 - plausible pump/flow/current and water-temperature telemetry; and
-- a separately reviewed off/disable action.
+- a separately reviewed and accepted thermal-side disable action.
+
+The first prime has its own stop gate: separately reviewed prime cancel,
+positive inactive/pump-off confirmation, and the independently reviewed P0_0
+hold fallback. A successful thermal-side disable does not satisfy the prime
+stop gate.
 
 Until all of those pass, every TEC and thermal-target command remains
 prohibited.
@@ -120,7 +138,9 @@ prohibited.
 ## Software Boundary
 
 Offline analysis identifies Frozen opcode `0x52` as the prime command
-family, but no owner prime helper or bounded prime procedure exists yet.
+family. Correct-base revalidation further identifies exact single-opcode
+start and `0x52 0x01` cancel forms, but no owner prime helper or bounded
+prime procedure exists yet.
 Future source must:
 
 - contain no arbitrary opcode or payload builder;
@@ -131,7 +151,17 @@ Future source must:
 - preserve raw telemetry and command evidence; and
 - receive independent review and separate live authorization.
 
+Before that combined source exists, a cancel-only helper must prove the exact
+cancel form is non-starting while `0x53` already reports inactive. The later
+bounded helper must attempt cancel exactly once on every path after a start
+write is attempted, including an ambiguous start outcome, when fresh
+application-mode evidence remains present because a complete start may have
+reached the MCU. If application mode is no longer evidenced, it must use the
+separate reset-hold/whole-power fallback rather than send the
+application-only cancel shape into the unenumerated bootloader command set.
+
 The firmware-transition and passive-telemetry milestones are now complete.
 This requirement does not authorize the first pump command; an exact
-off/reset design, bounded-prime source, independent review, fresh physical
-report, operator pump hold, and separate authorization remain required.
+thermal-disable/prime-cancel/reset-hold design, bounded-prime source,
+independent review, fresh physical report, operator pump hold, and separate
+authorization remain required.

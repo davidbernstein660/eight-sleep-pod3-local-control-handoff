@@ -53,8 +53,13 @@ disabled argument does not make an actuator-family opcode a telemetry step.
 The smart plug is an emergency stop. It should not automatically hard-cut the
 Pod for every brief broker, Wi-Fi, Home Assistant, or bridge outage. Repeated
 hard power loss can damage filesystems. Normal fail-safe behavior should first
-send a bounded local off/disable command; power removal is the independent
-last layer for a sustained hazard or failed local shutdown.
+send the applicable bounded local stop command; power removal is the
+independent last layer for a sustained hazard or failed local shutdown.
+
+There is no universal Frozen “off.” Thermal-side disable is the two exact
+`0x40 enabled=0` frames, whereas prime cancellation is exact `0x52 0x01`.
+Holding P0_0 low is an abrupt MCU interruption, not a graceful command.
+Each capability needs its own evidence and acceptance gate.
 
 ## Risk Tiers
 
@@ -116,6 +121,12 @@ opcode may be inferred from wire appearance. Actuating opcode `0x40` and
 every firmware/bootloader path remain structurally absent. Opcode `0x40`
 remains excluded even with an `enabled=0`/disabled payload: it is an
 actuator-family command, not a status query.
+
+That exclusion applies to Stage 1/Stage 2 telemetry and remains correct. It
+does not prohibit the later Tier-3 safety primitive: the first owner-authored
+`0x40` source will contain only the exact two-side disabled literals, with no
+enabled form or builder, and must prove off before any owner on/target source
+exists.
 
 A strictly non-actuating B-1 is Tier 2 and receives its own review and
 authorization. Any actuator-family transmission is outside B-1, belongs to
@@ -412,11 +423,15 @@ reported `0 reads failed out of 1200`. The physical state remained unchanged.
 
 This proves that the first Home Assistant component can be telemetry-only
 and structurally incapable of actuation. The exact meanings of the
-temperature metadata and recurring opcodes `0x53`/`0x54`/`0x55` remain
-offline decoding work. No query, prime, target, reset, or service start
-follows from A-0. See
+temperature metadata and most fields in recurring opcodes
+`0x53`/`0x54`/`0x55` remain offline decoding work. Correct-base static
+follow-up now identifies `0x53` byte 1 as prime-active (`0` inactive,
+`1` active); that decode still requires independent review before becoming a
+control interlock. No query, prime, target, reset, or service start follows
+from A-0. See
 `notes/pod3-a0-passive-application-capture-review-20260728.md` and
-`notes/pod3-a0-passive-application-capture-result-20260728.md`.
+`notes/pod3-a0-passive-application-capture-result-20260728.md`, followed by
+`notes/stop-before-first-actuation-design-20260728.md`.
 
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
@@ -612,13 +627,17 @@ With T-1c and A-0 closed, the next safe work is:
 3. keep the raw evidence outside Git and cloud storage;
 4. decode the observed temperature metadata and recurring status families,
    then design a receive-only telemetry parser/bridge with no transmit path;
-5. design the normal fixed off/disable action and independent P0_0
-   reset/hold fallback before any pump command;
-6. design the first prime as short fixed intervals with pump-off, refill,
-   leak, and no-auto-restart checkpoints;
-7. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
+5. implement and independently review the exact two-side thermal disable,
+   prime-cancel no-op, and independent P0_0 reset-hold/release primitives
+   before any pump command;
+6. test those stop paths while every actuator is already idle, with separate
+   authorizations and no automatic chaining;
+7. only then design the first prime as a fixed short start/cancel interval
+   with positive pump-off, pressure-leak, refill, and no-auto-restart
+   checkpoints;
+8. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
    payload, and MCU-update path absent from the telemetry component;
-8. design—not yet persist—the symmetric Wi-Fi power-save correction and
+9. design—not yet persist—the symmetric Wi-Fi power-save correction and
    owner-controlled cold-start unit; and
-9. defer every Home Assistant actuation surface until telemetry, off,
+10. defer every Home Assistant actuation surface until telemetry, stop,
    hydraulic, and deadman gates pass.
