@@ -55,8 +55,10 @@ review. Exactly one later BL-0 run passed with PCAL `fd 7f fd 77` before and
 after, zero bytes across the fixed 180.048-second receive-only capture,
 unchanged UART counters, and safe physical state. Independent result review
 passed. Evidence custody and a reviewed fix preventing an SSH destination
-from entering command position while recording every remote exit are next.
-Ping remains a later separate gate. No further UART, I2C, reset, or actuator
+from entering command position while recording every remote exit were the
+next gates. That fixed wrapper is now implemented offline and awaits
+independent source review; BL-0 evidence custody remains pending. Ping
+remains a later separate gate. No further UART, I2C, reset, or actuator
 action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,

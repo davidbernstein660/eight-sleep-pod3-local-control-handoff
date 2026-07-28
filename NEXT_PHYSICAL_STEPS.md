@@ -87,8 +87,11 @@ physical state remained safe at `5 W`. See
 `notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
 Independent result review passed; see
 `notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. BL-0
-evidence custody and correction of the host SSH-wrapper argument/exit-status
-boundary are next. Ping remains later and separately authorized. Firmware
+evidence custody remains next. The fixed host SSH-wrapper
+argument/exit-status correction is implemented offline and awaits
+independent source review; see
+`notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md`. Ping remains
+later and separately authorized. Firmware
 transition remains another later gate. At that transition, any LED change is
 a non-gating observation, not an acceptance requirement.
 
