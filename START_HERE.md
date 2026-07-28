@@ -54,8 +54,10 @@ aged-idle baseline; its documentation-only refinement passed independent
 review. Exactly one later BL-0 run passed with PCAL `fd 7f fd 77` before and
 after, zero bytes across the fixed 180.048-second receive-only capture,
 unchanged UART counters, and safe physical state. Independent result review
-and evidence custody are next. Ping remains a later separate gate. No
-further UART, I2C, reset, or actuator action is currently authorized.
+passed. Evidence custody and a reviewed fix preventing an SSH destination
+from entering command position while recording every remote exit are next.
+Ping remains a later separate gate. No further UART, I2C, reset, or actuator
+action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and

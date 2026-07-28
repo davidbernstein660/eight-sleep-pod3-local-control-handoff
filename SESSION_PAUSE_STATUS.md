@@ -92,7 +92,9 @@ retry language retained later as chronology.
   with zero UART bytes, unchanged counters, byte-identical PCAL brackets,
   and safe physical state; see
   `notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
-  Independent result review and evidence custody are next. No live step is
+  Independent result review passed; see
+  `notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. Evidence
+  custody and the host SSH-wrapper correction are next. No live step is
   currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains

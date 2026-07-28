@@ -85,10 +85,12 @@ subsequently passed: PCAL remained `fd 7f fd 77`, the fixed 180.048-second
 capture received zero bytes, UART TX/RX counters were unchanged, and the
 physical state remained safe at `5 W`. See
 `notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
-Independent result review and evidence custody are next; Ping remains later
-and separately authorized. Firmware transition remains another later gate.
-At that transition, record whether the observed blue LED extinguishes; this
-is a non-gating observation, not an acceptance requirement.
+Independent result review passed; see
+`notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. BL-0
+evidence custody and correction of the host SSH-wrapper argument/exit-status
+boundary are next. Ping remains later and separately authorized. Firmware
+transition remains another later gate. At that transition, any LED change is
+a non-gating observation, not an acceptance requirement.
 
 Source-review history:
 

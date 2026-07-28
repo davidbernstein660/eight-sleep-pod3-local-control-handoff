@@ -93,9 +93,9 @@ step.
   review. Exactly one later BL-0 passed: PCAL remained `fd 7f fd 77`, the
   fixed 180.048-second receive-only capture returned zero bytes, UART
   counters remained unchanged, and the physical state remained safe.
-  Independent result review and evidence custody precede Ping. The blue LED
-  remains only a bounded candidate bootloader indicator; its predicted
-  extinction at the next firmware transition is non-gating.
+  Independent result review passed. Evidence custody and correction of the
+  host SSH-wrapper argument/exit-status boundary precede Ping. LEDs remain
+  non-gating observations rather than protocol or mode acceptance evidence.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
