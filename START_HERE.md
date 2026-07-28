@@ -128,25 +128,32 @@ on/default and needs a separately reviewed symmetric A/B correction before
 long-running control.
 
 Read-only post-B-2 inspection then found the missing startup prerequisite.
-The exact live Capybara binary contains `SetFrozenReset`, `RebootFrozen`, and
-I/O-expander control, while pinned OpenSleep source identifies the matching
-PCAL6416A at `/dev/i2c-1` address `0x20` and performs reset/enable before the
-UART managers start. Capybara and Frank are both masked, so that sequence did
-not run during B-0/B-1/B-2. This is now the leading explanation for all three
-silent runs. A plain power cycle is expected to recreate the same unenabled
-state and is not the next experiment. Current expander registers were not
-read, and no I2C transaction occurred; the finding is strongly corroborated
-but not a live line measurement. The next stage is design/review only for a
-literal, fixed-capability subsystem-enable helper and receive-only startup
-capture. No I2C action, UART retry, service start, power cycle, or firmware
-transition is authorized.
+The exact live Capybara bundle contains the expander implementation. Offline
+extraction and decompilation of its embedded vendor assemblies now establish:
+
+- PCAL6416A on I2C bus `1`, address `0x20`;
+- P0_0 = Frozen reset, released by input/high-Z and asserted output-low;
+- P0_1 = the separate active-low Frozen communications gate;
+- output latches `fc 3f` written before directions `fd 31`; and
+- a later 100 ms Frozen reset pulse.
+
+Capybara and Frank are both masked, so this path did not run during
+B-0/B-1/B-2. Pinned OpenSleep corroborates device identity but its
+direction-before-output sequence must not be replayed. Current expander
+registers were not read, and no I2C transaction occurred. The next gate is
+independent review and separate authorization for C-0, a fixed read of only
+Output and Configuration register pairs. No I2C action, UART retry, service
+start, power cycle, firmware transition, or register-state write is
+authorized.
 
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`. The cross-experiment
 review and cause analysis are
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
-`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
+`notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The

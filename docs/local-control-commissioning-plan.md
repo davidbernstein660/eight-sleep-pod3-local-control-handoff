@@ -289,30 +289,52 @@ while B-0/B-1/B-2 all ran with Capybara and Frank masked.
 
 Read-only follow-up found the concrete mechanism:
 
-- exact live `Eight.Capybara` contains `SetFrozenReset`, `RebootFrozen`,
-  `SetFrozenComm`, and I/O-expander implementation strings;
+- exact live `Eight.Capybara` contains the embedded Pod 3 I/O-expander
+  implementation;
 - `frank.service` waits for Capybara readiness before starting Frank; and
 - pinned OpenSleep source identifies a PCAL6416A I2C GPIO expander on
-  `/dev/i2c-1` address `0x20` and performs a bounded reset/enable sequence
-  before starting Frozen/Sensor UART management.
+  `/dev/i2c-1` address `0x20`.
 
 This makes the omitted Capybara reset/enable sequence the leading explanation
 for B-0/B-1/B-2 silence. The conclusion is deliberately bounded: no live I2C
 read occurred, so the current register values and physical line state remain
 unmeasured.
 
+Exact offline extraction and decompilation of this Pod's embedded vendor
+assemblies then established:
+
+- P0_0 = Frozen reset;
+- P0_1 = separate active-low Frozen communications enable;
+- output latches `fc 3f`;
+- directions `fd 31`;
+- output registers programmed before direction registers; and
+- a 100 ms P0_0 output-low reset pulse followed by return to input/high-Z.
+
+The five port-1 outputs are Sensor power, EEPROM write protect, RGB LED
+enable, and blue/green debug LEDs. They are not anonymous pump, TEC, valve,
+solenoid, or fan controls.
+
+Pinned OpenSleep remains useful corroboration, but its write order is not an
+accepted implementation. It configures directions before deliberate output
+latches and never explicitly programs Output Port 1. It must not be replayed.
+
 A fresh power cycle with Capybara still masked is expected to recreate the
-same state. The next stage is design and review only for a literal,
-fixed-capability subsystem-enable helper followed immediately by receive-only
-startup capture. It must not expose a generic I2C operation, arbitrary
-register/value input, UART transmit, firmware update, or actuator capability.
-The exact mapping and whether the fixed sequence affects Frozen alone or more
-than one subsystem must be resolved before execution. No I2C transaction,
-service start, power cycle, Ping retry, or `JumpToFirmware` is authorized.
+same state. The next stage is C-0: review and separately authorize a fixed
+read of only Output Port 0/1 and Configuration Port 0/1. Input registers are
+excluded because reading them can clear interrupt state. The helper accepts
+no runtime parameters and has no register-data write path. Each register read
+does necessarily send a fixed one-byte pointer selector; this is disclosed
+rather than called a zero-write bus operation.
+
+Only after C-0 is accepted may a Frozen-only port-0 write be designed. No
+I2C transaction, service start, power cycle, Ping retry, or
+`JumpToFirmware` is currently authorized.
 
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
-`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
+`notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 
 ## Network Reliability Prerequisite
 
@@ -479,11 +501,13 @@ With Gate F closed, the next safe work is:
    `negative-no-bytes` result and no retry authorization;
 8. preserve the post-B-2 finding that the masked Capybara reset/enable path
    is the leading explanation for all three silent runs;
-9. design—but do not execute—a fixed-capability PCAL6416A subsystem-enable
-   helper and receive-only startup capture;
-10. preserve the targeted jump-safety analysis while keeping
+9. reject the public OpenSleep direction-before-output sequence;
+10. independently review—but do not yet execute—the fixed C-0 Output and
+    Configuration register-pair read;
+11. do not design a port-0 Frozen write until C-0 is accepted;
+12. preserve the targeted jump-safety analysis while keeping
    `JumpToFirmware` separately gated and unauthorized;
-11. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
-12. preserve the open-bench/no-hydraulics actuation prohibition; and
-13. defer every deadman/actuation experiment until the complete hydraulic
+13. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
+14. preserve the open-bench/no-hydraulics actuation prohibition; and
+15. defer every deadman/actuation experiment until the complete hydraulic
     gate passes.

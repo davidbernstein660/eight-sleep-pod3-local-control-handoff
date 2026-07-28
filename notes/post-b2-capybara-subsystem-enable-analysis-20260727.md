@@ -9,6 +9,13 @@ subsystem reset/enable sequence normally owned by Capybara. The direct
 evidence identifies a PCAL6416A I²C expander rather than a UART
 modem-control line or a Frank wrapper.
 
+**2026-07-28 correction:** the cause finding remains accepted, but the
+OpenSleep register sequence below must not be replayed. Exact decompilation
+of this Pod's embedded vendor assemblies now supplies the pin map and safe
+output-before-direction ordering. The next live stage is a fixed read of
+Output and Configuration register pairs, not a write. See
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+
 No I²C transaction, GPIO write, UART open, service start, power cycle, MCU
 transition, or actuator command occurred during this analysis.
 
@@ -108,6 +115,14 @@ Pod 3. The matching method names inside this Pod's exact Capybara binary make
 the expander finding substantially stronger than relying on the public
 implementation alone.
 
+The public sequence is corroboration of device identity and broad purpose,
+not an acceptable local write recipe. It writes Configuration Port 1 value
+`0x31` without first deliberately programming Output Port 1, and it changes
+directions before Output Port 0. PCAL6416A output latches and directions both
+power up as `0xff`; changing a direction bit to output immediately drives the
+existing latch value. Exact vendor code instead programs both output latches
+before either direction byte.
+
 ## Live Read-Only Host Checks
 
 No named Frozen/Sensor regulator or UART-local reset property exists in the
@@ -163,10 +178,16 @@ makes the missing Capybara I²C reset/enable sequence the leading explanation
 by a wide margin. The earlier “long-running bootloader command-mode timeout”
 hypothesis is now secondary.
 
+The exact vendor map is now recovered offline. P0_0 is Frozen reset and P0_1
+is the separate active-low Frozen communications enable. The five port-1
+outputs selected by configuration value `0x31` are Sensor power, EEPROM
+write protect, RGB LED enable, and the blue/green debug LEDs—not anonymous
+pump, TEC, valve, solenoid, or fan controls.
+
 One boundary remains: the current PCAL6416A registers were not read live.
-Therefore the exact present register bytes and physical reset-line voltage
-were not directly measured. The conclusion is a strongly corroborated causal
-inference, not a live electrical measurement.
+Therefore the exact present register bytes and physical reset/communications
+line states were not directly measured. The cause conclusion is strongly
+corroborated but is not a live electrical measurement.
 
 ## Consequence For The Next Stage
 
@@ -174,24 +195,25 @@ A power cycle alone is no longer a well-targeted experiment. With Capybara
 still masked, it is expected to return to the same unenabled state and another
 Ping would probably be silent.
 
-The next technical stage is to design—not execute—a fixed-capability
-subsystem-reset/enable helper around the exact PCAL6416A sequence. It must:
+The next technical stage is C-0: independently review, then separately
+authorize, a fixed observation of only:
 
-1. bind to only `/dev/i2c-1` and address `0x20`;
-2. contain no generic bus, address, register, or value parameter;
-3. preserve and report the pre-state before any write;
-4. perform only the independently reviewed fixed configuration and bounded
-   reset/enable sequence;
-5. exclude pump, TEC, target, prime, fan, solenoid, vibration, firmware, and
-   arbitrary UART capability;
-6. capture the ensuing UART startup read-only before any Ping or jump;
-7. define cleanup and ambiguous-write behavior conservatively; and
-8. receive independent review, fresh physical state, and separate owner
-   authorization.
+```text
+Output Port 0/1        0x02/0x03
+Configuration Port 0/1 0x06/0x07
+```
 
-Whether the reset/enable sequence affects Frozen alone or more than one
-subsystem must be treated as unresolved until the exact expander mapping and
-stock implementation are sufficiently bounded.
+The proposed helper accepts no parameters and has no register-data write
+path. Each I2C register read necessarily transmits a one-byte register
+selector before receiving the pair, so “read-only” means no output/config
+data mutation—not literally zero master-write bytes. Input Port 0/1 are
+excluded because their read semantics can clear interrupt state.
+
+Only after C-0 is accepted may a Frozen-only write be designed. Exact vendor
+evidence bounds such a future design to port 0: set P0_0/P0_1 low latches
+first, make P0_1 output-low, pulse P0_0 output-low for 100 ms, and return
+P0_0 to input. It need not touch port 1. That is a design bound, not an
+authorization.
 
 The Pod remains open on a dry bench with no hydraulics. No I²C write, UART
 retry, `JumpToFirmware`, Frank/Capybara start, power cycle, or actuator is

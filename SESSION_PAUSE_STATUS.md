@@ -239,9 +239,19 @@ retry language retained later as chronology.
   useful diagnostic. Exact current expander registers were not read, so the
   conclusion is not represented as a direct line-state measurement. No I2C
   transaction, UART retry, service start, power cycle, or transition is
-  authorized. See
+  authorized.
+- Exact offline extraction and decompilation of this Pod's embedded Capybara
+  assemblies then recovered the vendor map and ordering: P0_0 is Frozen
+  reset, P0_1 is the active-low Frozen communications gate, output latches
+  `fc 3f` precede directions `fd 31`, and reset is pulsed output-low for
+  100 ms before returning to input/high-Z. OpenSleep's public sequence
+  configures directions first and must not be replayed. The next proposed
+  live stage is C-0, a fixed read of only Output and Configuration pairs;
+  it remains unexecuted and unauthorized. See
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
-  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
+  `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -607,10 +617,12 @@ Next:
    transmitted exactly ten reviewed bytes in total and received zero; do not
    repeat them.
 6. Preserve the post-B-2 finding that Capybara normally performs the missing
-   PCAL6416A subsystem reset/enable sequence before Frank uses the UART.
-   Design—but do not execute—a fixed-capability enable helper followed by
-   receive-only startup capture. Do not substitute a plain power cycle, Ping
-   retry, service start, or `JumpToFirmware`.
+   PCAL6416A subsystem reset/communications sequence before Frank uses the
+   UART. Reject OpenSleep's direction-before-output ordering. Independently
+   review—but do not execute without a new authorization—the fixed C-0 read
+   of Output and Configuration pairs. Do not design a Frozen write until
+   C-0 is accepted, and do not substitute a plain power cycle, Ping retry,
+   service start, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`

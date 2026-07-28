@@ -184,21 +184,27 @@ CRC-valid Ping observed from the stock host on this board, with no builder,
 parameter, or retry.
 
 Read-only post-B-2 inspection found the more likely cause of all three silent
-runs. The exact live Capybara binary contains the subsystem reset and
-I/O-expander implementation. Pinned OpenSleep source independently identifies
-the matching device as a PCAL6416A on `/dev/i2c-1` address `0x20` and performs
-an assert/deassert reset/enable sequence before starting the UART managers.
-Frank waits for Capybara readiness. With Capybara and Frank masked, that
+runs. The exact live Capybara bundle contains the subsystem reset and
+I/O-expander implementation. Its embedded vendor assemblies were extracted
+and decompiled offline: P0_0 is Frozen reset, P0_1 is the separate active-low
+Frozen communications gate, vendor output latches are `fc 3f`, vendor
+directions are `fd 31`, and outputs are programmed before directions. Frank
+waits for Capybara readiness. With Capybara and Frank masked, that
 out-of-band prerequisite never ran during B-0/B-1/B-2.
 
 This is a strongly corroborated causal explanation, not a direct measurement
 of the current expander bytes or reset-line voltage: no live I2C transaction
-was made. A power cycle alone is expected to return to the same unenabled
-state and is not a useful next experiment. The next stage is design and
-independent review only for an exact, fixed-capability subsystem-enable helper
-followed by receive-only UART startup capture. Do not power-cycle, retry Ping,
-start Capybara or Frank, issue `JumpToFirmware`, or write I2C from the current
-state.
+was made. Pinned OpenSleep corroborates the device but configures directions
+before deliberate output latches and must not be replayed. A power cycle alone
+is expected to return to the same unenabled state and is not a useful next
+experiment.
+
+The next live gate is C-0, not subsystem enable. Its fixed helper reads only
+Output Port 0/1 (`0x02/0x03`) and Configuration Port 0/1 (`0x06/0x07`).
+It excludes input registers, generic I2C parameters, and register-data writes.
+It awaits independent review and separate authorization. Do not power-cycle,
+retry Ping, start Capybara or Frank, issue `JumpToFirmware`, or perform any
+I2C transaction from the current state.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
@@ -218,7 +224,9 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/frozen-application-jump-safety-analysis-20260727.md`, then
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`,
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md`, and
-`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+`notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, followed by
+`notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

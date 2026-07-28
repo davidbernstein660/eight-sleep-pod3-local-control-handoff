@@ -53,9 +53,12 @@ The current physical state permits:
 B-0, B-1, and B-2 are complete and closed against automatic retry. Their
 accepted non-actuating scope did not relax this constraint. No further UART
 transmission is presently authorized. Post-B-2 analysis identified a
-Capybara-owned I2C subsystem reset/enable prerequisite, but that sequence is
-design-only: no I2C read or write, service start, or subsystem transition is
-presently authorized.
+Capybara-owned I2C subsystem reset/communications prerequisite. Exact vendor
+decompilation maps P0_0/P0_1 and establishes output-before-direction
+ordering, but that does not authorize a write. OpenSleep's public sequence
+must not be replayed. C-0, the proposed fixed read of only PCAL Output and
+Configuration pairs, also remains review-only: no I2C read or write, service
+start, or subsystem transition is presently authorized.
 
 In particular, `SetTargetTemperature` opcode `0x40` remains prohibited even
 when its payload carries an `enabled=0` or “disabled” flag. It is an

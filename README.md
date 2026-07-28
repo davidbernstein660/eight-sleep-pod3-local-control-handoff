@@ -145,18 +145,22 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   safe. No Ping retry or mode transition is authorized. See
   `notes/pod3-b2-frozen-mode-ping-result-20260727.md`.
   Read-only post-B-2 analysis then found the missing prerequisite. This Pod's
-  exact Capybara binary contains the subsystem-reset implementation, and the
+  exact Capybara bundle contains the subsystem-reset implementation, and the
   pinned OpenSleep source identifies the matching controller as a PCAL6416A
-  GPIO expander on `/dev/i2c-1` at address `0x20`. Stock Capybara performs a
-  bounded reset/enable sequence before Frank opens the UART. Both services
-  are masked in the owner-access state, so that sequence never ran. This is
-  now the leading explanation for B-0/B-1/B-2 silence; a power cycle alone is
-  not a useful next experiment. The next stage is design and review only for
-  a fixed-capability subsystem-enable helper followed by receive-only startup
-  capture. No I2C transaction, Ping retry, service start, power cycle, or
-  mode transition is authorized. See
+  GPIO expander on `/dev/i2c-1` at address `0x20`. Exact offline decompilation
+  of this Pod's embedded vendor assemblies now maps P0_0 to Frozen reset and
+  P0_1 to the separate active-low Frozen communications gate. It also proves
+  that vendor initialization writes output latches `fc 3f` before directions
+  `fd 31`, then pulses reset for 100 ms. OpenSleep reverses that critical
+  ordering and does not deliberately program Output Port 1, so its sequence
+  must not be replayed. The next live stage is separately reviewed C-0:
+  read only Output and Configuration register pairs with a fixed helper,
+  before designing any write. No I2C transaction, Ping retry, service start,
+  power cycle, or mode transition is authorized. See
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
-  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
+  `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -184,9 +188,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   Capybara normally operates a PCAL6416A I2C GPIO expander before Frank uses
   the Frozen UART. With Capybara and Frank masked, that reset/enable sequence
   did not run. This strongly explains all three silent experiments without
-  implying a failed UART or MCU. Current expander registers were not read, so
-  this remains a strongly corroborated causal inference rather than a live
-  electrical measurement. Targeted application tracing separately finds no
+  implying a failed UART or MCU. The exact vendor pin map and
+  output-before-direction startup order are now recovered; the public
+  OpenSleep ordering is explicitly rejected. Current expander registers
+  remain unread, so C-0 is a fixed, no-register-data-write observation gate
+  awaiting independent review and separate authorization. Targeted
+  application tracing separately finds no
   auto-prime path, identifies `0x53` as an outbound status heartbeat, and the
   retained stock jump shows pumps/TECs/valves remaining off while a low
   bottom-fan state appears later. This narrows but does not authorize a
@@ -204,7 +211,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-802bfde-b2-disposition-20260727.md`, plus
   `notes/frozen-application-jump-safety-analysis-20260727.md`, then
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
-  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`.
+  `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, followed by
+  `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.
