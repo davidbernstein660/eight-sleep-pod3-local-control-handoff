@@ -1,0 +1,110 @@
+# Hydraulic Restoration and First-Prime Requirements — 2026-07-28
+
+## Status
+
+**PLANNING ONLY. NO PUMP, PRIME, POWER, OR HYDRAULIC ACTION IS
+AUTHORIZED.**
+
+The owner has clarified that both hydraulic volumes were deliberately
+drained:
+
+- the bed cover loop; and
+- the main Pod/base station.
+
+Residual water may remain, but commissioning must treat the complete loop as
+substantially empty and air-filled.
+
+## Consequence
+
+The first prime can draw most or all of the first reservoir fill into the
+empty base and cover. A large initial level drop is expected and is not, by
+itself, evidence of a leak.
+
+The procedure must deliberately provide time to:
+
+1. stop the prime;
+2. positively confirm the pump is off;
+3. inspect the entire loop for leaks;
+4. check the reservoir level;
+5. refill the reservoir when needed; and
+6. repeat only through another bounded, attended prime step.
+
+No procedure may assume one reservoir fill is enough. The required normal
+fill fluid/additive and sufficient extra supply must be available before the
+first pump command. This note does not infer or change the manufacturer
+fluid chemistry.
+
+## Required Sequence
+
+Before the first prime:
+
+1. power the Pod fully down and prove PSU/control-board LEDs dark;
+2. reconnect and positively latch the complete cover/base hydraulic path;
+3. protect electronics from drips and retain physical containment;
+4. install and fill the reservoir to its normal commissioning level;
+5. perform an unpowered static leak inspection;
+6. confirm no hose is kinked, open-ended, pinched, or routed onto
+   electronics;
+7. keep the bed empty and retain the upstream smart-plug stop;
+8. boot through the separately reviewed owner startup sequence;
+9. establish application telemetry before commanding the pump when
+   practical; and
+10. obtain a fresh physical report and separate authorization for the
+    bounded prime procedure.
+
+During each prime interval:
+
+- continuously watch reservoir level and every visible fitting;
+- stop before the pump inlet can ingest air;
+- treat cavitation/dry-pump sound, no return flow, an unexpectedly rapid
+  level loss, a leak, abnormal current, heat, smell, or smoke as stop
+  conditions;
+- do not remove or refill the reservoir while the pump is running; and
+- send no TEC, target-temperature, valve, or unrelated actuator command.
+
+Between intervals:
+
+- positively establish that the pump is off;
+- allow the owner time to refill the tank;
+- inspect the cover, base, fittings, bench, and electronics for leaks;
+- observe whether trapped air is still returning;
+- record reservoir level and available flow/current telemetry; and
+- do not automatically restart priming.
+
+Whether reservoir handling requires full Pod power removal will be decided
+from the physical refill method before the live procedure. At minimum, pump
+off is mandatory. Convenience or preservation of the volatile communications
+gate must not override water/electrical safety.
+
+## Prime Completion Gate
+
+Priming is not complete merely because a timer expires. Before any TEC or
+temperature-target experiment, require:
+
+- continuous water circulation through the full cover/base loop;
+- no dry-pump or cavitation behavior;
+- trapped air reduced to an accepted steady condition;
+- reservoir level stable after the final refill;
+- no visible leak during an attended observation period;
+- plausible pump/flow/current and water-temperature telemetry; and
+- a separately reviewed off/disable action.
+
+Until all of those pass, every TEC and thermal-target command remains
+prohibited.
+
+## Software Boundary
+
+Offline analysis identifies Frozen opcode `0x52` as the prime command
+family, but no owner prime helper or bounded prime procedure exists yet.
+Future source must:
+
+- contain no arbitrary opcode or payload builder;
+- use fixed, conservative prime/start and stop operations;
+- define a short maximum interval;
+- provide a positive pump-off checkpoint before refill;
+- never automatically chain another prime interval;
+- preserve raw telemetry and command evidence; and
+- receive independent review and separate live authorization.
+
+This requirement follows the firmware-transition and telemetry milestones;
+it does not broaden the current transition review.

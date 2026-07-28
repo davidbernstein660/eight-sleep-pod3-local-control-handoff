@@ -299,6 +299,14 @@ enabled, a bridge crash does not close the gate. Do not use the gate as the
 runtime deadman; command-duration/off behavior and the final smart-plug
 hazard layer remain separate commissioning work.
 
+The cover and main Pod station were both drained. Before future pump use,
+treat the full loop as air-filled. The first reservoir load may be drawn
+into the cover/base; the procedure must stop the pump, confirm it is off,
+allow an owner refill, inspect for leaks, and only then consider another
+bounded prime interval. Never run the pump dry and never enable a TEC before
+stable full-loop circulation. See
+`notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
+
 Opcode `0x40` remains excluded in every form, including a disabled payload.
 Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
 before long-running control, but do not apply it ad hoc to the live slot. See

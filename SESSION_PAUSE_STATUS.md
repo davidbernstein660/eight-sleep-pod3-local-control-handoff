@@ -697,7 +697,10 @@ Next:
    for a later low bottom fan. This narrows but does not authorize a jump.
 9. Treat the current open-workbench/no-water/no-tubes configuration as a hard
    prohibition on every actuator command. Restore and separately accept the
-   hydraulic setup before Tier 3.
+   hydraulic setup before Tier 3. Both cover and base were drained: require
+   bounded prime intervals, positive pump-off/refill checkpoints, leak and
+   level inspection, and no TEC until full-loop circulation is stable. See
+   `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
 The owner has provided and live-validated the isolated network. Owner SSH is
 proven. No Home Assistant, MQTT, local bridge, or thermal actuation exists

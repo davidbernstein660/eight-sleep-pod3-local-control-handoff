@@ -278,8 +278,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.
-  Opcode `0x40` remains prohibited even with a disabled payload. See
-  `notes/current-open-bench-no-hydraulics-state-20260727.md`.
+  Both cover and base were drained, so first priming must include bounded
+  pump intervals, positive pump-off checks, leak/level inspection, and owner
+  refill pauses; one reservoir fill must not be assumed sufficient. Opcode
+  `0x40` remains prohibited even with a disabled payload. See
+  `notes/current-open-bench-no-hydraulics-state-20260727.md` and
+  `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.
   Local NTP replaces public time sources. The recovery SD's vendor keys must

@@ -207,6 +207,14 @@ does not close it. Persistent startup and all Home Assistant actuation remain
 deferred until application telemetry and command-duration/deadman behavior
 are measured.
 
+Both the cover and main Pod hydraulic volumes were deliberately drained.
+The first prime must therefore assume an air-filled loop and may consume
+most or all of the first reservoir fill. Prime, pump-off confirmation,
+leak/level inspection, owner refill, and any next bounded prime interval are
+separate pause points. No TEC or temperature target is allowed until
+circulation is full, bled, stable, and leak-free. See
+`notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
+
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`. The cross-experiment

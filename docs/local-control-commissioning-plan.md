@@ -362,6 +362,14 @@ receive-only startup window. No persistent owner startup unit is appropriate
 yet: P0_1 is a cold-start interlock, not a runtime deadman, and runtime
 command-duration/off behavior remains unmeasured.
 
+Both the cover and base were deliberately drained. Hydraulic commissioning
+must plan for the first reservoir fill to be consumed while filling the
+empty loop. Each bounded prime interval ends in a positive pump-off
+checkpoint, leak/level inspection, and an owner refill opportunity; no
+interval restarts automatically. TECs remain prohibited until full-loop
+flow is stable and air/leak checks pass. See
+`notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
+
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
@@ -538,7 +546,8 @@ With C-3 closed, the next safe work is:
 5. keep cold-state read, P0_1 enable, bootloader Ping, and firmware
    transition as separate non-chained live authorizations;
 6. perform no hydraulic or live transition work until the Pod is deliberately
-   powered down and the reviewed physical restoration procedure is ready;
+   powered down and the reviewed physical restoration/prime procedure is
+   ready, including pump-off refill pauses for the drained loop;
 7. keep every actuator, generic-opcode, arbitrary-payload, and MCU-update
    path structurally absent from the transition stage;
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
