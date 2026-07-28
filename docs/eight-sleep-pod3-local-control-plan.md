@@ -20,6 +20,7 @@ chronology. Read
 `notes/pod3-a0-passive-application-capture-result-20260728.md`,
 `notes/claude-review-a0-result-20260728.md`, and
 `notes/pod3-a0-second-copy-result-20260728.md`, plus
+`notes/pod3-s0-thermal-disable-result-20260728.md` and
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
@@ -29,8 +30,8 @@ step.
   retained J10 evidence and the bundled payload that was inspected offline.
 - The hydraulic path is reconnected and the reservoir is filled, but the
   loop remains deliberately unprimed and has not yet been pressure-tested.
-  No pump, prime, TEC, target-temperature, valve, reset, or vendor-service
-  command has been authorized.
+  No pump, prime, TEC, target-enable, valve, reset, or vendor-service command
+  has been authorized.
 - The separately authorized A-0 application capture ran for 180 seconds
   through a kernel-confirmed read-only UART descriptor. It captured `5,981`
   bytes as `169` complete CRC-valid frames. The UART driver independently
@@ -48,6 +49,12 @@ step.
   only the fields needed for a receive-only bridge, design a graceful Frozen
   reset stop, and design the first bounded prime/pressure test. Each hardware
   write or actuation remains separately reviewed and authorized.
+- Exact S-0 source and delta review passed. One separately authorized idle
+  run then sent only the two reviewed `enabled=0` frames, received one exact
+  disabled acknowledgement per side, reconciled `tx:+18 rx:+1111`, and
+  passed physical acceptance at approximately `7 W` with no hydraulic or
+  thermal actuation. S-0 must not be repeated. Independent result review and
+  raw-evidence second-copy custody precede R-0.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

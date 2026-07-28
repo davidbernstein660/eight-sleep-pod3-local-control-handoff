@@ -29,7 +29,11 @@ retry language retained later as chronology.
   and 24 focused host tests are now implemented offline. Exact commit
   `26bddf7` received a deep first-principles PASS; its five non-blocking
   findings are incorporated in exact commit `8476d61`, which received a
-  second independent PASS. They have not contacted the Pod. Prime cancel and
+  second independent PASS. Exactly one separately authorized S-0 run then
+  passed: one 18-byte write, one exact disabled acknowledgement per side,
+  `tx:+18 rx:+1111`, raw byte/counter equality, unchanged boot, restored
+  termios, and physical acceptance at approximately `7 W` with no pump,
+  water movement, leak, heat, smell, or abnormal sound. Prime cancel and
   prime start source remain absent. Correct-base follow-up identifies
   `0x53` byte 1 as prime-active and distinguishes exact `0x52` start from
   `0x52 0x01` cancel. See
@@ -38,8 +42,11 @@ retry language retained later as chronology.
   `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
   and
   `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
-  The next possible live step is a fresh physical report followed by a
-  separate S-0 authorization; no live step is currently authorized.
+  Read `notes/pod3-s0-thermal-disable-result-20260728.md`. Independent result
+  review is now required before a fresh physical report and separate R-0
+  authorization; no live step is currently authorized. The protected S-0
+  raw remains only in volatile laptop storage and needs second-device custody
+  before the live session ends.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

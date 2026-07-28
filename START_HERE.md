@@ -14,18 +14,25 @@ services remain masked. A-0 is now complete: its `O_RDONLY` helper captured
 18 plausible nonzero temperature updates, and retained an exact driver
 delta of `tx:+0 rx:+5981`. The firmware reported `0 reads failed out of
 1200`; physical state stayed at `6 W` with no hydraulic motion or
-abnormality. No Home Assistant bridge or actuator path exists.
+abnormality. Exactly one later S-0 two-side thermal-disable run transmitted
+the reviewed 18-byte `enabled=0` pair, received one exact acknowledgement per
+side, reconciled `tx:+18 rx:+1111` exactly, and passed physical acceptance at
+approximately `7 W` with no pump, water movement, leak, heat, smell, or
+abnormal sound. No Home Assistant bridge or enable/actuation path exists.
 
 Independent A-0 result review and verified second-copy custody are complete.
-The next work is status-field decoding, a receive-only telemetry bridge
-design, and the separately reviewed off/reset/bounded-prime safety path. No
-further UART or actuator action is authorized. Read
+S-0 source review and live execution are complete; its independent result
+review and raw-evidence second-copy custody are pending. The next work is
+that result review, status-field decoding, a receive-only telemetry bridge
+design, and the separately gated reset/prime safety path. No further UART,
+I2C, reset, or actuator action is authorized. Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
 `notes/pod3-a0-passive-application-capture-result-20260728.md` and
 `notes/claude-review-a0-result-20260728.md`, then
-`notes/pod3-a0-second-copy-result-20260728.md`.
+`notes/pod3-a0-second-copy-result-20260728.md`, followed by
+`notes/pod3-s0-thermal-disable-result-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -276,10 +283,12 @@ by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 Continue with the telemetry-first commissioning plan. The hydraulic path is
 reconnected and filled but remains unprimed and not pressure-tested. A-0 is
 complete and must not be repeated automatically. Its result review is also
-complete, and its raw evidence has verified second-copy custody. Passive
-telemetry decoding and off/reset/bounded-prime design are next. Prime,
-target, pump, TEC, valve, reset, service start, and Home Assistant actuation
-remain unauthorized. The final system must satisfy
+complete, and its raw evidence has verified second-copy custody. Exactly one
+idle S-0 two-side disable is also complete and must not be repeated; obtain
+independent result review and second-copy custody before R-0. Passive
+telemetry decoding and the separately gated reset/bounded-prime path are
+next. Prime, target enable, pump, TEC, valve, reset, service start, and Home
+Assistant actuation remain unauthorized. The final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 

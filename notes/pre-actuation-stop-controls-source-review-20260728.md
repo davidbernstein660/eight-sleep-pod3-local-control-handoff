@@ -266,3 +266,16 @@ Prime cancel and bounded prime are not part of this source checkpoint.
 If a future S-0 returns a short write, this normal sequence is superseded by
 the explicit R-0/R-1 plus mode/application recovery above. It must not be
 retried directly.
+
+## Post-Review Live Addendum
+
+Exactly one later S-0 invocation received separate authorization and passed
+mechanical, protocol, kernel-counter, and physical acceptance. It must not be
+repeated. Read:
+
+```text
+notes/pod3-s0-thermal-disable-result-20260728.md
+```
+
+Independent result review is required before the separately gated idle R-0
+hold. The completed S-0 authorization carries into no later step.

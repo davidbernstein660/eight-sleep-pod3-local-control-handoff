@@ -7,10 +7,10 @@ reconnected and the reservoir filled. A five-minute unpowered gravity leak
 check passed, but the deliberately drained loop is still unprimed and not
 pressure-tested. Frozen communications are enabled, application firmware
 `1.4.122` / `d5b41de` is running, and the accepted physical baseline is
-approximately `6 W` with the low bottom fan on, no pump/water motion, and no
-leak or abnormality. All external debug fixtures are disconnected. The stock
-eMMC backup, Stage A capture, A/B access hardening, and second-copy custody
-gates are complete. Read `START_HERE.md`,
+approximately `6–7 W` with the low bottom fan on, no pump/water motion, and
+no leak or abnormality. All external debug fixtures are disconnected. The
+stock eMMC backup, Stage A capture, A/B access hardening, and second-copy
+custody gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
 `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
@@ -21,21 +21,30 @@ that drive is unmounted and kernel read-only. S-0 thermal-disable and
 separate R-0/R-1 reset hold/release source, checkers, and host tests now
 exist only in the repository. Exact implementation commit `26bddf7` received
 a deep first-principles PASS; its five non-blocking findings have been folded
-into exact commit `8476d61`, which received a second independent PASS. No
-helper has been sent to or run on the Pod. Prime-cancel and prime-start
-source remain absent. No physical, UART, I2C, pump, reset, or Pod-power step
+into exact commit `8476d61`, which received a second independent PASS. The
+separately authorized S-0 run has now passed mechanical, protocol,
+kernel-counter, and physical acceptance. Prime-cancel and prime-start source
+remain absent. No further physical, UART, I2C, pump, reset, or Pod-power step
 is currently authorized.
 
 ## Immediate Stop-Before-Actuation Gate
 
-Do not prime yet. The independent S-0/R-0/R-1 source-review gate is closed.
-Read
+Do not prime yet. The independent S-0/R-0/R-1 source-review gate is closed,
+and exactly one idle S-0 run is complete. Read
+`notes/pod3-s0-thermal-disable-result-20260728.md`. Obtain independent result
+review before R-0.
+
+The next possible live gate after that review is a fresh physical-state
+report followed by separate explicit authorization for exactly one idle R-0
+reset-hold run. R-0 may stop application telemetry and the low bottom fan; it
+is abrupt subsystem reset, not a normal off command.
+
+Source-review history:
+
 `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
 and
 `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
-The immediate next gate is a fresh physical-state report followed by
-separate explicit authorization for exactly one S-0 run. Prime cancel
-remains later offline work. The three distinct controls are:
+Prime cancel remains later offline work. The three distinct controls are:
 
 1. fixed two-side `0x40 enabled=0` thermal disable;
 2. fixed `0x52 0x01` prime cancel, first tested while prime is already
@@ -43,14 +52,15 @@ remains later offline work. The three distinct controls are:
 3. separate P0_0 reset-hold and deliberate-release helpers.
 
 Thermal disable does not cancel prime. Reset hold is abrupt and is not a
-graceful off command. No live test follows unless
-the owner supplies a fresh physical report and a separate authorization for
-exactly one named step. The completed PASS does not itself authorize S-0.
+graceful off command. No live test follows unless the required result review
+passes and the owner then supplies a fresh physical report and a separate
+authorization for exactly one named step. The S-0 authorization was consumed
+and does not carry into R-0.
 
-The first S-0 run is expected to be a physical no-op only because both sides
-are presently disabled. If its one write ever returns short, do not retry:
-the recovery path is separately gated R-0/R-1, bootloader mode proof,
-reviewed firmware transition, and fresh application-stream proof.
+The first S-0 run was the expected physical no-op because both sides were
+already disabled. It received one exact acknowledgement per side with
+`tx:+18`, exact raw/counter reconciliation, and no physical actuation. Do not
+repeat it.
 
 The later first prime remains behind the explicit operator pump hold. Tell
 the owner plainly before the pump is about to start so the requested observer

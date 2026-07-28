@@ -598,7 +598,27 @@ review in:
 notes/pre-actuation-stop-controls-source-review-20260728.md
 ```
 
-No source in this checkpoint has been sent to or executed on the Pod.
+At creation of this source-review checkpoint, none of these helpers had been
+sent to or executed on the Pod. The later S-0 result is recorded separately
+below.
+
+## S-0 Live Result
+
+Exactly one separately authorized idle S-0 invocation is now complete. It
+made one exact 18-byte write, received one attributable disabled
+acknowledgement per side, reconciled `tx:+18 rx:+1111` against the raw
+evidence, restored termios, preserved the same boot, and passed the
+laptop-side checker. Physical state remained idle at approximately `7 W`
+with no pump, water movement, heat, leak, smell, or abnormal sound.
+
+Read:
+
+```text
+notes/pod3-s0-thermal-disable-result-20260728.md
+```
+
+The S-0 authorization is consumed; do not repeat it. Independent result
+review is required before the separately gated idle R-0 hold.
 
 ## Explicit Non-Authorization
 
