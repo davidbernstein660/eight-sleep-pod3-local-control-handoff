@@ -78,11 +78,13 @@ Independent R-1 result review passed; see
 `notes/claude-review-9bf09be-r1-disposition-20260728.md`. R-1's complete
 28-file/5,485-byte protected tree now has verified second-copy custody; see
 `notes/pod3-r1-second-copy-result-20260728.md`. A fresh physical report and
-separately authorized, bracketed receive-only bootloader observation are
-next and precede the still-separate Ping. Firmware transition remains
-another later gate. At that transition, record whether the newly observed
-blue LED extinguishes; this is a non-gating test of the bootloader-mode
-hypothesis.
+separately authorized BL-0 bracketed receive-only bootloader observation are
+next and precede the still-separate Ping. The exact procedure-review packet
+is `notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`;
+it requires independent review before live authorization. Firmware
+transition remains another later gate. At that transition, record whether
+the newly observed blue LED extinguishes; this is a non-gating test of the
+bootloader-mode hypothesis.
 
 Source-review history:
 

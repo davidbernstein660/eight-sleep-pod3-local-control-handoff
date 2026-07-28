@@ -50,8 +50,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   supports a bounded bootloader-mode hypothesis that will be checked for
   free at the next firmware transition. R-1's complete 28-file/5,485-byte
   protected tree now has verified second-copy custody on unmounted,
-  kernel-read-only `POD3BACKUP`. A separately authorized, bracketed
-  receive-only bootloader observation is next; Ping remains later and
+  kernel-read-only `POD3BACKUP`. The fixed-source BL-0 bracketed receive-only
+  bootloader procedure now awaits independent review; Ping remains later and
   separate.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
