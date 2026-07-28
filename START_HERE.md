@@ -168,8 +168,13 @@ with normal LEDs, no sounds, and nothing abnormal. C-1 is complete and must
 not be retried. Independent result review accepted the complete chain with
 no blocking correction. The unchanged, already-reviewed B-0 listener and
 B-2 Ping sources can be reused without another source-review cycle, but are
-renamed C-2 and C-3 and still require separate fresh physical reports and
-authorizations. No passive UART open or Ping is authorized.
+renamed C-2 and C-3. The owner separately authorized C-2. Its unchanged
+receive-only helper completed for 60.033 seconds with zero bytes, exact
+termios restoration, 258 ownership checks, unchanged `tx:10 rx:0` counters,
+and unchanged approximately 5 W physical state. This is the pre-declared
+inconclusive passive-silence result. C-2 is complete and must not be
+repeated. C-3 still requires a fresh physical report and separate
+authorization; no Ping is authorized.
 
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
@@ -185,7 +190,8 @@ review and cause analysis are
 `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
 `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
 `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
-`notes/post-c1-communications-enabled-decision-tree-20260728.md`.
+`notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
+by `notes/pod3-c2-passive-post-enable-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The

@@ -275,12 +275,18 @@ retry language retained later as chronology.
   the complete chain with no blocking correction. The unchanged,
   already-reviewed B-0 listener and B-2 Ping helpers may be reused as C-2
   and C-3 without another source-review cycle, but each still requires a
-  fresh physical report and separate authorization. See
+  fresh physical report and separate authorization. The owner separately
+  authorized C-2; its receive-only run completed for 60.033 seconds with
+  zero bytes, exact cleanup, unchanged `tx:10 rx:0` counters, and unchanged
+  approximately 5 W physical state. C-2 is the pre-declared inconclusive
+  passive-silence outcome and is now complete. C-3 remains unauthorized.
+  See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
   `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
   `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
-  `notes/post-c1-communications-enabled-decision-tree-20260728.md`.
+  `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
+  by `notes/pod3-c2-passive-post-enable-result-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -652,10 +658,10 @@ Next:
    at exact commit `9af6bf8`; the separately authorized live run also passed
    and left final state `fd 7f fd 77`. Preserve that communications-enabled
    state and do not repeat C-1. The next candidate is separately authorized
-   C-2 passive post-enable observation using the unchanged B-0 helper,
-   followed only after closure by separately authorized C-3 Ping. Do not
-   substitute a power cycle, Ping retry, service start, reset pulse, or
-   `JumpToFirmware`.
+   C-2 passive post-enable observation using the unchanged B-0 helper. C-2
+   has now completed with passive silence and must not be repeated. The next
+   candidate is separately authorized C-3 Ping. Do not substitute a power
+   cycle, Ping retry, service start, reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`

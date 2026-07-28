@@ -44,8 +44,17 @@ Prospective interpretation:
 | complete valid frame(s) | useful post-enable traffic; analyze offline |
 | isolated invalid byte or UART error | not protocol evidence; retain as possible enable/transient evidence |
 
-C-2 is cheap and non-transmitting but likely has low information value.
-It is not authorized.
+C-2 later received a separate physical report and authorization. It
+completed for `60033 ms` with zero bytes, exact cleanup, unchanged
+`tx:10 rx:0` counters, and unchanged approximately 5 W physical state. The
+pre-declared passive-silence interpretation applies. C-2 is complete and
+must not be repeated.
+
+See:
+
+```text
+notes/pod3-c2-passive-post-enable-result-20260728.md
+```
 
 ### C-3 Post-Enable Ping
 
@@ -84,12 +93,12 @@ C-3 is the decisive communications test. It is not authorized.
 
 ## Gate Sequence
 
-The planned order remains:
+Current gate sequence:
 
-1. C-2 fresh physical report and separate authorization.
-2. C-2 execution and physical/result closure.
-3. C-3 fresh physical report and separate authorization.
-4. C-3 execution and physical/result closure.
+1. C-2 fresh physical report and separate authorization — complete.
+2. C-2 execution and physical/result closure — complete, passive silence.
+3. C-3 fresh physical report and separate authorization — next gate.
+4. C-3 execution and physical/result closure — not authorized.
 
 No outcome automatically authorizes the next step.
 

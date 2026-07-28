@@ -236,9 +236,14 @@ pass. Reuse does not require another source-review cycle.
 
 The new experiment identities are C-2, passive post-enable observation, and
 C-3, one post-enable Ping. Each still requires its own fresh physical report
-and explicit authorization. C-2 silence is inconclusive. C-3 valid Pong
-`81 00 42` means bootloader; `81 00 46` means application firmware; silence
-is a stronger negative and stops the sequence. Do not power-cycle as an
+and explicit authorization. The owner separately authorized C-2, which
+completed for 60.033 seconds with zero bytes, exact cleanup, unchanged
+`tx:10 rx:0` counters, and unchanged approximately 5 W physical state. C-2
+silence is inconclusive, as pre-declared, and C-2 is now complete.
+
+C-3 is the next gate, but remains unauthorized. A valid Pong `81 00 42`
+means bootloader; `81 00 46` means application firmware; silence is a
+stronger negative and stops the sequence. Do not power-cycle as an
 experiment, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
 pulse reset, or perform another I2C state write.
 
@@ -251,7 +256,8 @@ not claimed as equivalent. See
 `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, followed by
 `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
 `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
-`notes/post-c1-communications-enabled-decision-tree-20260728.md`.
+`notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
+by `notes/pod3-c2-passive-post-enable-result-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
