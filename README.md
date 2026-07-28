@@ -27,9 +27,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   decoding and the separately gated reset/prime safety path. Independent
   A-0 and S-0 result reviews and verified second-copy custody are complete.
   The fixed-source, pre/post-stream-bracketed idle R-0 procedure passed
-  independent review. R0-P is the next possible live gate after a fresh
-  physical report and explicit authorization; no live reset step is
-  authorized.
+  independent review. Exactly one R0-P pre-bracket then passed with exact
+  PCAL state `fd 7f fd 77`, `5,970` receive-only bytes across `169` valid
+  frames, and kernel reconciliation at `tx:+0 rx:+5970`. R0-W remains
+  unauthorized pending independent R0-P result review, a fresh physical
+  report, and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

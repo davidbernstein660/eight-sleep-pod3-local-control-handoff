@@ -270,6 +270,25 @@ because it may carry device identity. After result acceptance, preserve the
 complete bracketed evidence on `POD3BACKUP` under a separate laptop-only
 authorization before deleting volatile source data.
 
+## R0-P Live Result
+
+Exactly one separately authorized R0-P invocation is complete and passed:
+
+- C-0 returned exact state `fd 7f fd 77` with zero register-data write;
+- A-0 captured `5,970` bytes across `169` CRC-valid frames;
+- the checker classified a fresh positive application stream;
+- the independent kernel bracket reconciled exactly at
+  `tx:+0 rx:+5970`;
+- boot ID remained unchanged, uptime advanced monotonically, and all UART
+  error counters remained zero; and
+- the immediate physical report remained stable at `6 W` with no
+  abnormality.
+
+Read `notes/pod3-r0p-prebracket-result-20260728.md`. R0-P is consumed and
+R0-W remains unauthorized pending independent result review, a fresh
+physical report, and explicit R0-W authorization. The temporal-continuity
+expiry rules above remain binding.
+
 ## Review Questions
 
 1. Is preserving A-0's fixed 180-second/no-argument boundary preferable to a

@@ -54,9 +54,12 @@ retry language retained later as chronology.
   fixed-source procedure passed independent review; see
   `notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`. It
   separates a non-mutating R0-P C-0/A-0 pre-bracket from a later separately
-  authorized R0-W reset hold plus mandatory post-bracket. R0-P is the next
-  possible live gate after a fresh physical report and separate explicit
-  authorization. No live step is currently authorized.
+  authorized R0-W reset hold plus mandatory post-bracket. Exactly one R0-P
+  is now complete and passed: `fd 7f fd 77`, `5,970` receive-only bytes,
+  `169` valid frames, exact `tx:+0 rx:+5970`, unchanged boot, and unchanged
+  physical state. See `notes/pod3-r0p-prebracket-result-20260728.md`. R0-W
+  remains unauthorized pending independent result review, a fresh physical
+  report, and explicit authorization. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

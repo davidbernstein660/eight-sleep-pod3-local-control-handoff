@@ -286,5 +286,8 @@ is now defined in
 procedure review passed; see
 `notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`. It
 preserves the fixed A-0 and R-0 sources and requires separate R0-P and R0-W
-authorization gates. The completed S-0 authorization carries into no later
+authorization gates. Exactly one R0-P subsequently passed and stopped; see
+`notes/pod3-r0p-prebracket-result-20260728.md`. R0-W remains unauthorized
+pending independent result review, a fresh physical report, and explicit
+authorization. The completed S-0 and R0-P authorizations carry into no later
 step.

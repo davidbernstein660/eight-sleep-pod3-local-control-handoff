@@ -44,18 +44,23 @@ procedure preserves A-0's fixed 180-second, no-argument source: first prove a
 fresh application stream, stop for a separate R-0 authorization, then
 require exact reset readback and a zero-byte post-reset capture.
 
-The next possible live gate is a fresh physical-state report and separate
-authorization for exactly one non-mutating R0-P pre-bracket:
-one C-0 state read plus one A-0 UART capture. R0-P must stop after its result.
+Exactly one R0-P pre-bracket is now complete and passed: C-0 returned
+`fd 7f fd 77`; A-0 captured `5,970` bytes across `169` valid frames; and the
+kernel bracket reconciled exactly at `tx:+0 rx:+5970` with unchanged boot
+and zero UART errors. Read
+`notes/pod3-r0p-prebracket-result-20260728.md`. R0-P stopped without R-0 and
+its authorization is consumed.
+
 R0-P and the later R0-W must remain in the same continuously attended
 session. A Pod power/reboot, physical disturbance, owner-link loss,
 unattended interval, or significant review delay expires the R0-P baseline
-and requires a fresh report, authorization, and R0-P rerun. R0-W still
-requires another fresh report and explicit authorization. R-0 is expected to
-stop application telemetry. Bottom-fan and LED behavior are separately
-classified physical outputs rather than MCU-halt acceptance gates. A
-non-stopping fan blocks any later claim that R-0 is a proven loaded-actuator
-stop. R-0 is abrupt subsystem reset, not a normal off command.
+and requires a fresh report, authorization, and R0-P rerun. R0-W remains
+unauthorized pending independent R0-P result review, another fresh physical
+report, and explicit authorization. R-0 is expected to stop application
+telemetry. Bottom-fan and LED behavior are separately classified physical
+outputs rather than MCU-halt acceptance gates. A non-stopping fan blocks any
+later claim that R-0 is a proven loaded-actuator stop. R-0 is abrupt
+subsystem reset, not a normal off command.
 
 Source-review history:
 
