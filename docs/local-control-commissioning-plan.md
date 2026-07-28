@@ -409,10 +409,16 @@ other abnormalities were not observed.
 
 Early application output carried an all-zero opcode-`0x41` temperature update
 and `sensor unavailable` cap-water/flow diagnostics. Those are observations,
-not a proof of sensor failure and not positive measurements of dry/zero flow.
-Valid temperature telemetry remains mandatory before a TEC command. Initial
-priming cannot require flow before the pump has filled the deliberately
-drained cover.
+not positive measurements of dry/zero flow. A later independently parsed
+transition stream exposed the preceding diagnostic
+`FW: [fdc1004] failed to write config`, followed by cap-water unavailable.
+Cap-water unavailability therefore cannot be attributed solely to the
+drained cover, and priming cannot be assumed to repair it. Its cause and
+persistence remain unresolved. Valid temperature telemetry remains mandatory
+before a TEC command. Initial priming cannot require flow before the pump
+has filled the deliberately drained cover, but the first-prime design must
+disposition the FDC1004 failure and must not depend on cap-water as a success
+signal unless it is first proven functional.
 
 A-0 subsequently completed one fixed three-minute receive-only application
 capture. It opened Frozen `O_RDONLY`, transmitted nothing, captured `5,981`
@@ -533,6 +539,13 @@ TEC diagnostics were human-readable only once in A-0. Do not conclude that
 passive TEC visibility is absent until the recurring binary `0x54`/`0x55`
 families are decoded or compared against a later safely instrumented state.
 No query should be added merely to resolve that question.
+
+The reviewed transition stream also reported
+`FW: tec[right] locked (pump)`. This directly demonstrates a right-side
+firmware pump-condition interlock in that startup state. Treat it as defense
+in depth only: it does not establish left-side coverage, actual hydraulic
+flow, all modes, or every failure path, and it does not remove any
+bridge-side flow, temperature, lease, off, deadman, or smart-plug gate.
 
 ## Stage 3 — Bounded Manual Control
 

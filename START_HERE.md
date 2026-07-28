@@ -85,9 +85,15 @@ one expected Jump acceptance, application version/build observed once,
 exact `tx:+5 rx:+1309`, zero RX excess, unchanged PCAL/boot state, and a
 stable five-minute physical watch at `6 W` with only the low bottom fan.
 See `notes/pod3-reviewed-firmware-transition-result-20260728.md`.
-Independent result review and second-copy custody remain pending. No repeat
-Ping, transition, UART/I2C action, reset, prime, or actuator action is
-currently authorized.
+Independent result review passed; see
+`notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
+It surfaced an FDC1004 configuration-write failure followed by cap-water
+unavailability, which must be dispositioned before the first prime but does
+not block receive-only telemetry. It also confirmed a right-TEC pump
+interlock in this startup state, retained as defense in depth rather than a
+replacement for owner-side safety gates. Second-copy transition-evidence
+custody remains pending. No repeat Ping, transition, UART/I2C action, reset,
+prime, or actuator action is currently authorized.
 
 ## Time-Limited Owner SSH Gate
 

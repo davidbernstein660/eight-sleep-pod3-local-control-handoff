@@ -115,7 +115,11 @@ Exactly one later authorized transition passed mechanically and physically:
 `tx:+5 rx:+1309`, zero RX excess, unchanged PCAL/boot state, and a stable
 five-minute watch at `6 W` with only the low bottom fan. Read
 `notes/pod3-reviewed-firmware-transition-result-20260728.md`. Do not repeat
-the transition. Independent result review and second-copy custody remain
+the transition. Independent result review passed; see
+`notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
+It identified an FDC1004 configuration-write failure followed by cap-water
+unavailability. Disposition that condition before the first prime; it does
+not block receive-only telemetry. Verified second-copy custody remains
 pending. Any LED change remains a non-gating observation.
 
 Source-review history:
@@ -144,11 +148,12 @@ already disabled. It received one exact acknowledgement per side with
 repeat it. Independent raw parsing also proves uninterrupted A-0-to-S-0
 counter continuity and that both back-to-back frames were acknowledged.
 
-The later first prime remains behind the explicit operator pump hold. Tell
-the owner plainly before the pump is about to start so the requested observer
-can come to the bench. After every fixed interval, positively confirm pump
-off, conduct the first pressure leak inspection, and allow reservoir refill
-before any separately authorized later interval.
+The later first prime remains behind the explicit operator pump hold and the
+FDC1004/cap-water disposition. Tell the owner plainly before the pump is
+about to start so the requested observer can come to the bench. After every
+fixed interval, positively confirm pump off, conduct the first pressure leak
+inspection, and allow reservoir refill before any separately authorized
+later interval.
 
 Prime cancel is the normal first-prime stop. R-0 is the emergency subsystem
 abort, with the smart plug as physical-hazard backstop. After a successful

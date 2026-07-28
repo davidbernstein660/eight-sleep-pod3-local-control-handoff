@@ -128,8 +128,15 @@ retry language retained later as chronology.
   unchanged PCAL/boot state, and a stable five-minute physical watch at
   `6 W` with only the low bottom fan. See
   `notes/pod3-reviewed-firmware-transition-result-20260728.md`. Independent
-  result review and second-copy custody remain pending. No further live step
-  is currently authorized.
+  result review passed and separately surfaced an FDC1004
+  configuration-write failure followed by cap-water unavailability. That
+  finding is a first-prime design input, not a receive-only telemetry
+  blocker. The same raw stream directly showed the right TEC locked on its
+  unsatisfied pump condition; do not generalize that single observed
+  interlock into complete TEC safety coverage. See
+  `notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
+  Second-copy transition-evidence custody remains pending. No further live
+  step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

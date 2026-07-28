@@ -2,15 +2,17 @@
 
 ## Disposition
 
-**MECHANICAL AND FIVE-MINUTE PHYSICAL ACCEPTANCE PASSED.**
+**FULL RESULT ACCEPTANCE PASSED; SECOND-COPY CUSTODY REMAINS.**
 
 Exactly one separately authorized, checkpoint-bound firmware transition ran.
 No repeat Ping, reset, prime, pump, water command, thermal target, TEC
 command, service start, power cycle, or follow-on UART/I2C action ran.
 
-This result still requires independent evidence review and verified
-second-copy custody before the volatile laptop tree can be treated as
-durable.
+Independent evidence review passed after a separate parser consumed all
+`1,309` bytes and reconciled every frame and counter. See
+`notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
+Verified second-copy custody is still required before the volatile laptop
+tree can be treated as durable.
 
 ## Authorized Preconditions
 
@@ -175,6 +177,29 @@ observation, not protocol proof.
 The `20 W` tripwire never fired. There was no pump sound, water motion, leak,
 heat, smell, smoke, clicking, or other abnormal physical behavior.
 
+## Independently Surfaced Diagnostics
+
+Independent raw review found, and a separate filtered local check confirmed,
+one each of:
+
+```text
+FW: [fdc1004] failed to write config
+FW: [capwater] sensor unavailable
+FW: tec[right] locked (pump)
+```
+
+The FDC1004 line means cap-water unavailability cannot be attributed solely
+to the deliberately drained cover. Its cause, persistence, physical
+location, and consequence for first-prime safety remain unresolved. It must
+be dispositioned in the P-0a design before any P-0b prime authorization.
+Receive-only telemetry is not blocked.
+
+The right-TEC diagnostic directly demonstrates one firmware-level pump
+interlock in this startup state. It is useful defense in depth, but it does
+not prove equivalent coverage for the left TEC, actual flow, every mode, or
+every fault path and therefore does not replace the remaining bridge and
+deadman gates.
+
 ## Current State And Next Boundary
 
 Frozen application `1.4.122` / `d5b41de` is now running behind the enabled
@@ -186,9 +211,9 @@ This is the desired state for receive-only Home Assistant telemetry
 development. A bridge can be designed from retained A-0/T-1c evidence and
 later validated without priming or actuation.
 
-Do not prime yet. Prime cancel/start source, the first bounded prime
-procedure, pressure-leak/refill checkpoints, loaded R-0 validation, and
-runtime deadman work remain later gates.
+Do not prime yet. FDC1004/cap-water disposition, prime cancel/start source,
+the first bounded prime procedure, pressure-leak/refill checkpoints, loaded
+R-0 validation, and runtime deadman work remain later gates.
 
 Nothing in this result authorizes another transition, Ping, UART/I2C write,
 reset, prime, pump, target, TEC, Home Assistant command path, or power

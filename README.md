@@ -79,8 +79,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   separately authorized transition then passed: 37 CRC-valid frames, one
   expected Jump acceptance, exact `tx:+5 rx:+1309`, zero RX excess,
   unchanged PCAL/boot state, and a stable five-minute physical watch at
-  `6 W` with only the low bottom fan. Independent result review and
-  second-copy evidence custody remain pending.
+  `6 W` with only the low bottom fan. Independent result review passed after
+  separately parsing all `1,309` bytes. It also surfaced one
+  `FDC1004` configuration-write failure followed by cap-water
+  unavailability; that finding must be dispositioned before the first prime
+  but does not block receive-only HA telemetry. The same stream directly
+  showed the right TEC locked on its unsatisfied pump condition, a useful
+  firmware safety layer that does not replace owner-side interlocks.
+  Second-copy transition-evidence custody remains pending.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

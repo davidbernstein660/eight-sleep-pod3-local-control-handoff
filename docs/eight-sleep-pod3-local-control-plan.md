@@ -116,8 +116,13 @@ step.
   separately authorized transition passed with 37 CRC-valid frames, one
   expected Jump acceptance, exact `tx:+5 rx:+1309`, zero RX excess,
   unchanged PCAL/boot state, and a stable five-minute physical watch at
-  `6 W` with only the low bottom fan. Independent result review and
-  second-copy custody remain pending.
+  `6 W` with only the low bottom fan. Independent result review passed.
+  Its raw reconstruction also surfaced an FDC1004 configuration-write
+  failure followed by cap-water unavailability; this must be dispositioned
+  before the first prime but does not block receive-only telemetry. The same
+  startup stream showed the right TEC locked on an unsatisfied pump
+  condition, retained as one proven firmware safety layer rather than
+  complete TEC coverage. Second-copy custody remains pending.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
