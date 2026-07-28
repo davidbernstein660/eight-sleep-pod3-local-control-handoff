@@ -1,5 +1,14 @@
 # Claude Review — `710bd4d` Fixed Ping Wrapper — 2026-07-28
 
+> Superseded identity boundary, 2026-07-28: the owner subsequently chose to
+> remove the literal owner-key fingerprint from the current Git tree and make
+> a time-limited `ssh-agent` identity the required authentication path. The
+> wrapper's argument, command, evidence, and one-Ping findings below remain
+> historical PASS evidence for `710bd4d`; the “Agent And Evidence
+> Boundaries” and “Public-Key Fingerprint Decision” sections do not describe
+> the new delta. See
+> `notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+
 ## Disposition
 
 **PASS — BOTH BL-0 WRAPPER FINDINGS ARE CLOSED.**

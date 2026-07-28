@@ -58,9 +58,15 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   PCAL stayed `fd 7f fd 77`, the fixed 180.048-second receive-only capture
   returned zero bytes, and UART TX/RX counters stayed unchanged. Independent
   result review and evidence custody passed. The fixed host SSH-wrapper
-  argument/exit-status correction passed independent source review. Ping
-  remains later, separate, and gated on detaching `POD3BACKUP`, a fresh
-  physical report, and explicit authorization.
+  argument/exit-status correction passed independent source review. A later
+  offline identity delta removes the literal owner-key fingerprint from the
+  current tree and requires the exact matching time-limited agent identity;
+  focused review of that delta remains before execution. Laptop access is
+  granted for at most four hours with
+  `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`; see
+  `docs/time-limited-owner-ssh-access.md`. Ping remains later, separate, and
+  gated on media preflight, a fresh physical report, and explicit
+  authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

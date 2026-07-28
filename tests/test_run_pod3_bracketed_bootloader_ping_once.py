@@ -73,11 +73,12 @@ class PingWrapperTests(unittest.TestCase):
             "sudo -n /usr/bin/python3 -B -",
         )
 
-    def test_ssh_ignores_user_config_and_cannot_select_another_identity(self):
+    def test_ssh_ignores_user_config_and_selects_only_local_owner_key(self):
         options = self.module.SSH_OPTIONS
         self.assertEqual(options[:2], ("-F", "/dev/null"))
         for fixed_option in (
-            "IdentityFile=none",
+            "IdentitiesOnly=yes",
+            "IdentityFile={}".format(self.module.OWNER_PUBLIC_KEY),
             "CertificateFile=none",
             "UpdateHostKeys=no",
             "ProxyCommand=none",
@@ -86,6 +87,100 @@ class PingWrapperTests(unittest.TestCase):
             "CanonicalizeHostname=no",
         ):
             self.assertIn(fixed_option, options)
+        self.assertNotIn("IdentitiesOnly=no", options)
+        self.assertNotIn("IdentityFile=none", options)
+
+    def test_agent_gate_uses_matching_public_key_without_recording_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary).resolve()
+            root.chmod(0o700)
+            public_key = root / "owner.pub"
+            public_key.write_bytes(b"ssh-ed25519 fixture fixture\n")
+            public_key.chmod(0o644)
+            evidence = root / "evidence"
+            evidence.mkdir(mode=0o700)
+            calls = []
+
+            def fake_capture(argv, cwd=None):
+                del cwd
+                calls.append(tuple(argv))
+                return subprocess.CompletedProcess(
+                    argv,
+                    0,
+                    stdout=b"SHA256:must-not-be-recorded\n",
+                    stderr=b"other-key-material-must-not-be-recorded\n",
+                )
+
+            with mock.patch.object(
+                self.module,
+                "OWNER_PUBLIC_KEY",
+                public_key,
+            ), mock.patch.object(
+                self.module,
+                "_capture_local",
+                side_effect=fake_capture,
+            ):
+                self.module._validate_agent_identity(evidence)
+
+            self.assertEqual(
+                calls,
+                [
+                    (
+                        self.module.SSH_ADD_EXECUTABLE,
+                        "-T",
+                        str(public_key),
+                    )
+                ],
+            )
+            record = (evidence / "local-agent.txt").read_text()
+            self.assertEqual(
+                record,
+                (
+                    "agent_key_test=pass\n"
+                    "public_key_mode=0644\n"
+                    "public_key_uid=1000\n"
+                    "public_key_gid=1000\n"
+                ),
+            )
+            self.assertNotIn("SHA256:", record)
+            self.assertNotIn("ssh-ed25519", record)
+
+    def test_agent_gate_fails_when_matching_key_is_not_loaded(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary).resolve()
+            root.chmod(0o700)
+            public_key = root / "owner.pub"
+            public_key.write_bytes(b"ssh-ed25519 fixture fixture\n")
+            public_key.chmod(0o644)
+            evidence = root / "evidence"
+            evidence.mkdir(mode=0o700)
+
+            with mock.patch.object(
+                self.module,
+                "OWNER_PUBLIC_KEY",
+                public_key,
+            ), mock.patch.object(
+                self.module,
+                "_capture_local",
+                return_value=subprocess.CompletedProcess(
+                    (),
+                    1,
+                    stdout=b"",
+                    stderr=b"agent refused operation\n",
+                ),
+            ):
+                with self.assertRaises(self.module.WrapperError):
+                    self.module._validate_agent_identity(evidence)
+
+            self.assertFalse((evidence / "local-agent.txt").exists())
+
+    def test_source_contains_no_literal_owner_key_fingerprint(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        self.assertNotIn("EXPECTED_AGENT_FINGERPRINT", text)
+        self.assertNotRegex(
+            text,
+            r'EXPECTED_AGENT_FINGERPRINT\s*=|SHA256:[A-Za-z0-9+/]{40,}=?',
+        )
 
     def test_remote_invocation_records_nonzero_exit_and_both_streams(self):
         def fake_run(argv, input, stdout, stderr, check, timeout):

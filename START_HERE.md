@@ -57,9 +57,30 @@ unchanged UART counters, and safe physical state. Independent result review
 passed. Evidence custody and a reviewed fix preventing an SSH destination
 from entering command position while recording every remote exit were the
 next gates. The fixed wrapper passed independent source review, and BL-0
-evidence custody is complete. Detach `POD3BACKUP`, then obtain a fresh
-concise physical report and separate one-Ping authorization. No further
+evidence custody is complete. A later offline-only identity delta removes
+the literal owner-key fingerprint from the current tree and makes a matching
+time-limited `ssh-agent` identity mandatory; it awaits focused independent
+review. See
+`notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+After that review, the fixed media preflight, a fresh concise physical
+report, and separate one-Ping authorization remain required. No further
 UART, I2C, reset, or actuator action is currently authorized.
+
+## Time-Limited Owner SSH Gate
+
+Grant this laptop access for at most four hours with exactly:
+
+```bash
+ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519
+```
+
+Enter the passphrase locally and never share it. The wrapper selects only the
+matching `.pub` identity and requires the current agent to sign for it before
+opening SSH. Expiry, logout, or agent restart makes the wrapper stop locally;
+rerun the same command to grant a new window. See
+`docs/time-limited-owner-ssh-access.md` for the exact boundary and the
+historical-Git limitation.
+
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and

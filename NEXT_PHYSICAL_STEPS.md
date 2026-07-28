@@ -92,8 +92,14 @@ evidence custody is now complete; see
 argument/exit-status correction passed independent source review; see
 `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md` and
 `notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
-`POD3BACKUP` must be physically detached before a fresh concise physical
-report and separate authorization for one Ping. Firmware
+A later offline identity delta removes the literal owner-key fingerprint
+from the current tree and makes the matching time-limited agent identity the
+required signing path. It awaits focused independent review; see
+`notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+After that review, run
+`ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519` when a new
+access window is needed. The fixed media preflight, a fresh concise physical
+report, and separate authorization for one Ping still apply. Firmware
 transition remains another later gate. At that transition, any LED change is
 a non-gating observation, not an acceptance requirement.
 

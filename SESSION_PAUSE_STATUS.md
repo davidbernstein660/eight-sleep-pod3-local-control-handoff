@@ -99,8 +99,15 @@ retry language retained later as chronology.
   correction passed independent source review; see
   `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md` and
   `notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
-  `POD3BACKUP` detachment, a fresh concise physical report, and a separate
-  one-Ping authorization are next. No live step is currently authorized.
+  A later offline-only identity delta removes the literal owner-key
+  fingerprint from the current Git tree, selects the protected local `.pub`
+  file, and requires a matching time-limited agent identity. It awaits
+  focused independent review; see
+  `notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+  The access command is
+  `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
+  Media preflight, a fresh concise physical report, and a separate one-Ping
+  authorization remain next. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

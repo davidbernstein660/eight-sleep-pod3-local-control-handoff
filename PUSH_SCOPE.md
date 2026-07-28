@@ -19,9 +19,8 @@ Include:
   dry-run-first clone installer, dummy-fixture tests, sanitized design,
   physical runbook, and review packet. These sources contain no actual owner
   public key, SSID, PSK, local NTP address, generated password field, or
-  device MAC. A non-authenticating SHA-256 public-key fingerprint used only
-  as an exact identity pin is allowed; it cannot reconstruct or substitute
-  for the key.
+  device MAC. Protected local paths and hashes of non-repository gate files
+  may be pinned, but literal owner-key fingerprints remain excluded.
 - The exact 512-byte pre-p4 clone sector 0 encoded as base64 and its matching
   `sfdisk` dump in `recovery/`. This narrowly scoped recovery evidence was
   inspected before commit and contains only generic MBR bootstrap code, the
@@ -39,7 +38,8 @@ Exclude:
   unredacted hardware annotations. The CP2102N fixture identifier used to bind
   the capture tool to the tested adapter is allowed.
 - `/etc/shadow` extracts, actual SSH key material (including public owner
-  keys), Wi-Fi credentials, generated payload directories, local NTP
+  keys), literal owner-key fingerprints or other identifying key-derived
+  values, Wi-Fi credentials, generated payload directories, local NTP
   addresses, device MAC addresses, WireGuard configs, provisioning archives,
   and actual NetworkManager profiles. The committed profile-related files
   are non-secret static policy templates only.

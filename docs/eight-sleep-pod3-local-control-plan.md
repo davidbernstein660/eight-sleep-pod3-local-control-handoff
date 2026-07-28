@@ -95,9 +95,14 @@ step.
   counters remained unchanged, and the physical state remained safe.
   Independent result review and second-copy custody passed. A fixed host
   SSH-wrapper argument/exit-status correction passed independent source
-  review. LEDs remain non-gating observations rather than protocol or mode
-  acceptance evidence. Ping remains separately authorized after
-  `POD3BACKUP` detachment and a fresh physical report.
+  review. A later offline identity delta removes the literal owner-key
+  fingerprint from the current tree and requires a matching time-limited
+  `ssh-agent` identity selected through the protected local `.pub` file; it
+  awaits focused independent review. The access window is opened with
+  `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
+  LEDs remain non-gating observations rather than protocol or mode
+  acceptance evidence. Ping remains separately authorized after media
+  preflight and a fresh physical report.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

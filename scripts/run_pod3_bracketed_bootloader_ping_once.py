@@ -48,8 +48,8 @@ KNOWN_HOSTS = pathlib.Path(
 KNOWN_HOSTS_SHA256 = (
     "6efc14141cc59e638fe8a8b98f26dae5a26eda04b148cf6fb44ec661f00abb25"
 )
-EXPECTED_AGENT_FINGERPRINT = (
-    "SHA256:jBdkDkbySxRPAsiYWqEptg++6AR29FdzeFC5GBnwa+s"
+OWNER_PUBLIC_KEY = pathlib.Path(
+    "/home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519.pub"
 )
 
 ALLOWED_LIVE_REMOVABLE_DISK = "/dev/sda"
@@ -76,9 +76,9 @@ SSH_OPTIONS: Tuple[str, ...] = (
     "-o",
     "KbdInteractiveAuthentication=no",
     "-o",
-    "IdentitiesOnly=no",
+    "IdentitiesOnly=yes",
     "-o",
-    "IdentityFile=none",
+    "IdentityFile={}".format(OWNER_PUBLIC_KEY),
     "-o",
     "CertificateFile=none",
     "-o",
@@ -545,6 +545,61 @@ def _capture_local(
         raise WrapperError("local preflight command failed: {}".format(exc))
 
 
+def _require_local_key_file(
+    path: pathlib.Path,
+    expected_mode: int,
+    description: str,
+) -> os.stat_result:
+    if not path.is_absolute():
+        raise WrapperError("{} path is not absolute".format(description))
+    try:
+        info = path.lstat()
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        raise WrapperError("{} path is unavailable".format(description)) from exc
+    if resolved != path:
+        raise WrapperError("{} path contains a symlink".format(description))
+    if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        raise WrapperError("{} is not a regular non-symlink".format(description))
+    if stat.S_IMODE(info.st_mode) != expected_mode:
+        raise WrapperError("{} mode mismatch".format(description))
+    if info.st_uid != os.getuid() or info.st_gid != os.getgid():
+        raise WrapperError("{} ownership mismatch".format(description))
+    return info
+
+
+def _validate_agent_identity(evidence_dir: pathlib.Path) -> None:
+    public_info = _require_local_key_file(
+        OWNER_PUBLIC_KEY,
+        0o644,
+        "owner public key",
+    )
+    agent_test = _capture_local(
+        (
+            SSH_ADD_EXECUTABLE,
+            "-T",
+            str(OWNER_PUBLIC_KEY),
+        )
+    )
+    if agent_test.returncode != 0:
+        raise WrapperError(
+            "SSH agent lacks the matching time-limited owner identity"
+        )
+    _write_text(
+        evidence_dir / "local-agent.txt",
+        (
+            "agent_key_test=pass\n"
+            "public_key_mode={:04o}\n"
+            "public_key_uid={}\n"
+            "public_key_gid={}\n"
+        ).format(
+            stat.S_IMODE(public_info.st_mode),
+            public_info.st_uid,
+            public_info.st_gid,
+        ),
+    )
+
+
 def _local_preflight(
     repo_root: pathlib.Path,
     evidence_dir: pathlib.Path,
@@ -606,13 +661,7 @@ def _local_preflight(
         ),
     )
 
-    agent = _capture_local((SSH_ADD_EXECUTABLE, "-l"))
-    if agent.returncode != 0:
-        raise WrapperError("SSH agent key inventory failed")
-    agent_lines = [line for line in agent.stdout.decode().splitlines() if line]
-    if len(agent_lines) != 1 or EXPECTED_AGENT_FINGERPRINT not in agent_lines[0]:
-        raise WrapperError("SSH agent key set mismatch")
-    _write_exclusive(evidence_dir / "local-agent.txt", agent.stdout)
+    _validate_agent_identity(evidence_dir)
 
     inventory = _capture_local(
         (
