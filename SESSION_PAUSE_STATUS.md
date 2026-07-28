@@ -297,7 +297,10 @@ retry language retained later as chronology.
   literal-only `7e 01 10 de ad` firmware transition remain separate,
   non-chained stages. Hydraulics must be restored while fully unpowered
   before that transition. P0_1 is a cold-start interlock, not a runtime
-  deadman; persistent startup remains deferred.
+  deadman; persistent startup remains deferred. Independent review of exact
+  commit `26641f6` passes with no blocking correction. The known quiet
+  bottom fan may begin about two seconds after the ten-second helper reports
+  completion.
   See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
@@ -309,7 +312,8 @@ retry language retained later as chronology.
   `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
   by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
   `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
-  `notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
+  `notes/post-c3-cold-boot-firmware-transition-design-20260728.md` and
+  `notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.

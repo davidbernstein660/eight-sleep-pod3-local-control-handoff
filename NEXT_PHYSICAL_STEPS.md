@@ -307,6 +307,18 @@ bounded prime interval. Never run the pump dry and never enable a TEC before
 stable full-loop circulation. See
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
+The firmware-transition source review now passes without a blocking
+correction. During a future T-1c observation, remember that the helper ends
+at ten seconds while the retained stock record places the quiet bottom fan
+near twelve seconds. A quiet fan beginning about two seconds after tool
+completion is an expected possibility. It does not excuse pump movement,
+unexpected wattage/heat, a leak, smell, smoke, or loud/abnormal fan behavior.
+
+Before any later actuating Stage 3 command, require both a normal fixed
+off/disable operation and an independently reviewed P0_0 reset/hold fallback.
+A reset pulse is an abrupt MCU restart into bootloader, not yet a proven
+graceful stop.
+
 Opcode `0x40` remains excluded in every form, including a disabled payload.
 Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
 before long-running control, but do not apply it ad hoc to the live slot. See

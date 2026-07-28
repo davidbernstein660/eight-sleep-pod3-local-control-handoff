@@ -215,6 +215,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
   `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
   `notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
+  Independent review of exact commit `26641f6` passes with no blocking
+  correction; see
+  `notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven

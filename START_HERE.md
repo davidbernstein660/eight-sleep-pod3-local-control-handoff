@@ -201,6 +201,12 @@ of CRC-framed startup evidence. It has not contacted the Pod and requires
 independent source review before any live use. Hydraulics must be restored
 while fully unpowered before the transition stage.
 
+Independent review of exact commit `26641f6` passes with no blocking
+correction. The ten-second helper may complete about two seconds before the
+known quiet bottom fan begins; this delayed fan is an expected possibility.
+No live stage is authorized by the review. See
+`notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
+
 The volatile P0_1 gate is a cold-start interlock, not a runtime deadman.
 Once enabled it remains enabled while power remains present; a bridge crash
 does not close it. Persistent startup and all Home Assistant actuation remain

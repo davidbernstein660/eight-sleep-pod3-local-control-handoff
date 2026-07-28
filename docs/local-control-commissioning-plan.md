@@ -362,6 +362,13 @@ receive-only startup window. No persistent owner startup unit is appropriate
 yet: P0_1 is a cold-start interlock, not a runtime deadman, and runtime
 command-duration/off behavior remains unmeasured.
 
+Independent review of exact commit `26641f6` passes without a blocking
+correction. The operator must expect that the ten-second transition helper
+can finish roughly two seconds before the known quiet bottom-fan startup.
+Before later actuation, design a normal fixed off/disable operation and a
+separate P0_0 emergency reset/hold fallback. Do not call the latter
+“graceful” until active-output behavior under reset is measured.
+
 Both the cover and base were deliberately drained. Hydraulic commissioning
 must plan for the first reservoir fill to be consumed while filling the
 empty loop. Each bounded prime interval ends in a positive pump-off

@@ -305,6 +305,10 @@ The reviewed application evidence predicts:
 - a possible quiet bottom fan settling near `0.20` / 312 RPM.
 
 A low air-side bottom fan is expected and is not hydraulic actuation.
+The ten-second helper can finish before that fan begins: the retained record
+places it near twelve seconds after the jump. A quiet fan starting roughly
+two seconds after tool completion is therefore an expected possibility, not
+by itself a failed transition.
 
 Stop further commands and preserve evidence on any result outside the
 expected protocol/physical envelope. Smoke, electrical smell, a leak, dry
@@ -374,3 +378,21 @@ Independent review should answer:
 10. Is any additional correction required before a future T-1c live run?
 
 Independent source review does not authorize execution.
+
+## Independent Review Result
+
+Exact commit `26641f6bd106a3799976590a20ffcd3ffa29384b` received:
+
+```text
+PASS — no blocking correction
+```
+
+All four pinned hashes, 30 focused tests, and the manifest verified. The
+review accepted all ten source/design questions. It added the delayed-fan
+operator note above and proposed a future P0_0 emergency interruption
+primitive before Stage 3 actuation.
+
+That future reset path is recorded as an abrupt subsystem reset/fallback,
+not yet as a graceful or proven-safe normal stop. It requires its own
+design, output-state evidence, review, and authorization. See
+`notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
