@@ -121,9 +121,11 @@ retry language retained later as chronology.
   A narrow offline RX-bracket correction now rejects counter deficits while
   recording positive timing excess and passed focused review at `0e12b4f`.
   A final offline refinement accepts and records at most `1,036` excess
-  bytes, rejects a larger anomaly, passes 17 focused tests, and awaits
-  focused delta review; see
-  `notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
+  bytes, rejects a larger anomaly, and passes 17 focused tests. Focused
+  review passed with no further correction at `a527fcc`; see
+  `notes/claude-review-a527fcc-transition-rx-ceiling-disposition-20260728.md`.
+  The next live gate requires a fresh physical report and separate
+  authorization for exactly one firmware transition.
   No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains

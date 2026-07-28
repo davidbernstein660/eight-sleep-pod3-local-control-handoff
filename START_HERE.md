@@ -80,8 +80,10 @@ that rejects a deficit and records positive bracket excess passed focused
 review at `0e12b4f`. Claude's non-blocking refinement then identified the
 unbounded-excess asymmetry. A final offline ceiling now accepts and records
 `0..1,036` excess bytes, rejects anything larger, and passes 17 focused
-tests; it awaits focused delta review. See
-`notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
+tests. Focused review passed with no further correction at `a527fcc`; see
+`notes/claude-review-a527fcc-transition-rx-ceiling-disposition-20260728.md`.
+The next live gate remains a fresh physical report and separate
+authorization for exactly one firmware transition.
 No repeat Ping, transition, UART/I2C action, reset, or actuator action is
 currently authorized.
 

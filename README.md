@@ -75,9 +75,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `aa19135`. A narrow offline RX-bracket correction now rejects counter
   deficits while recording timing excess and passed focused review at
   `0e12b4f`. A final offline refinement accepts and records at most `1,036`
-  excess bytes, rejects a larger anomaly, passes 17 focused tests, and
-  awaits focused delta review before the separately gated firmware
-  transition.
+  excess bytes, rejects a larger anomaly, and passes 17 focused tests.
+  Focused review passed with no further correction at `a527fcc`. The
+  firmware transition remains a separate live gate requiring a fresh
+  physical report and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
