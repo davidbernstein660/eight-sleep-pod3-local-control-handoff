@@ -24,13 +24,16 @@ retry language retained later as chronology.
   DAC, Capybara, Defibrillator, Bluetooth, MCU updates, and vendor/cloud
   services remain masked. No Home Assistant bridge or actuation path exists.
   Independent result review accepted A-0, and its protected raw evidence now
-  has verified second-copy custody on `POD3BACKUP`. The next work is
-  receive-only telemetry decoding plus implementation/review of three
-  distinct pre-actuation stops: two-side thermal disable, prime cancel, and
-  P0_0 reset hold/release. Correct-base follow-up identifies `0x53` byte 1 as
-  prime-active and distinguishes exact `0x52` start from `0x52 0x01`
-  cancel. See `notes/stop-before-first-actuation-design-20260728.md`.
-  No live step is authorized.
+  has verified second-copy custody on `POD3BACKUP`. Fixed S-0 two-side
+  thermal-disable and separate R-0/R-1 reset hold/release source, checkers,
+  and 23 focused host tests are now implemented offline and awaiting
+  independent source review. They have not contacted the Pod. Prime cancel
+  and prime start source remain absent. Correct-base follow-up identifies
+  `0x53` byte 1 as prime-active and distinguishes exact `0x52` start from
+  `0x52 0x01` cancel. See
+  `notes/stop-before-first-actuation-design-20260728.md` and
+  `notes/pre-actuation-stop-controls-source-review-20260728.md`. No live
+  step is authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

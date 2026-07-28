@@ -160,8 +160,10 @@ reached the MCU. If application mode is no longer evidenced, it must use the
 separate reset-hold/whole-power fallback rather than send the
 application-only cancel shape into the unenumerated bootloader command set.
 
-The firmware-transition and passive-telemetry milestones are now complete.
-This requirement does not authorize the first pump command; an exact
-thermal-disable/prime-cancel/reset-hold design, bounded-prime source,
-independent review, fresh physical report, operator pump hold, and separate
-authorization remain required.
+The firmware-transition and passive-telemetry milestones are complete.
+Thermal-disable and reset-hold/release sources now exist but remain behind
+independent source review and separate live gates; prime-cancel and bounded
+prime source remain absent. This requirement does not authorize the first
+pump command. Independent review, fresh physical reports, the operator pump
+hold, pressure/refill checkpoints, and separate authorizations remain
+required.

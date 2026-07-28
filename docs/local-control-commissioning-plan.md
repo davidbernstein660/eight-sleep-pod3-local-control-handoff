@@ -627,9 +627,9 @@ With T-1c and A-0 closed, the next safe work is:
 3. keep the raw evidence outside Git and cloud storage;
 4. decode the observed temperature metadata and recurring status families,
    then design a receive-only telemetry parser/bridge with no transmit path;
-5. implement and independently review the exact two-side thermal disable,
-   prime-cancel no-op, and independent P0_0 reset-hold/release primitives
-   before any pump command;
+5. independently review the now-implemented exact two-side thermal disable
+   and independent P0_0 reset-hold/release primitives, then separately
+   implement/review the prime-cancel no-op before any pump command;
 6. test those stop paths while every actuator is already idle, with separate
    authorizations and no automatic chaining;
 7. only then design the first prime as a fixed short start/cancel interval

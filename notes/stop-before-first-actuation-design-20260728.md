@@ -149,6 +149,13 @@ remaining length > 0 and byte 0==1 -> cancel wrapper
 every other shape                  -> start wrapper
 ```
 
+The default is actuating, not fail-safe: a source that sends bare `0x52`
+while believing it is canceling will start the pump. CRC protects against
+ordinary wire corruption, and the exact start/cancel frames differ in
+declared length, payload, total length, and CRC. The remaining hazard is a
+source/design mistake, so cancel must be a hash-pinned literal in an artifact
+that cannot construct the start frame.
+
 Only the two exact accepted shapes may ever be constructed:
 
 ```text
@@ -229,6 +236,18 @@ The first live S-0 use is intentionally a no-op against the present physical
 idle state. It proves “off before on”: both disabled responses, unchanged
 approximately `6 W`, no pump/water movement, no TEC heat, and no leak or
 other physical change.
+
+The earlier quiet-input gate is forbidden here. A-0 proved the application
+is expected to be chatty. S-0 must capture and hash the pre-transmit stream,
+use CRC-valid application-only frames as the mode gate, require `0xc0` to be
+absent before transmit, retain an exact write-boundary offset, and allow
+periodic frames to interleave with the post-transmit response pair.
+
+Both literals carry a parked target of `27.00 C`, close to A-0's approximate
+`25.8 C` ambient observation. If a firmware defect ignored `enabled=0`, this
+replayed target would still be near room temperature rather than an extreme
+thermal request. That secondary bound does not replace response and physical
+acceptance.
 
 S-0 does not stop an active prime. Its name and checker must say
 “thermal-side disable,” not “all actuators off.”
@@ -340,6 +359,13 @@ Minimum required behavior:
 10. never contain `0x40`, a target, a TEC, a valve, a fan command, a generic
     opcode builder, or an automatic second prime interval.
 
+The same P-0b run must observe `0x53` byte 1 transition `0 -> 1` after
+physical prime begins. The all-inactive A-0 record cannot wire-corroborate
+polarity. If the pump is running and the byte stays `0`, cancel while fresh
+application evidence remains, stop, and treat the decode as unvalidated.
+A later return to `0` is positive stop evidence only after that run first
+observed `1` and physical plus pump/current evidence agrees.
+
 If the start write is short, failed, or ambiguous, the cancel attempt still
 occurs once **when fresh application-mode evidence remains present**, because
 a complete start may have reached the application. This is a deliberate
@@ -450,6 +476,70 @@ No step inherits authorization into the next one.
 9. Does the physical sequence adequately preserve the refill opportunity
    and add a true pressure leak check after pump head first exists?
 10. Is any additional correction required before source is implemented?
+
+## Independent Review Result
+
+Exact commit `dfe96d444c45c158cf5a7272da49cb48df654857` received
+**PASS with the two required additions now incorporated above**:
+
+- replace the obsolete quiet-input gate with retained active-stream
+  attribution; and
+- require live `0 -> 1` prime-active validation in the first bounded prime.
+
+The review also required the malformed-cancel/start consequence to remain
+prominent and accepted the near-ambient parked target as a secondary
+disable-frame safety property. See
+`notes/claude-review-dfe96d4-pre-actuation-design-disposition-20260728.md`.
+The PASS authorizes no source execution.
+
+## Implemented Source-Review Checkpoint
+
+S-0, R-0, and R-1 now exist as offline source plus independent laptop
+checkers and host-only tests:
+
+```text
+scripts/disable_pod3_thermal_both_once.py
+scripts/check_pod3_thermal_disable_both.py
+scripts/hold_pod3_frozen_reset_once.py
+scripts/check_pod3_frozen_reset_hold.py
+scripts/release_pod3_frozen_reset_once.py
+scripts/check_pod3_frozen_reset_release.py
+tests/test_disable_pod3_thermal_both_once.py
+tests/test_pod3_frozen_reset_controls.py
+```
+
+The implementation adds two conservative bounds beyond the first design:
+
+1. because bootloader and application diagnostics share opcode `0x07`, S-0
+   accepts diagnostic mode evidence only when the diagnostic is well-shaped
+   and begins exactly `FW:`; and
+2. the initial 12-second application observation is followed by a second
+   12-second observation that must add at least one new complete CRC-valid
+   frame. Previously captured but now-stale application traffic is
+   insufficient.
+
+After both observations, S-0 drains pending input, revalidates the entire
+pre-write stream, records its exact write-boundary offset, performs one
+fixed 18-byte write, and captures five further seconds into the same
+continuous stream. The checker allows periodic application frames to cross
+the boundary but accepts only one exact post-boundary disabled response per
+side. Because two-frame synchronization may skip one valid opening decoy,
+both runtime and checker also scan every pre-write byte offset and reject a
+complete `0xc0`, bootloader diagnostic, or other non-application frame even
+when it precedes the chosen lock.
+
+R-0 and R-1 are separate sources with exact preimage and intermediate-state
+readbacks. Neither helper contains the other's operation. Prime-cancel and
+prime-start source remain absent.
+
+The implementation and its 23 focused tests are summarized for independent
+review in:
+
+```text
+notes/pre-actuation-stop-controls-source-review-20260728.md
+```
+
+No source in this checkpoint has been sent to or executed on the Pod.
 
 ## Explicit Non-Authorization
 
