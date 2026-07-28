@@ -65,9 +65,11 @@ step.
   read/A-0 proof of the active application stream from a later separately
   authorized R0-W reset hold and mandatory zero-byte post-capture. Exactly
   one R0-P passed with state `fd 7f fd 77`, `5,970` receive-only bytes,
-  `169` valid frames, and exact `tx:+0 rx:+5970`. R0-W remains unauthorized
-  but independent R0-P result review passed; its remaining gates are a fresh
-  report and explicit authorization. R-1 remains a separate gate.
+  `169` valid frames, and exact `tx:+0 rx:+5970`; independent R0-P result
+  review passed. Exactly one separately authorized R0-W later reached
+  `fc 7f fc 77` and produced no UART byte immediately after reset or during
+  the mandatory 180-second capture. Frozen remains held in reset; R-1
+  remains a separate reviewed, fresh-report, and authorization gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

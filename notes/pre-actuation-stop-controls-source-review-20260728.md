@@ -289,6 +289,9 @@ preserves the fixed A-0 and R-0 sources and requires separate R0-P and R0-W
 authorization gates. Exactly one R0-P subsequently passed and stopped; see
 `notes/pod3-r0p-prebracket-result-20260728.md`. Independent R0-P result
 review passed; see
-`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. R0-W remains
-unauthorized pending a fresh physical report and explicit authorization.
-The completed S-0 and R0-P authorizations carry into no later step.
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. Exactly one
+separately authorized R0-W later passed and left Frozen held in reset; see
+`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. R-1 remains
+unauthorized pending independent result review, evidence custody, a fresh
+physical report, and explicit authorization. The completed S-0, R0-P, and
+R0-W authorizations carry into no later step.

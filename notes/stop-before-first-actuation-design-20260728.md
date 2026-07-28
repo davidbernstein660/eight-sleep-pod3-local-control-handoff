@@ -339,6 +339,13 @@ latching loads. Record LED behavior as a non-gating observable. R-1 remains
 separately authorized. See
 `notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`.
 
+The first idle R0-W later passed. Exact reset state plus an unchanged UART
+counter immediately after reset and throughout a zero-byte three-minute
+capture establish the MCU halt. The low bottom fan stopped, while the one
+green control-board LED remained unchanged. This validates only that fan's
+idle-reset behavior; loaded pump and TEC behavior remain separate gates.
+See `notes/pod3-r0w-idle-reset-hold-result-20260728.md`.
+
 ### R-1 Release And Park
 
 Release must be a separate helper and authorization. It should accept only

@@ -29,9 +29,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   The fixed-source, pre/post-stream-bracketed idle R-0 procedure passed
   independent review. Exactly one R0-P pre-bracket then passed with exact
   PCAL state `fd 7f fd 77`, `5,970` receive-only bytes across `169` valid
-  frames, and kernel reconciliation at `tx:+0 rx:+5970`. R0-W remains
-  unauthorized, but independent R0-P result review passed; the next gate is
-  a fresh physical report and explicit R0-W authorization.
+  frames, and kernel reconciliation at `tx:+0 rx:+5970`; independent R0-P
+  result review passed. Exactly one separately authorized R0-W later reached
+  reset-held state `fc 7f fc 77` and produced no UART byte
+  immediately after reset or during the mandatory three-minute capture. The
+  bottom fan stopped and the physical state remained safe. Frozen remains
+  held in reset; R-1 is unauthorized pending result review, evidence
+  custody, a fresh physical report, and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

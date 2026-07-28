@@ -286,9 +286,17 @@ Exactly one separately authorized R0-P invocation is complete and passed:
 
 Read `notes/pod3-r0p-prebracket-result-20260728.md`. R0-P is consumed and
 independent result review passed; see
-`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. R0-W remains
-unauthorized pending a fresh physical report and explicit R0-W
-authorization. The temporal-continuity expiry rules above remain binding.
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. At that
+checkpoint R0-W still required a fresh physical report and explicit
+authorization. The temporal-continuity expiry rules above remained binding.
+
+Exactly one later R0-W invocation passed its mechanical, zero-byte,
+kernel-counter, and physical gates. Frozen remains held in reset at
+`fc 7f fc 77`; the bottom fan stopped and no hydraulic or physical
+abnormality occurred. Read
+`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. R-1 remains
+unauthorized pending independent result review, protected-evidence custody,
+a fresh physical report, and explicit authorization.
 
 ## Review Questions
 

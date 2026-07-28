@@ -54,16 +54,19 @@ its authorization is consumed.
 R0-P and the later R0-W must remain in the same continuously attended
 session. A Pod power/reboot, physical disturbance, owner-link loss,
 unattended interval, or significant review delay expires the R0-P baseline
-and requires a fresh report, authorization, and R0-P rerun. R0-W remains
-unauthorized, but independent R0-P result review passed with no blocking
-correction; see
-`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. The next possible
-live gate is another fresh physical report and explicit R0-W authorization.
-R-0 is expected to stop application telemetry. Bottom-fan and LED behavior
-are separately classified physical outputs rather than MCU-halt acceptance
-gates. A non-stopping fan blocks any later claim that R-0 is a proven
-loaded-actuator stop. R-0 is abrupt subsystem reset, not a normal off
-command.
+and requires a fresh report, authorization, and R0-P rerun. R0-W is now
+complete. Exactly one reset hold reached `fc 7f fc 77`; the UART counter
+remained exactly `tx:28 rx:14479` both immediately afterward and through the
+mandatory zero-byte 180-second capture. The bottom fan stopped, the rear fan
+remained off, the one green LED remained unchanged, wall draw settled from
+approximately `7 W` to `6 W`, and no hydraulic or physical abnormality
+occurred. Read `notes/pod3-r0w-idle-reset-hold-result-20260728.md`.
+
+Frozen remains intentionally held in reset. Do not execute R-1. Independent
+R0-W result review and protected-evidence custody are next. R-1 then remains
+a fresh physical-report and separate-authorization gate. Its release enters
+bootloader, not application firmware; later Ping and firmware transition
+remain separate.
 
 Source-review history:
 
