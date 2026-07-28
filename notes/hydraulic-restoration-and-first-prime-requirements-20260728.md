@@ -49,8 +49,15 @@ Before the first prime:
 8. boot through the separately reviewed owner startup sequence;
 9. establish application telemetry before commanding the pump when
    practical; and
-10. obtain a fresh physical report and separate authorization for the
-    bounded prime procedure.
+10. stop at an explicit **operator pump hold** so the owner can bring an
+    observer to the bench before the first intentional water movement; and
+11. obtain a fresh physical report and separate authorization for the
+    bounded prime procedure only after the owner reports that everyone is
+    ready.
+
+No firmware-transition, telemetry, or earlier hydraulic authorization
+inherits across the operator pump hold. The first pump start must be
+announced plainly before the command is sent.
 
 During each prime interval:
 

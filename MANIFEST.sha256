@@ -45,7 +45,7 @@ c0f0a67ab566d9f568f94506412f3c33a19c855231d11299ae5a892fb844a24d  notes/frozen-a
 6e329f39c252b2bde63725dd1ef7ddaa8edc662de89c989e24db2ec914a2035d  notes/gate-f-boot-medium-correction-review-20260727.md
 7df3feda390c3113cbdfbb68e2d009f75118820652bdf124dd6fc6477da3d39a  notes/gate-f-first-normal-boot-result-20260727.md
 298f85c01b720b339b2dbe3495a9cebd04a6a8246f7c40fed3e7de4a55f2149c  notes/hardware-bringup-and-j10-findings-20260722.md
-a3c32ab861ca60e64aaf7eaebc5d799d33ae358c63400356bd81873de07f394d  notes/hydraulic-restoration-and-first-prime-requirements-20260728.md
+b70fc42eb8d44ce9f74352c59f1f912e71b56c6a5ca73c879e9e62849e8447b1  notes/hydraulic-restoration-and-first-prime-requirements-20260728.md
 576047139479aa595a0fd2afc0bf34293566e6696657b20c91317d408f9e9eb9  notes/isolated-network-validation-checklist-20260726.md
 54e877c9ed887b695a19d4d0e2e7893a4bc63fbb12389fabd7afebeb5c542213  notes/j10-corrected-receive-sweep-results-20260725.md
 477da19dabbbcb52e33d96eeca800014f848a8e5cd3661c806982e74235c4630  notes/j10-measurement-procedure-review-20260725.md
@@ -88,7 +88,7 @@ a04b38ad0600713679fe31c3a11cb3086355f648d120823a245f21353cfd2cec  notes/post-b0-
 de534614c2157f2b71728ddf42322624eb1ed252a6cb354cd325c8aeaeac8d23  notes/post-b1-frozen-mode-and-uart-analysis-20260727.md
 161532bf4aecd0988bf4b6eddfe044134007248cf3d5e27ab90190825307f555  notes/post-b2-capybara-subsystem-enable-analysis-20260727.md
 ee2dba27b5d03365a87b3d9a832de8068d8efffd3b41bf2a3ab15ba191d23e27  notes/post-c1-communications-enabled-decision-tree-20260728.md
-04e04d06552118608372b4683b4adf416f7bbe1c31acc0611377c4da9bc0386a  notes/post-c3-cold-boot-firmware-transition-design-20260728.md
+fd1556d450b6a05f0d6646911b48f9aed464e10322f31ec44b7e354f85bb3d21  notes/post-c3-cold-boot-firmware-transition-design-20260728.md
 0a0db3713a6e6eafb5568deeb252a4b57750e3aa3e58994cb7244ebbce931785  notes/post-c3-getfirmware-offline-analysis-20260728.md
 88c7ec54abcc0d5514699925fb748977a1c18d23bc23f54be1ac8ac055fbff01  notes/sandisk-secondary-backup-copy-result-20260726.md
 aff55d44991bec1c27124d732965a036a73e3c98ca64c9937d7cd598ce18ff50  notes/sector0-only-p4-continuation-20260726.md

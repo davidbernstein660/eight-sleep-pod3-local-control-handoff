@@ -161,6 +161,14 @@ After a fresh physical report and separate authorization:
 
 ### T-1c — One Firmware Transition
 
+**Operator fan hold:** stop before this stage and explicitly tell the owner
+that the firmware transition is the first step expected to start a physical
+fan. The owner wants a deliberate opportunity to bring an observer to the
+bench before that visible/audible milestone. Do not execute T-1c until the
+owner reports that everyone is ready and gives a fresh green light. Earlier
+boot, communications-enable, and Ping authorizations do not satisfy this
+hold.
+
 After another fresh physical report, independent source review, and separate
 authorization:
 
