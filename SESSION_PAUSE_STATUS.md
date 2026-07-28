@@ -28,15 +28,18 @@ retry language retained later as chronology.
   thermal-disable and separate R-0/R-1 reset hold/release source, checkers,
   and 24 focused host tests are now implemented offline. Exact commit
   `26bddf7` received a deep first-principles PASS; its five non-blocking
-  findings are incorporated in a narrow offline delta awaiting independent
-  review. They have not contacted the Pod. Prime cancel and prime start
-  source remain absent. Correct-base follow-up identifies
+  findings are incorporated in exact commit `8476d61`, which received a
+  second independent PASS. They have not contacted the Pod. Prime cancel and
+  prime start source remain absent. Correct-base follow-up identifies
   `0x53` byte 1 as prime-active and distinguishes exact `0x52` start from
   `0x52 0x01` cancel. See
   `notes/stop-before-first-actuation-design-20260728.md` and
   `notes/pre-actuation-stop-controls-source-review-20260728.md`, plus
-  `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`.
-  No live step is authorized.
+  `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
+  and
+  `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
+  The next possible live step is a fresh physical report followed by a
+  separate S-0 authorization; no live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

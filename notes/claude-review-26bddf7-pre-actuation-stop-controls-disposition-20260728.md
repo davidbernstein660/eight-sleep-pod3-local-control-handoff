@@ -162,3 +162,7 @@ After incorporating the findings:
 The resulting checkpoint requires a narrow independent delta review because
 the S-0 source and test hashes changed. Until that review passes, do not
 request a physical-state report or authorize S-0.
+
+That delta gate was later closed by **PASS** on exact commit `8476d61`; see
+`notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
+The PASS does not itself authorize S-0.

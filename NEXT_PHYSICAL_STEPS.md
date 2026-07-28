@@ -21,18 +21,21 @@ that drive is unmounted and kernel read-only. S-0 thermal-disable and
 separate R-0/R-1 reset hold/release source, checkers, and host tests now
 exist only in the repository. Exact implementation commit `26bddf7` received
 a deep first-principles PASS; its five non-blocking findings have been folded
-into a narrow offline delta that now requires independent review. No helper
-has been sent to or run on the Pod. Prime-cancel and prime-start source
-remain absent. No physical, UART, I2C, pump, reset, or Pod-power step is
-currently authorized.
+into exact commit `8476d61`, which received a second independent PASS. No
+helper has been sent to or run on the Pod. Prime-cancel and prime-start
+source remain absent. No physical, UART, I2C, pump, reset, or Pod-power step
+is currently authorized.
 
 ## Immediate Stop-Before-Actuation Gate
 
-Do not prime yet. The immediate gate is independent delta review of the
-implemented thermal-disable and reset controls after the `26bddf7`
-first-principles PASS. Read
-`notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`.
-Prime cancel remains later offline work. The three distinct controls are:
+Do not prime yet. The independent S-0/R-0/R-1 source-review gate is closed.
+Read
+`notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
+and
+`notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
+The immediate next gate is a fresh physical-state report followed by
+separate explicit authorization for exactly one S-0 run. Prime cancel
+remains later offline work. The three distinct controls are:
 
 1. fixed two-side `0x40 enabled=0` thermal disable;
 2. fixed `0x52 0x01` prime cancel, first tested while prime is already
@@ -41,9 +44,8 @@ Prime cancel remains later offline work. The three distinct controls are:
 
 Thermal disable does not cancel prime. Reset hold is abrupt and is not a
 graceful off command. No live test follows unless
-`notes/pre-actuation-stop-controls-source-review-20260728.md` receives a
-PASS and the owner then supplies a fresh physical report and a separate
-authorization for exactly one named step.
+the owner supplies a fresh physical report and a separate authorization for
+exactly one named step. The completed PASS does not itself authorize S-0.
 
 The first S-0 run is expected to be a physical no-op only because both sides
 are presently disabled. If its one write ever returns short, do not retry:

@@ -64,8 +64,17 @@ are recorded in:
 notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md
 ```
 
-This packet now includes the resulting offline hardening and requires a
-narrow delta review before any live step.
+This packet now includes the resulting offline hardening. Exact commit
+`8476d6147661a6861134848e6421e9929d5de2b9` received **PASS** on the narrow
+delta review; see:
+
+```text
+notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md
+```
+
+The source-review gate is closed. The review authorizes no live step; S-0
+still requires a fresh physical-state report and separate explicit
+authorization.
 
 ## S-0 Capability Boundary
 

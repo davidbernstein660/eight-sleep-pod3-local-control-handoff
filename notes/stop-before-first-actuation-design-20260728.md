@@ -546,7 +546,10 @@ capability boundary, permanent CRC differential testing, and the
 state-specific first-run no-op framing. See
 `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`.
 Because those changes alter S-0 source/test hashes, a narrow delta review is
-still required before any live authorization.
+required before any live authorization. Exact commit
+`8476d6147661a6861134848e6421e9929d5de2b9` subsequently received **PASS**,
+closing that source gate without authorizing execution. See
+`notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
 
 ## Implemented Source-Review Checkpoint
 
