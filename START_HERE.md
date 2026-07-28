@@ -68,9 +68,11 @@ returned one CRC-valid bootloader Pong with exact `tx:+5 rx:+7`, unchanged
 PCAL/boot/service state, and no physical change. Independent result review
 passed; see
 `notes/claude-review-0705b45-ping-result-disposition-20260728.md`.
-Second-copy Ping-evidence custody remains. A separate checkpoint-bound fixed
-transition wrapper and 13 host tests now exist offline and await focused
-source review; see
+Verified second-copy Ping-evidence custody is complete; see
+`notes/pod3-reviewed-bootloader-ping-second-copy-result-20260728.md`.
+`POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. A separate
+checkpoint-bound fixed transition wrapper and 13 host tests now exist
+offline and await focused source review; see
 `notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
 No repeat Ping, transition, UART/I2C action, reset, or actuator action is
 currently authorized.

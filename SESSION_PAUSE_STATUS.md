@@ -113,10 +113,10 @@ retry language retained later as chronology.
   `notes/pod3-reviewed-bootloader-ping-result-20260728.md`. Independent
   result review passed; see
   `notes/claude-review-0705b45-ping-result-disposition-20260728.md`.
-  Second-copy evidence custody and a separately reviewed fixed transition
-  wrapper remain before any separately gated firmware transition. The
-  separate checkpoint-bound wrapper and 13 host tests now exist offline and
-  await focused source review; see
+  Verified second-copy Ping-evidence custody is complete; `POD3BACKUP` is
+  unmounted, kernel read-only, and safe to unplug. The separate
+  checkpoint-bound transition wrapper and 13 host tests now exist offline
+  and await focused source review; see
   `notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
   No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on

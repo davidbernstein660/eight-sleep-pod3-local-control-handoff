@@ -103,8 +103,8 @@ Run
 access window is needed. Exactly one later authorized Ping passed with one
 CRC-valid bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service
 state, and no physical change. Do not repeat it. Independent result review
-passed. Separately authorized evidence custody and offline review of a new
-fixed-capability transition wrapper are next. The separate
+passed. Verified second-copy Ping-evidence custody is complete;
+`POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. The separate
 checkpoint-bound wrapper and 13 tests now exist and await focused source
 review; see
 `notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
