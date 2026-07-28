@@ -8,6 +8,7 @@ import importlib.util
 import os
 import pathlib
 import pty
+import random
 import select
 import subprocess
 import sys
@@ -125,12 +126,36 @@ class ThermalDisableTests(unittest.TestCase):
             self.assertEqual(RUNTIME._crc_ccitt_1d0f(payload), observed)
             self.assertEqual(observed, binascii.crc_hqx(payload, 0x1D0F))
 
+    def test_hand_rolled_crc_matches_binascii_across_protocol_domain(self):
+        generator = random.Random(0x504F4433)
+        payloads = [
+            b"",
+            b"\x00",
+            b"\xff",
+            bytes(range(256)),
+            bytes(range(256)) * 4,
+        ]
+        payloads.extend(
+            bytes(
+                generator.randrange(256)
+                for _ in range(generator.randrange(256))
+            )
+            for _ in range(20000)
+        )
+        for payload in payloads:
+            with self.subTest(length=len(payload)):
+                self.assertEqual(
+                    RUNTIME._crc_ccitt_1d0f(payload),
+                    binascii.crc_hqx(payload, 0x1D0F),
+                )
+
     def test_runtime_has_one_fixed_write_surface(self):
         text = (
             REPO_ROOT / "scripts/disable_pod3_thermal_both_once.py"
         ).read_text(encoding="utf-8")
         self.assertEqual(text.count("os.write("), 1)
         self.assertIn("os.write(descriptor, DISABLE_FRAMES)", text)
+        self.assertEqual(text.count("\\x40"), 2)
         for forbidden in (
             "fromhex(",
             "encode_command",

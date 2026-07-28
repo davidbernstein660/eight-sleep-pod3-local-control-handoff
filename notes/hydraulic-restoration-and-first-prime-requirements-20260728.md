@@ -90,6 +90,22 @@ off command, and neither may be called graceful until physical output
 behavior has been observed. See
 `notes/stop-before-first-actuation-design-20260728.md`.
 
+For the first bounded prime, exact prime cancel remains the normal stop.
+R-0 reset hold is the pre-authorized emergency subsystem abort, and whole-Pod
+smart-plug power removal remains the physical-hazard backstop. Do not replace
+the normal cancel endpoint with reset merely to test reset under load.
+
+After a successful prime, positively confirmed cancel, first pressure leak
+inspection, and any needed reservoir refill, schedule a separate attended
+pump-active R-0 characterization. It must establish whether reset actually
+stops a driven pump before any TEC use or unattended Home Assistant control.
+That distinct test uses R-0 as its planned endpoint and pre-authorizes
+smart-plug power removal if the pump does not stop. This is necessary because
+idle/cold-boot evidence supports default-off behavior but does not prove the
+behavior of an already-driven or latching external load. A pass establishes
+pump behavior only; it does not establish that an enabled TEC bridge or
+another latching load drops safe under reset.
+
 During each prime interval:
 
 - continuously watch reservoir level and every visible fitting;

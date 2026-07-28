@@ -237,6 +237,10 @@ idle state. It proves “off before on”: both disabled responses, unchanged
 approximately `6 W`, no pump/water movement, no TEC heat, and no leak or
 other physical change.
 
+That no-op description is specific to the present state, in which neither
+thermal side has ever been enabled. Once a side is active, S-0 is intended
+to change physical state by disabling it.
+
 The earlier quiet-input gate is forbidden here. A-0 proved the application
 is expected to be chatty. S-0 must capture and hash the pre-transmit stream,
 use CRC-valid application-only frames as the mode gate, require `0xc0` to be
@@ -251,6 +255,23 @@ acceptance.
 
 S-0 does not stop an active prime. Its name and checker must say
 “thermal-side disable,” not “all actuators off.”
+
+S-0 must compute CRCs to validate the active receive stream. This is a wider
+source-level capability than the earlier literal-only Ping/jump helpers.
+The transmit boundary is instead: exactly one `os.write` of the pinned
+18-byte literal, with no received or computed byte reaching that call and no
+retry.
+
+If that write returns short, a complete frame in the written prefix may
+already have executed. CRC bounds an incomplete trailing frame from becoming
+a valid command, but the MCU parser is conservatively treated as being in an
+unknown state. Do not retry. Recover only through separately authorized R-0
+hold, R-1 release, bootloader Ping, reviewed firmware transition, and fresh
+application-stream proof before considering another S-0 authorization.
+
+The required fresh application stream is also an implicit communications
+gate check. If volatile P0_1 communications enable has been lost, S-0 cannot
+obtain its two-frame lock and freshness advance and therefore cannot write.
 
 ## R-0/R-1 — Frozen Reset Hold And Deliberate Release
 
@@ -295,6 +316,14 @@ That test can establish that asserting reset does not itself start a pump,
 TEC, valve, or abnormal fan and can observe whether firmware telemetry and
 the low bottom fan cease. It cannot by itself prove how an already-driven
 external actuator behaves under reset.
+
+There is supporting but bounded evidence for a default-off outcome. STM32
+GPIOs begin high-impedance during reset, and repeated cold starts of this
+board have stayed near `5–6 W` without pump, TEC, or valve actuation before
+the owner transitions Frozen into application firmware. That is consistent
+with undriven actuator controls resting off. It is not a loaded R-0 test; it
+is weaker for an unknown floating TEC enable and does not cover a latching
+external driver.
 
 ### R-1 Release And Park
 
@@ -385,6 +414,19 @@ another UART command. Use the already reviewed R-0 hold procedure if its
 live idle test has passed; use the smart plug immediately for any physical
 hazard.
 
+Normal P-0b completion must use the exact cancel command and positive
+pump-off evidence. R-0 is the pre-authorized emergency subsystem abort, not
+the nominal end of the first prime; the smart plug remains its physical
+hazard backstop. After a successful bounded prime, confirmed cancel, first
+pressure-leak inspection, and any required reservoir refill, perform a
+separately authorized attended pump-active R-0 characterization whose
+planned endpoint is reset hold and whose immediate backstop is smart-plug
+power removal. That later test must establish whether reset actually stops
+an already-running pump before any TEC experiment or unattended Home
+Assistant control. A pass proves only pump behavior; it does not prove an
+enabled TEC bridge or another latching load drops safe under reset. TEC
+commissioning retains separate off and deadman evidence.
+
 ## Physical Procedure Boundary
 
 The owner has deliberately drained both the base and cover. Before P-0b:
@@ -453,6 +495,9 @@ offline source + tests for S-0, R-0, and R-1
 -> fresh physical report
 -> separately authorized first bounded prime
 -> positive pump-off plus pressure leak/refill checkpoint
+-> separately authorized attended pump-active R-0 characterization
+-> R-1 release, mode proof, and application restoration
+-> only then consider TEC commissioning or unattended control
 ```
 
 No step inherits authorization into the next one.
@@ -491,6 +536,17 @@ prominent and accepted the near-ambient parked target as a secondary
 disable-frame safety property. See
 `notes/claude-review-dfe96d4-pre-actuation-design-disposition-20260728.md`.
 The PASS authorizes no source execution.
+
+Exact implementation commit
+`26bddf75d4138dac42f7d93b7f77bc943ce3be73` later received a deeper
+first-principles **PASS**. Its five non-blocking findings are incorporated in
+this checkpoint: explicit short-write reset recovery, bounded R-0
+default-off evidence and loaded-test sequencing, the wider S-0 CRC
+capability boundary, permanent CRC differential testing, and the
+state-specific first-run no-op framing. See
+`notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`.
+Because those changes alter S-0 source/test hashes, a narrow delta review is
+still required before any live authorization.
 
 ## Implemented Source-Review Checkpoint
 
@@ -532,7 +588,7 @@ R-0 and R-1 are separate sources with exact preimage and intermediate-state
 readbacks. Neither helper contains the other's operation. Prime-cancel and
 prime-start source remain absent.
 
-The implementation and its 23 focused tests are summarized for independent
+The implementation and its 24 focused tests are summarized for independent
 review in:
 
 ```text

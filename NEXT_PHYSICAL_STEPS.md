@@ -19,16 +19,20 @@ gates are complete. Read `START_HERE.md`,
 The A-0 raw evidence now has verified second-copy custody on `POD3BACKUP`;
 that drive is unmounted and kernel read-only. S-0 thermal-disable and
 separate R-0/R-1 reset hold/release source, checkers, and host tests now
-exist only in the repository and are awaiting independent source review.
-No helper has been sent to or run on the Pod. Prime-cancel and prime-start
-source remain absent. No physical, UART, I2C, pump, reset, or Pod-power step
-is currently authorized.
+exist only in the repository. Exact implementation commit `26bddf7` received
+a deep first-principles PASS; its five non-blocking findings have been folded
+into a narrow offline delta that now requires independent review. No helper
+has been sent to or run on the Pod. Prime-cancel and prime-start source
+remain absent. No physical, UART, I2C, pump, reset, or Pod-power step is
+currently authorized.
 
 ## Immediate Stop-Before-Actuation Gate
 
-Do not prime yet. The immediate gate is independent source review of the
-implemented thermal-disable and reset controls. Prime cancel remains later
-offline work. The three distinct controls are:
+Do not prime yet. The immediate gate is independent delta review of the
+implemented thermal-disable and reset controls after the `26bddf7`
+first-principles PASS. Read
+`notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`.
+Prime cancel remains later offline work. The three distinct controls are:
 
 1. fixed two-side `0x40 enabled=0` thermal disable;
 2. fixed `0x52 0x01` prime cancel, first tested while prime is already
@@ -41,11 +45,21 @@ graceful off command. No live test follows unless
 PASS and the owner then supplies a fresh physical report and a separate
 authorization for exactly one named step.
 
+The first S-0 run is expected to be a physical no-op only because both sides
+are presently disabled. If its one write ever returns short, do not retry:
+the recovery path is separately gated R-0/R-1, bootloader mode proof,
+reviewed firmware transition, and fresh application-stream proof.
+
 The later first prime remains behind the explicit operator pump hold. Tell
 the owner plainly before the pump is about to start so the requested observer
 can come to the bench. After every fixed interval, positively confirm pump
 off, conduct the first pressure leak inspection, and allow reservoir refill
 before any separately authorized later interval.
+
+Prime cancel is the normal first-prime stop. R-0 is the emergency subsystem
+abort, with the smart plug as physical-hazard backstop. After a successful
+cancel plus pressure/refill checkpoint, characterize pump-active R-0 in its
+own attended step before any TEC use or unattended control.
 
 ## Authoritative Current Gate
 

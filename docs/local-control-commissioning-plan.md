@@ -635,9 +635,12 @@ With T-1c and A-0 closed, the next safe work is:
 7. only then design the first prime as a fixed short start/cancel interval
    with positive pump-off, pressure-leak, refill, and no-auto-restart
    checkpoints;
-8. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
+8. after a successful normal cancel and pressure/refill checkpoint,
+   separately characterize R-0 while the pump is active; do not treat reset
+   as the first prime's nominal endpoint;
+9. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
    payload, and MCU-update path absent from the telemetry component;
-9. design—not yet persist—the symmetric Wi-Fi power-save correction and
+10. design—not yet persist—the symmetric Wi-Fi power-save correction and
    owner-controlled cold-start unit; and
-10. defer every Home Assistant actuation surface until telemetry, stop,
+11. defer every Home Assistant actuation surface until telemetry, stop,
    hydraulic, and deadman gates pass.

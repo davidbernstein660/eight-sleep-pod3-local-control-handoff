@@ -629,11 +629,9 @@ def _disable_once_on_fd(
             raise ThermalDisableError(
                 "pre-disable observation reached byte cap; not sent"
             )
-        (
-            baseline_complete_frames,
-            pre_initial_fragment_bytes,
-            pre_trailing_partial_bytes,
-        ) = _parse_pretransmit_application(bytes(captured))
+        baseline_complete_frames, _, _ = _parse_pretransmit_application(
+            bytes(captured)
+        )
         baseline_boundary_offset = len(captured)
 
         fresh_stop_reason = _capture_until(
@@ -647,11 +645,9 @@ def _disable_once_on_fd(
             raise ThermalDisableError(
                 "pre-disable freshness observation reached byte cap; not sent"
             )
-        (
-            freshness_complete_frames,
-            pre_initial_fragment_bytes,
-            pre_trailing_partial_bytes,
-        ) = _parse_pretransmit_application(bytes(captured))
+        freshness_complete_frames, _, _ = _parse_pretransmit_application(
+            bytes(captured)
+        )
         freshness_boundary_offset = len(captured)
         if freshness_complete_frames <= baseline_complete_frames:
             raise ThermalDisableError(

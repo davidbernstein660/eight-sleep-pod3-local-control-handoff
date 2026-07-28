@@ -27,7 +27,7 @@ notes/claude-review-dfe96d4-pre-actuation-design-disposition-20260728.md
 ## Exact Sources
 
 ```text
-84e80a42e51bafb92cc072157a50b626de1e5b65171fefda3e307d459741f66a
+3f3b00e995892adf39ec69b685c6c54c7933a344ae68e353c40d547dd8fd33b4
   scripts/disable_pod3_thermal_both_once.py
 
 857f0c02f87d55c8fb4a96e97da46a0d9af63bf643c236356c0c49cdbcd93fdf
@@ -45,7 +45,7 @@ e277fcf4a107f6371dc5834f648b762245dc8fc18d4eae406a17f5d380a81240
 69ddd9373593353fce14d5a3f163e2f83b59f0b25a28bb9c712472051973e6ec
   scripts/check_pod3_frozen_reset_release.py
 
-67afd1071c972d0c27aceb998cb9f7411ad0fbf9d1a15ce5d6b9efe009759d71
+ecb3bb410813504f9141c62a0b49b9fb4af53ca62ef80f1699fed64ee29a624d
   tests/test_disable_pod3_thermal_both_once.py
 
 97878fdaa0c99a961cf03f48d4ccc363ae19f820b2fa74fb46de53e298d990cf
@@ -55,6 +55,17 @@ e277fcf4a107f6371dc5834f648b762245dc8fc18d4eae406a17f5d380a81240
 The source files use only target imports already proven in the earlier live
 dependency probe. S-0 implements received-frame CRC in pure Python rather
 than adding an unproven target module.
+
+Claude performed a first-principles review of exact commit `26bddf7` and
+returned **PASS**. The non-blocking findings and their adopted disposition
+are recorded in:
+
+```text
+notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md
+```
+
+This packet now includes the resulting offline hardening and requires a
+narrow delta review before any live step.
 
 ## S-0 Capability Boundary
 
@@ -78,8 +89,15 @@ Its SHA-256 is:
 ```
 
 There is no caller-controlled device, opcode, side, enabled flag, target,
-payload, timing, retry, frame builder, I2C path, reset, service-control
-path, or second `os.write`.
+payload, timing, retry, outbound frame builder, I2C path, reset,
+service-control path, or second `os.write`.
+
+Unlike the earlier one-frame helpers, S-0 contains a working pure-Python CRC
+implementation because it must validate the active receive stream. Its
+source-level capability boundary is therefore wider: safety rests on exactly
+one `os.write(descriptor, DISABLE_FRAMES)` of the hash-pinned literal, not on
+the total absence of CRC-capable code. No received or computed value reaches
+the write call.
 
 Application mode is not inferred from silence. Before writing, S-0:
 
@@ -112,6 +130,24 @@ prevents acceptance.
 The runtime uses one write call and never retries after a full, short,
 failed, interrupted, or ambiguous result. Raw output remains in memory until
 termios is restored byte-for-byte and the descriptor is closed.
+
+A short returned write is not equivalent to “nothing happened.” A complete
+frame in the written prefix may already have executed. CRC prevents an
+incomplete trailing frame from becoming a valid command, but the MCU parser
+state is conservatively treated as unknown. Do not retry. Recovery is a
+separately authorized R-0 hold, R-1 release, bootloader Ping, reviewed
+firmware transition, and fresh application-stream proof before any new S-0
+attempt.
+
+At the current checkpoint, the first S-0 live use is expected to be a
+physical no-op because neither side has ever been enabled. Its purpose is to
+prove the fixed command path, active-stream gate, response attribution, and
+unchanged physical idle state. This is state-specific: the same operation is
+intended to disable an enabled side later.
+
+The active application-stream precondition also proves that the volatile
+P0_1 communications gate is open. A gated link cannot satisfy the required
+fresh application-frame observations, so S-0 fails before writing.
 
 ## R-0 And R-1 Capability Boundaries
 
@@ -150,10 +186,13 @@ absent.
 
 ## Tests
 
-The two focused files contain 23 tests covering:
+The two focused files contain 24 tests covering:
 
 - exact disable frame bytes, CRCs, and SHA-256;
+- deterministic differential equivalence between the hand-rolled CRC and
+  `binascii.crc_hqx` over edge cases and 20,000 seeded payloads;
 - exactly one fixed UART write and argument rejection;
+- exactly two `\x40` literals in the S-0 source;
 - target-side application synchronization and CRC rejection;
 - explicit `BL:` diagnostic rejection despite shared opcode `0x07`;
 - a required second-cadence freshness advance;
@@ -171,8 +210,8 @@ The two focused files contain 23 tests covering:
 - ambiguous first-write no-retry behavior; and
 - structural exclusion of Port-1 and longer register-data payloads.
 
-The complete host Python suite is also required before the review checkpoint
-is accepted.
+The complete host Python suite passes 178 tests. The two focused files pass
+24 tests.
 
 ## Review Questions
 
@@ -214,3 +253,7 @@ fresh physical report
 ```
 
 Prime cancel and bounded prime are not part of this source checkpoint.
+
+If a future S-0 returns a short write, this normal sequence is superseded by
+the explicit R-0/R-1 plus mode/application recovery above. It must not be
+retried directly.
