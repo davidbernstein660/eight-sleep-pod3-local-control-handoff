@@ -70,6 +70,13 @@ observation, and no automatic restart.
 Valid temperature telemetry remains a hard prerequisite for every TEC or
 temperature-target command. The prime exception does not weaken that gate.
 
+A-0 has now observed 18 autonomous nonzero left/right/heatsink temperature
+updates and a firmware diagnostic of `0 reads failed out of 1200`. That
+closes basic temperature availability but not the exact safety meaning of
+the update's metadata byte, which remained `9`. Initial priming remains
+permissible to design without TECs; every TEC or target remains blocked until
+that metadata and the post-prime temperature/flow interlocks are reviewed.
+
 During each prime interval:
 
 - continuously watch reservoir level and every visible fitting;
@@ -124,5 +131,7 @@ Future source must:
 - preserve raw telemetry and command evidence; and
 - receive independent review and separate live authorization.
 
-This requirement follows the firmware-transition and telemetry milestones;
-it does not broaden the current transition review.
+The firmware-transition and passive-telemetry milestones are now complete.
+This requirement does not authorize the first pump command; an exact
+off/reset design, bounded-prime source, independent review, fresh physical
+report, operator pump hold, and separate authorization remain required.

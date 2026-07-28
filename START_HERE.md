@@ -9,14 +9,22 @@ not pressure-tested. Frozen communications are enabled and application
 `1.4.122` / `d5b41de` is running. T-1c passed 39 CRC-valid frames and a
 five-minute physical watch at approximately `6 W`, with only the low bottom
 fan, no pump/water movement, and no leak or abnormality. Vendor thermal/cloud
-services remain masked. No Home Assistant bridge or actuator path exists.
+services remain masked. A-0 is now complete: its `O_RDONLY` helper captured
+`5,981` bytes across `169` CRC-valid frames, transmitted nothing, observed
+18 plausible nonzero temperature updates, and retained an exact driver
+delta of `tx:+0 rx:+5981`. The firmware reported `0 reads failed out of
+1200`; physical state stayed at `6 W` with no hydraulic motion or
+abnormality. No Home Assistant bridge or actuator path exists.
 
-The next proposal is A-0, a fixed three-minute `O_RDONLY` application
-capture with no UART transmit path. Its source and checker are ready for
-independent review, but no UART open or live run is authorized. Read
+The next work is offline A-0 result review, nonvolatile secret-bearing
+custody for its currently volatile raw evidence, status-field decoding, a
+receive-only telemetry bridge design, and the separately reviewed
+off/reset/bounded-prime safety path. No further UART or actuator action is
+authorized. Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
-`notes/pod3-a0-passive-application-capture-review-20260728.md`.
+`notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
+`notes/pod3-a0-passive-application-capture-result-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -141,9 +149,9 @@ this board's exact observed Ping, not arbitrary bootloader access. Targeted
 application tracing also finds prime start only behind command `0x52`,
 identifies `0x53` as an outbound status heartbeat, and corroborates a
 non-actuating stock startup except for a later low bottom-fan state. This
-does not authorize `JumpToFirmware`. Wi-Fi power saving is currently
-on/default and needs a separately reviewed symmetric A/B correction before
-long-running control.
+does not authorize `JumpToFirmware`. Wi-Fi power saving is disabled for the
+current boot only; the persistent profile remains default and needs a
+separately reviewed symmetric A/B correction before long-running control.
 
 Read-only post-B-2 inspection then found the missing startup prerequisite.
 The exact live Capybara bundle contains the expander implementation. Offline
@@ -260,12 +268,15 @@ by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
 `notes/post-c3-cold-boot-firmware-transition-design-20260728.md`, followed
 by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
-`notes/pod3-a0-passive-application-capture-review-20260728.md`.
+`notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
+`notes/pod3-a0-passive-application-capture-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The hydraulic path is
 reconnected and filled but remains unprimed and not pressure-tested. A-0 is
-receive-only and not yet authorized. Prime, target, pump, TEC, valve, reset,
-service start, and Home Assistant actuation remain unauthorized. The final
-system must satisfy docs/privacy-and-update-policy.md.
+complete and must not be repeated automatically. Result review, passive
+telemetry decoding, and off/reset/bounded-prime design are next. Prime,
+target, pump, TEC, valve, reset, service start, and Home Assistant actuation
+remain unauthorized. The final system must satisfy
+docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

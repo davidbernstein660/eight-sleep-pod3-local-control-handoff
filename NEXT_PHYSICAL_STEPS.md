@@ -13,7 +13,8 @@ eMMC backup, Stage A capture, A/B access hardening, and second-copy custody
 gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
 `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
-`notes/pod3-a0-passive-application-capture-review-20260728.md` before
+`notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
+`notes/pod3-a0-passive-application-capture-result-20260728.md`, before
 continuing. No physical or UART step is currently authorized.
 
 ## Authoritative Current Gate
@@ -320,13 +321,25 @@ bottom fan did begin after the ten-second helper and stayed below the
 wattmeter's visible resolution, exactly bounding wall power as a high-power
 pump/TEC tripwire rather than a sensitive fan detector.
 
-The next proposed live step is A-0, a fixed three-minute application capture
-using an `O_RDONLY` UART descriptor and no transmit path. Its checker permits
-one bounded opening and closing frame fragment, then requires strict CRC-valid
-framing and inventories temperature/cap-water/flow/pump/fan/valve/prime/fault
-evidence without printing raw diagnostics. It requires independent source
-review, a fresh physical report, and a separate single-run authorization.
-Nothing in the T-1c authorization carries into A-0.
+A-0 is complete and must not be repeated automatically. Its fixed
+three-minute `O_RDONLY` capture returned `5,981` bytes across `169`
+CRC-valid frames with no opening or closing fragment. Driver counters
+reconciled exactly at `tx:+0 rx:+5981`; PCAL state and boot ID were
+unchanged. Eighteen autonomous temperature updates carried plausible
+nonzero values, and the firmware reported `0 reads failed out of 1200`.
+The physical state remained `6 W` with the expected low bottom fan and no
+pump, water movement, leak, heat, or abnormality.
+
+No new live step follows automatically. First review the A-0 result
+independently, decode its recurring status families offline, and design the
+receive-only telemetry parser. Before the first pump command, separately
+design and review both the fixed normal off/disable action and P0_0
+reset/hold fallback, then the bounded prime procedure.
+
+The raw A-0 capture is protected but currently volatile and may contain
+device identity. Before ending the Linux live session, copy its complete
+evidence directory to an already secret-bearing backup volume under separate
+host-write authorization, preserve modes, and verify hashes. Never commit it.
 
 Before any later actuating Stage 3 command, require both a normal fixed
 off/disable operation and an independently reviewed P0_0 reset/hold fallback.
@@ -357,8 +370,9 @@ The Pod remains open on the workbench. Hoses and reservoir are now connected
 and filled, but the loop remains unprimed and not pressure-tested. This is
 still a non-actuating hold: no prime, pump, TEC, target-temperature,
 solenoid, vibration, Frank, or other actuator command is authorized. B-0
-through B-2, C-0 through C-3, and T-1c are complete and are not awaiting
-retries. See `notes/pod3-t1c-firmware-transition-result-20260728.md`.
+through B-2, C-0 through C-3, T-1c, and A-0 are complete and are not awaiting
+retries. See `notes/pod3-t1c-firmware-transition-result-20260728.md` and
+`notes/pod3-a0-passive-application-capture-result-20260728.md`.
 
 ## Stage A First Attempt — Closed
 

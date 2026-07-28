@@ -17,11 +17,15 @@ retry language retained later as chronology.
   are enabled and application `1.4.122` / `d5b41de` is running. T-1c passed
   its exact transition evidence and five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water motion,
-  and no leak or abnormality. Frank, DAC, Capybara, Defibrillator, Bluetooth,
-  MCU updates, and vendor/cloud services remain masked. No Home Assistant
-  bridge or actuation path exists. The next proposed live experiment is the
-  separately reviewed and authorized A-0 three-minute receive-only
-  application capture; it is not yet authorized.
+  and no leak or abnormality. A-0 then completed one fixed three-minute
+  receive-only application capture: `5,981` bytes, `169` CRC-valid frames,
+  exact `tx:+0 rx:+5981`, 18 plausible nonzero temperature updates, and
+  `0 reads failed out of 1200`. Physical state remained unchanged. Frank,
+  DAC, Capybara, Defibrillator, Bluetooth, MCU updates, and vendor/cloud
+  services remain masked. No Home Assistant bridge or actuation path exists.
+  The next work is offline result review, receive-only telemetry decoding,
+  and design of the off/reset and first-prime gates. No live step is
+  authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
@@ -314,9 +318,12 @@ retry language retained later as chronology.
   self-identification `1.4.122` / `d5b41de`; its five-minute watch stayed at
   approximately `6 W` with only the expected low bottom fan and no hydraulic
   motion or abnormality. P0_1 is a cold-start interlock, not a runtime
-  deadman; persistent startup remains deferred. The next proposal is A-0,
-  an independently reviewed, fixed three-minute receive-only application
-  capture with no UART transmit path. It is not yet authorized.
+  deadman; persistent startup remains deferred. A-0 subsequently completed
+  one independently reviewed, fixed three-minute receive-only application
+  capture with no UART transmit path. It returned `169` CRC-valid frames,
+  including 18 autonomous nonzero temperature updates, with exact
+  `tx:+0 rx:+5981` accounting and no physical change. No follow-on command
+  was sent.
   See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
@@ -332,7 +339,8 @@ retry language retained later as chronology.
   `notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`,
   followed by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
   `notes/claude-review-t1c-result-20260728.md`, and
-  `notes/pod3-a0-passive-application-capture-review-20260728.md`.
+  `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed
+  by `notes/pod3-a0-passive-application-capture-result-20260728.md`.
 - The Pod is currently powered in its accepted owner-controlled,
   non-actuating application state. Gate D/Gate E is independently accepted
   and its rollback evidence has verified two-device custody. `POD3BACKUP`
@@ -703,12 +711,15 @@ Next:
    transition, application identity, and five-minute physical state are all
    evidenced. Do not substitute a power cycle, Ping retry, service start,
    reset pulse, `0x04`, or another `JumpToFirmware`.
-7. Independently review A-0 before any live action. Its proposed three-minute
-   helper is receive-only, fixed to `/dev/ttymxc2`, and has no UART transmit
-   path. A fresh physical report and separate authorization are still
-   required after source review.
-8. Keep every Home Assistant actuation surface absent until passive
-   telemetry, normal off/reset, hydraulic, and deadman behavior are accepted.
+7. Preserve A-0 as a completed, non-repeat receive-only experiment. Its
+   exact UART accounting, framing, temperature ranges, and physical
+   acceptance are recorded in
+   `notes/pod3-a0-passive-application-capture-result-20260728.md`.
+8. Independently review the A-0 result, give its protected raw evidence
+   nonvolatile secret-bearing custody before the live session ends, then
+   decode its recurring status families and design a receive-only telemetry
+   bridge. Keep every Home Assistant actuation surface absent until normal
+   off/reset, hydraulic, and deadman behavior are accepted.
 9. Preserve the finding that prime is `0x52` command-gated and `0x53` is
    outbound MCU status. The hydraulic path is now reconnected and filled but
    remains unprimed and not pressure-tested. The first bounded prime must use

@@ -13,6 +13,46 @@ Treat claims with these grades:
 
 Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
 
+## Authoritative Live-Commissioning Update - 2026-07-28
+
+This section supersedes older controller-readiness language retained later as
+chronology. Read
+`notes/pod3-a0-passive-application-capture-result-20260728.md` and
+`docs/local-control-commissioning-plan.md` before designing the next live
+step.
+
+- Gate F owner access, the cold-boot PCAL communications-enable chain, and
+  the Frozen bootloader-to-application transition have completed. The
+  running application self-identifies as `1.4.122` / `d5b41de`, matching the
+  retained J10 evidence and the bundled payload that was inspected offline.
+- The hydraulic path is reconnected and the reservoir is filled, but the
+  loop remains deliberately unprimed and has not yet been pressure-tested.
+  No pump, prime, TEC, target-temperature, valve, reset, or vendor-service
+  command has been authorized.
+- The separately authorized A-0 application capture ran for 180 seconds
+  through a kernel-confirmed read-only UART descriptor. It captured `5,981`
+  bytes as `169` complete CRC-valid frames. The UART driver independently
+  recorded `tx:+0` and `rx:+5981`, exactly matching the captured byte count,
+  with no framing, parity, break, or overrun counter.
+- Autonomous telemetry is sufficient to support a receive-only Home
+  Assistant sensor component: the stream included stable, plausible
+  temperature updates and pump/fan/solenoid/float-valve diagnostics without
+  any host query. This establishes telemetry viability, not thermal-control
+  safety.
+- Exact semantics of the opcode-`0x41` metadata byte observed as `9` remain
+  unresolved. Do not send a TEC or temperature target until its vendor-side
+  handling is understood and reviewed.
+- The next work is offline: independently review the A-0 result, decode only
+  the fields needed for a receive-only bridge, design a graceful Frozen reset
+  stop, and design the first bounded prime/pressure test. Each hardware write
+  or actuation remains separately reviewed and authorized.
+- The raw A-0 evidence remains protected, volatile, and intentionally outside
+  Git because it may contain device identity. Copy it to an already
+  secret-bearing backup volume under a separate host-write authorization
+  before ending the live Linux session.
+
+No live action is authorized by this update.
+
 ## Authoritative Offline-Image Update - 2026-07-27
 
 The backup-only recovery run, second physical copy, and bounded read-only

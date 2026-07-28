@@ -9,15 +9,17 @@ five-minute gravity leak check passed, but the deliberately drained loop has
 not been primed or pressure-tested. Frozen communications are enabled and
 application firmware `1.4.122` / `d5b41de` is running. Frank, DAC, Capybara,
 Defibrillator, MCU updates, Bluetooth, and vendor/cloud services remain
-masked.
+masked. A-0 has now proven an autonomous CRC-valid application stream with
+18 plausible nonzero temperature updates and zero UART transmission.
 
 No owner Home Assistant controller or thermal actuation path exists yet.
 
 This plan defines the next phase. It does not authorize an eMMC modification,
 service unmask, UART open, MCU command, thermal actuation, or unattended use.
 
-The accepted T-1c transition and present physical state are recorded in
-`notes/pod3-t1c-firmware-transition-result-20260728.md`. Hydraulic
+The accepted T-1c transition, A-0 passive capture, and present physical state
+are recorded in `notes/pod3-t1c-firmware-transition-result-20260728.md` and
+`notes/pod3-a0-passive-application-capture-result-20260728.md`. Hydraulic
 commissioning remains governed by
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
@@ -383,7 +385,7 @@ interval restarts automatically. TECs remain prohibited until full-loop
 flow is stable and air/leak checks pass. See
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
-### T-1c Complete — A-0 Passive Application Capture Next
+### T-1c And A-0 Complete — Passive Telemetry Proven
 
 The separately reviewed and authorized T-1c transition completed once.
 Frozen accepted exact literal frame `7e 01 10 de ad`, returned 1,410 bytes
@@ -401,14 +403,20 @@ Valid temperature telemetry remains mandatory before a TEC command. Initial
 priming cannot require flow before the pump has filled the deliberately
 drained cover.
 
-The next proposed experiment is A-0: a fixed three-minute receive-only
-application capture. It opens Frozen `O_RDONLY`, contains no UART transmit
-path, allows bounded opening/closing frame fragments, verifies every complete
-post-synchronization frame CRC, and emits only count/range inventory to the
-review record. See
-`notes/pod3-a0-passive-application-capture-review-20260728.md`. Source review,
-a fresh physical report, and separate authorization are required before the
-UART is opened.
+A-0 subsequently completed one fixed three-minute receive-only application
+capture. It opened Frozen `O_RDONLY`, transmitted nothing, captured `5,981`
+bytes across `169` CRC-valid frames, and reconciled exactly with driver
+counters at `tx:+0 rx:+5981`. Eighteen autonomous temperature updates
+carried plausible nonzero left/right/heatsink values, and the application
+reported `0 reads failed out of 1200`. The physical state remained unchanged.
+
+This proves that the first Home Assistant component can be telemetry-only
+and structurally incapable of actuation. The exact meanings of the
+temperature metadata and recurring opcodes `0x53`/`0x54`/`0x55` remain
+offline decoding work. No query, prime, target, reset, or service start
+follows from A-0. See
+`notes/pod3-a0-passive-application-capture-review-20260728.md` and
+`notes/pod3-a0-passive-application-capture-result-20260728.md`.
 
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
@@ -573,22 +581,22 @@ parity before observing what this hardware and firmware actually expose.
 
 ## Immediate Offline Work
 
-With T-1c closed, the next safe work is:
+With T-1c and A-0 closed, the next safe work is:
 
-1. preserve B-0 through B-2, C-0 through C-3, and T-1c as completed
+1. preserve B-0 through B-2, C-0 through C-3, T-1c, and A-0 as completed
    experiments; do not repeat them to reconfirm known facts;
-2. independently review the A-0 fixed passive-application capture and
-   laptop checker;
-3. keep A-0 non-chained: source review, fresh physical report, and one
-   explicit authorization precede its UART open, followed by a stop for
-   result review;
-4. design the normal fixed off/disable action and independent P0_0
+2. independently review the A-0 result and its bounded interpretation;
+3. copy its protected raw evidence from volatile storage to an already
+   secret-bearing backup volume under a separate host-write authorization;
+4. decode the observed temperature metadata and recurring status families,
+   then design a receive-only telemetry parser/bridge with no transmit path;
+5. design the normal fixed off/disable action and independent P0_0
    reset/hold fallback before any pump command;
-5. design the first prime as short fixed intervals with pump-off, refill,
+6. design the first prime as short fixed intervals with pump-off, refill,
    leak, and no-auto-restart checkpoints;
-6. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
-   payload, and MCU-update path absent from A-0;
-7. design—not yet persist—the symmetric Wi-Fi power-save correction and
+7. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
+   payload, and MCU-update path absent from the telemetry component;
+8. design—not yet persist—the symmetric Wi-Fi power-save correction and
    owner-controlled cold-start unit; and
-8. defer every Home Assistant actuation surface until telemetry, off,
+9. defer every Home Assistant actuation surface until telemetry, off,
    hydraulic, and deadman gates pass.
