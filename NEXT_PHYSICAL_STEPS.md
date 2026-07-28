@@ -80,18 +80,15 @@ Independent R-1 result review passed; see
 `notes/claude-review-9bf09be-r1-disposition-20260728.md`. R-1's complete
 28-file/5,485-byte protected tree now has verified second-copy custody; see
 `notes/pod3-r1-second-copy-result-20260728.md`. A fresh physical report and
-separately authorized BL-0 bracketed receive-only bootloader observation are
-next and precede the still-separate Ping. The exact procedure-review packet
-is `notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`;
-independent review passed with one temporal-scope precision correction
-incorporated; see
-`notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
-report identified a stable all-four-indicator aged-idle baseline; its
-documentation refinement awaits short independent review in
-`notes/pod3-bl0-aged-idle-led-baseline-refinement-20260728.md`. Separate
-authorization is still required. Firmware transition remains another later
-gate. At that transition, record whether the observed blue LED extinguishes;
-this is a non-gating test of the bootloader-mode hypothesis.
+separately authorized BL-0 bracketed receive-only bootloader observation
+subsequently passed: PCAL remained `fd 7f fd 77`, the fixed 180.048-second
+capture received zero bytes, UART TX/RX counters were unchanged, and the
+physical state remained safe at `5 W`. See
+`notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
+Independent result review and evidence custody are next; Ping remains later
+and separately authorized. Firmware transition remains another later gate.
+At that transition, record whether the observed blue LED extinguishes; this
+is a non-gating observation, not an acceptance requirement.
 
 Source-review history:
 

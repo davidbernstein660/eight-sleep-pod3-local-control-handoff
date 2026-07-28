@@ -87,9 +87,13 @@ retry language retained later as chronology.
   correction incorporated; see
   `notes/claude-review-131081e-bl0-disposition-20260728.md`. Ping remains
   later and separate. The fresh physical report established a stable,
-  historically repeated all-four-indicator aged-idle baseline whose
-  documentation-only refinement awaits short independent review. No live
-  step is currently authorized.
+  historically repeated aged-idle baseline, and its documentation
+  refinement passed independent review. Exactly one later BL-0 run passed
+  with zero UART bytes, unchanged counters, byte-identical PCAL brackets,
+  and safe physical state; see
+  `notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
+  Independent result review and evidence custody are next. No live step is
+  currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

@@ -50,10 +50,12 @@ independent review with its temporal-scope precision correction
 incorporated; see
 `notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
 report then identified the historically repeated all-four-indicator
-aged-idle baseline; its documentation-only refinement awaits short
-independent review. Separate BL-0 authorization follows only after that
-review. Ping remains a later separate gate. No further UART, I2C, reset, or
-actuator action is currently authorized.
+aged-idle baseline; its documentation-only refinement passed independent
+review. Exactly one later BL-0 run passed with PCAL `fd 7f fd 77` before and
+after, zero bytes across the fixed 180.048-second receive-only capture,
+unchanged UART counters, and safe physical state. Independent result review
+and evidence custody are next. Ping remains a later separate gate. No
+further UART, I2C, reset, or actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and

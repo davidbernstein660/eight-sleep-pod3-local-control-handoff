@@ -89,10 +89,13 @@ step.
   The fixed-source BL-0 bracketed receive-only bootloader observation now
   has independent procedure PASS and precedes Ping. Its fresh physical
   report found the historically repeated all-four-indicator aged-idle
-  baseline; the documentation-only refinement awaits short independent
-  review before separate authorization. The blue LED is a bounded candidate
-  bootloader-mode indicator; its predicted extinction at the next firmware
-  transition is non-gating.
+  baseline, and the documentation-only refinement passed independent
+  review. Exactly one later BL-0 passed: PCAL remained `fd 7f fd 77`, the
+  fixed 180.048-second receive-only capture returned zero bytes, UART
+  counters remained unchanged, and the physical state remained safe.
+  Independent result review and evidence custody precede Ping. The blue LED
+  remains only a bounded candidate bootloader indicator; its predicted
+  extinction at the next firmware transition is non-gating.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
