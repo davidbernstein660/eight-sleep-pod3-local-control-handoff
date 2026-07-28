@@ -2,13 +2,16 @@
 
 ## Disposition
 
-**OFFLINE DESIGN ONLY. NO LIVE ACTION IS AUTHORIZED.**
+**HISTORICAL DESIGN COMPLETE. FIRST LIVE T-1c PASSED. NO FURTHER ACTION IS
+AUTHORIZED BY THIS NOTE.**
 
 C-3 proved the complete owner-controlled communications path and reported
 Frozen bootloader mode. Offline follow-up then decoded the retained `0x84`
 response as the exact 128-byte application header from the bundled Frozen
 payload. A new fixed, literal-only transition helper and laptop checker are
-now ready for independent source review.
+then passed independent source review and one separately authorized live
+T-1c run. See
+`notes/pod3-t1c-firmware-transition-result-20260728.md`.
 
 This note does not authorize:
 

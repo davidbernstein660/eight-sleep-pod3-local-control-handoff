@@ -88,11 +88,12 @@ a6f7064de3d20ad2b07a09b254b32482f89ebc18cc6e5e16953cea25a9751006  notes/pod3-own
 bb9123d5cf81750e83236dbf1f021dbcb3153f2fa6d1adfa7c824bab0e5c9367  notes/pod3-owner-access-gate-d-second-copy-result-20260727.md
 9dc1a25b3e5662b323625f0a437b3e13b3bd3cd5bec5ce789d01d3cca10bdd97  notes/pod3-owner-access-physical-runbook-20260727.md
 e97f4c8ed218312c62f7f0245802c1be9f05e79f9f158e0f5d2ade8025139259  notes/pod3-owner-access-review-packet-20260727.md
+4a037cb3b69d5056e3d8133f8b108f6bf1994ce4345668e95fd622645ce72525  notes/pod3-t1c-firmware-transition-result-20260728.md
 a04b38ad0600713679fe31c3a11cb3086355f648d120823a245f21353cfd2cec  notes/post-b0-link-and-uart-counter-findings-20260727.md
 de534614c2157f2b71728ddf42322624eb1ed252a6cb354cd325c8aeaeac8d23  notes/post-b1-frozen-mode-and-uart-analysis-20260727.md
 161532bf4aecd0988bf4b6eddfe044134007248cf3d5e27ab90190825307f555  notes/post-b2-capybara-subsystem-enable-analysis-20260727.md
 ee2dba27b5d03365a87b3d9a832de8068d8efffd3b41bf2a3ab15ba191d23e27  notes/post-c1-communications-enabled-decision-tree-20260728.md
-ffbb1f0457def293958937655ec3548848b8c5b092cb4fd8a859f1456106268c  notes/post-c3-cold-boot-firmware-transition-design-20260728.md
+73b0a4c68ed2b7c20d53c33b17b2ae10b82c588b7d32396cb61069bdb0ec2f14  notes/post-c3-cold-boot-firmware-transition-design-20260728.md
 0a0db3713a6e6eafb5568deeb252a4b57750e3aa3e58994cb7244ebbce931785  notes/post-c3-getfirmware-offline-analysis-20260728.md
 88c7ec54abcc0d5514699925fb748977a1c18d23bc23f54be1ac8ac055fbff01  notes/sandisk-secondary-backup-copy-result-20260726.md
 aff55d44991bec1c27124d732965a036a73e3c98ca64c9937d7cd598ce18ff50  notes/sector0-only-p4-continuation-20260726.md
