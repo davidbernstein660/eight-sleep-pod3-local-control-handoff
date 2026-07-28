@@ -114,8 +114,11 @@ retry language retained later as chronology.
   result review passed; see
   `notes/claude-review-0705b45-ping-result-disposition-20260728.md`.
   Second-copy evidence custody and a separately reviewed fixed transition
-  wrapper remain before any separately gated firmware transition. No live
-  step is currently authorized.
+  wrapper remain before any separately gated firmware transition. The
+  separate checkpoint-bound wrapper and 13 host tests now exist offline and
+  await focused source review; see
+  `notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
+  No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
