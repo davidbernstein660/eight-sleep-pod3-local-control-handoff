@@ -26,6 +26,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   bridge or enable path exists. The next work is receive-only telemetry
   decoding and the separately gated reset/prime safety path. Independent
   A-0 and S-0 result reviews and verified second-copy custody are complete.
+  The fixed-source, pre/post-stream-bracketed idle R-0 procedure now awaits
+  independent review; no live reset step is authorized.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

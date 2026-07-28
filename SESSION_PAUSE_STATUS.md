@@ -49,8 +49,12 @@ retry language retained later as chronology.
   permission-preserving second-copy custody on unmounted, kernel-read-only
   `POD3BACKUP`; see
   `notes/pod3-s0-second-copy-result-20260728.md`. The next possible live gate
-  still requires a fresh physical report and separate R-0 authorization; no
-  live step is currently authorized.
+  is now specified in
+  `notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`. That
+  fixed-source procedure awaits independent review and separates a
+  non-mutating R0-P C-0/A-0 pre-bracket from a later separately authorized
+  R0-W reset hold plus mandatory post-bracket. No live step is currently
+  authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

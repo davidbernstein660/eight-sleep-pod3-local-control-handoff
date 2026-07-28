@@ -325,6 +325,16 @@ with undriven actuator controls resting off. It is not a loaded R-0 test; it
 is weaker for an unknown floating TEC enable and does not cover a latching
 external driver.
 
+The exact idle live procedure now brackets R-0 with the unchanged fixed
+180-second A-0 receive-only helper. A passing pre-capture must prove a fresh
+CRC-valid application stream and then stop for a separate R-0 authorization.
+After the one R-0 write, exact PCAL state plus a zero-byte/zero-RX
+post-capture and the expected bottom-fan stop establish the idle functional
+halt. Any post-reset byte or a continuing fan is review-required; neither is
+automatically explained away as a boundary artifact. R-1 remains separately
+authorized. See
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`.
+
 ### R-1 Release And Park
 
 Release must be a separate helper and authorization. It should accept only

@@ -36,10 +36,20 @@ and exactly one idle S-0 run is complete. Read
 passed. Verified second-copy custody also passed; see
 `notes/pod3-s0-second-copy-result-20260728.md`.
 
-The next possible live gate is a fresh physical-state report followed by
-separate explicit authorization for exactly one idle R-0 reset-hold run.
-R-0 may stop application telemetry and the low bottom fan; it is abrupt
-subsystem reset, not a normal off command.
+The exact bracketed R-0 procedure is now
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and awaits
+independent procedure review. It preserves A-0's fixed 180-second,
+no-argument source: first prove a fresh application stream, stop for a
+separate R-0 authorization, then require exact reset readback and a
+zero-byte post-reset capture. No R0-P capture or R0-W write is authorized
+before that review.
+
+After a PASS, the next possible live gate is a fresh physical-state report
+and separate authorization for exactly one non-mutating R0-P pre-bracket:
+one C-0 state read plus one A-0 UART capture. R0-P must stop after its result.
+The later R0-W reset hold requires another fresh report and explicit
+authorization. R-0 may stop application telemetry and the low bottom fan; it
+is abrupt subsystem reset, not a normal off command.
 
 Source-review history:
 
