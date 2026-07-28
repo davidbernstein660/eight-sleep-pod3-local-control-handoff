@@ -119,8 +119,11 @@ the transition. Independent result review passed; see
 `notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
 It identified an FDC1004 configuration-write failure followed by cap-water
 unavailability. Disposition that condition before the first prime; it does
-not block receive-only telemetry. Verified second-copy custody remains
-pending. Any LED change remains a non-gating observation.
+not block receive-only telemetry. Verified second-copy custody subsequently
+passed; see
+`notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
+`POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. Any LED
+change remains a non-gating observation.
 
 Source-review history:
 

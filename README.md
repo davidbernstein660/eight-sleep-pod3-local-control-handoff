@@ -86,7 +86,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   but does not block receive-only HA telemetry. The same stream directly
   showed the right TEC locked on its unsatisfied pump condition, a useful
   firmware safety layer that does not replace owner-side interlocks.
-  Second-copy transition-evidence custody remains pending.
+  The complete 66-file/31,017-byte transition-evidence tree now has
+  byte-identical, permission-preserving second-copy custody on unmounted,
+  kernel-read-only `POD3BACKUP`, including a post-unmount read-only reread.
+  Transition result review and custody are closed.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

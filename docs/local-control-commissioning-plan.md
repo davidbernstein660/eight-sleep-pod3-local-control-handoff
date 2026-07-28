@@ -22,6 +22,12 @@ are recorded in `notes/pod3-t1c-firmware-transition-result-20260728.md` and
 `notes/pod3-a0-passive-application-capture-result-20260728.md`. Hydraulic
 commissioning remains governed by
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
+The later checkpoint-bound transition result, independent review, and
+second-copy custody are recorded in
+`notes/pod3-reviewed-firmware-transition-result-20260728.md`,
+`notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`,
+and
+`notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
 
 ## Safety Model
 

@@ -135,8 +135,11 @@ retry language retained later as chronology.
   unsatisfied pump condition; do not generalize that single observed
   interlock into complete TEC safety coverage. See
   `notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
-  Second-copy transition-evidence custody remains pending. No further live
-  step is currently authorized.
+  The complete 66-file/31,017-byte transition-evidence tree now has verified
+  second-copy custody on unmounted, kernel-read-only `POD3BACKUP`; see
+  `notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
+  Transition result review and custody are closed. No further live step is
+  currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

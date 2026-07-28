@@ -122,7 +122,8 @@ step.
   before the first prime but does not block receive-only telemetry. The same
   startup stream showed the right TEC locked on an unsatisfied pump
   condition, retained as one proven firmware safety layer rather than
-  complete TEC coverage. Second-copy custody remains pending.
+  complete TEC coverage. The complete transition-evidence tree now has
+  verified second-copy custody on unmounted, kernel-read-only `POD3BACKUP`.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

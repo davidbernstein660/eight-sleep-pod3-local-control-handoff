@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**FULL RESULT ACCEPTANCE PASSED; SECOND-COPY CUSTODY REMAINS.**
+**FULL RESULT ACCEPTANCE AND SECOND-COPY CUSTODY PASSED.**
 
 Exactly one separately authorized, checkpoint-bound firmware transition ran.
 No repeat Ping, reset, prime, pump, water command, thermal target, TEC
@@ -11,8 +11,9 @@ command, service start, power cycle, or follow-on UART/I2C action ran.
 Independent evidence review passed after a separate parser consumed all
 `1,309` bytes and reconciled every frame and counter. See
 `notes/claude-review-7e072f7-firmware-transition-result-disposition-20260728.md`.
-Verified second-copy custody is still required before the volatile laptop
-tree can be treated as durable.
+Verified second-copy custody subsequently passed; see
+`notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
+The volatile laptop tree is no longer the sole copy.
 
 ## Authorized Preconditions
 
@@ -210,6 +211,11 @@ been pressure-tested.
 This is the desired state for receive-only Home Assistant telemetry
 development. A bridge can be designed from retained A-0/T-1c evidence and
 later validated without priming or actuation.
+
+The complete 66-file/31,017-byte protected evidence tree now has
+byte-identical, permission-preserving second-copy custody on unmounted,
+kernel-read-only `POD3BACKUP`, including an unmounted filesystem check and
+a fresh read-only media reread.
 
 Do not prime yet. FDC1004/cap-water disposition, prime cancel/start source,
 the first bounded prime procedure, pressure-leak/refill checkpoints, loaded

@@ -92,8 +92,11 @@ unavailability, which must be dispositioned before the first prime but does
 not block receive-only telemetry. It also confirmed a right-TEC pump
 interlock in this startup state, retained as defense in depth rather than a
 replacement for owner-side safety gates. Second-copy transition-evidence
-custody remains pending. No repeat Ping, transition, UART/I2C action, reset,
-prime, or actuator action is currently authorized.
+custody subsequently passed; see
+`notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
+`POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. No repeat
+Ping, transition, UART/I2C action, reset, prime, or actuator action is
+currently authorized.
 
 ## Time-Limited Owner SSH Gate
 
