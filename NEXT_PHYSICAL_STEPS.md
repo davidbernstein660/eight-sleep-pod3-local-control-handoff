@@ -192,22 +192,23 @@ directions are `fd 31`, and outputs are programmed before directions. Frank
 waits for Capybara readiness. With Capybara and Frank masked, that
 out-of-band prerequisite never ran during B-0/B-1/B-2.
 
-This is a strongly corroborated causal explanation, not a direct measurement
-of the current expander bytes or reset-line voltage: no live I2C transaction
-was made. Pinned OpenSleep corroborates the device but configures directions
-before deliberate output latches and must not be replayed. A power cycle alone
-is expected to return to the same unenabled state and is not a useful next
-experiment.
+Separately authorized C-0 then measured the current expander state directly.
+The exact four bytes were `ff 7f ff 77`, and the mechanically strict checker
+passed. Port 0 is the load-bearing result: P0_0 reset is input/high-Z and
+released, while active-low P0_1 communications is input/high-Z and disabled.
+The non-default Port-1 outputs are P1_3 RGB LED enable and P1_7 green debug
+LED, both active; neither is a thermal or hydraulic actuator. This directly
+confirms the missing communications-enable state and strongly explains the
+three silent UART experiments. It does not yet prove that enabling P0_1 will
+restore traffic.
 
-The next live gate is C-0, not subsystem enable. Its fixed helper reads only
-Output Port 0/1 (`0x02/0x03`) and Configuration Port 0/1 (`0x06/0x07`).
-It excludes input registers, generic I2C parameters, and register-data writes.
-Independent source review passed with no blocking correction. Its leading
-prediction is `ff ff ff ff`: P0_0 reset high-Z/released and P0_1
-communications high-Z/disabled. It still awaits a fresh physical-state report
-and separate owner authorization. Do not power-cycle, retry Ping, start
-Capybara or Frank, issue `JumpToFirmware`, or perform any I2C transaction
-from the current state.
+C-0 is complete and closed against automatic retry. A future C-1 design may
+target only P0_1 through read-modify-write, latch-low before direction-output,
+while preserving reset and every unrelated bit and leaving Port 1 untouched.
+That design still requires source, independent review, a fresh physical
+report, and separate authorization. Do not power-cycle, retry Ping, start
+Capybara or Frank, issue `JumpToFirmware`, pulse reset, or perform an I2C
+state write from the current state.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

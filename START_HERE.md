@@ -139,13 +139,16 @@ extraction and decompilation of its embedded vendor assemblies now establish:
 
 Capybara and Frank are both masked, so this path did not run during
 B-0/B-1/B-2. Pinned OpenSleep corroborates device identity but its
-direction-before-output sequence must not be replayed. Current expander
-registers were not read, and no I2C transaction occurred. P0_0 reset is
-high-Z/released in both expected steady states; P0_1 communications is the
-likely missing enable. C-0 passed independent source review and predicts
-`ff ff ff ff`, but still requires a fresh physical report and separate owner
-authorization. No I2C action, UART retry, service start, power cycle,
-firmware transition, or register-state write is authorized.
+direction-before-output sequence must not be replayed. Separately authorized
+C-0 then completed mechanically and returned `ff 7f ff 77`. Port 0 is exact:
+P0_0 reset is input/high-Z and released, while active-low P0_1
+communications is input/high-Z and disabled. The two non-default Port-1
+outputs are the known RGB and green-debug LED controls, not thermal or
+hydraulic actuators. This directly confirms the missing communications-enable
+state and strongly explains B-0/B-1/B-2, but it does not yet prove that
+enabling P0_1 will restore UART traffic. C-0 is complete and must not be
+retried automatically. No I2C state write, UART retry, service start, power
+cycle, firmware transition, or reset pulse is authorized.
 
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
@@ -155,7 +158,8 @@ review and cause analysis are
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
 `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
 `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
-`notes/claude-review-72395a5-c0-disposition-20260728.md`.
+`notes/claude-review-72395a5-c0-disposition-20260728.md` and
+`notes/pod3-c0-pcal6416a-state-read-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The

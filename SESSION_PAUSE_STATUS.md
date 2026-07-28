@@ -236,10 +236,11 @@ retry language retained later as chronology.
   for Capybara readiness before using the UART. Because both services are
   masked, B-0/B-1/B-2 ran without that sequence. This is the leading
   explanation for all three silent runs; a power cycle alone is no longer a
-  useful diagnostic. Exact current expander registers were not read, so the
-  conclusion is not represented as a direct line-state measurement. No I2C
-  transaction, UART retry, service start, power cycle, or transition is
-  authorized.
+  useful diagnostic. Separately authorized C-0 subsequently read the exact
+  Output and Configuration pairs and returned `ff 7f ff 77`. Port 0 directly
+  establishes reset input/high-Z and released, with active-low
+  communications input/high-Z and disabled. No I2C state write, UART retry,
+  service start, power cycle, reset pulse, or transition is authorized.
 - Exact offline extraction and decompilation of this Pod's embedded Capybara
   assemblies then recovered the vendor map and ordering: P0_0 is Frozen
   reset, P0_1 is the active-low Frozen communications gate, output latches
@@ -247,14 +248,15 @@ retry language retained later as chronology.
   100 ms before returning to input/high-Z. OpenSleep's public sequence
   configures directions first and must not be replayed. P0_0 reset is
   high-Z/released in both expected steady states; P0_1 communications is the
-  likely missing enable. C-0, a fixed read of only Output and Configuration
-  pairs, passed independent source review with expected result
-  `ff ff ff ff`; it remains unexecuted and unauthorized. See
+  missing enable. C-0 passed mechanically. Its two non-default Port-1 outputs
+  are the known RGB and green-debug LED controls, not thermal or hydraulic
+  actuators. C-0 is complete and closed against automatic retry. See
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
   `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
   `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
   `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
-  `notes/claude-review-72395a5-c0-disposition-20260728.md`.
+  `notes/claude-review-72395a5-c0-disposition-20260728.md` and
+  `notes/pod3-c0-pcal6416a-state-read-result-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -619,13 +621,11 @@ Next:
 5. Treat B-0, B-1, and B-2 as complete negative observations. B-1 and B-2
    transmitted exactly ten reviewed bytes in total and received zero; do not
    repeat them.
-6. Preserve the post-B-2 finding that Capybara normally performs the missing
-   PCAL6416A subsystem reset/communications sequence before Frank uses the
-   UART. Reject OpenSleep's direction-before-output ordering. Independently
-   reviewed C-0 is ready but must not execute without a new authorization.
-   Its expected four-byte state is `ff ff ff ff`. Do not design a Frozen
-   write until C-0 is accepted, and do not substitute a plain power cycle,
-   Ping retry, service start, or `JumpToFirmware`.
+6. Preserve the C-0 result `ff 7f ff 77`: P0_0 reset is released and P0_1
+   communications is disabled; the two non-default Port-1 outputs are known
+   LED controls. C-0 is complete. Any minimal P0_1-only C-1 design requires
+   independent review and new authorization. Do not substitute a plain power
+   cycle, Ping retry, service start, reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
