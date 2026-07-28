@@ -69,8 +69,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
   Exactly one later authorized Ping returned one CRC-valid bootloader Pong
   with exact `tx:+5 rx:+7`, unchanged PCAL/boot/service state, and no
-  physical change. Independent result review and evidence custody remain
-  before the separately gated firmware transition.
+  physical change. Independent result review passed. Evidence custody and a
+  separately reviewed fixed-capability transition wrapper remain before the
+  separately gated firmware transition.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

@@ -105,8 +105,8 @@ step.
   acceptance evidence. Exactly one later authorized Ping returned one
   CRC-valid bootloader Pong with exact `tx:+5 rx:+7`, unchanged
   PCAL/boot/service state, and no physical change. Independent result review
-  and evidence custody remain before the separately gated firmware
-  transition.
+  passed. Evidence custody and offline review of a separate fixed-capability
+  transition wrapper remain before the separately gated firmware transition.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

@@ -65,10 +65,12 @@ mandatory. Focused independent review passed; see
 The Pod's `authorized_keys`, not the local `.pub` path, remains the
 authoritative remote identity gate. Exactly one later authorized Ping then
 returned one CRC-valid bootloader Pong with exact `tx:+5 rx:+7`, unchanged
-PCAL/boot/service state, and no physical change. It awaits independent result
-review; see `notes/pod3-reviewed-bootloader-ping-result-20260728.md`.
-No repeat Ping, firmware transition, UART/I2C action, reset, or actuator
-action is currently authorized.
+PCAL/boot/service state, and no physical change. Independent result review
+passed; see
+`notes/claude-review-0705b45-ping-result-disposition-20260728.md`.
+Second-copy evidence custody and a separately reviewed fixed transition
+wrapper remain before firmware transition. No repeat Ping, transition,
+UART/I2C action, reset, or actuator action is currently authorized.
 
 ## Time-Limited Owner SSH Gate
 

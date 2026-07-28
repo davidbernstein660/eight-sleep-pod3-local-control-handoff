@@ -111,8 +111,11 @@ retry language retained later as chronology.
   bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service state,
   and no physical change. See
   `notes/pod3-reviewed-bootloader-ping-result-20260728.md`. Independent
-  result review and second-copy evidence custody remain before any separately
-  gated firmware transition. No live step is currently authorized.
+  result review passed; see
+  `notes/claude-review-0705b45-ping-result-disposition-20260728.md`.
+  Second-copy evidence custody and a separately reviewed fixed transition
+  wrapper remain before any separately gated firmware transition. No live
+  step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

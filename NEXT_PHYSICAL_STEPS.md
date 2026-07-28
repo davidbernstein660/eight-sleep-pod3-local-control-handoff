@@ -103,10 +103,11 @@ Run
 access window is needed. Exactly one later authorized Ping passed with one
 CRC-valid bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service
 state, and no physical change. Do not repeat it. Independent result review
-and separately authorized evidence custody are next. Firmware transition
-remains another later gate with its own fresh report and authorization. At
-that transition, any LED change is a non-gating observation, not an
-acceptance requirement.
+passed. Separately authorized evidence custody and offline review of a new
+fixed-capability transition wrapper are next. Firmware transition remains
+another later gate with its own fresh report and authorization. At that
+transition, any LED change is a non-gating observation, not an acceptance
+requirement.
 
 Source-review history:
 
