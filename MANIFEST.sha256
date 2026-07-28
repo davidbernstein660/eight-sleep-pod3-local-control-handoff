@@ -73,6 +73,7 @@ d09b574353917d63f8f4cf9c00c4caa474859c0fcaff06494498452766c4bce3  notes/pod3-c1-
 73a8160f101b6910057f4da7e9cda3ae63036a2ec52ed9a0eb30f57c92628aff  notes/pod3-c2-passive-post-enable-result-20260728.md
 0922bd909ebb0223e2af5fbdad17355af4dadaed67c1ea6cf6d7eb346260aeef  notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md
 5258f26fea4d5a775d3ba66cccaf4208f0b6113e617d7ad48c2143f12a2c5243  notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md
+8d9cb31175c0b0b8deb87d4d600e8f7baa481555f46dada756a24e89b971e4b5  notes/pod3-cold-boot-c0-state-result-20260728.md
 78b2f5da97cfb4b45a05b35f172a4c9228c45acd8978660597208c8dbd4c606d  notes/pod3-emmc-hardware-capture-physical-runbook-20260727.md
 776138efa4c6bb617dbfba5db1595c67705d5675a1db9233a18fe4d0e6e8c091  notes/pod3-forensics-findings-20260701.md
 b1efbbeb03faee0c71f06af1795f94451c633d26fa3de7516d0260e4e455bc85  notes/pod3-normal-boot-carrier-correction-result-20260727.md
