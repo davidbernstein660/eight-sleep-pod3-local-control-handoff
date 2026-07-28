@@ -169,6 +169,29 @@ owner reports that everyone is ready and gives a fresh green light. Earlier
 boot, communications-enable, and Ping authorizations do not satisfy this
 hold.
 
+Before accepting that green light, also require:
+
+- the smart-plug wattmeter visible to the owner;
+- immediate smart-plug control within reach;
+- a fresh idle baseline near the currently observed `6 W`;
+- the complete loop still leak-free; and
+- the owner and observer ready for an uninterrupted five-minute watch.
+
+The green light pre-authorizes immediate smart-plug power removal, without
+waiting for further advice, if any of these occurs:
+
+- displayed power reaches or exceeds `20 W`;
+- any pump sound, water movement, dry-pump/cavitation sound, or new leak;
+- smoke, electrical smell, abnormal heat, or another physical hazard; or
+- fan behavior materially louder or more aggressive than the expected
+  quiet low bottom fan.
+
+The `20 W` value is a conservative high-power tripwire derived from the
+stable `5–6 W` live baseline, not a measured specification and not proof
+that every possible pump start must cross it. Physical pump/water and hazard
+criteria remain independent hard-stop conditions. The meter may also update
+with delay, so it does not replace direct observation.
+
 After another fresh physical report, independent source review, and separate
 authorization:
 
@@ -318,13 +341,43 @@ places it near twelve seconds after the jump. A quiet fan starting roughly
 two seconds after tool completion is therefore an expected possibility, not
 by itself a failed transition.
 
+The helper exiting does not end the attended stage. After the one transition:
+
+1. send no further command for at least five minutes;
+2. record physical state and displayed power near 30 seconds;
+3. record them again near one minute;
+4. record them again near five minutes; and
+5. declare T-1c physically complete only if power and behavior remain inside
+   the expected envelope for that whole interval.
+
 Stop further commands and preserve evidence on any result outside the
 expected protocol/physical envelope. Smoke, electrical smell, a leak, dry
 pump behavior, or abnormal heat is a physical-hazard stop and justifies
 immediate smart-plug power removal despite filesystem risk. Unexpected
-circulation with a correctly filled, leak-free loop is not automatically an
-emergency, but it invalidates the startup model: send nothing else, observe
-only as needed to act safely, report, and plan a controlled power removal.
+circulation during this still-unprimed T-1c run is an immediate smart-plug
+stop even though the loop has been filled, because established circulation
+and pump-off control do not yet exist.
+
+The hard-stop choice is pre-authorized deliberately. A verified full eMMC
+backup exists on two devices, both A/B slots carry the owner policy, and
+filesystem recovery is a bounded, rehearsed problem. During an actual
+physical hazard, protecting the hardware and water/electrical boundary takes
+priority over avoiding an unclean Linux shutdown.
+
+## Current Per-Boot Volatile State
+
+Immediately before the first attended T-1c run:
+
+- Frozen communications P0_1 is enabled at PCAL state `fd 7f fd 77`; full
+  Pod power loss restores the documented disabled state `ff 7f ff 77`;
+- Wi-Fi power saving was disabled with `iw` for this boot only and may
+  return after a reboot or connection reapply; and
+- Frozen has answered a CRC-valid Ping in bootloader mode.
+
+The firmware transition, if successful, changes only the current MCU
+execution state. It does not make either communications enable or the Wi-Fi
+setting persistent. These items must be carried into the later
+owner-controlled startup-service design.
 
 ## What This Does Not Solve
 
