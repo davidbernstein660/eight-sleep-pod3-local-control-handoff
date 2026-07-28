@@ -256,8 +256,10 @@ That header carries matching application size, CRC32 metadata, version
 `1.0.0`. A live `0x04` query is omitted because it would only re-read
 self-reported metadata and would not prove current application-body bytes.
 
-The immediate next step is independent review of that conclusion, followed
-by a deliberate startup/transition and hydraulic-restoration design. C-1's
+The offline startup/transition design is now complete and awaits independent
+source review. It deliberately separates cold-state proof, the fixed C-1
+communications enable, bootloader Ping, and one literal-only firmware
+transition. None is authorized or automatically chained. C-1's
 communications state is volatile: the power removal required before
 reconnecting hydraulics will lose it. Do not connect hydraulics while
 powered merely to preserve state. Do not power-cycle as an experiment,
@@ -267,7 +269,9 @@ result are
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md` and
 `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`; the offline
 decode and proportionality decision are
-`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`; and the complete
+next-boot/source-review packet is
+`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
 
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
@@ -289,6 +293,11 @@ Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
 jump shows pumps/TECs/valves off while a low bottom fan appears later. This
 narrows but does not authorize `JumpToFirmware`.
+
+P0_1 volatility is a cold-start interlock only. Once communications is
+enabled, a bridge crash does not close the gate. Do not use the gate as the
+runtime deadman; command-duration/off behavior and the final smart-plug
+hazard layer remain separate commissioning work.
 
 Opcode `0x40` remains excluded in every form, including a disabled payload.
 Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction

@@ -198,9 +198,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   including matching size/CRC32 metadata, version `1.4.122`, and build
   `d5b41de*`. Because a fresh `0x04` response would not prove the current
   application body byte-for-byte, it is omitted from the live critical
-  path. C-1 state is volatile, so the next design must cover safe
-  post-power-cycle communications enable and firmware transition before
-  hydraulic commissioning. See
+  path. C-1 state is volatile. The offline post-power-cycle design is now
+  complete for independent source review: cold-state proof, the fixed P0_1
+  enable, bootloader Ping, and one literal-only `7e 01 10 de ad` transition
+  remain separate and non-chained. Hydraulics must be restored while fully
+  unpowered before that transition. P0_1 is a cold-start interlock, not the
+  runtime deadman. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
   `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
@@ -210,7 +213,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
   `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
   by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
-  `notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+  `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
+  `notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -243,8 +247,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   OpenSleep ordering is explicitly rejected. C-0 then passed mechanically
   with `ff 7f ff 77`: reset released and P0_1 communications disabled. Its
   non-default Port-1 bits are known LED controls. This directly confirms the
-  missing communications-enable state, while not yet proving restored UART
-  traffic after enable. C-0 is closed against retry. Targeted
+  missing communications-enable state. C-1 subsequently enabled only P0_1,
+  and bracketed C-3 returned the exact bootloader Pong with driver-level
+  `tx:+5 rx:+7`, proving restored UART traffic end to end. C-0 through C-3
+  are closed against retry. Targeted
   application tracing separately finds no
   auto-prime path, identifies `0x53` as an outbound status heartbeat, and the
   retained stock jump shows pumps/TECs/valves remaining off while a low
@@ -253,9 +259,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   symmetric, reviewed A/B correction before long-running control
   commissioning. See
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`. The next
-  reviewed-state milestone is the source-only P0_1 communications-enable
-  packet; it has not executed and does not authorize a later passive listen
-  or Ping.
+  reviewed-state milestone is independent review of the literal-only
+  firmware-transition packet; no live transition is authorized.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline

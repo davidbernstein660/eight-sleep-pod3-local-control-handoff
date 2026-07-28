@@ -193,6 +193,20 @@ The more important next design is the complete post-power-cycle startup
 sequence: C-1's communications-enable state is volatile, and hydraulic
 restoration must not be performed live merely to preserve it.
 
+That offline design is now complete. It keeps the next cold-boot PCAL read,
+fixed P0_1 enable, bootloader Ping, and one literal-only
+`JumpToFirmware` transition as separate, non-chained stages. The new helper
+can transmit only `7e 01 10 de ad`, exactly once, and captures ten seconds
+of CRC-framed startup evidence. It has not contacted the Pod and requires
+independent source review before any live use. Hydraulics must be restored
+while fully unpowered before the transition stage.
+
+The volatile P0_1 gate is a cold-start interlock, not a runtime deadman.
+Once enabled it remains enabled while power remains present; a bridge crash
+does not close it. Persistent startup and all Home Assistant actuation remain
+deferred until application telemetry and command-duration/deadman behavior
+are measured.
+
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`. The cross-experiment
@@ -212,7 +226,8 @@ by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
 by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
-`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
+`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The

@@ -1299,7 +1299,12 @@ Full-replacement acceptance criteria:
 - No retained command replay that can reheat unexpectedly.
 - Safe behavior on MQTT/HA/broker outage.
 - External smart-plug kill automation.
-- No MCU flashing or `JumpToFirmware` experiments beyond known startup flow.
+- No MCU flashing. The only permitted future `JumpToFirmware` experiment is
+  the separately reviewed literal-only known startup flow, with no automatic
+  retry or follow-on command.
+- Treat the volatile Frozen communications gate as a cold-start interlock,
+  never as the runtime deadman; once enabled it persists until full power
+  loss.
 
 ## Phase 7: Home Assistant Integration Design
 

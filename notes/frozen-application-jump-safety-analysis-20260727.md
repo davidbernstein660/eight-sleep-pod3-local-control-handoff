@@ -221,6 +221,19 @@ absolute prerequisite for thermal control. Independent review should decide
 whether the residual stripped-binary uncertainty is acceptable when a
 separate literal-only dry-bench jump packet exists.
 
+## Later Commissioning Decision
+
+The project subsequently chose the more conservative operating sequence:
+restore the hydraulics while fully unpowered before the first attended
+firmware transition. This does not invalidate the analysis above. It removes
+the remaining dry-loop uncertainty at little schedule cost because useful
+telemetry, priming, and thermal work require the hydraulic path anyway.
+
+The later design also distinguishes the volatile P0_1 communications gate
+from a runtime deadman. Full power loss resets the gate, but once owner
+software enables it, a bridge crash does not close it. See
+`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
+
 ## Independent Review Result
 
 Exact commit `802bfdef7089c4619fb680a7aed3ad62d2ca1d21` received

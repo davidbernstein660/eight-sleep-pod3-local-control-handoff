@@ -354,6 +354,14 @@ design must deliberately reapply the proven latch-before-direction sequence,
 verify bootloader mode, and keep firmware transition and telemetry as
 separately reviewed stages.
 
+That offline design is now implemented for review. The next attended boot
+is decomposed into exact cold-state proof, fixed communications enable,
+bootloader Ping, and a one-shot `7e 01 10 de ad` transition. The transition
+source has one literal write, no frame builder or retry, and a ten-second
+receive-only startup window. No persistent owner startup unit is appropriate
+yet: P0_1 is a cold-start interlock, not a runtime deadman, and runtime
+command-duration/off behavior remains unmeasured.
+
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
@@ -366,7 +374,8 @@ See
 `notes/post-c1-communications-enabled-decision-tree-20260728.md`,
 `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`, and
-`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`, followed by
+`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
 
 ## Network Reliability Prerequisite
 
@@ -524,13 +533,12 @@ With C-3 closed, the next safe work is:
    CRC-valid bootloader Pong, and the offline application-header match;
 3. omit a live `0x04` query unless new evidence shows it would answer a
    decision that the retained header cannot;
-4. design the complete post-power-cycle initialization sequence around the
-   proven P0_1 latch-before-direction primitive, with exact state readback
-   and no generic I2C write surface;
-5. design—but do not execute—the literal-only firmware transition and its
-   expected `0x90`/banner evidence;
-6. plan powered-down hydraulic reconnection, filling, bleeding, leak checks,
-   and attended first operation before any transition or actuator test;
+4. independently review the completed post-power-cycle initialization and
+   literal-only firmware-transition sources;
+5. keep cold-state read, P0_1 enable, bootloader Ping, and firmware
+   transition as separate non-chained live authorizations;
+6. perform no hydraulic or live transition work until the Pod is deliberately
+   powered down and the reviewed physical restoration procedure is ready;
 7. keep every actuator, generic-opcode, arbitrary-payload, and MCU-update
    path structurally absent from the transition stage;
 8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;

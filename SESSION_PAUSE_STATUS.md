@@ -291,9 +291,13 @@ retry language retained later as chronology.
   bundled Frozen payload. It carries matching application size/CRC32
   metadata, version `1.4.122`, and build `d5b41de*`, not bootloader version
   `1.0.0`. A live `0x04` query is omitted because it cannot prove the
-  current application body byte-for-byte. C-1 state is volatile, so the
-  next design must cover post-power-cycle communications enable before
-  firmware transition and hydraulic commissioning.
+  current application body byte-for-byte. C-1 state is volatile. The
+  post-power-cycle design is now complete for independent source review:
+  exact cold-state proof, fixed P0_1 enable, bootloader Ping, and one
+  literal-only `7e 01 10 de ad` firmware transition remain separate,
+  non-chained stages. Hydraulics must be restored while fully unpowered
+  before that transition. P0_1 is a cold-start interlock, not a runtime
+  deadman; persistent startup remains deferred.
   See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
@@ -304,7 +308,8 @@ retry language retained later as chronology.
   `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
   `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
   by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
-  `notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+  `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
+  `notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -680,10 +685,11 @@ Next:
    boot-instance brackets and returned the CRC-valid bootloader Pong
    `7e 03 81 00 42 75 e0`; do not repeat it. Offline `0x84` analysis then
    identified the exact bundled application header and rejected a redundant
-   live GetFirmware query. The next work is independent review and a
-   deliberate post-power-cycle communications-enable, firmware-transition,
-   and hydraulic-restoration design. Do not substitute a power cycle, Ping
-   retry, service start, reset pulse, `0x04`, or `JumpToFirmware`.
+   live GetFirmware query. The deliberate post-power-cycle design now exists
+   and awaits independent source review. It keeps cold-state read, fixed
+   enable, Ping, and transition separate; none is authorized. Do not
+   substitute a power cycle, Ping retry, service start, reset pulse, `0x04`,
+   or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
