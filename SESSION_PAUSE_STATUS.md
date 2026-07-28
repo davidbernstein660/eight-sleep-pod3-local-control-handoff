@@ -64,9 +64,11 @@ retry language retained later as chronology.
   immediately after reset or during the mandatory 180-second capture; the
   bottom fan stopped; and the physical state remained safe at approximately
   `6 W`. See `notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Frozen
-  remains held in reset. R-1 remains unauthorized pending independent R0-W
-  review, evidence custody, a fresh physical report, and explicit
-  authorization. No live step is currently authorized.
+  remains held in reset. Independent R0-W review passed with no blocking
+  correction; see
+  `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
+  unauthorized pending evidence custody, a fresh physical report, and
+  explicit authorization. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

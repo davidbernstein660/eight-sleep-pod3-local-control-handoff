@@ -294,9 +294,11 @@ Exactly one later R0-W invocation passed its mechanical, zero-byte,
 kernel-counter, and physical gates. Frozen remains held in reset at
 `fc 7f fc 77`; the bottom fan stopped and no hydraulic or physical
 abnormality occurred. Read
-`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. R-1 remains
-unauthorized pending independent result review, protected-evidence custody,
-a fresh physical report, and explicit authorization.
+`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Independent result
+review passed; see
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
+unauthorized pending protected-evidence custody, a fresh physical report,
+and explicit authorization.
 
 ## Review Questions
 

@@ -63,10 +63,11 @@ approximately `7 W` to `6 W`, and no hydraulic or physical abnormality
 occurred. Read `notes/pod3-r0w-idle-reset-hold-result-20260728.md`.
 
 Frozen remains intentionally held in reset. Do not execute R-1. Independent
-R0-W result review and protected-evidence custody are next. R-1 then remains
-a fresh physical-report and separate-authorization gate. Its release enters
-bootloader, not application firmware; later Ping and firmware transition
-remain separate.
+R0-W result review passed with no blocking correction; see
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`.
+Protected-evidence custody is next. R-1 then remains a fresh physical-report
+and separate-authorization gate. Its release enters bootloader, not
+application firmware; later Ping and firmware transition remain separate.
 
 Source-review history:
 

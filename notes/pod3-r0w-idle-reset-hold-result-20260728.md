@@ -2,8 +2,9 @@
 
 ## Disposition
 
-**COMPLETE — MECHANICAL, IN-BAND HALT, KERNEL-COUNTER, AND PHYSICAL
-ACCEPTANCE PASSED. FROZEN REMAINS HELD IN RESET.**
+**COMPLETE — INDEPENDENT RESULT REVIEW PASSED. MECHANICAL, IN-BAND HALT,
+KERNEL-COUNTER, AND PHYSICAL ACCEPTANCE PASSED. FROZEN REMAINS HELD IN
+RESET.**
 
 Exactly one separately authorized R-0 invocation completed, followed
 immediately by the mandatory unchanged 180-second A-0 receive-only capture.
@@ -176,6 +177,10 @@ after A-0:            57076.89
 Linux remained running and owner SSH remained available while only Frozen
 was halted.
 
+The full snapshots also show Sensor UART `ttymxc0` at `tx:0 rx:0`
+throughout. Sensor was untouched. This is whole-device scope evidence that
+the live protocol work remained confined to Frozen.
+
 ## Current Held State
 
 Frozen is intentionally still held in reset:
@@ -185,10 +190,12 @@ PCAL state: fc 7f fc 77
 ```
 
 There is no time pressure in this state. Do not automatically execute R-1.
-R-1 requires independent result review, a fresh physical report, and a
-separate explicit authorization. R-1 will release Frozen into bootloader,
-not application firmware; later Ping and firmware transition remain
-separate gates.
+Independent result review passed with no blocking correction; see
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 still
+requires verified evidence custody, a fresh physical report, and a separate
+explicit authorization. R-1 will release Frozen into bootloader, not
+application firmware; later Ping and firmware transition remain separate
+gates.
 
 ## Protected Evidence
 

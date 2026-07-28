@@ -34,8 +34,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   reset-held state `fc 7f fc 77` and produced no UART byte
   immediately after reset or during the mandatory three-minute capture. The
   bottom fan stopped and the physical state remained safe. Frozen remains
-  held in reset; R-1 is unauthorized pending result review, evidence
-  custody, a fresh physical report, and explicit authorization.
+  held in reset. Independent R0-W result review passed; R-1 is unauthorized
+  pending evidence custody, a fresh physical report, and explicit
+  authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

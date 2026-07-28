@@ -68,8 +68,11 @@ step.
   `169` valid frames, and exact `tx:+0 rx:+5970`; independent R0-P result
   review passed. Exactly one separately authorized R0-W later reached
   `fc 7f fc 77` and produced no UART byte immediately after reset or during
-  the mandatory 180-second capture. Frozen remains held in reset; R-1
-  remains a separate reviewed, fresh-report, and authorization gate.
+  the mandatory 180-second capture. Independent R0-W result review passed.
+  Full snapshots also show Sensor `ttymxc0` remained `tx:0 rx:0`, confirming
+  live protocol work stayed confined to Frozen. Frozen remains held in
+  reset; evidence custody remains before the separate R-1 fresh-report and
+  authorization gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

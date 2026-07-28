@@ -291,7 +291,9 @@ authorization gates. Exactly one R0-P subsequently passed and stopped; see
 review passed; see
 `notes/claude-review-5d5a927-r0p-disposition-20260728.md`. Exactly one
 separately authorized R0-W later passed and left Frozen held in reset; see
-`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. R-1 remains
-unauthorized pending independent result review, evidence custody, a fresh
-physical report, and explicit authorization. The completed S-0, R0-P, and
-R0-W authorizations carry into no later step.
+`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Independent R0-W
+result review passed; see
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
+unauthorized pending evidence custody, a fresh physical report, and explicit
+authorization. The completed S-0, R0-P, and R0-W authorizations carry into
+no later step.
