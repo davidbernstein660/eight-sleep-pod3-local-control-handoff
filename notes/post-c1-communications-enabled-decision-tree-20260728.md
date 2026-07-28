@@ -1,0 +1,113 @@
+# Post-C-1 Communications-Enabled Decision Tree — 2026-07-28
+
+## Current Proven State
+
+C-1 is complete and independently accepted.
+
+```text
+PCAL state:       fd 7f fd 77
+P0_0 reset:       input/high-impedance; latch high; released
+P0_1 Frozen comm: output-low; enabled
+Port 1:           unchanged
+physical state:   approximately 5 W; LEDs normal; silent; nothing abnormal
+hydraulics:       disconnected
+```
+
+The Pod has not been power-cycled since C-1. Full removal of expander power
+would restore `ff 7f ff 77` and invalidate the communications-enabled
+precondition. If power is lost or the Pod reboots unexpectedly, stop and
+re-establish state before either experiment below.
+
+## Existing Reviewed Sources
+
+### C-2 Passive Post-Enable Observation
+
+The exact B-0 production helper and test remain unchanged:
+
+```text
+d90b7e3ebb8306c0c74d53446faf014a4d281468e04c5867ca23f851b9d19a95
+  scripts/capture_pod3_frozen_passive.py
+
+ec0df946e7b51913d92a97c4544a00a1d9164014db29eb916ce662b08096d855
+  tests/test_capture_pod3_frozen_passive.py
+```
+
+The helper opens only `/dev/ttymxc2` read-only, transmits nothing, captures
+for a fixed 60 seconds, restores termios, closes, and only then emits raw
+bytes to the laptop.
+
+Prospective interpretation:
+
+| Result | Meaning |
+|---|---|
+| no bytes | inconclusive; an idle bootloader may be silent |
+| complete valid frame(s) | useful post-enable traffic; analyze offline |
+| isolated invalid byte or UART error | not protocol evidence; retain as possible enable/transient evidence |
+
+C-2 is cheap and non-transmitting but likely has low information value.
+It is not authorized.
+
+### C-3 Post-Enable Ping
+
+The exact B-2 helper, checker, and tests remain unchanged:
+
+```text
+d1a43d52e9923183f554ebd3328c037328f2f81122ffbc6924fb1842d9b9f1be
+  scripts/ping_pod3_frozen_mode_once.py
+
+c8a814c96830c763e19eb07ce2072242712c5589c260dfeb74541d1ae8cbf481
+  scripts/check_pod3_frozen_mode_ping.py
+
+1cc6533149316554022800e0d6a5ad6a8ecbac1331101955f542ac71eef898fa
+  tests/test_ping_pod3_frozen_mode_once.py
+
+38ad22d8413ddd8985bf546d5603d12b55a37be271036c0a414a6dfba8df40bf
+  tests/test_check_pod3_frozen_mode_ping.py
+```
+
+It can transmit only the exact observed vendor Ping:
+
+```text
+7e 01 01 dc bd
+```
+
+Prospective interpretation:
+
+| Result | Meaning |
+|---|---|
+| `81 00 42` | end-to-end link proven; Frozen is in bootloader mode |
+| `81 00 46` | end-to-end link proven; Frozen is in application mode |
+| no bytes | stronger negative than B-2 because communications is now enabled; do not retry |
+| other or malformed data | preserve raw evidence and interpret offline; do not retry automatically |
+
+C-3 is the decisive communications test. It is not authorized.
+
+## Gate Sequence
+
+The planned order remains:
+
+1. C-2 fresh physical report and separate authorization.
+2. C-2 execution and physical/result closure.
+3. C-3 fresh physical report and separate authorization.
+4. C-3 execution and physical/result closure.
+
+No outcome automatically authorizes the next step.
+
+If C-3 returns a valid Pong, the next problem is firmware-state handling. It
+does not authorize `JumpToFirmware`, `GetTemperatures`, Frank, or any
+actuator.
+
+If C-3 is silent, stop. The next candidate is a minimal P0_0 reset pulse
+that should produce a bootloader banner, but it requires a new fixed design,
+source review, physical report, and authorization.
+
+## Dry-Bench Boundary
+
+Hydraulics remain disconnected. C-2 and C-3 are non-actuating and may be
+considered on the dry bench. The following remain prohibited:
+
+- `JumpToFirmware`;
+- SetTargetTemperature in every form;
+- pump, TEC, prime, solenoid, valve, or fan commands;
+- Capybara or Frank service start; and
+- every Home Assistant actuation path.

@@ -229,11 +229,18 @@ as uninformative. Post-run physical state remained approximately 5 W with
 normal LEDs, no sounds, and nothing abnormal.
 
 C-1 is complete and must not be retried. The immediate next step is offline
-result review, not another device action. A later passive listen and a later
-Ping remain separate gates; passive silence is pre-committed as
-uninformative. Do not power-cycle as an experiment, retry Ping, start
-Capybara or Frank, issue `JumpToFirmware`, pulse reset, or perform another
-I2C state write.
+result review, not another device action. That independent review now passes
+with no blocking correction. The existing B-0 passive helper and B-2 Ping
+helper remain byte-identical to their reviewed sources; 36 combined tests
+pass. Reuse does not require another source-review cycle.
+
+The new experiment identities are C-2, passive post-enable observation, and
+C-3, one post-enable Ping. Each still requires its own fresh physical report
+and explicit authorization. C-2 silence is inconclusive. C-3 valid Pong
+`81 00 42` means bootloader; `81 00 46` means application firmware; silence
+is a stronger negative and stops the sequence. Do not power-cycle as an
+experiment, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
+pulse reset, or perform another I2C state write.
 
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
@@ -242,7 +249,9 @@ is the documented volatile-state revert to `ff 7f ff 77`; a warm reboot is
 not claimed as equivalent. See
 `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
 `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, followed by
-`notes/pod3-c1-frozen-communications-enable-result-20260728.md`.
+`notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
+`notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
+`notes/post-c1-communications-enabled-decision-tree-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

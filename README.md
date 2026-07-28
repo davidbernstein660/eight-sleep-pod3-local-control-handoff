@@ -180,10 +180,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   changed, reset remained safe, Port 1 remained unchanged, and the
   communications gate is enabled. UART counters stayed `tx:10 rx:0`, and
   the approximately 5 W physical state remained unchanged. C-1 is complete;
-  no passive UART open or Ping is authorized. See
+  independent result review also passes. The unchanged, already-reviewed
+  B-0 listener and B-2 Ping helpers are now prospective C-2 and C-3
+  experiments; they need no new source review, but each still needs a fresh
+  physical report and separate authorization. No passive UART open or Ping
+  is authorized. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
-  `notes/pod3-c1-frozen-communications-enable-result-20260728.md`.
+  `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
+  `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
+  `notes/post-c1-communications-enabled-decision-tree-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
