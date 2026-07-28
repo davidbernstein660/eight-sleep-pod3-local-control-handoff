@@ -164,6 +164,22 @@ C-2 does **not** establish:
 - whether a valid Ping would receive a Pong; or
 - permission for any firmware transition or actuator command.
 
+## Independent Result Review
+
+Independent review accepted the C-2 mechanics and silent interpretation.
+It identified one downstream evidence gap: C-2 did not reread the volatile
+PCAL state, so C-3 must prove communications is still enabled immediately
+before and after Ping.
+
+That correction is adopted in:
+
+```text
+notes/claude-review-f739be2-c2-result-disposition-20260728.md
+notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md
+```
+
+C-2 itself remains complete. The review authorizes nothing.
+
 ## Hard Stop
 
 C-2 is complete and must not be repeated automatically.

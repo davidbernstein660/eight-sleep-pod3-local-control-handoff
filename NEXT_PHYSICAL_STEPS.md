@@ -247,6 +247,16 @@ stronger negative and stops the sequence. Do not power-cycle as an
 experiment, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
 pulse reset, or perform another I2C state write.
 
+Before C-3, independent review identified a cheap load-bearing correction:
+bracket Ping with the unchanged read-only PCAL helper and require exact
+`fd 7f fd 77` before and after. Retain uptime and kernel boot ID on both
+sides as no-reboot proof. The exact composite procedure is
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
+
+The fresh C-3 physical report is now recorded: PSU LED green, all four
+control-board LEDs on, nothing abnormal, hydraulics disconnected. Explicit
+C-3 authorization is still missing.
+
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
 latch is electrically invisible. A full Pod power removal and ordinary boot
@@ -257,7 +267,9 @@ not claimed as equivalent. See
 `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
 `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
 `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
-by `notes/pod3-c2-passive-post-enable-result-20260728.md`.
+by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
+`notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
+`notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

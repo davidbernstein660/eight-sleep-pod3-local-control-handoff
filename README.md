@@ -186,14 +186,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   completed receive-only for 60.033 seconds with zero bytes, exact cleanup,
   unchanged UART counters, and unchanged approximately 5 W physical state.
   The result is the pre-declared inconclusive passive silence. C-2 is
-  complete; C-3 still requires a fresh physical report and separate
-  authorization. No Ping is authorized. See
+  complete. C-3 still requires separate authorization. Independent C-2
+  review requires C-3 to bracket Ping with
+  exact read-only PCAL states `fd 7f fd 77`, unchanged boot ID, and
+  monotonic uptime. The fresh physical report is recorded, but explicit
+  C-3 authorization is missing. No Ping is authorized. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
   `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
   `notes/claude-review-eaef9b1-c1-result-disposition-20260728.md`, and
   `notes/post-c1-communications-enabled-decision-tree-20260728.md`, followed
-  by `notes/pod3-c2-passive-post-enable-result-20260728.md`.
+  by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
+  `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
+  `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
