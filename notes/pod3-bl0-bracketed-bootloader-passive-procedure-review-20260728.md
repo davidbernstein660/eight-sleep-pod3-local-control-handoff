@@ -5,8 +5,8 @@
 **OFFLINE PROCEDURE-REVIEW PACKET ONLY. BL-0 HAS NOT BEEN AUTHORIZED OR
 EXECUTED.**
 
-BL-0 is one fixed, receive-only bootloader observation after the accepted
-R-1 release:
+BL-0 is one fixed, receive-only observation of the aged idle bootloader
+after the accepted R-1 release:
 
 ```text
 read-only PCAL state
@@ -20,15 +20,26 @@ automatically Ping, jump to firmware, repeat R-1, or perform any later step.
 
 ## Purpose And Decision Output
 
-The expected result is zero bytes:
+The expected result is confirmation of zero bytes:
 
-- C-2 observed `60.033` seconds of silence after C-1 enabled
-  communications; and
+- C-2 directly observed `60.033` seconds of communications-enabled
+  bootloader silence after C-1; and
 - C-3's successful bootloader Ping passed its fixed pre-transmit quiet gate.
 
 C-2 did not reread the volatile PCAL state during its own capture, while
-C-3's quiet gate covered only the short pre-transmit interval. BL-0 closes
-that narrow gap on the current post-R-1 bootloader state.
+C-3's quiet gate covered only the short pre-transmit interval. BL-0 extends
+that established quiet observation to 180 seconds while proving the PCAL
+state stayed stable around the capture.
+
+Several hours and evidence-custody work have elapsed since R-1. BL-0
+therefore characterizes an aged, communications-enabled idle bootloader. It
+cannot establish what the bootloader emitted at or immediately after reset
+release: that transient passed while the UART was closed. This limitation
+does not weaken the intended persistent startup design. On every cold boot,
+the MCU starts long before Linux can run the future owner startup unit, so
+that unit will also enable communications into an already-idle bootloader.
+The unobserved release transient is relevant only to the separately gated
+R-0/R-1 path.
 
 BL-0 also determines whether the unchanged reviewed Ping helper remains
 usable:
@@ -199,7 +210,7 @@ PCAL before=after=fd7ffd77
 boot ID unchanged
 ```
 
-This establishes that the current communications-enabled bootloader emitted
+This confirms that the aged, communications-enabled idle bootloader emitted
 no unsolicited byte across the full fixed window. It supports later use of
 the existing reviewed Ping helper but does not authorize it.
 

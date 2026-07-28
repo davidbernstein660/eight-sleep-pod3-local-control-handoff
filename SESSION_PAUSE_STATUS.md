@@ -83,9 +83,10 @@ retry language retained later as chronology.
   unmounted, kernel-read-only `POD3BACKUP`; see
   `notes/pod3-r1-second-copy-result-20260728.md`. A fresh physical report and
   separately authorized BL-0 bracketed receive-only bootloader observation
-  follow only after independent procedure review; see
-  `notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`.
-  Ping remains later and separate. No live step is currently authorized.
+  are next. Independent procedure review passed with its precision
+  correction incorporated; see
+  `notes/claude-review-131081e-bl0-disposition-20260728.md`. Ping remains
+  later and separate. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

@@ -45,12 +45,13 @@ on unmounted, kernel-read-only `POD3BACKUP`. One later R-1 then passed the
 exact `fc 7f fc 77 -> fc 7f fd 77 -> fd 7f fd 77` chain and physical
 acceptance at approximately `5 W`, with both fans and hydraulics off.
 Independent R-1 result review and verified second-copy evidence custody
-passed. The BL-0 bracketed receive-only bootloader procedure now awaits
-independent review; see
-`notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`.
-A fresh physical report and separate authorization follow only after review.
-Ping remains a later separate gate. No further UART, I2C, reset, or actuator
-action is currently authorized.
+passed. The BL-0 bracketed receive-only bootloader procedure passed
+independent review with its temporal-scope precision correction
+incorporated; see
+`notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
+report and separate authorization are next. Ping remains a later separate
+gate. No further UART, I2C, reset, or actuator action is currently
+authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and

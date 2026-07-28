@@ -81,9 +81,12 @@ Independent R-1 result review passed; see
 separately authorized BL-0 bracketed receive-only bootloader observation are
 next and precede the still-separate Ping. The exact procedure-review packet
 is `notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`;
-it requires independent review before live authorization. Firmware
-transition remains another later gate. At that transition, record whether
-the newly observed blue LED extinguishes; this is a non-gating test of the
+independent review passed with one temporal-scope precision correction
+incorporated; see
+`notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
+report and separate authorization are still required. Firmware transition
+remains another later gate. At that transition, record whether the newly
+observed blue LED extinguishes; this is a non-gating test of the
 bootloader-mode hypothesis.
 
 Source-review history:
