@@ -94,9 +94,10 @@ step.
   fixed 180.048-second receive-only capture returned zero bytes, UART
   counters remained unchanged, and the physical state remained safe.
   Independent result review and second-copy custody passed. A fixed host
-  SSH-wrapper argument/exit-status correction is implemented offline and
-  awaits independent source review. LEDs remain non-gating observations
-  rather than protocol or mode acceptance evidence.
+  SSH-wrapper argument/exit-status correction passed independent source
+  review. LEDs remain non-gating observations rather than protocol or mode
+  acceptance evidence. Ping remains separately authorized after
+  `POD3BACKUP` detachment and a fresh physical report.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

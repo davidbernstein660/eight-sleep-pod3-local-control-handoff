@@ -57,9 +57,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   refinement passed independent review. Exactly one later BL-0 run passed:
   PCAL stayed `fd 7f fd 77`, the fixed 180.048-second receive-only capture
   returned zero bytes, and UART TX/RX counters stayed unchanged. Independent
-  result review passed. Evidence custody is complete. A fixed host
-  SSH-wrapper argument/exit-status correction is implemented offline and
-  awaits independent source review. Ping remains later and separate.
+  result review and evidence custody passed. The fixed host SSH-wrapper
+  argument/exit-status correction passed independent source review. Ping
+  remains later, separate, and gated on detaching `POD3BACKUP`, a fresh
+  physical report, and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

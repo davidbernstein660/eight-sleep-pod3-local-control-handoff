@@ -89,10 +89,11 @@ Independent result review passed; see
 `notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. BL-0
 evidence custody is now complete; see
 `notes/pod3-bl0-second-copy-result-20260728.md`. The fixed host SSH-wrapper
-argument/exit-status correction is implemented offline and awaits
-independent source review; see
-`notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md`. Ping remains
-later and separately authorized. Firmware
+argument/exit-status correction passed independent source review; see
+`notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md` and
+`notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
+`POD3BACKUP` must be physically detached before a fresh concise physical
+report and separate authorization for one Ping. Firmware
 transition remains another later gate. At that transition, any LED change is
 a non-gating observation, not an acceptance requirement.
 

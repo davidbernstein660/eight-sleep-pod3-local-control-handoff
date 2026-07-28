@@ -96,9 +96,11 @@ retry language retained later as chronology.
   `notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. Evidence
   custody is now complete; see
   `notes/pod3-bl0-second-copy-result-20260728.md`. The host SSH-wrapper
-  correction is implemented offline and awaits independent source review; see
-  `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md`. No live step
-  is currently authorized.
+  correction passed independent source review; see
+  `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md` and
+  `notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
+  `POD3BACKUP` detachment, a fresh concise physical report, and a separate
+  one-Ping authorization are next. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

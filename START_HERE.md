@@ -56,10 +56,10 @@ after, zero bytes across the fixed 180.048-second receive-only capture,
 unchanged UART counters, and safe physical state. Independent result review
 passed. Evidence custody and a reviewed fix preventing an SSH destination
 from entering command position while recording every remote exit were the
-next gates. That fixed wrapper is now implemented offline and awaits
-independent source review; BL-0 evidence custody is complete. Ping
-remains a later separate gate. No further UART, I2C, reset, or actuator
-action is currently authorized.
+next gates. The fixed wrapper passed independent source review, and BL-0
+evidence custody is complete. Detach `POD3BACKUP`, then obtain a fresh
+concise physical report and separate one-Ping authorization. No further
+UART, I2C, reset, or actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
