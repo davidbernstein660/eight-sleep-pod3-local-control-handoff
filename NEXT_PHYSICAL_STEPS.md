@@ -331,16 +331,17 @@ The physical state remained `6 W` with the expected low bottom fan and no
 pump, water movement, leak, heat, or abnormality.
 
 No new live step follows automatically. Independent A-0 result review is
-complete. Give its raw evidence nonvolatile custody, decode its recurring
-status families offline, and design the receive-only telemetry parser.
-Before the first pump command, separately design and review both the fixed
-normal off/disable action and P0_0 reset/hold fallback, then the bounded
-prime procedure.
+complete, and its raw evidence has verified second-copy custody on
+`POD3BACKUP`. Decode its recurring status families offline and design the
+receive-only telemetry parser. Before the first pump command, separately
+design and review both the fixed normal off/disable action and P0_0
+reset/hold fallback, then the bounded prime procedure.
 
-The raw A-0 capture is protected but currently volatile and may contain
-device identity. Before ending the Linux live session, copy its complete
-evidence directory to an already secret-bearing backup volume under separate
-host-write authorization, preserve modes, and verify hashes. Never commit it.
+The raw A-0 capture may contain device identity and must never be committed.
+Its complete 33-file evidence tree now has byte-identical,
+permission-preserving custody on unmounted, kernel-read-only `POD3BACKUP`,
+including a post-unmount read-only reread. See
+`notes/pod3-a0-second-copy-result-20260728.md`.
 
 Before any later actuating Stage 3 command, require both a normal fixed
 off/disable operation and an independently reviewed P0_0 reset/hold fallback.

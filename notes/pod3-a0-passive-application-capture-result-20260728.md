@@ -100,11 +100,12 @@ The raw file remains mode `0600` inside a mode-`0700` volatile laptop
 directory and is excluded from Git because diagnostic text may contain
 device identity. Only count/range summaries are recorded here.
 
-This is currently single-copy volatile evidence. Before the Linux live
-session ends, copy the complete protected A-0 evidence directory to an
-already secret-bearing backup volume under a separate host-write
-authorization, preserve its modes, and verify hashes. Do not put the raw
-capture in Git or a cloud service.
+The separately authorized custody copy is now complete. All 33 files have
+byte-identical, permission-preserving nonvolatile custody on
+`POD3BACKUP`, including a successful post-unmount read-only reread. The
+volatile source remains intact for the current session. Do not put either
+copy in Git or a cloud service. See
+`notes/pod3-a0-second-copy-result-20260728.md`.
 
 ## Bracket Result
 
@@ -298,7 +299,7 @@ The next work is offline:
 
 1. preserve the accepted independent review in
    `notes/claude-review-a0-result-20260728.md`;
-2. give the protected raw evidence nonvolatile secret-bearing custody;
+2. preserve the completed protected second-copy custody;
 3. decode the observed temperature metadata and recurring status families
    from retained captures and pinned firmware/source;
 4. design the receive-only telemetry parser/bridge with no transmit surface;

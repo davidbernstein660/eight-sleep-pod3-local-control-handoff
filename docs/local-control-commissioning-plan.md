@@ -607,9 +607,9 @@ With T-1c and A-0 closed, the next safe work is:
 
 1. preserve B-0 through B-2, C-0 through C-3, T-1c, and A-0 as completed
    experiments; do not repeat them to reconfirm known facts;
-2. preserve the accepted independent A-0 result review;
-3. copy its protected raw evidence from volatile storage to an already
-   secret-bearing backup volume under a separate host-write authorization;
+2. preserve the accepted independent A-0 result review and completed
+   second-copy custody;
+3. keep the raw evidence outside Git and cloud storage;
 4. decode the observed temperature metadata and recurring status families,
    then design a receive-only telemetry parser/bridge with no transmit path;
 5. design the normal fixed off/disable action and independent P0_0

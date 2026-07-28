@@ -117,8 +117,9 @@ interlocks are accepted. Do not add a query merely to fill this gap.
 
 ## Raw-Evidence Custody
 
-The raw A-0 directory is the only copy of the material needed to develop and
-test the Stage 2 parser. It remains protected in volatile laptop storage and
-must be copied to an already secret-bearing backup volume with preserved
-modes and verified hashes before the Linux live session ends. The raw bytes
-remain excluded from Git and cloud storage.
+The raw A-0 directory initially held the only copy of the material needed to
+develop and test the Stage 2 parser. The separately authorized copy is now
+complete: all 33 files have byte-identical, permission-preserving custody on
+unmounted, kernel-read-only `POD3BACKUP`, including a post-unmount read-only
+reread. The raw bytes remain excluded from Git and cloud storage. See
+`notes/pod3-a0-second-copy-result-20260728.md`.

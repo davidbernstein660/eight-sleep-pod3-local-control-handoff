@@ -19,6 +19,7 @@ This section supersedes older controller-readiness language retained later as
 chronology. Read
 `notes/pod3-a0-passive-application-capture-result-20260728.md`,
 `notes/claude-review-a0-result-20260728.md`, and
+`notes/pod3-a0-second-copy-result-20260728.md`, plus
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
@@ -47,10 +48,10 @@ step.
   only the fields needed for a receive-only bridge, design a graceful Frozen
   reset stop, and design the first bounded prime/pressure test. Each hardware
   write or actuation remains separately reviewed and authorized.
-- The raw A-0 evidence remains protected, volatile, and intentionally outside
-  Git because it may contain device identity. Copy it to an already
-  secret-bearing backup volume under a separate host-write authorization
-  before ending the live Linux session.
+- The raw A-0 evidence remains intentionally outside Git because it may
+  contain device identity. Its complete 33-file tree now has byte-identical,
+  permission-preserving second-copy custody on unmounted, kernel-read-only
+  `POD3BACKUP`, including a post-unmount read-only reread.
 
 No live action is authorized by this update.
 
