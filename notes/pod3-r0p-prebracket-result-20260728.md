@@ -2,8 +2,8 @@
 
 ## Disposition
 
-**PASS — ONE C-0 STATE READ AND ONE FIXED 180-SECOND A-0 RECEIVE-ONLY
-CAPTURE COMPLETED. STOPPED BEFORE R0-W.**
+**PASS — INDEPENDENT RESULT REVIEW COMPLETE. ONE C-0 STATE READ AND ONE
+FIXED 180-SECOND A-0 RECEIVE-ONLY CAPTURE COMPLETED. STOPPED BEFORE R0-W.**
 
 The R0-P authorization is consumed. No reset, R-1 release, Ping, firmware
 transition, prime, target, pump, TEC, service start, or Pod power action
@@ -161,6 +161,24 @@ or significant review delay expires it and requires a fresh physical report,
 authorization, and R0-P rerun.
 
 No R0-W authorization is inferred from this PASS.
+
+Independent review parsed every protected raw byte and found no blocking
+correction. See
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. R0-W remains a
+separate fresh physical-report and authorization gate.
+
+## Later Sensor Interpretation
+
+R0-P retires the earlier left-channel zero-variance concern. Left varied
+from `24.75 C` to `24.81 C` here while right and heatsink remained in one
+quantization bin—the inverse of A-0 and S-0. That is consistent with
+quantization happenstance, not a stuck channel. Generic arrival-time
+freshness remains required; zero variance is not a per-channel fault signal.
+
+The final opcode-`0x41` byte took values `158` and `164`. Combined with the
+earlier observed `152`, it advances much more slowly than the ten-second
+telemetry cadence. It remains semantically unknown and cannot be used as a
+per-update freshness, sequence, loss, or replay signal.
 
 ## Independent Review Questions
 

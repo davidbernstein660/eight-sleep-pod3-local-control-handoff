@@ -239,6 +239,14 @@ The review additionally established:
 Disposition: **PASS — S-0 accepted.** See
 `notes/claude-review-s0-result-20260728.md`.
 
+Later R0-P evidence corrects two interpretations without changing S-0's
+acceptance. Left varied in R0-P while right and heatsink remained constant,
+retiring the channel-specific zero-variance concern as quantization
+happenstance. The final opcode-`0x41` byte later took values `158` and `164`;
+it is slow-moving rather than proven constant, remains undecoded, and still
+cannot serve as a per-update freshness counter. See
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`.
+
 ## Next Gate
 
 S-0 evidence custody is closed. The next possible live action is the

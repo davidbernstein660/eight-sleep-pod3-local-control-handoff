@@ -285,9 +285,10 @@ Exactly one separately authorized R0-P invocation is complete and passed:
   abnormality.
 
 Read `notes/pod3-r0p-prebracket-result-20260728.md`. R0-P is consumed and
-R0-W remains unauthorized pending independent result review, a fresh
-physical report, and explicit R0-W authorization. The temporal-continuity
-expiry rules above remain binding.
+independent result review passed; see
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. R0-W remains
+unauthorized pending a fresh physical report and explicit R0-W
+authorization. The temporal-continuity expiry rules above remain binding.
 
 ## Review Questions
 

@@ -55,12 +55,15 @@ R0-P and the later R0-W must remain in the same continuously attended
 session. A Pod power/reboot, physical disturbance, owner-link loss,
 unattended interval, or significant review delay expires the R0-P baseline
 and requires a fresh report, authorization, and R0-P rerun. R0-W remains
-unauthorized pending independent R0-P result review, another fresh physical
-report, and explicit authorization. R-0 is expected to stop application
-telemetry. Bottom-fan and LED behavior are separately classified physical
-outputs rather than MCU-halt acceptance gates. A non-stopping fan blocks any
-later claim that R-0 is a proven loaded-actuator stop. R-0 is abrupt
-subsystem reset, not a normal off command.
+unauthorized, but independent R0-P result review passed with no blocking
+correction; see
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`. The next possible
+live gate is another fresh physical report and explicit R0-W authorization.
+R-0 is expected to stop application telemetry. Bottom-fan and LED behavior
+are separately classified physical outputs rather than MCU-halt acceptance
+gates. A non-stopping fan blocks any later claim that R-0 is a proven
+loaded-actuator stop. R-0 is abrupt subsystem reset, not a normal off
+command.
 
 Source-review history:
 

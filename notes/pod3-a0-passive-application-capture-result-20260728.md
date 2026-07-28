@@ -294,6 +294,20 @@ closed-loop TEC control.
 
 See `notes/claude-review-s0-result-20260728.md`.
 
+## Post-R0-P Correction
+
+R0-P later observed left vary from `24.75 C` to `24.81 C` while right and
+heatsink remained constant—the inverse of A-0 and S-0. The channel-specific
+zero-variance concern is retired as quantization-bin happenstance. Generic
+arrival-time freshness and sensor plausibility remain required, but no
+per-channel variance/staleness fault follows from these captures.
+
+R0-P also observed the final byte take values `158` and `164`. The earlier
+`152` observation did not prove it was constant. It advances much more
+slowly than the telemetry cadence, remains undecoded, and is still excluded
+from per-update freshness and sequence decisions. See
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`.
+
 ## Not Established
 
 - exact semantics of the opcode-`0x41` `error` and count bytes;

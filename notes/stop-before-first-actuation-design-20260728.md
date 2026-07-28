@@ -478,23 +478,22 @@ receive-only. Its first parser must:
 
 - use arrival of new CRC-valid frames plus monotonic age as the primary
   freshness gate;
-- carry per-channel unchanged-sample duration and variance as secondary
-  diagnostics, without declaring a room-temperature channel failed merely
-  because valid consecutive samples are identical;
+- keep plausible-range, rate-of-change, and cross-channel checks separate
+  from stream freshness, without declaring a channel failed merely because
+  valid consecutive samples are identical;
 - expose prime-active only after the `0x53` byte-1 decode receives
   independent review;
 - keep the remaining `0x53` bytes, `0x41` byte 7, and the final `0x41` byte
-  explicitly unknown; S-0 proves the final byte is not usable as a
-  per-update freshness counter;
+  explicitly unknown; S-0/R0-P prove the final byte advances much slower
+  than the cadence and is not usable as a per-update freshness counter;
 - fail stale/unavailable rather than reuse old measurements; and
 - keep TEC state unavailable until event-driven/startup-only observability
   is resolved.
 
-The left channel is alive over long timescales (`25.81 C` in A-0 and
-`24.50 C` in S-0) but repeated its zero-variance-within-capture behavior.
-Before TEC control, require plausible left-channel response during
-post-prime water circulation or another separately reviewed non-TEC thermal
-change. Zero variance alone is not a failure.
+R0-P observed left vary while right and heatsink remained constant—the
+inverse of A-0/S-0. The earlier left-channel zero-variance concern is
+retired as quantization happenstance. Generic frame-arrival freshness and
+plausibility checks remain required.
 
 This parser work can proceed in parallel in host fixtures. It does not
 authorize actuation or persistence on the Pod.

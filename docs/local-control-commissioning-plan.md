@@ -517,18 +517,17 @@ expected set but short enough to expose a stopped stream. Derive the exact
 timeout from later measured jitter rather than assuming perfect ten-second
 spacing.
 
-S-0 later observed the final opcode-`0x41` byte remain `152` across three
-frames while right and heatsink temperatures changed. It is not a usable
+S-0 observed the final opcode-`0x41` byte remain `152` across three frames,
+while R0-P later observed `158` and `164` across 18 frames. It advances much
+more slowly than the ten-second telemetry cadence and is not a usable
 per-update measurement counter for this firmware. Keep it semantically
 unknown and exclude it from freshness, loss, sequence, and replay decisions.
 
-The left temperature remained unchanged within both A-0 and S-0 while the
-other channels moved slightly. It changed from `25.81 C` in A-0 to `24.50 C`
-in S-0, so it is alive over longer timescales. Carry a non-blocking
-unchanged-reading diagnostic, but do not mark it unavailable solely for zero
-variance. Before trusting it in closed-loop control, require a plausible
-response during post-prime water circulation or another safe, separately
-reviewed non-TEC thermal change.
+The earlier left-channel zero-variance concern is retired. Left was constant
+within A-0 and S-0 while the other channels moved, but left varied in R0-P
+while right and heatsink remained in one quantization bin. The changing
+zero-variance channel is consistent with quantization happenstance, not a
+stuck sensor. Do not derive a per-channel fault from variance alone.
 
 TEC diagnostics were human-readable only once in A-0. Do not conclude that
 passive TEC visibility is absent until the recurring binary `0x54`/`0x55`

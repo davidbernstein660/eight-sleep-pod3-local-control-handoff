@@ -29,9 +29,10 @@ pre-bracket from the later separately authorized R0-W reset hold and
 post-capture. Exactly one R0-P is now complete: exact PCAL state
 `fd 7f fd 77`, `5,970` receive-only bytes across `169` valid frames, and
 exact kernel reconciliation at `tx:+0 rx:+5970`, with unchanged boot and
-physical state. R0-W remains unauthorized pending independent R0-P result
-review, a fresh physical report, and explicit authorization. No further
-UART, I2C, reset, or actuator action is currently authorized.
+physical state. Independent R0-P result review passed with no blocking
+correction. R0-W remains unauthorized pending a fresh physical report and
+explicit authorization. No further UART, I2C, reset, or actuator action is
+currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
@@ -44,7 +45,8 @@ Read
 `notes/pod3-s0-second-copy-result-20260728.md`, followed by
 `notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and
 `notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`, then
-`notes/pod3-r0p-prebracket-result-20260728.md`.
+`notes/pod3-r0p-prebracket-result-20260728.md` and
+`notes/claude-review-5d5a927-r0p-disposition-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -306,9 +308,9 @@ idle S-0 two-side disable is also complete and must not be repeated;
 independent result review and verified second-copy custody have passed. The
 bracketed idle R-0 procedure passed independent review. Exactly one R0-P
 pre-bracket is complete and passed; it must not be repeated automatically.
-R0-W remains unauthorized pending independent R0-P result review, a fresh
-physical report, and explicit authorization, and it includes a mandatory
-read-only post-capture. Passive telemetry
+Independent R0-P result review also passed. R0-W remains unauthorized
+pending a fresh physical report and explicit authorization, and it includes
+a mandatory read-only post-capture. Passive telemetry
 decoding and the separately gated reset/bounded-prime path are next. Prime,
 target enable, pump, TEC, valve, reset, service start, and Home Assistant
 actuation remain unauthorized. The final system must satisfy

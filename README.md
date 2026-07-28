@@ -30,8 +30,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   independent review. Exactly one R0-P pre-bracket then passed with exact
   PCAL state `fd 7f fd 77`, `5,970` receive-only bytes across `169` valid
   frames, and kernel reconciliation at `tx:+0 rx:+5970`. R0-W remains
-  unauthorized pending independent R0-P result review, a fresh physical
-  report, and explicit authorization.
+  unauthorized, but independent R0-P result review passed; the next gate is
+  a fresh physical report and explicit R0-W authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

@@ -66,8 +66,8 @@ step.
   authorized R0-W reset hold and mandatory zero-byte post-capture. Exactly
   one R0-P passed with state `fd 7f fd 77`, `5,970` receive-only bytes,
   `169` valid frames, and exact `tx:+0 rx:+5970`. R0-W remains unauthorized
-  pending independent R0-P result review, a fresh report, and explicit
-  authorization; R-1 remains a separate gate.
+  but independent R0-P result review passed; its remaining gates are a fresh
+  report and explicit authorization. R-1 remains a separate gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
