@@ -105,9 +105,11 @@ CRC-valid bootloader Pong, exact `tx:+5 rx:+7`, unchanged PCAL/boot/service
 state, and no physical change. Do not repeat it. Independent result review
 passed. Verified second-copy Ping-evidence custody is complete;
 `POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. The separate
-checkpoint-bound wrapper and 13 tests now exist and await focused source
-review; see
-`notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
+checkpoint-bound wrapper and its original 13 tests passed focused source
+review at `aa19135`. A narrow offline RX-bracket correction now rejects
+counter deficits while recording positive timing excess, passes 15 focused
+tests, and awaits focused delta review; see
+`notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
 Firmware transition remains another later gate with its own fresh report and
 authorization. At that transition, any LED change is a non-gating
 observation, not an acceptance requirement.

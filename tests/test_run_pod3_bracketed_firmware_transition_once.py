@@ -43,6 +43,7 @@ class FakeBase:
         before_tx=None,
         before_rx=None,
         boot_id=None,
+        rx_bracket_excess=0,
     ):
         self.module = module
         self.calls = []
@@ -58,6 +59,7 @@ class FakeBase:
             else before_rx
         )
         self.boot_id = boot_id or module.EXPECTED_BOOT_ID
+        self.rx_bracket_excess = rx_bracket_excess
         self.transition_raw = b"fixed-transition-response"
         self.final_status = None
 
@@ -186,7 +188,11 @@ class FakeBase:
                 "tx:{} rx:{} DSR|CD\n"
             ).format(
                 self.before_tx + 5,
-                self.before_rx + len(self.transition_raw),
+                (
+                    self.before_rx
+                    + len(self.transition_raw)
+                    + self.rx_bracket_excess
+                ),
             )
             return self._invocation(
                 evidence_dir,
@@ -417,6 +423,49 @@ class TransitionWrapperTests(unittest.TestCase):
             self.assertIn(
                 "transition_protocol_outcome="
                 "positive-expected-application-startup\n",
+                status,
+            )
+            self.assertIn("uart_rx_bracket_excess=0\n", status)
+
+    def test_positive_rx_bracket_excess_is_recorded_and_accepted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = pathlib.Path(temporary) / "evidence"
+            evidence.mkdir(mode=0o700)
+            base = FakeBase(self.module, rx_bracket_excess=2)
+            with mock.patch.object(
+                self.module,
+                "_make_evidence_dir",
+                return_value=evidence,
+            ):
+                returncode, _ = self.module.execute_once(ROOT, base)
+
+            self.assertEqual(returncode, 0)
+            status = (
+                evidence / "STATUS_SUCCESS"
+            ).read_text(encoding="utf-8")
+            self.assertIn("uart_rx_bracket_excess=2\n", status)
+            self.assertEqual(base.calls.count("05-transition"), 1)
+
+    def test_rx_counter_deficit_fails_after_one_attempt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = pathlib.Path(temporary) / "evidence"
+            evidence.mkdir(mode=0o700)
+            base = FakeBase(self.module, rx_bracket_excess=-1)
+            with mock.patch.object(
+                self.module,
+                "_make_evidence_dir",
+                return_value=evidence,
+            ):
+                returncode, _ = self.module.execute_once(ROOT, base)
+
+            self.assertEqual(returncode, 1)
+            self.assertEqual(base.calls.count("05-transition"), 1)
+            status = (
+                evidence / "STATUS_FAILED"
+            ).read_text(encoding="utf-8")
+            self.assertIn("authorization_consumed=yes\n", status)
+            self.assertIn(
+                "transition UART RX delta is smaller than raw response",
                 status,
             )
 

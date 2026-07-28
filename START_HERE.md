@@ -71,9 +71,14 @@ passed; see
 Verified second-copy Ping-evidence custody is complete; see
 `notes/pod3-reviewed-bootloader-ping-second-copy-result-20260728.md`.
 `POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. A separate
-checkpoint-bound fixed transition wrapper and 13 host tests now exist
-offline and await focused source review; see
-`notes/pod3-fixed-bracketed-firmware-transition-wrapper-review-20260728.md`.
+checkpoint-bound fixed transition wrapper and its original 13 tests passed
+focused source review at `aa19135`; see
+`notes/claude-review-aa19135-transition-wrapper-disposition-20260728.md`.
+Claude then identified a possible false failure in exact RX-counter
+reconciliation after a successful transition. A narrow offline correction
+now rejects a deficit, records any positive bracket excess, and passes 15
+focused tests; it awaits focused delta review. See
+`notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
 No repeat Ping, transition, UART/I2C action, reset, or actuator action is
 currently authorized.
 

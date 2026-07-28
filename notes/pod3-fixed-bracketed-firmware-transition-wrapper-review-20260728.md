@@ -1,5 +1,13 @@
 # Pod 3 Fixed Bracketed Firmware-Transition Wrapper Review — 2026-07-28
 
+> Historical packet: Claude passed the exact `aa19135` sources documented
+> here. The current wrapper contains a later narrow RX-bracket
+> reconciliation delta and therefore no longer has the hashes below. Do not
+> execute either version from this packet. Review
+> `notes/claude-review-aa19135-transition-wrapper-disposition-20260728.md`
+> and
+> `notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
+
 ## Disposition Requested
 
 Focused offline source review. No SSH, Pod contact, UART/I2C operation,

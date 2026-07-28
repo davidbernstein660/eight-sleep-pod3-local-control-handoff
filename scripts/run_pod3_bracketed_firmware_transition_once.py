@@ -52,6 +52,9 @@ TRANSITION_PINNED_FILES: Dict[str, str] = {
     ),
 }
 
+# These are deliberate single-use checkpoint pins. Do not loosen or
+# dynamically "repair" them: a mismatch requires a newly evidenced state,
+# source change, and review.
 EXPECTED_BOOT_ID = "f88f4d62-8431-4563-bb1e-44d830a4baf6"
 EXPECTED_UART_TX_BEFORE = 33
 EXPECTED_UART_RX_BEFORE = 14486
@@ -376,10 +379,16 @@ def execute_once(
             raise TransitionWrapperError(
                 "transition UART TX delta is not exactly five"
             )
-        if rx_after - rx_before != len(response):
+        # The kernel-counter bracket is wider than the helper's open-to-close
+        # capture. Application bytes may therefore arrive after helper close
+        # but before this counter snapshot. A deficit is contradictory; an
+        # excess is retained as evidence instead of manufacturing a failure.
+        rx_delta = rx_after - rx_before
+        if rx_delta < len(response):
             raise TransitionWrapperError(
-                "transition UART RX delta does not equal raw response"
+                "transition UART RX delta is smaller than raw response"
             )
+        rx_bracket_excess = rx_delta - len(response)
         _require_transition_metadata(transition_metadata)
         _require_transition_acceptance(transition_acceptance)
 
@@ -404,7 +413,8 @@ def execute_once(
                 "status": "success",
                 "uart_rx_after": str(rx_after),
                 "uart_rx_before": str(rx_before),
-                "uart_rx_delta": str(rx_after - rx_before),
+                "uart_rx_bracket_excess": str(rx_bracket_excess),
+                "uart_rx_delta": str(rx_delta),
                 "uart_tx_after": str(tx_after),
                 "uart_tx_before": str(tx_before),
                 "uart_tx_delta": str(tx_after - tx_before),
