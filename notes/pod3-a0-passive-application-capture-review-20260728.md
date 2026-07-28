@@ -131,6 +131,14 @@ first frame could be absorbed into that boundary, because it is
 indistinguishable from opening mid-frame. Everything after synchronization
 is strict.
 
+The two-frame lock deliberately favors under-reporting over accepting a
+random CRC coincidence as telemetry. At result review,
+`A0_INITIAL_FRAGMENT_BYTES` must also receive a sanity check against the
+complete frame lengths observed later in the same capture. If it is large
+enough to plausibly contain one or more complete frames, inspect that raw
+prefix manually in protected volatile storage and do not call the inventory
+exhaustive. The checker never validates or inventories those opening bytes.
+
 A nonempty capture with no bounded two-frame synchronization or any
 post-lock framing/CRC error is protocol-invalid. An empty capture can be
 mechanically valid but is reported as `negative-no-bytes`.
