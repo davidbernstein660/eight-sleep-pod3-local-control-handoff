@@ -94,8 +94,9 @@ retry language retained later as chronology.
   `notes/pod3-bl0-bracketed-bootloader-passive-result-20260728.md`.
   Independent result review passed; see
   `notes/claude-review-736ead0-bl0-result-disposition-20260728.md`. Evidence
-  custody remains next. The host SSH-wrapper correction is now implemented
-  offline and awaits independent source review; see
+  custody is now complete; see
+  `notes/pod3-bl0-second-copy-result-20260728.md`. The host SSH-wrapper
+  correction is implemented offline and awaits independent source review; see
   `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md`. No live step
   is currently authorized.
 - The attended on-card recovery-button boot completed successfully on

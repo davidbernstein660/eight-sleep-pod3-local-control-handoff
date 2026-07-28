@@ -57,7 +57,7 @@ unchanged UART counters, and safe physical state. Independent result review
 passed. Evidence custody and a reviewed fix preventing an SSH destination
 from entering command position while recording every remote exit were the
 next gates. That fixed wrapper is now implemented offline and awaits
-independent source review; BL-0 evidence custody remains pending. Ping
+independent source review; BL-0 evidence custody is complete. Ping
 remains a later separate gate. No further UART, I2C, reset, or actuator
 action is currently authorized.
 Read
