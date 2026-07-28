@@ -91,3 +91,18 @@ fresh physical-state report
 
 R0-W remains a later gate with another fresh report and its own explicit
 authorization.
+
+## Post-Publication Continuity Note
+
+Claude independently reverified the published documentation-only delta:
+
+- no changes under `scripts/` or `tests/`;
+- 178 tests pass; and
+- all 191 manifest entries verify.
+
+Claude also identified the temporal-proximity condition behind the
+pre-bracket: R0-P and R0-W must run in the same continuously attended
+session. A meaningful delay, Pod disturbance or power event, or loss of the
+laptop link expires the baseline and requires a fresh R0-P rather than
+carrying an aging stream proof into R0-W. That condition is now explicit in
+the authoritative procedure and current runbook.

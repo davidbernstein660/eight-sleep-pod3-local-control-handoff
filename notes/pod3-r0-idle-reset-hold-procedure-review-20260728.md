@@ -135,6 +135,21 @@ Acceptance requires:
 After R0-P, stop. Do not infer authorization for R-0 from a passing passive
 capture.
 
+R0-P is a temporally local precondition, not a reusable checkpoint. R0-P and
+R0-W must occur in the same continuously attended session, with R0-W begun
+promptly after the R0-P result is accepted. The R0-P baseline expires if:
+
+- the Pod is power-cycled or reboots;
+- the Pod, hydraulics, carrier, or control wiring is disturbed;
+- owner SSH or the laptop-to-Pod link drops;
+- the operator leaves the setup unattended; or
+- a significant review delay prevents treating the two gates as one
+  continuous attended session.
+
+After any such event, do not carry the earlier stream proof forward. Obtain a
+fresh physical report and separate authorization, then repeat R0-P before
+considering R0-W.
+
 ### R0-W — One Reset-Hold Write Plus Mandatory Read-Only After-Bracket
 
 Only after R0-P passes, obtain another fresh physical report and separate

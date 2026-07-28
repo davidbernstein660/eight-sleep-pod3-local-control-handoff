@@ -47,12 +47,15 @@ require exact reset readback and a zero-byte post-reset capture.
 The next possible live gate is a fresh physical-state report and separate
 authorization for exactly one non-mutating R0-P pre-bracket:
 one C-0 state read plus one A-0 UART capture. R0-P must stop after its result.
-The later R0-W reset hold requires another fresh report and explicit
-authorization. R-0 is expected to stop application telemetry. Bottom-fan and
-LED behavior are separately classified physical outputs rather than MCU-halt
-acceptance gates. A non-stopping fan blocks any later claim that R-0 is a
-proven loaded-actuator stop. R-0 is abrupt subsystem reset, not a normal off
-command.
+R0-P and the later R0-W must remain in the same continuously attended
+session. A Pod power/reboot, physical disturbance, owner-link loss,
+unattended interval, or significant review delay expires the R0-P baseline
+and requires a fresh report, authorization, and R0-P rerun. R0-W still
+requires another fresh report and explicit authorization. R-0 is expected to
+stop application telemetry. Bottom-fan and LED behavior are separately
+classified physical outputs rather than MCU-halt acceptance gates. A
+non-stopping fan blocks any later claim that R-0 is a proven loaded-actuator
+stop. R-0 is abrupt subsystem reset, not a normal off command.
 
 Source-review history:
 
