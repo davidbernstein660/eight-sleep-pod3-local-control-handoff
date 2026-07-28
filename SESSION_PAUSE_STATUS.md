@@ -257,6 +257,15 @@ retry language retained later as chronology.
   `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
   `notes/claude-review-72395a5-c0-disposition-20260728.md` and
   `notes/pod3-c0-pcal6416a-state-read-result-20260728.md`.
+- Read-only post-C-0 checks attribute Port 1 exactly to U-Boot commands:
+  Output `0x7f`, Configuration `0x77`, followed by Port-0 Configuration
+  reset to `0xff`. No kernel `1-0020` device, pca953x-family gpiochip, or
+  expander driver is bound. Source-only C-1 now permits only fixed writes
+  `02 fd`, then `06 fd`, with exact preimage/intermediate/final gates and
+  Port 1 structurally unreachable. Nineteen focused tests and the real
+  target's import/argument-rejection probe pass. It awaits independent
+  source review; no live write or later UART/Ping stage is authorized. See
+  `notes/pod3-c1-frozen-communications-enable-review-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -623,8 +632,9 @@ Next:
    repeat them.
 6. Preserve the C-0 result `ff 7f ff 77`: P0_0 reset is released and P0_1
    communications is disabled; the two non-default Port-1 outputs are known
-   LED controls. C-0 is complete. Any minimal P0_1-only C-1 design requires
-   independent review and new authorization. Do not substitute a plain power
+   LED controls written by exact U-Boot environment commands. C-0 is
+   complete. Independently review the fixed P0_1-only C-1 source packet; do
+   not execute it without new authorization. Do not substitute a plain power
    cycle, Ping retry, service start, reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.

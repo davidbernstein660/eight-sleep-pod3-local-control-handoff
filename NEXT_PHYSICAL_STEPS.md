@@ -202,11 +202,19 @@ confirms the missing communications-enable state and strongly explains the
 three silent UART experiments. It does not yet prove that enabling P0_1 will
 restore traffic.
 
-C-0 is complete and closed against automatic retry. A future C-1 design may
-target only P0_1 through read-modify-write, latch-low before direction-output,
-while preserving reset and every unrelated bit and leaving Port 1 untouched.
-That design still requires source, independent review, a fresh physical
-report, and separate authorization. Do not power-cycle, retry Ping, start
+C-0 is complete and closed against automatic retry. Read-only follow-up
+identifies U-Boot's exact `0x7f/0x77` LED writes as the Port-1 source and
+proves no kernel expander driver or gpiochip is bound. A source-only C-1
+packet now targets only P0_1: exact two-byte write `02 fd`, verify
+`fd 7f ff 77`, exact two-byte write `06 fd`, then verify `fd 7f fd 77`.
+The reset latch stays high, reset direction stays input, and Port 1 is
+structurally unreachable. Its 19 focused tests and target import-only probe
+pass.
+
+The immediate next step is independent source review, not execution. C-1
+still requires a fresh physical report and separate authorization. A later
+passive listen and a later Ping are separate gates; passive silence is
+pre-committed as uninformative. Do not power-cycle, retry Ping, start
 Capybara or Frank, issue `JumpToFirmware`, pulse reset, or perform an I2C
 state write from the current state.
 

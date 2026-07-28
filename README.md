@@ -169,6 +169,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
   `notes/claude-review-72395a5-c0-disposition-20260728.md` and
   `notes/pod3-c0-pcal6416a-state-read-result-20260728.md`.
+  Read-only follow-up then attributed the partial Port-1 state exactly to
+  U-Boot's LED commands and established that no kernel expander gpiochip or
+  driver is bound. A source-only C-1 packet permits only literal `02 fd` and
+  `06 fd` writes with exact intermediate/final readback, preserving a high
+  reset latch, input reset direction, and every Port-1 bit. It awaits
+  independent review and separate execution authorization. See
+  `notes/pod3-c1-frozen-communications-enable-review-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -210,7 +217,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   future `JumpToFirmware`. Wi-Fi power saving is on/default and must receive a
   symmetric, reviewed A/B correction before long-running control
   commissioning. See
-  `notes/post-b0-link-and-uart-counter-findings-20260727.md`.
+  `notes/post-b0-link-and-uart-counter-findings-20260727.md`. The next
+  reviewed-state milestone is the source-only P0_1 communications-enable
+  packet; it has not executed and does not authorize a later passive listen
+  or Ping.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline

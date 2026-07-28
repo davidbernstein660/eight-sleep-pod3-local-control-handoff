@@ -150,6 +150,16 @@ enabling P0_1 will restore UART traffic. C-0 is complete and must not be
 retried automatically. No I2C state write, UART retry, service start, power
 cycle, firmware transition, or reset pulse is authorized.
 
+Read-only follow-up attributes C-0's exact Port-1 bytes to U-Boot:
+`led_breath_white` writes `0x7f/0x77`, and `reset_i2c_inputs` restores Port-0
+Configuration to `0xff`. No kernel `1-0020` device, pca953x-family gpiochip,
+or expander driver is bound. A source-only C-1 packet now structurally limits
+the proposed operation to literal writes `02 fd`, then `06 fd`, with exact
+preimage, intermediate `fd 7f ff 77`, and final `fd 7f fd 77` gates. P0_0
+reset remains input with a high latch; Port 1 is unreachable. The source and
+19 focused tests are ready for independent review, but no C-1 execution,
+passive UART open, or Ping is authorized.
+
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`. The cross-experiment
@@ -159,7 +169,8 @@ review and cause analysis are
 `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
 `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
 `notes/claude-review-72395a5-c0-disposition-20260728.md` and
-`notes/pod3-c0-pcal6416a-state-read-result-20260728.md`.
+`notes/pod3-c0-pcal6416a-state-read-result-20260728.md`, followed by
+`notes/pod3-c1-frozen-communications-enable-review-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The
