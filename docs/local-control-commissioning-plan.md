@@ -596,6 +596,36 @@ If MQTT is selected:
 A direct custom HA integration may provide a smaller replay surface than
 MQTT and should be compared before committing to the broker architecture.
 
+## Stage 5A — Persistent Pod-Local Egress Allowlist
+
+This stage follows successful HA telemetry and bounded-control commissioning,
+when the exact local endpoints and ports are known. It precedes unattended
+use and final privacy acceptance.
+
+The change is conceptually small but operationally sensitive: an incorrect
+rule can lock out SSH, block DHCP/NTP/MQTT, or break the controller's
+safe-off path. Treat it as a persistent Tier-2 change with independent
+review, explicit owner authorization, complete rollback, and symmetric A/B
+installation.
+
+Keep Firewalla enforced. Add a Pod-local default-deny outbound policy that
+allows only:
+
+- loopback and established/related replies;
+- required DHCP;
+- the exact authenticated HA/MQTT broker address and port;
+- the exact local NTP source;
+- optional exact local DNS only if required; and
+- separately reviewed local diagnostics.
+
+Do not allow all private address space. Stage activation with a timed
+automatic rollback unless strict SSH, broker publication, telemetry expiry,
+and local safe-off checks pass. Then test reboot, Wi-Fi reconnect, broker
+loss, direct public-IP denial, public-DNS denial, and A/B fallback.
+
+The detailed privacy requirements and acceptance boundary are in
+`docs/privacy-and-update-policy.md`.
+
 ## Stage 6 — Feature Roadmap
 
 Feature work follows safety acceptance, roughly in this order:
@@ -648,6 +678,9 @@ With T-1c and A-0 closed, the next safe work is:
 9. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
    payload, and MCU-update path absent from the telemetry component;
 10. design—not yet persist—the symmetric Wi-Fi power-save correction and
-   owner-controlled cold-start unit; and
+    owner-controlled cold-start unit; and
 11. defer every Home Assistant actuation surface until telemetry, stop,
-   hydraulic, and deadman gates pass.
+    hydraulic, and deadman gates pass; and
+12. after HA telemetry and bounded control establish the exact network
+    endpoints, design and review the persistent Pod-local egress allowlist
+    before unattended use or final privacy acceptance.

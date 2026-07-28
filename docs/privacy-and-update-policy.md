@@ -85,6 +85,62 @@ The Pod must not be placed temporarily on an unrestricted path merely to make
 initial setup easier. See
 `notes/firewalla-network-state-and-device-gates-20260726.md`.
 
+### Planned Pod-Local Egress Allowlist
+
+Firewalla remains the primary external WAN boundary because a privileged
+process on the Pod cannot rewrite it. A second persistent Pod-local outbound
+allowlist is nevertheless required before privacy commissioning is called
+complete.
+
+Implement it only after the final Home Assistant, MQTT, local NTP, optional
+local DNS, and administration endpoints are known and reserved. The intended
+sequence is:
+
+```text
+HA telemetry proven
+-> bounded HA control proven while Firewalla remains enforced
+-> exact local endpoint/port inventory frozen
+-> Pod-local egress allowlist reviewed and installed
+-> reboot/rollback/network-loss acceptance
+-> unattended-use eligibility
+```
+
+The policy should default-deny outbound traffic and permit only what the
+reviewed local design needs, including:
+
+- loopback;
+- established/related replies, including responses on the owner SSH
+  connection;
+- DHCP traffic required to obtain the reserved local address;
+- the exact MQTT broker address and selected authenticated port;
+- the exact local NTP source;
+- an exact local DNS source only if numeric addressing is not retained; and
+- any separately justified local diagnostic destination and protocol.
+
+Do not replace this with a broad “allow RFC1918” rule. Validate both IPv4 and
+IPv6 behavior even though the current Wi-Fi profile disables IPv6.
+
+Deployment is a persistent Tier-2 change, not an ad hoc shell command. It
+must:
+
+- use the target's actual iptables/systemd versions;
+- preserve before-state and complete rollback artifacts for both A/B slots;
+- stage rules with a timed automatic rollback unless SSH and broker checks
+  pass;
+- activate early enough on boot that vendor or restored processes do not get
+  an unfiltered startup window;
+- keep Firewalla's WAN deny in place throughout;
+- prove direct public-IP traffic fails, not merely public DNS;
+- prove HA/MQTT, NTP, DHCP, and owner administration still work;
+- test broker loss, Wi-Fi reconnect, reboot, and A/B fallback; and
+- fail closed without creating a reboot loop or an unsafe stale-control
+  condition.
+
+The Pod-local allowlist reduces the consequence of an accidental Firewalla
+policy lapse. It does not justify restoring vendor services or treating a
+root-compromised Pod as trustworthy, and it does not replace the external
+Firewalla boundary.
+
 ## On-Device Neutralization
 
 After the stock image is inspected and exact service names are known, the
@@ -317,7 +373,10 @@ Before calling the project privacy-complete:
 - operate every supported Home Assistant control locally;
 - observe telemetry for a representative period;
 - verify no unexpected DNS query or non-local connection succeeds;
-- confirm firewall logs and a packet capture agree with the explicit allowlist;
+- confirm both Firewalla and the persistent Pod-local egress policy deny
+  direct public-IP and DNS-based egress;
+- confirm firewall logs and a packet capture agree with the exact local
+  destination/port allowlist;
 - confirm vendor SSH keys and remote-support paths cannot authenticate;
 - confirm a normal boot cannot unexpectedly flash either STM32;
 - confirm loss of Home Assistant, broker, Wi-Fi, or local DNS causes a bounded

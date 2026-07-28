@@ -352,7 +352,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   never become an accepted network path; captured stock A/B currently have no
   authorized-key file. Vendor updates are disabled by default. Local-software
   updates, when chosen, are fetched and verified on a separate workstation
-  and transferred locally. See
+  and transferred locally. After HA telemetry and bounded control identify
+  the exact local endpoints, a separately reviewed persistent Pod-local
+  outbound allowlist is required before unattended use or final privacy
+  acceptance. See
   `docs/privacy-and-update-policy.md`.
 - No Home Assistant, MQTT, local controller, or thermal actuation exists yet.
   Live owner SSH and passwordless root escalation are now proven on hardened
