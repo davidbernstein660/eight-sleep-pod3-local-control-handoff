@@ -46,6 +46,18 @@ by the two completed I2C transactions. No retry, I2C state write, reset pulse,
 UART action, service start, power cycle, firmware transition, or actuator
 action followed.
 
+Immediately after the result was accepted, the owner reported the same
+physical state:
+
+- approximately `5 W`;
+- steady green PSU LED;
+- all four observed control-board LEDs on;
+- no sound; and
+- no physical abnormality.
+
+The fixed register read therefore produced no observable power, LED, sound,
+hydraulic, or thermal change.
+
 ## Source And Target Preflight
 
 Execution used clean, synchronized commit:
