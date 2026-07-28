@@ -16,15 +16,16 @@ delta of `tx:+0 rx:+5981`. The firmware reported `0 reads failed out of
 1200`; physical state stayed at `6 W` with no hydraulic motion or
 abnormality. No Home Assistant bridge or actuator path exists.
 
-The next work is offline A-0 result review, nonvolatile secret-bearing
-custody for its currently volatile raw evidence, status-field decoding, a
-receive-only telemetry bridge design, and the separately reviewed
-off/reset/bounded-prime safety path. No further UART or actuator action is
-authorized. Read
+Independent A-0 result review is complete. The next work is nonvolatile
+secret-bearing custody for its currently volatile raw evidence,
+status-field decoding, a receive-only telemetry bridge design, and the
+separately reviewed off/reset/bounded-prime safety path. No further UART or
+actuator action is authorized. Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
-`notes/pod3-a0-passive-application-capture-result-20260728.md`.
+`notes/pod3-a0-passive-application-capture-result-20260728.md` and
+`notes/claude-review-a0-result-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -269,11 +270,13 @@ by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
 by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
-`notes/pod3-a0-passive-application-capture-result-20260728.md`.
+`notes/pod3-a0-passive-application-capture-result-20260728.md` and
+`notes/claude-review-a0-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The hydraulic path is
 reconnected and filled but remains unprimed and not pressure-tested. A-0 is
-complete and must not be repeated automatically. Result review, passive
-telemetry decoding, and off/reset/bounded-prime design are next. Prime,
+complete and must not be repeated automatically. Its result review is also
+complete. Raw-evidence custody, passive telemetry decoding, and
+off/reset/bounded-prime design are next. Prime,
 target, pump, TEC, valve, reset, service start, and Home Assistant actuation
 remain unauthorized. The final system must satisfy
 docs/privacy-and-update-policy.md.

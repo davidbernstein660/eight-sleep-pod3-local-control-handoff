@@ -21,8 +21,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   temperatures, and the firmware reported `0 reads failed out of 1200`.
   Physical state remained unchanged. Vendor thermal/cloud services remain
   masked. No Home Assistant bridge or actuation path exists. The next work
-  is offline result review, receive-only telemetry decoding, and design of
-  the off/reset and bounded-prime safety gates.
+  is raw-evidence custody, receive-only telemetry decoding, and design of the
+  off/reset and bounded-prime safety gates. Independent A-0 result review is
+  complete.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
@@ -281,7 +282,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/post-b0-link-and-uart-counter-findings-20260727.md`,
   `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
   `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed
-  by `notes/pod3-a0-passive-application-capture-result-20260728.md`.
+  by `notes/pod3-a0-passive-application-capture-result-20260728.md` and
+  `notes/claude-review-a0-result-20260728.md`.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline

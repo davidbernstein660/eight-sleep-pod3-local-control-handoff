@@ -17,7 +17,8 @@ Claude's review contains useful warnings, but some quoted file contents were not
 
 This section supersedes older controller-readiness language retained later as
 chronology. Read
-`notes/pod3-a0-passive-application-capture-result-20260728.md` and
+`notes/pod3-a0-passive-application-capture-result-20260728.md`,
+`notes/claude-review-a0-result-20260728.md`, and
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
@@ -42,10 +43,10 @@ step.
 - Exact semantics of the opcode-`0x41` metadata byte observed as `9` remain
   unresolved. Do not send a TEC or temperature target until its vendor-side
   handling is understood and reviewed.
-- The next work is offline: independently review the A-0 result, decode only
-  the fields needed for a receive-only bridge, design a graceful Frozen reset
-  stop, and design the first bounded prime/pressure test. Each hardware write
-  or actuation remains separately reviewed and authorized.
+- Independent result review accepted A-0. The next work is offline: decode
+  only the fields needed for a receive-only bridge, design a graceful Frozen
+  reset stop, and design the first bounded prime/pressure test. Each hardware
+  write or actuation remains separately reviewed and authorized.
 - The raw A-0 evidence remains protected, volatile, and intentionally outside
   Git because it may contain device identity. Copy it to an already
   secret-bearing backup volume under a separate host-write authorization

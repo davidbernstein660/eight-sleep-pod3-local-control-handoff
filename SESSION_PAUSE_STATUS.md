@@ -23,9 +23,9 @@ retry language retained later as chronology.
   `0 reads failed out of 1200`. Physical state remained unchanged. Frank,
   DAC, Capybara, Defibrillator, Bluetooth, MCU updates, and vendor/cloud
   services remain masked. No Home Assistant bridge or actuation path exists.
-  The next work is offline result review, receive-only telemetry decoding,
-  and design of the off/reset and first-prime gates. No live step is
-  authorized.
+  Independent result review accepted A-0. The next work is raw-evidence
+  custody, receive-only telemetry decoding, and design of the off/reset and
+  first-prime gates. No live step is authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
@@ -715,11 +715,12 @@ Next:
    exact UART accounting, framing, temperature ranges, and physical
    acceptance are recorded in
    `notes/pod3-a0-passive-application-capture-result-20260728.md`.
-8. Independently review the A-0 result, give its protected raw evidence
-   nonvolatile secret-bearing custody before the live session ends, then
-   decode its recurring status families and design a receive-only telemetry
-   bridge. Keep every Home Assistant actuation surface absent until normal
-   off/reset, hydraulic, and deadman behavior are accepted.
+8. Preserve the accepted independent A-0 result review in
+   `notes/claude-review-a0-result-20260728.md`. Give its protected raw
+   evidence nonvolatile secret-bearing custody before the live session ends,
+   then decode its recurring status families and design a receive-only
+   telemetry bridge. Keep every Home Assistant actuation surface absent
+   until normal off/reset, hydraulic, and deadman behavior are accepted.
 9. Preserve the finding that prime is `0x52` command-gated and `0x53` is
    outbound MCU status. The hydraulic path is now reconnected and filled but
    remains unprimed and not pressure-tested. The first bounded prime must use

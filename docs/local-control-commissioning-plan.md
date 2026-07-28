@@ -479,6 +479,11 @@ Acceptance requires:
 - every accepted input frame is length/CRC validated;
 - corrupt, incomplete, implausible, or stale values become unavailable rather
   than being reused;
+- freshness is based first on receipt of new CRC-valid frames and monotonic
+  host time, not on sensor-value variance alone;
+- newly received identical readings remain distinguishable from a stopped
+  stream, with plausible-range, rate-of-change, and cross-channel checks
+  reported separately;
 - no vendor destination, DNS name, telemetry SDK, update checker, or release
   poll exists;
 - local logs are bounded and omit secrets/raw occupancy history by default;
@@ -489,6 +494,23 @@ Acceptance requires:
 Home Assistant should initially receive sensor entities only. No climate,
 switch, button, or service capable of actuation should exist during this
 stage.
+
+A-0 supports a nominal ten-second update rate: the binary bundle
+`0x41 -> 0x54 -> 0x55 -> 0x53` repeated 18 times in 180 seconds. Use that as
+the initial publication cadence, with an explicit expiry longer than one
+expected set but short enough to expose a stopped stream. Derive the exact
+timeout from later measured jitter rather than assuming perfect ten-second
+spacing.
+
+The left temperature remained unchanged across A-0 while the other channels
+moved slightly. Carry a non-blocking unchanged-reading diagnostic, but do not
+mark it unavailable solely for zero variance. Require later response under a
+safe, expected thermal change before trusting it in closed-loop control.
+
+TEC diagnostics were human-readable only once in A-0. Do not conclude that
+passive TEC visibility is absent until the recurring binary `0x54`/`0x55`
+families are decoded or compared against a later safely instrumented state.
+No query should be added merely to resolve that question.
 
 ## Stage 3 — Bounded Manual Control
 
@@ -585,7 +607,7 @@ With T-1c and A-0 closed, the next safe work is:
 
 1. preserve B-0 through B-2, C-0 through C-3, T-1c, and A-0 as completed
    experiments; do not repeat them to reconfirm known facts;
-2. independently review the A-0 result and its bounded interpretation;
+2. preserve the accepted independent A-0 result review;
 3. copy its protected raw evidence from volatile storage to an already
    secret-bearing backup volume under a separate host-write authorization;
 4. decode the observed temperature metadata and recurring status families,

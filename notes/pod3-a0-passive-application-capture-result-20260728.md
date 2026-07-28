@@ -252,6 +252,30 @@ cannot require pre-existing flow from a deliberately drained cover.
 This is the first direct live evidence that the Home Assistant telemetry
 half of the local-control design is technically viable on this exact Pod.
 
+## Independent Result Review
+
+Independent result review accepted A-0 without a blocking correction. The
+review also identified stronger physical corroboration: all three decoded
+temperature channels were within `0.37 C` of one another at ambient on an
+idle open-bench hub. That agreement, plus `0 reads failed out of 1200`,
+supports both the centidegree decode and current sensor operation.
+
+The left channel remained exactly `25.81 C` for all 18 updates while right
+and heatsink each changed by six centidegrees. This is recorded for
+follow-up, not labeled a stuck sensor. A healthy stable sensor can remain in
+one quantization bin. Stage 2 must distinguish newly received frames carrying
+an unchanged reading from stale/no frames; zero variance alone cannot make a
+channel unavailable.
+
+Offline structural follow-up found the binary bundle
+`0x41 -> 0x54 -> 0x55 -> 0x53` repeated 18 times. `0x53` and `0x54` were
+constant during this idle run; `0x55` had ten distinct payloads. These are
+architecture clues, not field semantics. One-time human-readable TEC
+diagnostics also do not prove that TEC state is absent from the periodic
+binary stream.
+
+See `notes/claude-review-a0-result-20260728.md`.
+
 ## Not Established
 
 - exact semantics of the opcode-`0x41` `error` and count bytes;
@@ -272,7 +296,8 @@ or repeat the capture automatically.
 
 The next work is offline:
 
-1. independently review this result and its bounded interpretation;
+1. preserve the accepted independent review in
+   `notes/claude-review-a0-result-20260728.md`;
 2. give the protected raw evidence nonvolatile secret-bearing custody;
 3. decode the observed temperature metadata and recurring status families
    from retained captures and pinned firmware/source;

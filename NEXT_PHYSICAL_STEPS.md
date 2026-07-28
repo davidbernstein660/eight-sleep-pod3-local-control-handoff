@@ -330,11 +330,12 @@ nonzero values, and the firmware reported `0 reads failed out of 1200`.
 The physical state remained `6 W` with the expected low bottom fan and no
 pump, water movement, leak, heat, or abnormality.
 
-No new live step follows automatically. First review the A-0 result
-independently, decode its recurring status families offline, and design the
-receive-only telemetry parser. Before the first pump command, separately
-design and review both the fixed normal off/disable action and P0_0
-reset/hold fallback, then the bounded prime procedure.
+No new live step follows automatically. Independent A-0 result review is
+complete. Give its raw evidence nonvolatile custody, decode its recurring
+status families offline, and design the receive-only telemetry parser.
+Before the first pump command, separately design and review both the fixed
+normal off/disable action and P0_0 reset/hold fallback, then the bounded
+prime procedure.
 
 The raw A-0 capture is protected but currently volatile and may contain
 device identity. Before ending the Linux live session, copy its complete
