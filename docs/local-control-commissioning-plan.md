@@ -318,38 +318,55 @@ Pinned OpenSleep remains useful corroboration, but its write order is not an
 accepted implementation. It configures directions before deliberate output
 latches and never explicitly programs Output Port 1. It must not be replayed.
 
-A fresh power cycle with Capybara still masked is expected to recreate the
-same state. The next stage is C-0: review and separately authorize a fixed
-read of only Output Port 0/1 and Configuration Port 0/1. Input registers are
-excluded because reading them can clear interrupt state. The helper accepts
-no runtime parameters and has no register-data write path. Each register read
-does necessarily send a fixed one-byte pointer selector; this is disclosed
-rather than called a zero-write bus operation.
+C-0 then read exact state `ff 7f ff 77`. It established that P0_0 reset was
+input/high-Z and P0_1 communications was input/high-Z and disabled. The two
+non-default Port-1 values were separately attributed to U-Boot LED setup;
+no Linux expander driver was bound.
 
-Only after C-0 is accepted may a Frozen-only port-0 write be designed. No
-I2C transaction, service start, power cycle, Ping retry, or
-`JumpToFirmware` is currently authorized.
+Separately reviewed and authorized C-1 changed only P0_1, latch first:
 
-The exact map sharpens the cause. P0_0 reset is input/high-Z in both PCAL
-power-on state and vendor steady state, while P0_1 communications changes
-from input/high-Z at power-on to output-low under vendor initialization.
-Therefore P0_1—not release from a continuously asserted reset—is the leading
-missing operation. The STM32F030xC NRST input independently has a documented
-weak internal pull-up, supporting the vendor's high-Z release design.
+```text
+ff 7f ff 77 -> fd 7f ff 77 -> fd 7f fd 77
+```
 
-C-0 passed independent source review without a blocking correction. Its
-falsifiable leading prediction is `ff ff ff ff`. If confirmed, the future
-C-1 maximum shrinks to two port-0 read-modify-writes: clear P0_1 in the
-Output latch first, then clear P0_1 in Configuration. It needs no port-1
-access and no reset pulse. Passive UART listening must precede any further
-action; a reset pulse remains a separate later discriminator.
+Reset stayed released, Port 1 stayed unchanged, and the communications gate
+became output-low/enabled. C-2 then observed 60.033 seconds of passive
+silence. Separately authorized C-3 bracketed one exact Ping with identical
+`fd 7f fd 77` PCAL states and an unchanged boot ID. The reply
+`7e 03 81 00 42 75 e0` was one CRC-valid Pong reporting bootloader mode.
+UART counters independently changed by exactly `tx:+5 rx:+7`.
+
+The complete causal chain is now proven: masking Capybara omitted the P0_1
+communications enable, causing B-0/B-1/B-2 silence; C-1 restored that gate;
+C-3 then proved both UART directions and Frozen bootloader health.
+
+Offline follow-up decoded the retained J10 `0x84` response as status `0x00`
+plus the exact 128-byte header of the bundled application update. That
+header carries the application size, matching CRC32 metadata, version
+`1.4.122`, and build `d5b41de*`; it does not report bootloader version
+`1.0.0`. A fresh `0x04` query is intentionally omitted because it would
+re-read self-reported metadata without proving the current application body.
+
+C-1 state is volatile. A full power removal restores the communications gate
+to disabled. Do not preserve the current state by reconnecting hydraulics
+while powered. Before the next powered commissioning session, the startup
+design must deliberately reapply the proven latch-before-direction sequence,
+verify bootloader mode, and keep firmware transition and telemetry as
+separately reviewed stages.
 
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
 `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
 `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
-`notes/claude-review-72395a5-c0-disposition-20260728.md`.
+`notes/claude-review-72395a5-c0-disposition-20260728.md`, followed by
+`notes/pod3-c0-pcal6416a-state-read-result-20260728.md`,
+`notes/pod3-c1-frozen-communications-enable-review-20260728.md`,
+`notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
+`notes/post-c1-communications-enabled-decision-tree-20260728.md`,
+`notes/pod3-c2-passive-post-enable-result-20260728.md`,
+`notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`, and
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
 
 ## Network Reliability Prerequisite
 
@@ -497,33 +514,26 @@ Presence and biometrics are research items until the live Sensor data and
 existing on-device processing are inventoried. Do not promise subscription
 parity before observing what this hardware and firmware actually expose.
 
-## Immediate Read-Only Work
+## Immediate Offline Work
 
-With Gate F closed, the next safe work is:
+With C-3 closed, the next safe work is:
 
-1. preserve the independently accepted Gate F result;
-2. treat B-0 and its zero-byte result as complete;
-3. preserve the exact vendor-Frozen `0x41` handler analysis and matching live
-   version/build identifiers;
-4. keep every actuator, firmware, bootloader, generic-opcode, and arbitrary
-   payload path structurally absent, including every opcode `0x40` payload;
-5. treat the published fixed B-1 helper, checker, fixtures, and one accepted
-   negative execution as complete;
-6. do not repeat B-0 or B-1;
-7. treat B-1 as an application query sent while Frozen was almost certainly
-   still in its bootloader, and treat the independently accepted literal-only
-   B-2 one-shot Ping as complete with a mechanically accepted
-   `negative-no-bytes` result and no retry authorization;
-8. preserve the post-B-2 finding that the masked Capybara reset/enable path
-   is the leading explanation for all three silent runs;
-9. reject the public OpenSleep direction-before-output sequence;
-10. preserve the independent C-0 source PASS, but do not execute the fixed
-    Output and Configuration register-pair read without separate
-    authorization;
-11. do not design a port-0 Frozen write until C-0 is accepted;
-12. preserve the targeted jump-safety analysis while keeping
-   `JumpToFirmware` separately gated and unauthorized;
-13. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
-14. preserve the open-bench/no-hydraulics actuation prohibition; and
-15. defer every deadman/actuation experiment until the complete hydraulic
-    gate passes.
+1. preserve B-0 through B-2 and C-0 through C-3 as completed experiments;
+   do not repeat them to reconfirm known facts;
+2. preserve the exact vendor-Frozen application handler analysis, the
+   CRC-valid bootloader Pong, and the offline application-header match;
+3. omit a live `0x04` query unless new evidence shows it would answer a
+   decision that the retained header cannot;
+4. design the complete post-power-cycle initialization sequence around the
+   proven P0_1 latch-before-direction primitive, with exact state readback
+   and no generic I2C write surface;
+5. design—but do not execute—the literal-only firmware transition and its
+   expected `0x90`/banner evidence;
+6. plan powered-down hydraulic reconnection, filling, bleeding, leak checks,
+   and attended first operation before any transition or actuator test;
+7. keep every actuator, generic-opcode, arbitrary-payload, and MCU-update
+   path structurally absent from the transition stage;
+8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
+9. preserve the open-bench/no-hydraulics actuation prohibition; and
+10. defer every deadman and Home Assistant actuation experiment until the
+    complete hydraulic and telemetry gates pass.

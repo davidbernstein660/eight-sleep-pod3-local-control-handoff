@@ -249,13 +249,25 @@ counter deltas `tx:+5 rx:+7`. The response
 Post-run state remained approximately 5 W with normal LEDs, no sounds, and
 nothing abnormal. C-3 is complete and must not be repeated.
 
-The immediate next step is offline result review and a deliberate decision
-about hydraulic restoration and firmware-state handling. Do not
-power-cycle as an experiment, retry Ping, start Capybara or Frank, issue
-`JumpToFirmware`, pulse reset, or perform another I2C state write. The exact
-procedure and result are
+Offline follow-up decoded the retained J10 `0x84` response as a success byte
+plus the exact 128-byte application header from the bundled Frozen payload.
+That header carries matching application size, CRC32 metadata, version
+`1.4.122`, and build `d5b41de*`. It does not report bootloader version
+`1.0.0`. A live `0x04` query is omitted because it would only re-read
+self-reported metadata and would not prove current application-body bytes.
+
+The immediate next step is independent review of that conclusion, followed
+by a deliberate startup/transition and hydraulic-restoration design. C-1's
+communications state is volatile: the power removal required before
+reconnecting hydraulics will lose it. Do not connect hydraulics while
+powered merely to preserve state. Do not power-cycle as an experiment,
+retry Ping, start Capybara or Frank, issue `JumpToFirmware`, pulse reset,
+perform another I2C state write, or send `0x04`. The exact C-3 procedure and
+result are
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md` and
-`notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
+`notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`; the offline
+decode and proportionality decision are
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
 
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
@@ -270,7 +282,8 @@ not claimed as equivalent. See
 by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
-by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
+by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

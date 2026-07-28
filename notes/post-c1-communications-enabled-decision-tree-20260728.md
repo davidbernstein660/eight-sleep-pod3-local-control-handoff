@@ -125,6 +125,14 @@ not authorize `JumpToFirmware`, `GetTemperatures`, Frank, or any actuator.
 The prospective silent-result/reset-pulse branch is retired; C-3 was
 positive and must not be repeated.
 
+Offline follow-up decoded the historical `0x84` response as the exact
+128-byte application header from the bundled Frozen update payload. Because
+a fresh GetFirmware response would re-read self-reported metadata without
+proving the current application body, it is omitted from the critical path.
+C-1 state is volatile, so the next design must cover deliberate
+post-power-cycle communications enable before firmware transition. See
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+
 ## Dry-Bench Boundary
 
 Hydraulics remain disconnected. C-2 and C-3 are non-actuating and may be

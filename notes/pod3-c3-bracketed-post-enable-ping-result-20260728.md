@@ -261,6 +261,11 @@ hydraulic restoration and the separately gated firmware transition.
 Hydraulics remain disconnected, so every hydraulic and thermal action
 remains prohibited.
 
+Subsequent offline follow-up decoded the retained historical `0x84`
+response as the exact bundled application header and concluded that a fresh
+live GetFirmware query would not materially reduce the remaining risk. See
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
+
 ## Evidence Custody
 
 The complete transient evidence directory is:

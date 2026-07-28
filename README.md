@@ -193,7 +193,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   reported Frozen bootloader mode. Physical state remained approximately
   5 W with normal LEDs, no sounds, and nothing abnormal. C-3 is complete
   and must not be repeated. No firmware transition or actuator action is
-  authorized. See
+  authorized. Offline follow-up decoded the retained J10 `0x84` response as
+  the exact 128-byte application header from the bundled Frozen payload,
+  including matching size/CRC32 metadata, version `1.4.122`, and build
+  `d5b41de*`. Because a fresh `0x04` response would not prove the current
+  application body byte-for-byte, it is omitted from the live critical
+  path. C-1 state is volatile, so the next design must cover safe
+  post-power-cycle communications enable and firmware transition before
+  hydraulic commissioning. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
   `notes/pod3-c1-frozen-communications-enable-result-20260728.md`,
@@ -202,7 +209,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
   `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
   `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
-  by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
+  by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
+  `notes/post-c3-getfirmware-offline-analysis-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven

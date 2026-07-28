@@ -182,6 +182,17 @@ reporting bootloader mode. Post-run state remained approximately 5 W with
 normal LEDs, no sounds, and nothing abnormal. C-3 is complete and must not
 be repeated. No firmware transition or actuator action is authorized.
 
+Offline follow-up then decoded the retained J10 `0x84` response without
+contacting the Pod. Its 128-byte information block is byte-identical to the
+header of the bundled `firmware-frozen.bbin`: it carries application size,
+matching CRC32 metadata, version `1.4.122`, and build `d5b41de*`, not the
+bootloader's `1.0.0` version. A fresh `0x04` query would re-read
+self-reported metadata but would not prove the current application body
+byte-for-byte, so it is deliberately omitted from the live critical path.
+The more important next design is the complete post-power-cycle startup
+sequence: C-1's communications-enable state is volatile, and hydraulic
+restoration must not be performed live merely to preserve it.
+
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
 `notes/pod3-b2-frozen-mode-ping-result-20260727.md`. The cross-experiment
@@ -200,7 +211,8 @@ review and cause analysis are
 by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/claude-review-f739be2-c2-result-disposition-20260728.md`, and
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
-by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md`.
+by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
+`notes/post-c3-getfirmware-offline-analysis-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The
