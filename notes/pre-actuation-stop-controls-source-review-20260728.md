@@ -277,5 +277,7 @@ repeated. Read:
 notes/pod3-s0-thermal-disable-result-20260728.md
 ```
 
-Independent result review is required before the separately gated idle R-0
-hold. The completed S-0 authorization carries into no later step.
+Independent result review later passed; see
+`notes/claude-review-s0-result-20260728.md`. Verified second-device evidence
+custody remains required before the separately gated idle R-0 hold. The
+completed S-0 authorization carries into no later step.

@@ -21,9 +21,9 @@ approximately `7 W` with no pump, water movement, leak, heat, smell, or
 abnormal sound. No Home Assistant bridge or enable/actuation path exists.
 
 Independent A-0 result review and verified second-copy custody are complete.
-S-0 source review and live execution are complete; its independent result
-review and raw-evidence second-copy custody are pending. The next work is
-that result review, status-field decoding, a receive-only telemetry bridge
+S-0 source review, live execution, and independent result review are also
+complete; its raw-evidence second-copy custody remains pending. The next work
+is that custody copy, status-field decoding, a receive-only telemetry bridge
 design, and the separately gated reset/prime safety path. No further UART,
 I2C, reset, or actuator action is authorized. Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
@@ -32,7 +32,8 @@ I2C, reset, or actuator action is authorized. Read
 `notes/pod3-a0-passive-application-capture-result-20260728.md` and
 `notes/claude-review-a0-result-20260728.md`, then
 `notes/pod3-a0-second-copy-result-20260728.md`, followed by
-`notes/pod3-s0-thermal-disable-result-20260728.md`.
+`notes/pod3-s0-thermal-disable-result-20260728.md` and
+`notes/claude-review-s0-result-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -285,10 +286,11 @@ reconnected and filled but remains unprimed and not pressure-tested. A-0 is
 complete and must not be repeated automatically. Its result review is also
 complete, and its raw evidence has verified second-copy custody. Exactly one
 idle S-0 two-side disable is also complete and must not be repeated; obtain
-independent result review and second-copy custody before R-0. Passive
-telemetry decoding and the separately gated reset/bounded-prime path are
-next. Prime, target enable, pump, TEC, valve, reset, service start, and Home
-Assistant actuation remain unauthorized. The final system must satisfy
+its pending second-copy custody before R-0; independent result review already
+passed. Passive telemetry decoding and the separately gated
+reset/bounded-prime path are next. Prime, target enable, pump, TEC, valve,
+reset, service start, and Home Assistant actuation remain unauthorized. The
+final system must satisfy
 docs/privacy-and-update-policy.md.
 ```
 

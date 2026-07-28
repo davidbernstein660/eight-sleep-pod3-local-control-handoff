@@ -216,11 +216,33 @@ The raw evidence does not yet have second-device custody. Preserve the live
 session and this directory until it is copied to `POD3BACKUP` under a
 separate laptop-only authorization.
 
+## Independent Result Review
+
+Claude independently parsed all `1,111` protected raw bytes with a separate
+parser. All 32 frames were CRC-valid and fully consumed, both exact `0xc0`
+acknowledgements were strictly post-boundary, and every metadata, hash,
+counter, timing, permission, and physical conclusion reconciled.
+
+The review additionally established:
+
+- A-0's final `tx:10 rx:7398` counter is exactly S-0's initial counter, so
+  there was no unaccounted Frozen UART traffic between the runs;
+- both commands in the single 18-byte write were parsed and acknowledged,
+  closing the tested back-to-back-frame concern;
+- the final opcode-`0x41` byte stayed `152` while decoded temperatures
+  changed, so it is not a usable per-update freshness counter; and
+- left temperature zero-variance reproduced within the short capture, but
+  the channel changed from `25.81 C` in A-0 to `24.50 C` in S-0 and is
+  therefore not frozen over longer timescales.
+
+Disposition: **PASS — S-0 accepted.** See
+`notes/claude-review-s0-result-20260728.md`.
+
 ## Next Gate
 
-Obtain independent review of this result before R-0. If accepted, the next
-possible live action is the already-reviewed idle R-0 reset hold, but only
-after:
+Before R-0, give this protected evidence verified second-device custody. The
+next possible live action after custody is the already-reviewed idle R-0
+reset hold, but only after:
 
 ```text
 fresh physical-state report

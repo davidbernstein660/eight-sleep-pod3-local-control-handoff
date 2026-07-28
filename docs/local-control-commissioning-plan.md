@@ -517,10 +517,18 @@ expected set but short enough to expose a stopped stream. Derive the exact
 timeout from later measured jitter rather than assuming perfect ten-second
 spacing.
 
-The left temperature remained unchanged across A-0 while the other channels
-moved slightly. Carry a non-blocking unchanged-reading diagnostic, but do not
-mark it unavailable solely for zero variance. Require later response under a
-safe, expected thermal change before trusting it in closed-loop control.
+S-0 later observed the final opcode-`0x41` byte remain `152` across three
+frames while right and heatsink temperatures changed. It is not a usable
+per-update measurement counter for this firmware. Keep it semantically
+unknown and exclude it from freshness, loss, sequence, and replay decisions.
+
+The left temperature remained unchanged within both A-0 and S-0 while the
+other channels moved slightly. It changed from `25.81 C` in A-0 to `24.50 C`
+in S-0, so it is alive over longer timescales. Carry a non-blocking
+unchanged-reading diagnostic, but do not mark it unavailable solely for zero
+variance. Before trusting it in closed-loop control, require a plausible
+response during post-prime water circulation or another safe, separately
+reviewed non-TEC thermal change.
 
 TEC diagnostics were human-readable only once in A-0. Do not conclude that
 passive TEC visibility is absent until the recurring binary `0x54`/`0x55`

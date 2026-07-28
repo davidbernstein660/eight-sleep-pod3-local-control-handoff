@@ -20,7 +20,8 @@ chronology. Read
 `notes/pod3-a0-passive-application-capture-result-20260728.md`,
 `notes/claude-review-a0-result-20260728.md`, and
 `notes/pod3-a0-second-copy-result-20260728.md`, plus
-`notes/pod3-s0-thermal-disable-result-20260728.md` and
+`notes/pod3-s0-thermal-disable-result-20260728.md`,
+`notes/claude-review-s0-result-20260728.md`, and
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
@@ -54,7 +55,8 @@ step.
   disabled acknowledgement per side, reconciled `tx:+18 rx:+1111`, and
   passed physical acceptance at approximately `7 W` with no hydraulic or
   thermal actuation. S-0 must not be repeated. Independent result review and
-  raw-evidence second-copy custody precede R-0.
+  independent raw parsing passed. Raw-evidence second-copy custody still
+  precedes R-0.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

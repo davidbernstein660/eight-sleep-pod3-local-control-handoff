@@ -42,11 +42,12 @@ retry language retained later as chronology.
   `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
   and
   `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
-  Read `notes/pod3-s0-thermal-disable-result-20260728.md`. Independent result
-  review is now required before a fresh physical report and separate R-0
-  authorization; no live step is currently authorized. The protected S-0
-  raw remains only in volatile laptop storage and needs second-device custody
-  before the live session ends.
+  Read `notes/pod3-s0-thermal-disable-result-20260728.md` and
+  `notes/claude-review-s0-result-20260728.md`. Independent result review
+  passed, including separate parsing of every raw byte. The protected S-0 raw
+  remains only in volatile laptop storage and needs second-device custody
+  before a fresh physical report and separate R-0 authorization; no live step
+  is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

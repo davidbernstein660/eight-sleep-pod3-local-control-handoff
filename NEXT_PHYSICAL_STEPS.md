@@ -31,13 +31,15 @@ is currently authorized.
 
 Do not prime yet. The independent S-0/R-0/R-1 source-review gate is closed,
 and exactly one idle S-0 run is complete. Read
-`notes/pod3-s0-thermal-disable-result-20260728.md`. Obtain independent result
-review before R-0.
+`notes/pod3-s0-thermal-disable-result-20260728.md` and
+`notes/claude-review-s0-result-20260728.md`. Independent result review
+passed.
 
-The next possible live gate after that review is a fresh physical-state
-report followed by separate explicit authorization for exactly one idle R-0
-reset-hold run. R-0 may stop application telemetry and the low bottom fan; it
-is abrupt subsystem reset, not a normal off command.
+Before any R-0 live gate, copy the protected S-0 evidence to `POD3BACKUP` and
+verify it. After custody, the next possible live gate is a fresh
+physical-state report followed by separate explicit authorization for
+exactly one idle R-0 reset-hold run. R-0 may stop application telemetry and
+the low bottom fan; it is abrupt subsystem reset, not a normal off command.
 
 Source-review history:
 
@@ -53,14 +55,15 @@ Prime cancel remains later offline work. The three distinct controls are:
 
 Thermal disable does not cancel prime. Reset hold is abrupt and is not a
 graceful off command. No live test follows unless the required result review
-passes and the owner then supplies a fresh physical report and a separate
-authorization for exactly one named step. The S-0 authorization was consumed
-and does not carry into R-0.
+and evidence-custody gates pass and the owner then supplies a fresh physical
+report and a separate authorization for exactly one named step. The S-0
+authorization was consumed and does not carry into R-0.
 
 The first S-0 run was the expected physical no-op because both sides were
 already disabled. It received one exact acknowledgement per side with
 `tx:+18`, exact raw/counter reconciliation, and no physical actuation. Do not
-repeat it.
+repeat it. Independent raw parsing also proves uninterrupted A-0-to-S-0
+counter continuity and that both back-to-back frames were acknowledged.
 
 The later first prime remains behind the explicit operator pump hold. Tell
 the owner plainly before the pump is about to start so the requested observer

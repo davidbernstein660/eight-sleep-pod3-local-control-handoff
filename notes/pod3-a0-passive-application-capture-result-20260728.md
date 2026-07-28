@@ -277,6 +277,23 @@ binary stream.
 
 See `notes/claude-review-a0-result-20260728.md`.
 
+## Post-S-0 Temperature Addendum
+
+S-0 later captured three additional exact-shape opcode-`0x41` frames. The
+final byte stayed `152` across all three while right and heatsink
+temperatures changed. It is therefore not usable as a per-update measurement
+counter or Stage 2 freshness signal on this firmware. It remains
+semantically unknown.
+
+The left channel again had zero within-capture variance at `24.50 C`, but it
+had changed from A-0's `25.81 C`. All three channels moved together over the
+longer interval. The left sensor is therefore not frozen, but its different
+short-term filtering/quantization behavior must be characterized during
+post-prime circulation or another safe non-TEC thermal change before
+closed-loop TEC control.
+
+See `notes/claude-review-s0-result-20260728.md`.
+
 ## Not Established
 
 - exact semantics of the opcode-`0x41` `error` and count bytes;

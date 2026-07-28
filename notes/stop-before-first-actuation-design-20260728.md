@@ -466,14 +466,21 @@ receive-only. Its first parser must:
   freshness gate;
 - carry per-channel unchanged-sample duration and variance as secondary
   diagnostics, without declaring a room-temperature channel failed merely
-  because eighteen samples were identical;
+  because valid consecutive samples are identical;
 - expose prime-active only after the `0x53` byte-1 decode receives
   independent review;
 - keep the remaining `0x53` bytes, `0x41` byte 7, and the final `0x41` byte
-  explicitly unknown;
+  explicitly unknown; S-0 proves the final byte is not usable as a
+  per-update freshness counter;
 - fail stale/unavailable rather than reuse old measurements; and
 - keep TEC state unavailable until event-driven/startup-only observability
   is resolved.
+
+The left channel is alive over long timescales (`25.81 C` in A-0 and
+`24.50 C` in S-0) but repeated its zero-variance-within-capture behavior.
+Before TEC control, require plausible left-channel response during
+post-prime water circulation or another separately reviewed non-TEC thermal
+change. Zero variance alone is not a failure.
 
 This parser work can proceed in parallel in host fixtures. It does not
 authorize actuation or persistence on the Pod.
@@ -618,7 +625,9 @@ notes/pod3-s0-thermal-disable-result-20260728.md
 ```
 
 The S-0 authorization is consumed; do not repeat it. Independent result
-review is required before the separately gated idle R-0 hold.
+review passed; see `notes/claude-review-s0-result-20260728.md`. Give the raw
+evidence verified second-device custody before the separately gated idle
+R-0 hold.
 
 ## Explicit Non-Authorization
 
