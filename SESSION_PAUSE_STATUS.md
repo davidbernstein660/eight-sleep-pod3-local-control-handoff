@@ -264,11 +264,17 @@ retry language retained later as chronology.
   `02 fd`, then `06 fd`, with exact preimage/intermediate/final gates and
   Port 1 structurally unreachable. Nineteen focused tests and the real
   target's import/argument-rejection probe pass. Independent source review
-  passed exact commit `9af6bf8` with no blocking correction. It awaits a
-  fresh physical report and separate owner authorization; no live write or
+  passed exact commit `9af6bf8` with no blocking correction. A fresh
+  physical report and separate owner authorization then gated one live C-1
+  invocation. It passed the exact `ff 7f ff 77` -> `fd 7f ff 77` ->
+  `fd 7f fd 77` sequence; only P0_1 changed, reset remained safe, Port 1
+  remained unchanged, and communications is now enabled. Frozen UART
+  counters remained `tx:10 rx:0`, and physical state remained approximately
+  5 W with normal LEDs, no sounds, and nothing abnormal. C-1 is complete; no
   later UART/Ping stage is authorized. See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
-  `notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
+  `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
+  `notes/pod3-c1-frozen-communications-enable-result-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -637,9 +643,10 @@ Next:
    communications is disabled; the two non-default Port-1 outputs are known
    LED controls written by exact U-Boot environment commands. C-0 is
    complete. Independent review passed the fixed P0_1-only C-1 source packet
-   at exact commit `9af6bf8`; obtain a fresh physical report and separate
-   owner authorization before executing it. Do not substitute a plain power
-   cycle, Ping retry, service start, reset pulse, or `JumpToFirmware`.
+   at exact commit `9af6bf8`; the separately authorized live run also passed
+   and left final state `fd 7f fd 77`. Preserve that communications-enabled
+   state and do not repeat C-1. Do not substitute a power cycle, Ping retry,
+   service start, reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`

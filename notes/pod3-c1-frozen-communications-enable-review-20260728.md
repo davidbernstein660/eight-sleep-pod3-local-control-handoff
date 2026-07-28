@@ -2,13 +2,18 @@
 
 ## Status
 
-**INDEPENDENT SOURCE REVIEW PASS AT COMMIT `9af6bf8`; NO LIVE C-1 WRITE
-AUTHORIZED.**
+**INDEPENDENT SOURCE REVIEW PASS AT COMMIT `9af6bf8`; LIVE C-1 LATER
+COMPLETED. THIS REVIEW ITSELF AUTHORIZED NOTHING.**
 
 Independent review reproduced the state arithmetic, verified both literal
 write constructors and every gate, ran the focused tests, and found no
 blocking correction. The reviewer explicitly authorized nothing; a fresh
 physical report and separate owner authorization remain mandatory.
+
+Those later gates were satisfied and one live C-1 invocation completed
+mechanically and physically. See
+`notes/pod3-c1-frozen-communications-enable-result-20260728.md`. The
+source-review boundary and all later-stage prohibitions remain unchanged.
 
 C-0 completed mechanically and returned:
 

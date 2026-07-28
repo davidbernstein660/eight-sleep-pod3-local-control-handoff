@@ -212,16 +212,28 @@ structurally unreachable. Its 19 focused tests and target import-only probe
 pass. Independent source review passed exact commit `9af6bf8` with no
 blocking correction. The reviewed helper remains byte-identical.
 
-The immediate next step is a fresh physical-state report followed by a
-separate owner decision on exactly one C-1 run. Source review does not
-authorize execution. If C-1 is later authorized, laptop-side orchestration
-will record the Frozen UART driver counter line before and after without
-opening the UART. No counter movement is uninformative; an isolated byte or
-UART error after the communications gate changes is treated as an enable
-transient, not protocol traffic. A later passive listen and a later Ping are
-separate gates; passive silence is pre-committed as uninformative. Do not
-power-cycle, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
-pulse reset, or perform an I2C state write without that new authorization.
+The fresh physical gate and separate owner authorization were later
+satisfied. Exactly one C-1 run passed:
+
+```text
+preimage:    ff 7f ff 77
+latch-only:  fd 7f ff 77
+final:       fd 7f fd 77
+```
+
+The checker confirmed only P0_1 changed, reset stayed safe, Port 1 stayed
+unchanged, and communications reached output-low/enabled. Laptop-side
+orchestration recorded identical Frozen UART counters before and after:
+`tx:10 rx:0`, with no error fields. That no-change result was pre-committed
+as uninformative. Post-run physical state remained approximately 5 W with
+normal LEDs, no sounds, and nothing abnormal.
+
+C-1 is complete and must not be retried. The immediate next step is offline
+result review, not another device action. A later passive listen and a later
+Ping remain separate gates; passive silence is pre-committed as
+uninformative. Do not power-cycle as an experiment, retry Ping, start
+Capybara or Frank, issue `JumpToFirmware`, pulse reset, or perform another
+I2C state write.
 
 The C-1 failure boundary is intentionally narrow. If execution stops after
 the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
@@ -229,7 +241,8 @@ latch is electrically invisible. A full Pod power removal and ordinary boot
 is the documented volatile-state revert to `ff 7f ff 77`; a warm reboot is
 not claimed as equivalent. See
 `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
-`notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
+`notes/claude-review-9af6bf8-c1-disposition-20260728.md`, followed by
+`notes/pod3-c1-frozen-communications-enable-result-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock

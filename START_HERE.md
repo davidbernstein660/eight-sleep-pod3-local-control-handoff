@@ -158,10 +158,14 @@ the proposed operation to literal writes `02 fd`, then `06 fd`, with exact
 preimage, intermediate `fd 7f ff 77`, and final `fd 7f fd 77` gates. P0_0
 reset remains input with a high latch; Port 1 is unreachable. Independent
 source review passed exact commit `9af6bf8` with no blocking correction.
-The reviewed helper remains byte-identical; the review additions affect
-documentation and laptop-side evidence capture only. C-1 still requires a
-fresh physical report and separate owner authorization. No C-1 execution,
-passive UART open, or Ping is authorized.
+The reviewed helper remained byte-identical. After a fresh physical report,
+the owner authorized exactly one C-1 invocation. It passed mechanically:
+`ff 7f ff 77` -> `fd 7f ff 77` -> `fd 7f fd 77`, with only P0_1 changed,
+reset safe, Port 1 unchanged, and the communications gate enabled. Frozen
+UART counters remained exactly `tx:10 rx:0`; that no-change observation was
+pre-committed as uninformative. Post-run state remained approximately 5 W
+with normal LEDs, no sounds, and nothing abnormal. C-1 is complete and must
+not be retried. No passive UART open or Ping is authorized.
 
 The exact B-2 review and result are
 `notes/claude-review-802bfde-b2-disposition-20260727.md` and
@@ -174,7 +178,8 @@ review and cause analysis are
 `notes/claude-review-72395a5-c0-disposition-20260728.md` and
 `notes/pod3-c0-pcal6416a-state-read-result-20260728.md`, followed by
 `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
-`notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
+`notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
+`notes/pod3-c1-frozen-communications-enable-result-20260728.md`.
 Continue with the telemetry-first commissioning plan. The Pod is currently
 open on a bench with no water or tubes connected, so every actuator
 command—including opcode `0x40` with a disabled payload—is prohibited. The
