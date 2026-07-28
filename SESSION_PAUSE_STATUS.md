@@ -86,7 +86,10 @@ retry language retained later as chronology.
   are next. Independent procedure review passed with its precision
   correction incorporated; see
   `notes/claude-review-131081e-bl0-disposition-20260728.md`. Ping remains
-  later and separate. No live step is currently authorized.
+  later and separate. The fresh physical report established a stable,
+  historically repeated all-four-indicator aged-idle baseline whose
+  documentation-only refinement awaits short independent review. No live
+  step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

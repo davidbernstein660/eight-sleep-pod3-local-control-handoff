@@ -49,9 +49,11 @@ passed. The BL-0 bracketed receive-only bootloader procedure passed
 independent review with its temporal-scope precision correction
 incorporated; see
 `notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
-report and separate authorization are next. Ping remains a later separate
-gate. No further UART, I2C, reset, or actuator action is currently
-authorized.
+report then identified the historically repeated all-four-indicator
+aged-idle baseline; its documentation-only refinement awaits short
+independent review. Separate BL-0 authorization follows only after that
+review. Ping remains a later separate gate. No further UART, I2C, reset, or
+actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and

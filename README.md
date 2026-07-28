@@ -52,8 +52,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   protected tree now has verified second-copy custody on unmounted,
   kernel-read-only `POD3BACKUP`. The fixed-source BL-0 bracketed receive-only
   bootloader procedure passed independent review after a temporal-scope
-  precision correction; a fresh physical report and separate authorization
-  remain required. Ping remains later and separate.
+  precision correction. The fresh report identified the historically
+  repeated all-four-indicator aged-idle baseline; its documentation-only
+  refinement awaits short independent review before separate authorization.
+  Ping remains later and separate.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

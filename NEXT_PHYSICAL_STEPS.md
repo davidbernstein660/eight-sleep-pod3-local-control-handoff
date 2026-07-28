@@ -10,8 +10,10 @@ released Frozen from the accepted reset hold and parked the latch at
 `fd 7f fd 77`; Frozen is now in bootloader and application firmware is not
 running. Application `1.4.122` / `d5b41de` ran before the reset/release
 sequence. The current accepted physical state is approximately `5 W`, with
-the bottom and rear fans off, one green and one blue control-board LED on,
-no pump/water motion, and no leak or abnormality. All external
+the bottom and rear fans off, all four control-board indicators steadily on
+(main blue, main green, and two small green), no pump/water motion, and no
+leak or abnormality. This matches the previously repeated aged-idle
+bootloader pattern; exact LED semantics remain unresolved. All external
 debug fixtures are disconnected. The stock eMMC backup, Stage A capture,
 A/B access hardening, and second-copy
 custody gates are complete. Read `START_HERE.md`,
@@ -84,10 +86,12 @@ is `notes/pod3-bl0-bracketed-bootloader-passive-procedure-review-20260728.md`;
 independent review passed with one temporal-scope precision correction
 incorporated; see
 `notes/claude-review-131081e-bl0-disposition-20260728.md`. A fresh physical
-report and separate authorization are still required. Firmware transition
-remains another later gate. At that transition, record whether the newly
-observed blue LED extinguishes; this is a non-gating test of the
-bootloader-mode hypothesis.
+report identified a stable all-four-indicator aged-idle baseline; its
+documentation refinement awaits short independent review in
+`notes/pod3-bl0-aged-idle-led-baseline-refinement-20260728.md`. Separate
+authorization is still required. Firmware transition remains another later
+gate. At that transition, record whether the observed blue LED extinguishes;
+this is a non-gating test of the bootloader-mode hypothesis.
 
 Source-review history:
 

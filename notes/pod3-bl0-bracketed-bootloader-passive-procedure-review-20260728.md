@@ -137,9 +137,13 @@ Immediately before BL-0:
 2. The Pod remains on the accepted hardened eMMC slot-A boot.
 3. Hydraulics remain connected; the deliberately drained loop remains
    unprimed and not pressure-tested.
-4. Physical baseline remains approximately `5 W`, PSU green, one green plus
-   one blue control-board LED, both fans off, no pump/water movement, and no
-   leak, heat, smell, clicking, or other abnormality.
+4. Physical baseline remains approximately `5 W`, PSU green, all four
+   control-board indicators steady (main blue, main green, and two small
+   green), both fans off, no pump/water movement, and no leak, heat, smell,
+   clicking, or other abnormality. The immediate post-R-1 two-light state
+   later settled to this historically repeated aged-idle bootloader pattern;
+   see
+   `notes/pod3-bl0-aged-idle-led-baseline-refinement-20260728.md`.
 5. Strict saved-host-key SSH and passwordless root pass.
 6. Frank, DAC, Capybara, Defibrillator, and vendor update/cloud paths remain
    masked with no forbidden owner of `/dev/ttymxc2` or `/dev/i2c-1`.
@@ -239,8 +243,11 @@ three-minute capture, the owner watches:
 - pump/water movement;
 - leaks, heat, smell, clicking, and other abnormality.
 
-The blue bootloader-candidate LED is expected to remain on. Its state remains
-non-gating.
+The current four-indicator pattern is expected to remain steady. The main
+blue bootloader-candidate LED and the delayed small-green indicators remain
+non-gating because their exact drivers and timing semantics are unresolved.
+Any isolated LED change is preserved and reviewed before Ping; it is not
+silently discarded or treated as protocol proof.
 
 Any rise above the established approximately `20 W` hazard threshold, pump
 or water movement, unexpected fan acceleration, leak, heat, smoke, smell, or

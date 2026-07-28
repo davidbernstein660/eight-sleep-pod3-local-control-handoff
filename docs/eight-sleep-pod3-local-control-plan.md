@@ -87,10 +87,12 @@ step.
   R-1 result review subsequently passed. Its complete protected tree now has
   verified second-copy custody on unmounted, kernel-read-only `POD3BACKUP`.
   The fixed-source BL-0 bracketed receive-only bootloader observation now
-  has independent procedure PASS and precedes Ping; a fresh physical report
-  and separate authorization remain required. The blue LED is a bounded
-  candidate bootloader-mode indicator; its predicted extinction at the next
-  firmware transition is non-gating.
+  has independent procedure PASS and precedes Ping. Its fresh physical
+  report found the historically repeated all-four-indicator aged-idle
+  baseline; the documentation-only refinement awaits short independent
+  review before separate authorization. The blue LED is a bounded candidate
+  bootloader-mode indicator; its predicted extinction at the next firmware
+  transition is non-gating.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
