@@ -50,6 +50,12 @@ does not expose the remaining lifetime through this interface. The
 time-limit guarantee therefore depends on loading it with the exact `-t 4h`
 command above rather than adding it without a lifetime.
 
+The protected `.pub` path is a current-session selection and liveness gate,
+not a version-controlled identity pin. The Pod's installed
+`authorized_keys` is the authoritative remote identity check. If a different
+key were substituted locally and loaded into the agent, the local test could
+pass but the Pod would reject authentication.
+
 ## Git Boundary
 
 The current source policy excludes actual SSH keys and literal owner-key

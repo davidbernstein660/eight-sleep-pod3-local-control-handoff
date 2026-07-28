@@ -60,13 +60,15 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   result review and evidence custody passed. The fixed host SSH-wrapper
   argument/exit-status correction passed independent source review. A later
   offline identity delta removes the literal owner-key fingerprint from the
-  current tree and requires the exact matching time-limited agent identity;
-  focused review of that delta remains before execution. Laptop access is
-  granted for at most four hours with
+  current tree and requires a live time-limited agent signature for the
+  protected local `.pub` file. Focused review passed; the Pod's
+  `authorized_keys` remains the actual remote identity gate. Laptop access
+  is granted for at most four hours with
   `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`; see
-  `docs/time-limited-owner-ssh-access.md`. Ping remains later, separate, and
-  gated on media preflight, a fresh physical report, and explicit
-  authorization.
+  `docs/time-limited-owner-ssh-access.md` and
+  `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
+  Ping remains later, separate, and gated on media preflight, a fresh
+  physical report, and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

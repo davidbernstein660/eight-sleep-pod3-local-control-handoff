@@ -58,13 +58,15 @@ passed. Evidence custody and a reviewed fix preventing an SSH destination
 from entering command position while recording every remote exit were the
 next gates. The fixed wrapper passed independent source review, and BL-0
 evidence custody is complete. A later offline-only identity delta removes
-the literal owner-key fingerprint from the current tree and makes a matching
-time-limited `ssh-agent` identity mandatory; it awaits focused independent
-review. See
-`notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
-After that review, the fixed media preflight, a fresh concise physical
-report, and separate one-Ping authorization remain required. No further
-UART, I2C, reset, or actuator action is currently authorized.
+the literal owner-key fingerprint from the current tree and makes a live
+time-limited `ssh-agent` signature for the protected local `.pub` file
+mandatory. Focused independent review passed; see
+`notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
+The Pod's `authorized_keys`, not the local `.pub` path, remains the
+authoritative remote identity gate. The fixed media preflight, a fresh
+concise physical report, and separate one-Ping authorization remain
+required. No further UART, I2C, reset, or actuator action is currently
+authorized.
 
 ## Time-Limited Owner SSH Gate
 

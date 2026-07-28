@@ -7,7 +7,9 @@
 > historical PASS evidence for `710bd4d`; the “Agent And Evidence
 > Boundaries” and “Public-Key Fingerprint Decision” sections do not describe
 > the new delta. See
-> `notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+> `notes/pod3-time-limited-agent-identity-delta-review-20260728.md` and its
+> PASS in
+> `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
 
 ## Disposition
 

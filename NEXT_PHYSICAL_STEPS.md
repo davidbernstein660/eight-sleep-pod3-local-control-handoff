@@ -93,10 +93,12 @@ argument/exit-status correction passed independent source review; see
 `notes/pod3-fixed-bracketed-ping-wrapper-review-20260728.md` and
 `notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
 A later offline identity delta removes the literal owner-key fingerprint
-from the current tree and makes the matching time-limited agent identity the
-required signing path. It awaits focused independent review; see
-`notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
-After that review, run
+from the current tree and makes a live time-limited agent signature for the
+protected local `.pub` path mandatory. Focused independent review passed;
+the Pod's `authorized_keys` remains the authoritative remote identity gate.
+See
+`notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
+Run
 `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519` when a new
 access window is needed. The fixed media preflight, a fresh concise physical
 report, and separate authorization for one Ping still apply. Firmware

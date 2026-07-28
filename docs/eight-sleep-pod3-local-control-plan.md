@@ -96,9 +96,10 @@ step.
   Independent result review and second-copy custody passed. A fixed host
   SSH-wrapper argument/exit-status correction passed independent source
   review. A later offline identity delta removes the literal owner-key
-  fingerprint from the current tree and requires a matching time-limited
-  `ssh-agent` identity selected through the protected local `.pub` file; it
-  awaits focused independent review. The access window is opened with
+  fingerprint from the current tree and requires a live time-limited
+  `ssh-agent` signature selected through the protected local `.pub` file.
+  Focused independent review passed; the Pod's `authorized_keys` remains the
+  authoritative remote identity gate. The access window is opened with
   `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
   LEDs remain non-gating observations rather than protocol or mode
   acceptance evidence. Ping remains separately authorized after media

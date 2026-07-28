@@ -101,9 +101,10 @@ retry language retained later as chronology.
   `notes/claude-review-710bd4d-ping-wrapper-disposition-20260728.md`.
   A later offline-only identity delta removes the literal owner-key
   fingerprint from the current Git tree, selects the protected local `.pub`
-  file, and requires a matching time-limited agent identity. It awaits
-  focused independent review; see
-  `notes/pod3-time-limited-agent-identity-delta-review-20260728.md`.
+  file, and requires a live time-limited agent signature. Focused independent
+  review passed; the Pod's `authorized_keys` remains the authoritative remote
+  identity gate. See
+  `notes/claude-review-27bbe6a-time-limited-agent-disposition-20260728.md`.
   The access command is
   `ssh-add -t 4h /home/ubuntu/Downloads/pod3-key/pod3_owner_ed25519`.
   Media preflight, a fresh concise physical report, and a separate one-Ping
