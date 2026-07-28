@@ -2,7 +2,13 @@
 
 ## Status
 
-**SOURCE-ONLY REVIEW PACKET. NO LIVE C-1 WRITE AUTHORIZED.**
+**INDEPENDENT SOURCE REVIEW PASS AT COMMIT `9af6bf8`; NO LIVE C-1 WRITE
+AUTHORIZED.**
+
+Independent review reproduced the state arithmetic, verified both literal
+write constructors and every gate, ran the focused tests, and found no
+blocking correction. The reviewer explicitly authorized nothing; a fresh
+physical report and separate owner authorization remain mandatory.
 
 C-0 completed mechanically and returned:
 
@@ -183,7 +189,10 @@ The helper has no automatic retry and no rollback write.
   `last-fixed-data-write-outcome-unknown`; the direction write is not
   attempted.
 - A successful latch write followed by a readback failure leaves only a
-  dormant low P0_1 latch while P0_1 remains an input.
+  dormant low P0_1 latch while P0_1 remains an input. Both Frozen pins are
+  still high-impedance, so this intermediate state is electrically identical
+  at the board pins to the C-0 preimage. The changed latch is internal and
+  invisible until a direction bit changes.
 - A failed or incomplete direction write is reported as ambiguous and is not
   retried.
 - A final readback mismatch causes failure without another write.
@@ -205,6 +214,22 @@ ff7fff77 | fd7fff77 | fd7ffd77
 and verifies all snapshot hashes, transaction counts, binding/ownership
 checks, unchanged Port 1, safe reset, and enabled communications.
 
+### Volatile Revert
+
+The PCAL6416A state is volatile. A **full Pod power removal and subsequent
+ordinary boot** restores the exact C-0 state:
+
+- PCAL power-on restores Output Port 0 to `0xff`;
+- U-Boot writes Output Port 1 `0x7f`;
+- U-Boot writes Configuration Port 1 `0x77`; and
+- U-Boot's `reset_i2c_inputs` writes Configuration Port 0 `0xff`.
+
+The resulting state is again `ff 7f ff 77`. A warm Linux reboot is not
+claimed to reset the Port-0 output latch, so only full removal of expander
+power is the documented revert. No revert is expected to be necessary:
+communications enabled is the desired state, and the latch-only abort state
+is electrically inert.
+
 ## Pre-Committed Interpretation And Later Gates
 
 C-1 success means only that the physical communications gate reached the
@@ -215,6 +240,20 @@ Its boot banner is therefore probably already gone. A separately authorized
 passive UART listen after C-1 may return zero bytes even when C-1 worked
 perfectly. That silence is pre-committed as **uninformative**, not a C-1
 failure and not proof of a broken receive path.
+
+Enabling a gated UART buffer or level shifter can itself create a brief edge
+on the SoC RX line. The laptop-side procedure will capture the exact Frozen
+line from `/proc/tty/driver/IMX-uart` immediately before and after C-1,
+without opening the UART. A changed `rx`, framing, break, parity, or overrun
+counter would be useful evidence that the physical path became live. No
+counter change is equally compatible with success because a closed port may
+not count the transient.
+
+For the later passive capture, a lone byte or isolated UART error is
+pre-committed as an enable transient, not Frozen protocol traffic. Only a
+complete frame with valid structure and CRC can count as protocol evidence.
+For the later Ping stage, only a valid Pong frame—expected `81 00 42` in
+bootloader mode—can establish the end-to-end chain.
 
 The staged causal test is:
 

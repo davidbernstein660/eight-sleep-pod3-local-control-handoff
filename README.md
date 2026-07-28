@@ -173,9 +173,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   U-Boot's LED commands and established that no kernel expander gpiochip or
   driver is bound. A source-only C-1 packet permits only literal `02 fd` and
   `06 fd` writes with exact intermediate/final readback, preserving a high
-  reset latch, input reset direction, and every Port-1 bit. It awaits
-  independent review and separate execution authorization. See
-  `notes/pod3-c1-frozen-communications-enable-review-20260728.md`.
+  reset latch, input reset direction, and every Port-1 bit. Independent
+  source review passed exact commit `9af6bf8` with no blocking correction.
+  It still awaits a fresh physical report and separate execution
+  authorization. See
+  `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
+  `notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven

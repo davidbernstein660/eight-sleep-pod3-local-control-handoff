@@ -263,9 +263,12 @@ retry language retained later as chronology.
   expander driver is bound. Source-only C-1 now permits only fixed writes
   `02 fd`, then `06 fd`, with exact preimage/intermediate/final gates and
   Port 1 structurally unreachable. Nineteen focused tests and the real
-  target's import/argument-rejection probe pass. It awaits independent
-  source review; no live write or later UART/Ping stage is authorized. See
-  `notes/pod3-c1-frozen-communications-enable-review-20260728.md`.
+  target's import/argument-rejection probe pass. Independent source review
+  passed exact commit `9af6bf8` with no blocking correction. It awaits a
+  fresh physical report and separate owner authorization; no live write or
+  later UART/Ping stage is authorized. See
+  `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
+  `notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -633,8 +636,9 @@ Next:
 6. Preserve the C-0 result `ff 7f ff 77`: P0_0 reset is released and P0_1
    communications is disabled; the two non-default Port-1 outputs are known
    LED controls written by exact U-Boot environment commands. C-0 is
-   complete. Independently review the fixed P0_1-only C-1 source packet; do
-   not execute it without new authorization. Do not substitute a plain power
+   complete. Independent review passed the fixed P0_1-only C-1 source packet
+   at exact commit `9af6bf8`; obtain a fresh physical report and separate
+   owner authorization before executing it. Do not substitute a plain power
    cycle, Ping retry, service start, reset pulse, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.

@@ -209,14 +209,27 @@ packet now targets only P0_1: exact two-byte write `02 fd`, verify
 `fd 7f ff 77`, exact two-byte write `06 fd`, then verify `fd 7f fd 77`.
 The reset latch stays high, reset direction stays input, and Port 1 is
 structurally unreachable. Its 19 focused tests and target import-only probe
-pass.
+pass. Independent source review passed exact commit `9af6bf8` with no
+blocking correction. The reviewed helper remains byte-identical.
 
-The immediate next step is independent source review, not execution. C-1
-still requires a fresh physical report and separate authorization. A later
-passive listen and a later Ping are separate gates; passive silence is
-pre-committed as uninformative. Do not power-cycle, retry Ping, start
-Capybara or Frank, issue `JumpToFirmware`, pulse reset, or perform an I2C
-state write from the current state.
+The immediate next step is a fresh physical-state report followed by a
+separate owner decision on exactly one C-1 run. Source review does not
+authorize execution. If C-1 is later authorized, laptop-side orchestration
+will record the Frozen UART driver counter line before and after without
+opening the UART. No counter movement is uninformative; an isolated byte or
+UART error after the communications gate changes is treated as an enable
+transient, not protocol traffic. A later passive listen and a later Ping are
+separate gates; passive silence is pre-committed as uninformative. Do not
+power-cycle, retry Ping, start Capybara or Frank, issue `JumpToFirmware`,
+pulse reset, or perform an I2C state write without that new authorization.
+
+The C-1 failure boundary is intentionally narrow. If execution stops after
+the first `02 fd` latch write, P0_0 and P0_1 remain inputs, so the changed
+latch is electrically invisible. A full Pod power removal and ordinary boot
+is the documented volatile-state revert to `ff 7f ff 77`; a warm reboot is
+not claimed as equivalent. See
+`notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
+`notes/claude-review-9af6bf8-c1-disposition-20260728.md`.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
