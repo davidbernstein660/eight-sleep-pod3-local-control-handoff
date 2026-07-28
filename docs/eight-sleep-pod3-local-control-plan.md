@@ -109,8 +109,10 @@ step.
   separate checkpoint-bound fixed-capability transition wrapper and 13 host
   tests passed focused source review at `aa19135`. A narrow offline
   RX-bracket correction now rejects counter deficits while recording
-  positive timing excess, passes 15 focused tests, and awaits focused delta
-  review before the separately gated firmware transition.
+  positive timing excess and passed focused review at `0e12b4f`. A final
+  offline refinement accepts and records at most `1,036` excess bytes,
+  rejects a larger anomaly, passes 17 focused tests, and awaits focused
+  delta review before the separately gated firmware transition.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

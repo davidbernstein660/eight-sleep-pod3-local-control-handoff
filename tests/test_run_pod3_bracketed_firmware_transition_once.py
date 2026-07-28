@@ -426,6 +426,12 @@ class TransitionWrapperTests(unittest.TestCase):
                 status,
             )
             self.assertIn("uart_rx_bracket_excess=0\n", status)
+            self.assertIn(
+                "uart_rx_bracket_excess_max={}\n".format(
+                    self.module.MAX_RX_BRACKET_EXCESS_BYTES
+                ),
+                status,
+            )
 
     def test_positive_rx_bracket_excess_is_recorded_and_accepted(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -445,6 +451,67 @@ class TransitionWrapperTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
             self.assertIn("uart_rx_bracket_excess=2\n", status)
             self.assertEqual(base.calls.count("05-transition"), 1)
+
+    def test_rx_bracket_excess_at_ceiling_is_accepted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = pathlib.Path(temporary) / "evidence"
+            evidence.mkdir(mode=0o700)
+            base = FakeBase(
+                self.module,
+                rx_bracket_excess=(
+                    self.module.MAX_RX_BRACKET_EXCESS_BYTES
+                ),
+            )
+            with mock.patch.object(
+                self.module,
+                "_make_evidence_dir",
+                return_value=evidence,
+            ):
+                returncode, _ = self.module.execute_once(ROOT, base)
+
+            self.assertEqual(returncode, 0)
+            self.assertEqual(base.calls.count("05-transition"), 1)
+            status = (
+                evidence / "STATUS_SUCCESS"
+            ).read_text(encoding="utf-8")
+            self.assertIn(
+                "uart_rx_bracket_excess={}\n".format(
+                    self.module.MAX_RX_BRACKET_EXCESS_BYTES
+                ),
+                status,
+            )
+
+    def test_rx_bracket_excess_above_ceiling_fails_without_retry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = pathlib.Path(temporary) / "evidence"
+            evidence.mkdir(mode=0o700)
+            excess = self.module.MAX_RX_BRACKET_EXCESS_BYTES + 1
+            base = FakeBase(
+                self.module,
+                rx_bracket_excess=excess,
+            )
+            with mock.patch.object(
+                self.module,
+                "_make_evidence_dir",
+                return_value=evidence,
+            ):
+                returncode, _ = self.module.execute_once(ROOT, base)
+
+            self.assertEqual(returncode, 1)
+            self.assertEqual(base.calls.count("05-transition"), 1)
+            status = (
+                evidence / "STATUS_FAILED"
+            ).read_text(encoding="utf-8")
+            self.assertIn("authorization_consumed=yes\n", status)
+            self.assertIn(
+                "uart_rx_bracket_excess={}\n".format(excess),
+                status,
+            )
+            self.assertIn(
+                "transition UART RX bracket excess exceeds "
+                "reviewed ceiling",
+                status,
+            )
 
     def test_rx_counter_deficit_fails_after_one_attempt(self):
         with tempfile.TemporaryDirectory() as temporary:

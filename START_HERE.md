@@ -76,9 +76,12 @@ focused source review at `aa19135`; see
 `notes/claude-review-aa19135-transition-wrapper-disposition-20260728.md`.
 Claude then identified a possible false failure in exact RX-counter
 reconciliation after a successful transition. A narrow offline correction
-now rejects a deficit, records any positive bracket excess, and passes 15
-focused tests; it awaits focused delta review. See
-`notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
+that rejects a deficit and records positive bracket excess passed focused
+review at `0e12b4f`. Claude's non-blocking refinement then identified the
+unbounded-excess asymmetry. A final offline ceiling now accepts and records
+`0..1,036` excess bytes, rejects anything larger, and passes 17 focused
+tests; it awaits focused delta review. See
+`notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
 No repeat Ping, transition, UART/I2C action, reset, or actuator action is
 currently authorized.
 

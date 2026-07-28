@@ -119,9 +119,11 @@ retry language retained later as chronology.
   source review at `aa19135`; see
   `notes/claude-review-aa19135-transition-wrapper-disposition-20260728.md`.
   A narrow offline RX-bracket correction now rejects counter deficits while
-  recording positive timing excess, passes 15 focused tests, and awaits
+  recording positive timing excess and passed focused review at `0e12b4f`.
+  A final offline refinement accepts and records at most `1,036` excess
+  bytes, rejects a larger anomaly, passes 17 focused tests, and awaits
   focused delta review; see
-  `notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
+  `notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
   No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains

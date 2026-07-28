@@ -61,6 +61,12 @@ EXPECTED_UART_RX_BEFORE = 14486
 EXPECTED_TRANSITION_TX_BYTES = 5
 EXPECTED_PROTOCOL_OUTCOME = "positive-expected-application-startup"
 
+# This is an anomaly ceiling, not a claimed hardware-buffer capacity. One
+# protocol frame is at most 259 bytes (SOF, length, 255-byte payload, CRC).
+# Four maximum frames tolerate a generous close-boundary backlog while
+# refusing a gross helper/kernel accounting divergence.
+MAX_RX_BRACKET_EXCESS_BYTES = 4 * 259
+
 
 class TransitionWrapperError(RuntimeError):
     """The fixed wrapper cannot preserve its reviewed boundary."""
@@ -379,16 +385,32 @@ def execute_once(
             raise TransitionWrapperError(
                 "transition UART TX delta is not exactly five"
             )
-        # The kernel-counter bracket is wider than the helper's open-to-close
-        # capture. Application bytes may therefore arrive after helper close
-        # but before this counter snapshot. A deficit is contradictory; an
-        # excess is retained as evidence instead of manufacturing a failure.
+        # The kernel counter includes bytes accepted while the descriptor was
+        # open; helper output includes only bytes read before close. Bytes
+        # already counted but unread at close can therefore produce an
+        # excess. A deficit is contradictory, and a gross excess remains a
+        # stop-and-review condition.
         rx_delta = rx_after - rx_before
+        rx_bracket_excess = rx_delta - len(response)
+        status.update(
+            {
+                "uart_rx_after": str(rx_after),
+                "uart_rx_before": str(rx_before),
+                "uart_rx_bracket_excess": str(rx_bracket_excess),
+                "uart_rx_bracket_excess_max": str(
+                    MAX_RX_BRACKET_EXCESS_BYTES
+                ),
+                "uart_rx_delta": str(rx_delta),
+            }
+        )
         if rx_delta < len(response):
             raise TransitionWrapperError(
                 "transition UART RX delta is smaller than raw response"
             )
-        rx_bracket_excess = rx_delta - len(response)
+        if rx_bracket_excess > MAX_RX_BRACKET_EXCESS_BYTES:
+            raise TransitionWrapperError(
+                "transition UART RX bracket excess exceeds reviewed ceiling"
+            )
         _require_transition_metadata(transition_metadata)
         _require_transition_acceptance(transition_acceptance)
 
@@ -411,10 +433,6 @@ def execute_once(
                 "transition_response_bytes": str(len(response)),
                 "transition_response_sha256": _sha256_bytes(response),
                 "status": "success",
-                "uart_rx_after": str(rx_after),
-                "uart_rx_before": str(rx_before),
-                "uart_rx_bracket_excess": str(rx_bracket_excess),
-                "uart_rx_delta": str(rx_delta),
                 "uart_tx_after": str(tx_after),
                 "uart_tx_before": str(tx_before),
                 "uart_tx_delta": str(tx_after - tx_before),

@@ -107,9 +107,11 @@ passed. Verified second-copy Ping-evidence custody is complete;
 `POD3BACKUP` is unmounted, kernel read-only, and safe to unplug. The separate
 checkpoint-bound wrapper and its original 13 tests passed focused source
 review at `aa19135`. A narrow offline RX-bracket correction now rejects
-counter deficits while recording positive timing excess, passes 15 focused
-tests, and awaits focused delta review; see
-`notes/pod3-transition-wrapper-rx-bracket-delta-review-20260728.md`.
+counter deficits while recording positive timing excess and passed focused
+review at `0e12b4f`. A final offline refinement accepts and records at most
+`1,036` excess bytes, rejects a larger anomaly, passes 17 focused tests, and
+awaits focused delta review; see
+`notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
 Firmware transition remains another later gate with its own fresh report and
 authorization. At that transition, any LED change is a non-gating
 observation, not an acceptance requirement.

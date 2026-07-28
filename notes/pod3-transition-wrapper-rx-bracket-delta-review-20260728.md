@@ -1,5 +1,13 @@
 # Pod 3 Transition-Wrapper RX-Bracket Delta Review — 2026-07-28
 
+> Historical packet: Claude passed the exact `0e12b4f` sources documented
+> here. The current wrapper contains a later bounded-excess refinement and
+> therefore no longer has the hashes below. Do not execute from this packet.
+> Review
+> `notes/claude-review-0e12b4f-transition-rx-delta-disposition-20260728.md`
+> and
+> `notes/pod3-transition-wrapper-rx-ceiling-delta-review-20260728.md`.
+
 ## Disposition Requested
 
 Focused offline review of one evidence-reconciliation correction after

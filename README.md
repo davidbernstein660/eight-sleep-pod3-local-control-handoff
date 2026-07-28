@@ -73,7 +73,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   evidence custody passed. The original separate checkpoint-bound fixed
   transition wrapper and 13 host tests passed focused source review at
   `aa19135`. A narrow offline RX-bracket correction now rejects counter
-  deficits while recording timing excess, passes 15 focused tests, and
+  deficits while recording timing excess and passed focused review at
+  `0e12b4f`. A final offline refinement accepts and records at most `1,036`
+  excess bytes, rejects a larger anomaly, passes 17 focused tests, and
   awaits focused delta review before the separately gated firmware
   transition.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
