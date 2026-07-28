@@ -330,11 +330,26 @@ Only after C-0 is accepted may a Frozen-only port-0 write be designed. No
 I2C transaction, service start, power cycle, Ping retry, or
 `JumpToFirmware` is currently authorized.
 
+The exact map sharpens the cause. P0_0 reset is input/high-Z in both PCAL
+power-on state and vendor steady state, while P0_1 communications changes
+from input/high-Z at power-on to output-low under vendor initialization.
+Therefore P0_1—not release from a continuously asserted reset—is the leading
+missing operation. The STM32F030xC NRST input independently has a documented
+weak internal pull-up, supporting the vendor's high-Z release design.
+
+C-0 passed independent source review without a blocking correction. Its
+falsifiable leading prediction is `ff ff ff ff`. If confirmed, the future
+C-1 maximum shrinks to two port-0 read-modify-writes: clear P0_1 in the
+Output latch first, then clear P0_1 in Configuration. It needs no port-1
+access and no reset pulse. Passive UART listening must precede any further
+action; a reset pulse remains a separate later discriminator.
+
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
 `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
-`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
+`notes/claude-review-72395a5-c0-disposition-20260728.md`.
 
 ## Network Reliability Prerequisite
 
@@ -502,8 +517,9 @@ With Gate F closed, the next safe work is:
 8. preserve the post-B-2 finding that the masked Capybara reset/enable path
    is the leading explanation for all three silent runs;
 9. reject the public OpenSleep direction-before-output sequence;
-10. independently review—but do not yet execute—the fixed C-0 Output and
-    Configuration register-pair read;
+10. preserve the independent C-0 source PASS, but do not execute the fixed
+    Output and Configuration register-pair read without separate
+    authorization;
 11. do not design a port-0 Frozen write until C-0 is accepted;
 12. preserve the targeted jump-safety analysis while keeping
    `JumpToFirmware` separately gated and unauthorized;

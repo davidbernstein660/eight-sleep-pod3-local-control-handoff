@@ -184,6 +184,12 @@ outputs selected by configuration value `0x31` are Sensor power, EEPROM
 write protect, RGB LED enable, and the blue/green debug LEDs—not anonymous
 pump, TEC, valve, solenoid, or fan controls.
 
+The map also sharpens the cause: P0_0 is input/high-Z both at PCAL power-on
+and in the vendor steady state, so reset is likely released throughout.
+P0_1 alone changes from input/high-Z at power-on to output-low/enabled under
+the vendor configuration. Missing P0_1 communications enable is therefore
+the leading explanation—not a continuously asserted reset.
+
 One boundary remains: the current PCAL6416A registers were not read live.
 Therefore the exact present register bytes and physical reset/communications
 line states were not directly measured. The cause conclusion is strongly
@@ -209,11 +215,16 @@ selector before receiving the pair, so “read-only” means no output/config
 data mutation—not literally zero master-write bytes. Input Port 0/1 are
 excluded because their read semantics can clear interrupt state.
 
+Independent review of exact commit `72395a5` passed without a blocking
+correction. C-0's leading prediction is `ff ff ff ff`. It remains unexecuted
+and separately unauthorized.
+
 Only after C-0 is accepted may a Frozen-only write be designed. Exact vendor
-evidence bounds such a future design to port 0: set P0_0/P0_1 low latches
-first, make P0_1 output-low, pulse P0_0 output-low for 100 ms, and return
-P0_0 to input. It need not touch port 1. That is a design bound, not an
-authorization.
+evidence bounds the first future design to P0_1 on port 0: clear its Output
+latch first, then clear its Configuration bit to make it output-low. It need
+not touch P0_0 or port 1. Passive UART listening follows; a reset pulse is a
+separate later discriminator, not part of communications enable. That is a
+design bound, not an authorization.
 
 The Pod remains open on a dry bench with no hydraulics. No I²C write, UART
 retry, `JumpToFirmware`, Frank/Capybara start, power cycle, or actuator is

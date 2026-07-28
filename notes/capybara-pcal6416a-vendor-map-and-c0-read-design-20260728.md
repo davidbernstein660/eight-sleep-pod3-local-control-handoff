@@ -2,11 +2,16 @@
 
 ## Disposition
 
-**EXACT VENDOR MAP RECOVERED OFFLINE. C-0 SOURCE IS REVIEW-ONLY.**
+**EXACT VENDOR MAP RECOVERED OFFLINE. C-0 PASSED SOURCE REVIEW.**
 
 Claude's warning about the public OpenSleep register ordering is correct.
 The exact vendor assemblies now resolve the anonymous pins and show the
 ordering Eight Sleep uses.
+
+Independent review of exact commit
+`72395a5437ec7f4bdc884cc916169d977e3427f0` returned **PASS with no blocking
+correction**. That PASS covers source and procedure only; C-0 has not been
+executed or authorized.
 
 No live I2C transaction, UART operation, service start, power change, GPIO
 change, MCU transition, or actuator command occurred during this work.
@@ -139,16 +144,43 @@ Frank, owns the physical reset.
 ## Corrected Frozen-Only Write Boundary
 
 No write is yet designed or authorized. The exact map does establish its
-future maximum scope:
+future maximum scope. It also sharpens the likely cause:
+
+- P0_0 reset is input/high-Z in both PCAL power-on state and vendor steady
+  state;
+- P0_1 communications is input/high-Z at power-on but output-low in vendor
+  steady state; and
+- therefore the likely missing operation is P0_1 communications enable, not
+  release from a continuously asserted reset.
+
+The STM32F030xC data sheet independently specifies a weak internal pull-up on
+NRST (`25–55 kΩ`, typical `40 kΩ`). Together with the exact vendor use of
+input/high-Z as the release state, this makes reset release well supported
+without an Input Port read.
+
+Primary source:
+
+```text
+https://www.st.com/resource/en/datasheet/stm32f030c8.pdf
+```
+
+If C-0 confirms PCAL power-on defaults, a first Frozen-only
+communications-enable operation can be smaller than the full vendor
+initialization:
 
 - a Frozen-only operation needs only Output Port 0 and Configuration Port 0;
 - it need not touch Output Port 1 or Configuration Port 1;
 - it must preserve every unrelated bit through read-modify-write;
-- it must place the P0_0/P0_1 low latches before making either pin an output;
-- it must make P0_1 output-low for communications;
-- it must pulse P0_0 output-low for 100 ms and return P0_0 to input; and
+- it must clear only P0_1 in Output Port 0 first;
+- it must then clear only P0_1 in Configuration Port 0, making it output-low;
+- it must leave P0_0 direction as input/high-Z;
 - it must not expose arbitrary bus, address, register, value, duration, or
   retry inputs.
+
+No reset pulse belongs in that first enable. Passive UART listening comes
+next. A 100 ms P0_0 reset pulse remains a later, separately designed
+discriminator if communications enable alone produces silence; the retained
+stock evidence predicts a fresh `BL:` banner after such a pulse.
 
 This boundary remains design evidence only. Current register state must be
 observed before any write packet is proposed.
@@ -233,16 +265,36 @@ Two complete reference states are known:
 
 | Four bytes | Interpretation |
 |---|---|
-| `ff ff ff ff` | PCAL power-on output latches and all-input directions |
+| `ff ff ff ff` | predicted current state: PCAL power-on latches and all-input directions; reset released, communications disabled |
 | `fc 3f fd 31` | exact vendor `ConfigHardware()` state |
 
-Other values are admissible observations, not automatic failures. The raw
-four bytes must be preserved and interpreted bit by bit. In particular:
+The leading C-0 prediction is therefore `ff ff ff ff`. It is falsifiable:
+another result is still a mechanically valid capture, but the missing-P0_1
+causal account must then be reconsidered rather than treated as confirmed.
+
+Other values remain admissible observations. The raw four bytes must be
+preserved and interpreted bit by bit. In particular:
 
 - P0_0 config input means Frozen reset is released/high-impedance;
 - P0_0 output with low latch means reset is asserted;
 - P0_1 output with low latch means Frozen communications are enabled; and
 - P0_1 input or output-high does not match the vendor enabled state.
+
+### Why Input Port 0 Remains Excluded
+
+Independent review offered Input Port 0 as an optional way to observe the
+actual level on high-impedance P0_0. C-0 remains unchanged:
+
+- STM32 NRST has an internal weak pull-up;
+- vendor code deliberately releases reset through high-impedance;
+- Output and Configuration pairs fully determine the expander control
+  posture that C-0 is intended to test; and
+- reading a PCAL Input Port can clear interrupt state.
+
+If the four-byte result is unexpected or a later reset-specific question
+requires actual pin level, Input Port 0 can receive its own explicit
+side-effect analysis and authorization. It is not silently added after the
+source PASS.
 
 ## Offline Validation
 
@@ -297,3 +349,7 @@ review, physical gate, and authorization.
    unverified offline and blocking before a live run?
 9. Is any additional correction required before C-0 can receive a separate
    owner authorization?
+
+Independent review answered all nine without a blocking defect. The
+disposition is preserved in
+`notes/claude-review-72395a5-c0-disposition-20260728.md`.

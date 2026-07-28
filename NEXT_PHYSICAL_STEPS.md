@@ -202,9 +202,12 @@ experiment.
 The next live gate is C-0, not subsystem enable. Its fixed helper reads only
 Output Port 0/1 (`0x02/0x03`) and Configuration Port 0/1 (`0x06/0x07`).
 It excludes input registers, generic I2C parameters, and register-data writes.
-It awaits independent review and separate authorization. Do not power-cycle,
-retry Ping, start Capybara or Frank, issue `JumpToFirmware`, or perform any
-I2C transaction from the current state.
+Independent source review passed with no blocking correction. Its leading
+prediction is `ff ff ff ff`: P0_0 reset high-Z/released and P0_1
+communications high-Z/disabled. It still awaits a fresh physical-state report
+and separate owner authorization. Do not power-cycle, retry Ping, start
+Capybara or Frank, issue `JumpToFirmware`, or perform any I2C transaction
+from the current state.
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
@@ -226,7 +229,8 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md`, and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, followed by
 `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
-`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+`notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
+`notes/claude-review-72395a5-c0-disposition-20260728.md`.
 
 The Pod is presently open on a workbench with no water or tubes connected.
 This permits structurally non-actuating Tier-2 work, but no pump, TEC,

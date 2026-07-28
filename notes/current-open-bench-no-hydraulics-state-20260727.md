@@ -57,8 +57,10 @@ Capybara-owned I2C subsystem reset/communications prerequisite. Exact vendor
 decompilation maps P0_0/P0_1 and establishes output-before-direction
 ordering, but that does not authorize a write. OpenSleep's public sequence
 must not be replayed. C-0, the proposed fixed read of only PCAL Output and
-Configuration pairs, also remains review-only: no I2C read or write, service
-start, or subsystem transition is presently authorized.
+Configuration pairs, passed independent source review but remains
+unexecuted: no I2C read or write, service start, or subsystem transition is
+presently authorized. Its leading predicted state is `ff ff ff ff`, meaning
+reset released/high-Z and communications disabled/high-Z.
 
 In particular, `SetTargetTemperature` opcode `0x40` remains prohibited even
 when its payload carries an `enabled=0` or “disabled” flag. It is an

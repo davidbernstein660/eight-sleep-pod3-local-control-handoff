@@ -153,14 +153,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   that vendor initialization writes output latches `fc 3f` before directions
   `fd 31`, then pulses reset for 100 ms. OpenSleep reverses that critical
   ordering and does not deliberately program Output Port 1, so its sequence
-  must not be replayed. The next live stage is separately reviewed C-0:
-  read only Output and Configuration register pairs with a fixed helper,
-  before designing any write. No I2C transaction, Ping retry, service start,
-  power cycle, or mode transition is authorized. See
+  must not be replayed. P0_0 reset is high-Z/released in both expected steady
+  states, while P0_1 communications changes from high-Z/disabled at power-on
+  to output-low/enabled under the vendor configuration. Missing P0_1 enable
+  is now the leading cause. C-0's fixed Output/Configuration register read
+  passed independent source review with the falsifiable prediction
+  `ff ff ff ff`; it still requires separate execution authorization. No I2C
+  transaction, Ping retry, service start, power cycle, or mode transition is
+  authorized. See
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
   `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
   `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
-  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
+  `notes/claude-review-72395a5-c0-disposition-20260728.md`.
   Telemetry-only commissioning comes
   before Home Assistant actuation. See
   `docs/local-control-commissioning-plan.md`. The exact B-0 source, eleven
@@ -192,7 +197,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   output-before-direction startup order are now recovered; the public
   OpenSleep ordering is explicitly rejected. Current expander registers
   remain unread, so C-0 is a fixed, no-register-data-write observation gate
-  awaiting independent review and separate authorization. Targeted
+  that passed independent source review and awaits separate owner
+  authorization. Its leading prediction is `ff ff ff ff`: reset released
+  but P0_1 communications disabled. Targeted
   application tracing separately finds no
   auto-prime path, identifies `0x53` as an outbound status heartbeat, and the
   retained stock jump shows pumps/TECs/valves remaining off while a low
@@ -213,7 +220,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
   `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, followed by
   `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
-  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
+  `notes/claude-review-72395a5-c0-disposition-20260728.md`.
 - Current physical constraint: the Pod is open on a workbench with no water
   or tubes connected. No actuator command is permitted until the hydraulic
   loop is deliberately restored and passes a new physical/safety gate.

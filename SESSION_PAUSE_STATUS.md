@@ -245,13 +245,16 @@ retry language retained later as chronology.
   reset, P0_1 is the active-low Frozen communications gate, output latches
   `fc 3f` precede directions `fd 31`, and reset is pulsed output-low for
   100 ms before returning to input/high-Z. OpenSleep's public sequence
-  configures directions first and must not be replayed. The next proposed
-  live stage is C-0, a fixed read of only Output and Configuration pairs;
-  it remains unexecuted and unauthorized. See
+  configures directions first and must not be replayed. P0_0 reset is
+  high-Z/released in both expected steady states; P0_1 communications is the
+  likely missing enable. C-0, a fixed read of only Output and Configuration
+  pairs, passed independent source review with expected result
+  `ff ff ff ff`; it remains unexecuted and unauthorized. See
   `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
   `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
   `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
-  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
+  `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
+  `notes/claude-review-72395a5-c0-disposition-20260728.md`.
 - The Pod is currently powered in its accepted access-only state. Gate D/Gate
   E is independently accepted and its rollback evidence has verified
   two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
@@ -619,10 +622,10 @@ Next:
 6. Preserve the post-B-2 finding that Capybara normally performs the missing
    PCAL6416A subsystem reset/communications sequence before Frank uses the
    UART. Reject OpenSleep's direction-before-output ordering. Independently
-   review—but do not execute without a new authorization—the fixed C-0 read
-   of Output and Configuration pairs. Do not design a Frozen write until
-   C-0 is accepted, and do not substitute a plain power cycle, Ping retry,
-   service start, or `JumpToFirmware`.
+   reviewed C-0 is ready but must not execute without a new authorization.
+   Its expected four-byte state is `ff ff ff ff`. Do not design a Frozen
+   write until C-0 is accepted, and do not substitute a plain power cycle,
+   Ping retry, service start, or `JumpToFirmware`.
 7. Keep every Home Assistant actuation surface absent until telemetry and
    failure behavior are accepted.
 8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
