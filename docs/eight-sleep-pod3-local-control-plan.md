@@ -61,10 +61,11 @@ step.
   evidence tree now has byte-identical, permission-preserving second-copy
   custody on unmounted, kernel-read-only `POD3BACKUP`.
 - The exact R-0 source is reviewed. Its fixed-source live procedure now
-  awaits independent review and separates a non-mutating R0-P C-0 state
+  passed independent review and separates a non-mutating R0-P C-0 state
   read/A-0 proof of the active application stream from a later separately
-  authorized R0-W reset hold and mandatory zero-byte post-capture. R-1
-  remains a separate gate.
+  authorized R0-W reset hold and mandatory zero-byte post-capture. R0-P is
+  the next possible live gate after a fresh report and explicit
+  authorization; R-1 remains a separate gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

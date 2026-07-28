@@ -37,25 +37,30 @@ passed. Verified second-copy custody also passed; see
 `notes/pod3-s0-second-copy-result-20260728.md`.
 
 The exact bracketed R-0 procedure is now
-`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and awaits
-independent procedure review. It preserves A-0's fixed 180-second,
-no-argument source: first prove a fresh application stream, stop for a
-separate R-0 authorization, then require exact reset readback and a
-zero-byte post-reset capture. No R0-P capture or R0-W write is authorized
-before that review.
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`. Independent
+procedure review passed with no blocking correction; see
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`. The
+procedure preserves A-0's fixed 180-second, no-argument source: first prove a
+fresh application stream, stop for a separate R-0 authorization, then
+require exact reset readback and a zero-byte post-reset capture.
 
-After a PASS, the next possible live gate is a fresh physical-state report
-and separate authorization for exactly one non-mutating R0-P pre-bracket:
+The next possible live gate is a fresh physical-state report and separate
+authorization for exactly one non-mutating R0-P pre-bracket:
 one C-0 state read plus one A-0 UART capture. R0-P must stop after its result.
 The later R0-W reset hold requires another fresh report and explicit
-authorization. R-0 may stop application telemetry and the low bottom fan; it
-is abrupt subsystem reset, not a normal off command.
+authorization. R-0 is expected to stop application telemetry. Bottom-fan and
+LED behavior are separately classified physical outputs rather than MCU-halt
+acceptance gates. A non-stopping fan blocks any later claim that R-0 is a
+proven loaded-actuator stop. R-0 is abrupt subsystem reset, not a normal off
+command.
 
 Source-review history:
 
 `notes/claude-review-26bddf7-pre-actuation-stop-controls-disposition-20260728.md`
 and
 `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
+Procedure-review history:
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`.
 Prime cancel remains later offline work. The three distinct controls are:
 
 1. fixed two-side `0x40 enabled=0` thermal disable;

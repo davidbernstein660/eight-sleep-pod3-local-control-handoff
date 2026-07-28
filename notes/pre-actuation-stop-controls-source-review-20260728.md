@@ -282,7 +282,9 @@ Independent result review later passed; see
 custody subsequently completed; see
 `notes/pod3-s0-second-copy-result-20260728.md`. The next possible live gate
 is now defined in
-`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and awaits
-independent procedure review. It preserves the fixed A-0 and R-0 sources and
-requires separate R0-P and R0-W authorization gates. The completed S-0
-authorization carries into no later step.
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`. Independent
+procedure review passed; see
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`. It
+preserves the fixed A-0 and R-0 sources and requires separate R0-P and R0-W
+authorization gates. The completed S-0 authorization carries into no later
+step.

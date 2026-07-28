@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**DESIGN ONLY — READY FOR INDEPENDENT PROCEDURE REVIEW.**
+**PASS — INDEPENDENT PROCEDURE REVIEW COMPLETE.**
 
 This note changes no executable source and authorizes no UART open, I2C
 transaction, reset, R-1 release, Ping, firmware transition, prime, pump, TEC,
@@ -10,8 +10,9 @@ or Pod power action.
 
 The fixed R-0/R-1 implementation and source-review gates already passed.
 S-0 execution, independent result review, and protected-evidence custody are
-also complete. This packet defines the missing live acceptance envelope for
-the first idle R-0 reset hold.
+also complete. Independent review accepted this live acceptance envelope for
+the first idle R-0 reset hold with no blocking correction. See
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`.
 
 ## Review Finding Adopted
 
@@ -27,9 +28,25 @@ CRC-valid stream at about one telemetry set every ten seconds, so loss of
 that stream is the direct in-band halt observation.
 
 The low bottom fan is a separate physical observable. It started only after
-Frozen entered application firmware and has remained on. It is expected to
-stop when Frozen is held in reset. Wattage is not a confirmation signal for
-that fan because T-1c showed it is below the wall meter's resolution.
+Frozen entered application firmware and has remained on. Its behavior under
+reset is not assumed. Record it as one of:
+
+```text
+stops
+unchanged
+faster
+other
+```
+
+Any outcome is useful evidence about the external fan-driver default or
+latching behavior. It is not, by itself, the acceptance gate for whether the
+MCU halted. Wattage is not a confirmation signal for that fan because T-1c
+showed it is below the wall meter's resolution.
+
+Record the control-board LED state before reset, immediately after reset,
+and at the end of the post-reset capture. The LED is another free physical
+observable, but its behavior under reset is unknown and it is not an
+acceptance criterion.
 
 ## Timing Correction
 
@@ -161,8 +178,8 @@ R-0 functional halt acceptance requires all of:
 - no new UART error counter;
 - restored termios and closed UART descriptor;
 - no pump, water movement, TEC/high-power draw, valve action, leak, heat,
-  smell, clicking, or other abnormality; and
-- the low bottom fan stops.
+  smell, clicking, or other physical hazard. Fan and LED changes are
+  classified separately below and are not hidden inside this criterion.
 
 The zero-byte observation is meaningful because R0-P proves that the same
 link was carrying a fresh autonomous application stream immediately before
@@ -184,10 +201,22 @@ first established a two-frame lock. A fragment encountered after opening on
 an already-held-reset line may instead produce no lock and a protocol-invalid
 result.
 
-If telemetry stops but the fan continues, the MCU halt may be established
-in-band while an external control output remains latched. Keep reset held,
-record the observation, and stop for review; do not treat R-0 as a proven
-loaded-actuator stop.
+Classify and record the fan result separately:
+
+- `stops` supports—but does not by itself prove—a default-off fan output;
+- `unchanged` may indicate a latched output or an independently controlled
+  fan;
+- `faster` is direct evidence that at least one external driver does not
+  default off when its MCU control is undriven; and
+- `other` requires the exact observed behavior to be retained.
+
+A non-stopping fan does not turn otherwise conclusive PCAL plus UART evidence
+into a failed MCU-halt run. It does block treating R-0 as a proven
+loaded-actuator stop. Keep reset held, retain the fan and LED observations,
+and stop for review. Even a stopping fan proves only that fan's observed
+idle-reset behavior; it does not generalize to a pump, TEC bridge, valve, or
+latching load. The separately gated pump-active R-0 characterization remains
+required before TEC actuation or unattended control.
 
 Wattage remains a hazard tripwire rather than a fan/reset confirmation. A
 rise above the existing approximately `20 W` abort threshold, any pump or
@@ -232,8 +261,9 @@ authorization before deleting volatile source data.
    new short-duration helper?
 2. Does R0-P prove a fresh application stream without carrying authorization
    into R0-W?
-3. Do exact PCAL readback, zero post-reset UART bytes, driver counters, and
-   the fan observation jointly establish the idle R-0 hold?
+3. Do exact PCAL readback, zero post-reset UART bytes, and driver counters
+   establish the MCU halt while fan/LED observations remain a separate
+   external-output characterization?
 4. Is treating every nonzero post-reset result as review-required the correct
    boundary for possible FIFO/truncated-frame artifacts?
 5. Are wattage confirmation and wattage hazard-tripwire roles separated

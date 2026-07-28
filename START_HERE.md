@@ -24,9 +24,11 @@ Independent A-0 and S-0 result reviews and verified second-copy custody are
 complete. The next work is status-field decoding, a receive-only telemetry
 bridge design, and the separately gated reset/prime safety path. The exact
 R-0 source is reviewed, and a new fixed-source bracketed live procedure now
-awaits independent review. It separates a non-mutating R0-P C-0/A-0
+passed independent review. It separates a non-mutating R0-P C-0/A-0
 pre-bracket from the later separately authorized R0-W reset hold and
-post-capture. No further UART, I2C, reset, or actuator action is authorized.
+post-capture. The next possible live gate is R0-P only, after a fresh
+physical report and explicit authorization. No further UART, I2C, reset, or
+actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
@@ -37,7 +39,8 @@ Read
 `notes/pod3-s0-thermal-disable-result-20260728.md` and
 `notes/claude-review-s0-result-20260728.md`, then
 `notes/pod3-s0-second-copy-result-20260728.md`, followed by
-`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`.
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -287,17 +290,20 @@ by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/pod3-a0-second-copy-result-20260728.md`, followed by
 `notes/pod3-s0-thermal-disable-result-20260728.md`,
 `notes/claude-review-s0-result-20260728.md`, and
-`notes/pod3-s0-second-copy-result-20260728.md`.
+`notes/pod3-s0-second-copy-result-20260728.md`, then
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and
+`notes/claude-review-d00ca1f-r0-procedure-disposition-20260728.md`.
 Continue with the telemetry-first commissioning plan. The hydraulic path is
 reconnected and filled but remains unprimed and not pressure-tested. A-0 is
 complete and must not be repeated automatically. Its result review is also
 complete, and its raw evidence has verified second-copy custody. Exactly one
 idle S-0 two-side disable is also complete and must not be repeated;
 independent result review and verified second-copy custody have passed. The
-bracketed idle R-0 procedure awaits independent review. After a PASS, R0-P
-is one separately authorized non-mutating C-0 state read plus A-0 capture
-and must stop for interpretation; R0-W is a later separately authorized
-reset hold with a mandatory read-only post-capture. Passive telemetry
+bracketed idle R-0 procedure passed independent review. R0-P is the next
+possible live gate: one separately authorized non-mutating C-0 state read
+plus A-0 capture, followed by a mandatory stop for interpretation. R0-W is a
+later separately authorized reset hold with a mandatory read-only
+post-capture. Passive telemetry
 decoding and the separately gated reset/bounded-prime path are next. Prime,
 target enable, pump, TEC, valve, reset, service start, and Home Assistant
 actuation remain unauthorized. The final system must satisfy

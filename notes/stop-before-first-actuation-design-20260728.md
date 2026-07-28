@@ -313,8 +313,8 @@ R-0 deliberately has no cleanup that releases reset:
 This is an abrupt subsystem interruption, not a graceful off command. Its
 first test must occur while every actuator is already physically idle.
 That test can establish that asserting reset does not itself start a pump,
-TEC, valve, or abnormal fan and can observe whether firmware telemetry and
-the low bottom fan cease. It cannot by itself prove how an already-driven
+TEC, or valve, and can observe whether firmware telemetry ceases and how the
+low bottom fan changes. It cannot by itself prove how an already-driven
 external actuator behaves under reset.
 
 There is supporting but bounded evidence for a default-off outcome. STM32
@@ -329,10 +329,14 @@ The exact idle live procedure now brackets R-0 with the unchanged fixed
 180-second A-0 receive-only helper. A passing pre-capture must prove a fresh
 CRC-valid application stream and then stop for a separate R-0 authorization.
 After the one R-0 write, exact PCAL state plus a zero-byte/zero-RX
-post-capture and the expected bottom-fan stop establish the idle functional
-halt. Any post-reset byte or a continuing fan is review-required; neither is
-automatically explained away as a boundary artifact. R-1 remains separately
-authorized. See
+post-capture establish the MCU halt. Any post-reset byte is review-required
+and is not automatically explained away as a boundary artifact. Fan behavior
+is recorded separately as `stops`, `unchanged`, `faster`, or `other`; it
+characterizes an external output rather than deciding the MCU-halt result.
+A non-stopping fan blocks treating R-0 as a proven loaded-actuator stop, and
+a stopping fan does not generalize to pumps, TEC bridges, valves, or
+latching loads. Record LED behavior as a non-gating observable. R-1 remains
+separately authorized. See
 `notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`.
 
 ### R-1 Release And Park
