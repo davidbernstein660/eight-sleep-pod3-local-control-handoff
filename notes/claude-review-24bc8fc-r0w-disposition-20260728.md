@@ -78,10 +78,11 @@ Sensor was untouched throughout this experiment. Combined with the prior
 counter chain, this independently confirms that live protocol work remained
 confined to Frozen.
 
-## Current State And Next Gate
+## State At Review And Subsequent Gate Closure
 
-Frozen remains held in reset, the most inert powered state available. There
-is no time pressure. Protected-evidence custody subsequently completed; see
+At this review checkpoint, Frozen remained held in reset, the most inert
+powered state available. There was no time pressure. Protected-evidence
+custody subsequently completed; see
 `notes/pod3-r0p-r0w-second-copy-result-20260728.md`. R-1 remains a separate
 source-reviewed gate requiring:
 
@@ -91,3 +92,8 @@ accepted R0-W review
 -> fresh physical-state report
 -> separate explicit R-1 authorization
 ```
+
+Those R-1 gates subsequently passed. Exactly one R-1 release-and-park
+completed and stopped in bootloader; see
+`notes/pod3-r1-reset-release-result-20260728.md`. This historical review
+authorizes no Ping or firmware transition.

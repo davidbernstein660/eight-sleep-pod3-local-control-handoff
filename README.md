@@ -12,9 +12,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   with owner SSH and WAN isolation. Hydraulics are reconnected and the
   reservoir is filled; the gravity leak check passed, but the drained loop is
   unprimed and not pressure-tested. The Frozen communications gate is
-  enabled, but Frozen is now intentionally held in reset at PCAL state
-  `fc 7f fc 77`. Before that reset hold, application `1.4.122` / `d5b41de`
-  ran behind the gate. T-1c passed its exact protocol evidence and
+  enabled. Exactly one later R-1 released Frozen from the accepted reset-held
+  state and parked the latch safely at `fd 7f fd 77`; Frozen is now in
+  bootloader and the application is not running. Before the reset/release
+  sequence, application `1.4.122` / `d5b41de` ran behind the gate. T-1c
+  passed its exact protocol evidence and
   five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water movement,
   and no leak or abnormality. A-0 then captured `5,981` bytes across `169`
@@ -40,8 +42,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   state remains safe. Independent R0-W result review passed. Both complete
   protected R0-P/R0-W evidence trees now have byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only
-  `POD3BACKUP`, including a post-unmount read-only reread. R-1 is
-  unauthorized pending a fresh physical report and explicit authorization.
+  `POD3BACKUP`, including a post-unmount read-only reread. R-1 is now
+  complete: its exact 12-byte state chain and local checker passed, only P0_0
+  changed, Port 1 stayed untouched, the boot/UART counters stayed unchanged,
+  and the physical state remained safe at approximately `5 W` with both fans
+  off. Independent R-1 result review and second-copy evidence custody remain
+  before a separately authorized Ping.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

@@ -5,9 +5,11 @@
 The Pod is powered on hardened normal eMMC slot A with private owner SSH and
 WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
 gravity leak check passed, but the deliberately drained loop is unprimed and
-not pressure-tested. The Frozen communications gate is enabled, but Frozen
-is now intentionally held in reset at PCAL state `fc 7f fc 77`. Before the
-reset hold, application `1.4.122` / `d5b41de` ran behind that gate. T-1c
+not pressure-tested. The Frozen communications gate is enabled. Exactly one
+R-1 has now released Frozen from the accepted reset hold and parked the
+latch safely at PCAL state `fd 7f fd 77`; Frozen is in bootloader and the
+application is not running. Before the reset/release sequence, application
+`1.4.122` / `d5b41de` ran behind that gate. T-1c
 passed 39 CRC-valid frames and a five-minute physical watch at approximately
 `6 W`, with only the low bottom fan, no pump/water movement, and no leak or
 abnormality. Vendor thermal/cloud services remain masked. A-0 is now
@@ -36,12 +38,15 @@ physical state. Independent R0-P result review passed with no blocking
 correction. Exactly one later R0-W reset hold passed: state `fc 7f fc 77`,
 zero UART bytes immediately after reset and through the mandatory
 three-minute capture, bottom fan stopped, current draw settled near `6 W`,
-and no hydraulic or physical abnormality occurred. R-1 is unauthorized
-although independent R0-W result review passed with no blocking correction.
+and no hydraulic or physical abnormality occurred. Independent R0-W result
+review passed with no blocking correction.
 Both complete R0-P/R0-W evidence trees now have verified second-copy custody
-on unmounted, kernel-read-only `POD3BACKUP`. A fresh physical report and
-explicit authorization remain before R-1. No further UART, I2C, reset, or
-actuator action is currently authorized.
+on unmounted, kernel-read-only `POD3BACKUP`. One later R-1 then passed the
+exact `fc 7f fc 77 -> fc 7f fd 77 -> fd 7f fd 77` chain and physical
+acceptance at approximately `5 W`, with both fans and hydraulics off.
+Independent R-1 result review and second-copy evidence custody remain before
+a fresh physical report and explicit Ping authorization. No further UART,
+I2C, reset, or actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
@@ -58,7 +63,8 @@ Read
 `notes/claude-review-5d5a927-r0p-disposition-20260728.md`, then
 `notes/pod3-r0w-idle-reset-hold-result-20260728.md` and
 `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`, then
-`notes/pod3-r0p-r0w-second-copy-result-20260728.md`.
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`, followed by
+`notes/pod3-r1-reset-release-result-20260728.md`.
 
 Give a new agent this instruction:
 
@@ -322,14 +328,14 @@ bracketed idle R-0 procedure passed independent review. Exactly one R0-P
 pre-bracket is complete and passed; it must not be repeated automatically.
 Independent R0-P result review also passed. Exactly one separately
 authorized R0-W later passed, including its mandatory read-only
-post-capture. Frozen remains held in reset; read
-`notes/pod3-r0w-idle-reset-hold-result-20260728.md`. R-1 remains
-unauthorized although independent result review passed; evidence custody, a
-fresh physical report, and explicit authorization remain. Passive telemetry
-decoding and the separately gated reset/bounded-prime path are next. Prime,
-target enable, pump, TEC, valve, reset, service start, and Home Assistant
-actuation remain unauthorized. The final system must satisfy
-docs/privacy-and-update-policy.md.
+post-capture. Its evidence custody passed. Exactly one separately authorized
+R-1 later released Frozen into bootloader at `fd 7f fd 77`; read
+`notes/pod3-r1-reset-release-result-20260728.md`. Independent R-1 result
+review and second-copy custody are next. Passive telemetry decoding, the
+separately authorized Ping/application-restoration chain, and bounded-prime
+path follow. Ping, firmware transition, prime, target enable, pump, TEC,
+valve, further reset, service start, and Home Assistant actuation remain
+unauthorized. The final system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

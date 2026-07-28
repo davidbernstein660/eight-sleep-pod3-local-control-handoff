@@ -181,20 +181,19 @@ The full snapshots also show Sensor UART `ttymxc0` at `tx:0 rx:0`
 throughout. Sensor was untouched. This is whole-device scope evidence that
 the live protocol work remained confined to Frozen.
 
-## Current Held State
+## Held State At R0-W Completion And Subsequent Release
 
-Frozen is intentionally still held in reset:
+At R0-W completion, Frozen was intentionally held in reset:
 
 ```text
 PCAL state: fc 7f fc 77
 ```
 
-There is no time pressure in this state. Do not automatically execute R-1.
-Independent result review passed with no blocking correction; see
-`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 still
-requires a fresh physical report and a separate explicit authorization.
-R-1 will release Frozen into bootloader, not application firmware; later
-Ping and firmware transition remain separate gates.
+Independent result review and R0-P/R0-W evidence custody later passed.
+Exactly one separately authorized R-1 subsequently released Frozen into
+bootloader and parked the latch at `fd 7f fd 77`; see
+`notes/pod3-r1-reset-release-result-20260728.md`. No Ping or firmware
+transition is inferred.
 
 ## Protected Evidence
 

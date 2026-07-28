@@ -5,11 +5,13 @@ the corrected modified clone as its normal-boot carrier. Strict owner SSH is
 available. The Pod is open on the bench with the complete hydraulic path
 reconnected and the reservoir filled. A five-minute unpowered gravity leak
 check passed, but the deliberately drained loop is still unprimed and not
-pressure-tested. The Frozen communications gate is enabled, but Frozen is
-intentionally held in reset at PCAL state `fc 7f fc 77`. Application
-firmware `1.4.122` / `d5b41de` ran before the reset hold. The current
-accepted physical state is approximately `6 W`, with the bottom and rear
-fans off, no pump/water motion, and no leak or abnormality. All external
+pressure-tested. The Frozen communications gate is enabled. Exactly one R-1
+released Frozen from the accepted reset hold and parked the latch at
+`fd 7f fd 77`; Frozen is now in bootloader and application firmware is not
+running. Application `1.4.122` / `d5b41de` ran before the reset/release
+sequence. The current accepted physical state is approximately `5 W`, with
+the bottom and rear fans off, one green and one blue control-board LED on,
+no pump/water motion, and no leak or abnormality. All external
 debug fixtures are disconnected. The stock eMMC backup, Stage A capture,
 A/B access hardening, and second-copy
 custody gates are complete. Read `START_HERE.md`,
@@ -64,16 +66,17 @@ remained off, the one green LED remained unchanged, wall draw settled from
 approximately `7 W` to `6 W`, and no hydraulic or physical abnormality
 occurred. Read `notes/pod3-r0w-idle-reset-hold-result-20260728.md`.
 
-Frozen remains intentionally held in reset. Do not execute R-1. Independent
 R0-W result review passed with no blocking correction; see
 `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`.
 Both complete R0-P/R0-W evidence trees now have verified,
 permission-preserving second-copy custody on unmounted, kernel-read-only
 `POD3BACKUP`; see
-`notes/pod3-r0p-r0w-second-copy-result-20260728.md`. R-1 remains a fresh
-physical-report and separate-authorization gate. Its release enters
-bootloader, not application firmware; later Ping and firmware transition
-remain separate.
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`. Exactly one later R-1
+passed the reviewed release-and-park chain and stopped in bootloader; see
+`notes/pod3-r1-reset-release-result-20260728.md`. Do not repeat R-1.
+Independent R-1 result review and second-copy evidence custody remain before
+a fresh physical report and separately authorized Ping. Firmware transition
+remains another later gate.
 
 Source-review history:
 

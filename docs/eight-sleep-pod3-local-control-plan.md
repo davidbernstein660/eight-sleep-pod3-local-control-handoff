@@ -26,7 +26,8 @@ chronology. Read
 `notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`,
 `notes/pod3-r0p-prebracket-result-20260728.md`,
 `notes/pod3-r0w-idle-reset-hold-result-20260728.md`, and
-`notes/pod3-r0p-r0w-second-copy-result-20260728.md`, plus
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`, followed by
+`notes/pod3-r1-reset-release-result-20260728.md`, plus
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
@@ -34,13 +35,14 @@ step.
   the Frozen bootloader-to-application transition have completed. The
   application self-identified as `1.4.122` / `d5b41de` before the later R0-W
   reset hold, matching the retained J10 evidence and the bundled payload that
-  was inspected offline. Frozen is currently held in reset at
-  `fc 7f fc 77`.
+  was inspected offline. Exactly one later R-1 released reset and parked the
+  latch at `fd 7f fd 77`; Frozen is currently in bootloader, not application.
 - The hydraulic path is reconnected and the reservoir is filled, but the
   loop remains deliberately unprimed and has not yet been pressure-tested.
-  The only authorized reset action was the completed R0-W hold. No R-1
-  release, pump, prime, TEC, target-enable, valve, or vendor-service command
-  has been authorized.
+  The completed R0-W hold and one later R-1 release are the only authorized
+  reset actions. No Ping, firmware re-transition, pump, prime, TEC,
+  target-enable, valve, or vendor-service command has been authorized after
+  R-1.
 - The separately authorized A-0 application capture ran for 180 seconds
   through a kernel-confirmed read-only UART descriptor. It captured `5,981`
   bytes as `169` complete CRC-valid frames. The UART driver independently
@@ -76,11 +78,14 @@ step.
   `fc 7f fc 77` and produced no UART byte immediately after reset or during
   the mandatory 180-second capture. Independent R0-W result review passed.
   Full snapshots also show Sensor `ttymxc0` remained `tx:0 rx:0`, confirming
-  live protocol work stayed confined to Frozen. Frozen remains held in
-  reset. Both complete protected R0-P/R0-W evidence trees now have verified,
+  live protocol work stayed confined to Frozen. Both complete protected
+  R0-P/R0-W evidence trees now have verified,
   permission-preserving second-copy custody on unmounted, kernel-read-only
-  `POD3BACKUP`, including a post-unmount read-only reread. R-1 remains a
-  separate fresh-report and authorization gate.
+  `POD3BACKUP`, including a post-unmount read-only reread. Exactly one later
+  R-1 passed the reviewed 12-byte release-and-park chain; only P0_0 changed,
+  Port 1 stayed untouched, and no UART byte was sent or received. Independent
+  R-1 result review and second-copy evidence custody remain before a
+  separate fresh-report and Ping authorization gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

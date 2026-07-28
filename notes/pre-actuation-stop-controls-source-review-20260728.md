@@ -293,7 +293,9 @@ review passed; see
 separately authorized R0-W later passed and left Frozen held in reset; see
 `notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Independent R0-W
 result review passed; see
-`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
-unauthorized pending evidence custody, a fresh physical report, and explicit
-authorization. The completed S-0, R0-P, and R0-W authorizations carry into
-no later step.
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R0-P/R0-W
+evidence custody subsequently passed, followed by exactly one separately
+authorized R-1 release-and-park PASS. See
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md` and
+`notes/pod3-r1-reset-release-result-20260728.md`. The completed S-0, R0-P,
+R0-W, and R-1 authorizations carry into no later step.

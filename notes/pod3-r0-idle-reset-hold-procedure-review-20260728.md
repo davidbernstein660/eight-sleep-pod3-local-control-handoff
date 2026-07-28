@@ -291,14 +291,17 @@ checkpoint R0-W still required a fresh physical report and explicit
 authorization. The temporal-continuity expiry rules above remained binding.
 
 Exactly one later R0-W invocation passed its mechanical, zero-byte,
-kernel-counter, and physical gates. Frozen remains held in reset at
-`fc 7f fc 77`; the bottom fan stopped and no hydraulic or physical
-abnormality occurred. Read
+kernel-counter, and physical gates. At R0-W completion, Frozen remained held
+in reset at `fc 7f fc 77`; the bottom fan stopped and no hydraulic or
+physical abnormality occurred. Read
 `notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Independent result
 review passed; see
-`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
-unauthorized pending protected-evidence custody, a fresh physical report,
-and explicit authorization.
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R0-P/R0-W
+protected-evidence custody subsequently passed, followed by exactly one
+separately authorized R-1 release-and-park PASS. See
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md` and
+`notes/pod3-r1-reset-release-result-20260728.md`. No Ping or firmware
+transition is inferred.
 
 ## Review Questions
 
