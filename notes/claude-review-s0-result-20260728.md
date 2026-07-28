@@ -142,3 +142,13 @@ Before R-0:
 3. obtain a fresh physical-state report and separate explicit authorization.
 
 No authorization from S-0 or this review carries forward.
+
+## Subsequent Custody Closure
+
+Under separate laptop-only authorization, the complete protected S-0 tree
+was copied, byte- and metadata-verified, and reread from unmounted,
+kernel-read-only `POD3BACKUP`. See
+`notes/pod3-s0-second-copy-result-20260728.md`.
+
+This closes item 1 above. Items 2 and 3 remain in force, and no live
+authorization carries forward.

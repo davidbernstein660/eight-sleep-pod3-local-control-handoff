@@ -279,5 +279,7 @@ notes/pod3-s0-thermal-disable-result-20260728.md
 
 Independent result review later passed; see
 `notes/claude-review-s0-result-20260728.md`. Verified second-device evidence
-custody remains required before the separately gated idle R-0 hold. The
-completed S-0 authorization carries into no later step.
+custody subsequently completed; see
+`notes/pod3-s0-second-copy-result-20260728.md`. The next possible live gate
+still requires a fresh physical report and separate authorization for the
+idle R-0 hold. The completed S-0 authorization carries into no later step.

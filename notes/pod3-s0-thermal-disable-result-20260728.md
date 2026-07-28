@@ -212,9 +212,10 @@ e20bd2b33915b6d6d58646e1ab2aaf40cb8e7345db79cc0cbe5de7250dab1609  s0.acceptance
 aff597398b606f17ad0295f27d561b2e4bc1587b8911de7b05a542749d6cb055  preflight.txt
 ```
 
-The raw evidence does not yet have second-device custody. Preserve the live
-session and this directory until it is copied to `POD3BACKUP` under a
-separate laptop-only authorization.
+The complete 15-file/3,587-byte protected evidence tree subsequently gained
+byte-identical, permission-preserving second-device custody on unmounted,
+kernel-read-only `POD3BACKUP`, including a post-unmount read-only reread.
+See `notes/pod3-s0-second-copy-result-20260728.md`.
 
 ## Independent Result Review
 
@@ -240,9 +241,8 @@ Disposition: **PASS — S-0 accepted.** See
 
 ## Next Gate
 
-Before R-0, give this protected evidence verified second-device custody. The
-next possible live action after custody is the already-reviewed idle R-0
-reset hold, but only after:
+S-0 evidence custody is closed. The next possible live action is the
+already-reviewed idle R-0 reset hold, but only after:
 
 ```text
 fresh physical-state report

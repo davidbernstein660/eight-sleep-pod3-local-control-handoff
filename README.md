@@ -19,11 +19,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   CRC-valid frames with an exact UART delta of `tx:+0 rx:+5981`. Eighteen
   autonomous updates carried plausible nonzero left/right/heatsink
   temperatures, and the firmware reported `0 reads failed out of 1200`.
-  Physical state remained unchanged. Vendor thermal/cloud services remain
-  masked. No Home Assistant bridge or actuation path exists. The next work
-  is receive-only telemetry decoding and design of the off/reset and
-  bounded-prime safety gates. Independent A-0 result review and verified
-  second-copy custody are complete.
+  Physical state remained unchanged. One later, separately authorized S-0
+  run sent only the exact two-side `enabled=0` pair, received both exact
+  acknowledgements, and passed counter and physical acceptance with no
+  actuation. Vendor thermal/cloud services remain masked. No Home Assistant
+  bridge or enable path exists. The next work is receive-only telemetry
+  decoding and the separately gated reset/prime safety path. Independent
+  A-0 and S-0 result reviews and verified second-copy custody are complete.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
@@ -284,7 +286,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed
   by `notes/pod3-a0-passive-application-capture-result-20260728.md` and
   `notes/claude-review-a0-result-20260728.md`, then
-  `notes/pod3-a0-second-copy-result-20260728.md`.
+  `notes/pod3-a0-second-copy-result-20260728.md`, followed by
+  `notes/pod3-s0-thermal-disable-result-20260728.md`,
+  `notes/claude-review-s0-result-20260728.md`, and
+  `notes/pod3-s0-second-copy-result-20260728.md`.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline

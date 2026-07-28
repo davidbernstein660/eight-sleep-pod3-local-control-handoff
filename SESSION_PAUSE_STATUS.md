@@ -44,10 +44,13 @@ retry language retained later as chronology.
   `notes/claude-review-8476d61-pre-actuation-delta-disposition-20260728.md`.
   Read `notes/pod3-s0-thermal-disable-result-20260728.md` and
   `notes/claude-review-s0-result-20260728.md`. Independent result review
-  passed, including separate parsing of every raw byte. The protected S-0 raw
-  remains only in volatile laptop storage and needs second-device custody
-  before a fresh physical report and separate R-0 authorization; no live step
-  is currently authorized.
+  passed, including separate parsing of every raw byte. The complete
+  15-file/3,587-byte protected S-0 tree now has byte-identical,
+  permission-preserving second-copy custody on unmounted, kernel-read-only
+  `POD3BACKUP`; see
+  `notes/pod3-s0-second-copy-result-20260728.md`. The next possible live gate
+  still requires a fresh physical report and separate R-0 authorization; no
+  live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

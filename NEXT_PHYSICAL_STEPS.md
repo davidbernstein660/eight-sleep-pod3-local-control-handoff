@@ -16,16 +16,16 @@ custody gates are complete. Read `START_HERE.md`,
 `notes/pod3-a0-passive-application-capture-review-20260728.md`, followed by
 `notes/pod3-a0-passive-application-capture-result-20260728.md` and
 `notes/stop-before-first-actuation-design-20260728.md`, before continuing.
-The A-0 raw evidence now has verified second-copy custody on `POD3BACKUP`;
-that drive is unmounted and kernel read-only. S-0 thermal-disable and
-separate R-0/R-1 reset hold/release source, checkers, and host tests now
-exist only in the repository. Exact implementation commit `26bddf7` received
-a deep first-principles PASS; its five non-blocking findings have been folded
-into exact commit `8476d61`, which received a second independent PASS. The
-separately authorized S-0 run has now passed mechanical, protocol,
-kernel-counter, and physical acceptance. Prime-cancel and prime-start source
-remain absent. No further physical, UART, I2C, pump, reset, or Pod-power step
-is currently authorized.
+The A-0 and S-0 raw evidence now have verified second-copy custody on
+`POD3BACKUP`; that drive is unmounted and kernel read-only. S-0
+thermal-disable and separate R-0/R-1 reset hold/release source, checkers, and
+host tests now exist only in the repository. Exact implementation commit
+`26bddf7` received a deep first-principles PASS; its five non-blocking
+findings have been folded into exact commit `8476d61`, which received a
+second independent PASS. The separately authorized S-0 run has now passed
+mechanical, protocol, kernel-counter, and physical acceptance. Prime-cancel
+and prime-start source remain absent. No further physical, UART, I2C, pump,
+reset, or Pod-power step is currently authorized.
 
 ## Immediate Stop-Before-Actuation Gate
 
@@ -33,13 +33,13 @@ Do not prime yet. The independent S-0/R-0/R-1 source-review gate is closed,
 and exactly one idle S-0 run is complete. Read
 `notes/pod3-s0-thermal-disable-result-20260728.md` and
 `notes/claude-review-s0-result-20260728.md`. Independent result review
-passed.
+passed. Verified second-copy custody also passed; see
+`notes/pod3-s0-second-copy-result-20260728.md`.
 
-Before any R-0 live gate, copy the protected S-0 evidence to `POD3BACKUP` and
-verify it. After custody, the next possible live gate is a fresh
-physical-state report followed by separate explicit authorization for
-exactly one idle R-0 reset-hold run. R-0 may stop application telemetry and
-the low bottom fan; it is abrupt subsystem reset, not a normal off command.
+The next possible live gate is a fresh physical-state report followed by
+separate explicit authorization for exactly one idle R-0 reset-hold run.
+R-0 may stop application telemetry and the low bottom fan; it is abrupt
+subsystem reset, not a normal off command.
 
 Source-review history:
 
