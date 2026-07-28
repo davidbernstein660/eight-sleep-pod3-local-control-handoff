@@ -93,7 +93,7 @@ The selected conservative sequence is:
 
 ```text
 R-1 result PASS
--> R-1 evidence custody
+-> R-1 evidence custody (complete)
 -> separately authorized bracketed receive-only bootloader observation
 -> separately authorized Ping
 -> separately authorized firmware transition
@@ -119,3 +119,7 @@ bridge. Loaded-stop commissioning remains separate.
 This review authorizes no evidence copy, I2C/UART open, passive capture,
 Ping, firmware transition, power change, prime, pump, target, TEC, service
 start, or Home Assistant control.
+
+The separately authorized R-1 custody copy subsequently passed; see
+`notes/pod3-r1-second-copy-result-20260728.md`. That closure does not alter
+this review's live-action boundary.

@@ -48,9 +48,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   and the physical state remained safe at approximately `5 W` with both fans
   off. Independent R-1 result review passed. The blue-plus-green LED result
   supports a bounded bootloader-mode hypothesis that will be checked for
-  free at the next firmware transition. R-1 second-copy evidence custody
-  remains before a separately authorized, bracketed receive-only bootloader
-  observation; Ping remains later and separate.
+  free at the next firmware transition. R-1's complete 28-file/5,485-byte
+  protected tree now has verified second-copy custody on unmounted,
+  kernel-read-only `POD3BACKUP`. A separately authorized, bracketed
+  receive-only bootloader observation is next; Ping remains later and
+  separate.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

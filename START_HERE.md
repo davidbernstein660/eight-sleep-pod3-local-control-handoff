@@ -44,9 +44,9 @@ Both complete R0-P/R0-W evidence trees now have verified second-copy custody
 on unmounted, kernel-read-only `POD3BACKUP`. One later R-1 then passed the
 exact `fc 7f fc 77 -> fc 7f fd 77 -> fd 7f fd 77` chain and physical
 acceptance at approximately `5 W`, with both fans and hydraulics off.
-Independent R-1 result review passed. R-1 second-copy evidence custody
-remains before a fresh physical report and a separately authorized,
-bracketed receive-only bootloader observation. Ping remains a later separate
+Independent R-1 result review and verified second-copy evidence custody
+passed. A fresh physical report and separately authorized, bracketed
+receive-only bootloader observation are next. Ping remains a later separate
 gate. No further UART, I2C, reset, or actuator action is currently
 authorized.
 Read
@@ -67,7 +67,8 @@ Read
 `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`, then
 `notes/pod3-r0p-r0w-second-copy-result-20260728.md`, followed by
 `notes/pod3-r1-reset-release-result-20260728.md` and
-`notes/claude-review-9bf09be-r1-disposition-20260728.md`.
+`notes/claude-review-9bf09be-r1-disposition-20260728.md`, then
+`notes/pod3-r1-second-copy-result-20260728.md`.
 
 Give a new agent this instruction:
 

@@ -78,10 +78,13 @@ retry language retained later as chronology.
   approximately `5 W`, with both fans and hydraulics off; see
   `notes/pod3-r1-reset-release-result-20260728.md`. Independent R-1 result
   review passed; see
-  `notes/claude-review-9bf09be-r1-disposition-20260728.md`. R-1 second-copy
-  evidence custody remains before a fresh physical report and separately
-  authorized bracketed receive-only bootloader observation. Ping remains
-  later and separate. No live step is currently authorized.
+  `notes/claude-review-9bf09be-r1-disposition-20260728.md`. Its complete
+  28-file/5,485-byte protected tree now has verified second-copy custody on
+  unmounted, kernel-read-only `POD3BACKUP`; see
+  `notes/pod3-r1-second-copy-result-20260728.md`. A fresh physical report and
+  separately authorized bracketed receive-only bootloader observation are
+  next. Ping remains later and separate. No live step is currently
+  authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

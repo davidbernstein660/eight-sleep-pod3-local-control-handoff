@@ -192,8 +192,9 @@ The directory is mode `0700`; all 28 evidence files are mode `0600`.
 failures. The complete tree contains 5,485 regular-file bytes. Evidence may
 carry device identity and remains outside Git.
 
-No second-device custody copy has yet been made. Do not delete the volatile
-tree.
+The complete tree now has byte-identical, permission-preserving
+second-device custody on `POD3BACKUP`; see
+`notes/pod3-r1-second-copy-result-20260728.md`.
 
 ## Current State And Next Gate
 
@@ -210,7 +211,7 @@ R-1.
 Before any later live observation or Ping:
 
 1. independent R-1 result review — complete;
-2. preserve the protected R-1 evidence on `POD3BACKUP`;
+2. preserve the protected R-1 evidence on `POD3BACKUP` — complete;
 3. obtain a fresh physical-state report; and
 4. obtain explicit authorization for exactly one named next step.
 
