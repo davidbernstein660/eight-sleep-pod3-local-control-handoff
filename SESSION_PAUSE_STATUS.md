@@ -77,9 +77,11 @@ retry language retained later as chronology.
   passed its exact 12-byte state chain and physical acceptance at
   approximately `5 W`, with both fans and hydraulics off; see
   `notes/pod3-r1-reset-release-result-20260728.md`. Independent R-1 result
-  review and second-copy evidence custody remain before a fresh physical
-  report and separately authorized Ping. No live step is currently
-  authorized.
+  review passed; see
+  `notes/claude-review-9bf09be-r1-disposition-20260728.md`. R-1 second-copy
+  evidence custody remains before a fresh physical report and separately
+  authorized bracketed receive-only bootloader observation. Ping remains
+  later and separate. No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

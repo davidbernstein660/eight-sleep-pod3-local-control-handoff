@@ -168,6 +168,14 @@ useful non-gating bootloader-state observation. The unchanged safe physical
 state, exact PCAL readbacks, unchanged boot/UART counters, and absence of
 hydraulic or thermal motion are the acceptance evidence.
 
+Independent review sharpened the hypothesis: P1_6 is still configured as an
+input at `fd 7f fd 77`, and Port 1 is byte-identical to the
+application-running state. The expander therefore cannot explain the LED
+change. Blue may be MCU-driven and bootloader-specific. Record whether it
+extinguishes at the next firmware transition as a free, non-gating
+prediction; see
+`notes/claude-review-9bf09be-r1-disposition-20260728.md`.
+
 The application is **not** running. The bottom fan remaining off is expected
 in bootloader.
 
@@ -199,18 +207,19 @@ Frozen is alive in its bootloader with communications enabled; auto-jump is
 disabled. There is no telemetry stream and no reason to hurry. Do not repeat
 R-1.
 
-Before a separately authorized Ping:
+Before any later live observation or Ping:
 
-1. obtain independent result review;
+1. independent R-1 result review — complete;
 2. preserve the protected R-1 evidence on `POD3BACKUP`;
 3. obtain a fresh physical-state report; and
-4. obtain explicit authorization for exactly one already-reviewed Ping.
+4. obtain explicit authorization for exactly one named next step.
 
 The earlier C-2 result already observed the communications-enabled
 bootloader for `60.033` seconds with zero UART bytes, followed by C-3's
-bracketed PCAL proof and valid Pong. A new three-minute passive capture after
-R-1 is therefore not required. Ping is the cleaner definitive mode/health
-test.
+bracketed PCAL proof and valid Pong. C-2 did not reread PCAL during its own
+window, so a new bracketed receive-only observation can close that narrow
+gap. It is selected as an optional conservative step before Ping, using only
+unchanged read-only sources and a separate authorization.
 
 Nothing in this result authorizes Ping, firmware transition, R-0/R-1 repeat,
 prime, pump, target, TEC, service start, power change, or Home Assistant

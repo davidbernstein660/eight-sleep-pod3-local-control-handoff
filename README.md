@@ -46,8 +46,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   complete: its exact 12-byte state chain and local checker passed, only P0_0
   changed, Port 1 stayed untouched, the boot/UART counters stayed unchanged,
   and the physical state remained safe at approximately `5 W` with both fans
-  off. Independent R-1 result review and second-copy evidence custody remain
-  before a separately authorized Ping.
+  off. Independent R-1 result review passed. The blue-plus-green LED result
+  supports a bounded bootloader-mode hypothesis that will be checked for
+  free at the next firmware transition. R-1 second-copy evidence custody
+  remains before a separately authorized, bracketed receive-only bootloader
+  observation; Ping remains later and separate.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
