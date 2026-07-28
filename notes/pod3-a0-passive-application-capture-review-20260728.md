@@ -43,13 +43,13 @@ observed rate it should produce only tens of kilobytes. The hard cap remains
 1fc0dc88a1449b5cef26c2fbc94868de95b3c3d1fde90f076478aab91178a900
   scripts/capture_pod3_frozen_application_passive.py
 
-d45ad8534d1fe5e4bb9598e8c6ff148fdbdd3ecde506a33acb22c04085345f86
+f59c00c2d952180d9a957cd9d1ea8cfc3c0536cd049e79fd99fce8851a1e9fe2
   scripts/check_pod3_frozen_application_passive.py
 
 5aea4001374f8ec0bd77dac9405b551c76d72a0fb7c422ccf87578814ccebd7d
   tests/test_capture_pod3_frozen_application_passive.py
 
-41f03cfbe81985fb78f597b8f631eee5bc7ee139dceac02cb8b36c42fbe5ae25
+0ac0c3927c421460731499cf8b8bb9ef99e4fa5a41c898940c1058f63e063b90
   tests/test_check_pod3_frozen_application_passive.py
 ```
 
@@ -117,8 +117,8 @@ The checker uses this fixed rule:
 
 1. allow at most `258` unverified opening bytes, the maximum remainder after
    opening one byte into a `255 + 4` byte frame;
-2. synchronize on the earliest complete frame in that boundary whose CRC is
-   valid;
+2. synchronize only where a candidate frame and the immediately following
+   frame are both complete and CRC-valid, choosing the earliest such pair;
 3. require every complete frame after synchronization to begin with `0x7e`,
    have a consistent one-byte payload length, and pass
    CRC-CCITT with initial value `0x1d0f`;
@@ -131,10 +131,9 @@ first frame could be absorbed into that boundary, because it is
 indistinguishable from opening mid-frame. Everything after synchronization
 is strict.
 
-A nonempty capture with no bounded synchronization, fewer than two complete
-frames, or any post-lock framing/CRC error is protocol-invalid. An empty
-capture can be mechanically valid but is reported as
-`negative-no-bytes`.
+A nonempty capture with no bounded two-frame synchronization or any
+post-lock framing/CRC error is protocol-invalid. An empty capture can be
+mechanically valid but is reported as `negative-no-bytes`.
 
 ## Temperature And Diagnostic Inventory
 
@@ -211,9 +210,20 @@ No part of this section is authorized yet.
 6. Do not transmit, query, prime, target, reset, or start a service.
 7. Read C-0 state, boot ID, uptime, and UART counters again.
 8. Require PCAL and boot ID unchanged, uptime monotonic, UART `tx` unchanged,
-   and no new nonzero framing/parity/break/overrun counter.
+   and no new nonzero framing/parity/break/overrun counter. Compute and
+   record the UART-driver `rx` delta, require it to be at least `A0_BYTES`,
+   and report `rx_delta - A0_BYTES` as bracket excess.
 9. Run the laptop checker and stop for interpretation and independent result
    review.
+
+The driver-counter snapshots bracket more than the helper's exact
+open-to-close interval: bytes may arrive between the first snapshot and
+UART open, or between UART close and the second snapshot. Therefore a
+positive bracket excess is not, by itself, proof that the helper dropped
+bytes. It is a prompt to inspect timing and the strict parser result,
+especially if the capture is otherwise ambiguous. Under the reviewed
+single-owner, previously closed-UART precondition, `rx_delta < A0_BYTES`
+would contradict the expected accounting and is a stop-and-review result.
 
 Signal interruption is a handled failure that restores termios and closes
 the descriptor. Any unexpected pump, water movement, leak, high power,
@@ -224,7 +234,7 @@ physical stop condition even though A-0 has no transmit path.
 
 - `python3 -m py_compile`: pass for both scripts and both tests;
 - helper tests: `12/12` pass;
-- checker tests: `13/13` pass;
+- checker tests: `14/14` pass;
 - source scan: zero UART write, generic ioctl, subprocess, packet-builder,
   I2C, or runtime-argument path in the capture helper;
 - prior T-1c raw regression: `39` frames, zero opening/trailing fragment,
@@ -241,8 +251,8 @@ physical stop condition even though A-0 has no transmit path.
 4. Is the `258`-byte opening-fragment bound arithmetically exact?
 5. Does synchronization refuse to hide any error after the first accepted
    frame?
-6. Is requiring two complete frames sufficient to avoid claiming a random
-   CRC coincidence as a stream?
+6. Does requiring two immediately consecutive complete CRC-valid frames
+   materially harden synchronization without hiding a later error?
 7. Is one incomplete final frame the right fixed-window boundary treatment?
 8. Does the checker keep raw numeric temperature evidence separate from a
    health or actuation conclusion?

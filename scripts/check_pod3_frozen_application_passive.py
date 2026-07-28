@@ -6,10 +6,10 @@ The command-line order is named, not positional:
     --metadata META --raw RAW
 
 This checker never contacts the Pod. It verifies capture mechanics, finds
-the first complete CRC-valid frame after one bounded opening fragment, then
-requires strict framing and CRC through the rest of the stream except for
-one incomplete closing fragment. It prints counts and raw numeric ranges,
-not diagnostic text or device identifiers.
+the first pair of consecutive complete CRC-valid frames after one bounded
+opening fragment, then requires strict framing and CRC through the rest of
+the stream except for one incomplete closing fragment. It prints counts and
+raw numeric ranges, not diagnostic text or device identifiers.
 """
 
 import binascii
@@ -201,8 +201,9 @@ def parse_active_stream(raw: bytes) -> Tuple[List[bytes], int, int]:
 
     At most 258 bytes can remain after opening in the middle of a maximum
     259-byte frame. Those pre-synchronization bytes are boundary evidence,
-    not CRC-verified traffic. After the first complete valid frame, parsing
-    is strict and never re-synchronizes past an error.
+    not CRC-verified traffic. Synchronization requires two immediately
+    consecutive complete valid frames. After the first frame of that pair,
+    parsing is strict and never re-synchronizes past an error.
     """
 
     if not raw:
@@ -211,12 +212,16 @@ def parse_active_stream(raw: bytes) -> Tuple[List[bytes], int, int]:
     first_frame_offset = None
     search_end = min(len(raw), MAX_INITIAL_FRAGMENT_BYTES + 1)
     for offset in range(search_end):
-        if _complete_frame_at(raw, offset) is not None:
+        first = _complete_frame_at(raw, offset)
+        if first is None:
+            continue
+        _, next_offset = first
+        if _complete_frame_at(raw, next_offset) is not None:
             first_frame_offset = offset
             break
     if first_frame_offset is None:
         raise ProtocolError(
-            "no complete CRC-valid frame within the opening boundary"
+            "no two-frame CRC-valid lock within the opening boundary"
         )
 
     frames: List[bytes] = []

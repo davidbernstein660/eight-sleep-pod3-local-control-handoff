@@ -153,25 +153,43 @@ class ApplicationAcceptanceTests(unittest.TestCase):
 
     def test_crc_failure_after_synchronization_is_not_resynchronized(self):
         first = framed(b"\x53\x00\x01")
+        second = diagnostic("FW: lock established")
         corrupt = bytearray(diagnostic("FW: corrupt"))
         corrupt[-1] ^= 1
         later = diagnostic("FW: valid later")
         with self.assertRaisesRegex(MODULE.ProtocolError, "CRC mismatch"):
-            MODULE.parse_active_stream(first + bytes(corrupt) + later)
+            MODULE.parse_active_stream(
+                first + second + bytes(corrupt) + later
+            )
 
     def test_nonempty_capture_without_valid_frame_is_protocol_error(self):
         with self.assertRaisesRegex(
             MODULE.ProtocolError,
-            "no complete CRC-valid frame",
+            "no two-frame CRC-valid lock",
         ):
             MODULE.classify_protocol(b"x" * 100)
 
     def test_one_valid_frame_is_insufficient_to_claim_synchronization(self):
         with self.assertRaisesRegex(
             MODULE.ProtocolError,
-            "fewer than 2",
+            "no two-frame CRC-valid lock",
         ):
             MODULE.classify_protocol(framed(b"\x53\x00\x01"))
+
+    def test_lone_valid_decoy_is_skipped_in_favor_of_consecutive_pair(self):
+        decoy = framed(b"\x53\x00\x01")
+        spacer = b"not-a-frame"
+        first_real = diagnostic("FW: first real frame")
+        second_real = diagnostic("FW: second real frame")
+        raw = decoy + spacer + first_real + second_real
+
+        frames, initial, trailing = MODULE.parse_active_stream(raw)
+
+        self.assertEqual(initial, len(decoy) + len(spacer))
+        self.assertEqual(len(frames), 2)
+        self.assertEqual(frames[0][2:], b"FW: first real frame")
+        self.assertEqual(frames[1][2:], b"FW: second real frame")
+        self.assertEqual(trailing, 0)
 
     def test_opening_fragment_cannot_exceed_one_maximum_frame_remainder(self):
         raw = b"x" * 259 + framed(b"\x53\x00\x01") * 2
