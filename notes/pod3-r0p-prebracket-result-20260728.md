@@ -149,8 +149,9 @@ The complete result is in:
 The directory is mode `0700`; all 30 evidence files are mode `0600`.
 `evidence-hashes.txt` covers the other 29 files and verifies with zero
 failures. Raw UART traffic remains outside Git because it may contain device
-identity. No second-device custody copy has yet been made. Do not delete the
-volatile tree.
+identity. The complete tree now has byte-identical, permission-preserving
+second-device custody on `POD3BACKUP`; see
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`.
 
 ## Temporal Continuity Boundary
 

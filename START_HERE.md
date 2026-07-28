@@ -5,11 +5,13 @@
 The Pod is powered on hardened normal eMMC slot A with private owner SSH and
 WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
 gravity leak check passed, but the deliberately drained loop is unprimed and
-not pressure-tested. Frozen communications are enabled and application
-`1.4.122` / `d5b41de` is running. T-1c passed 39 CRC-valid frames and a
-five-minute physical watch at approximately `6 W`, with only the low bottom
-fan, no pump/water movement, and no leak or abnormality. Vendor thermal/cloud
-services remain masked. A-0 is now complete: its `O_RDONLY` helper captured
+not pressure-tested. The Frozen communications gate is enabled, but Frozen
+is now intentionally held in reset at PCAL state `fc 7f fc 77`. Before the
+reset hold, application `1.4.122` / `d5b41de` ran behind that gate. T-1c
+passed 39 CRC-valid frames and a five-minute physical watch at approximately
+`6 W`, with only the low bottom fan, no pump/water movement, and no leak or
+abnormality. Vendor thermal/cloud services remain masked. A-0 is now
+complete: its `O_RDONLY` helper captured
 `5,981` bytes across `169` CRC-valid frames, transmitted nothing, observed
 18 plausible nonzero temperature updates, and retained an exact driver
 delta of `tx:+0 rx:+5981`. The firmware reported `0 reads failed out of
@@ -22,7 +24,8 @@ abnormal sound. No Home Assistant bridge or enable/actuation path exists.
 
 Independent A-0 and S-0 result reviews and verified second-copy custody are
 complete. The next work is status-field decoding, a receive-only telemetry
-bridge design, and the separately gated reset/prime safety path. The exact
+bridge design, the separately gated R-1/application restoration chain, and
+the first-prime safety path. The exact
 R-0 source is reviewed, and a new fixed-source bracketed live procedure now
 passed independent review. It separates a non-mutating R0-P C-0/A-0
 pre-bracket from the later separately authorized R0-W reset hold and
@@ -32,12 +35,13 @@ exact kernel reconciliation at `tx:+0 rx:+5970`, with unchanged boot and
 physical state. Independent R0-P result review passed with no blocking
 correction. Exactly one later R0-W reset hold passed: state `fc 7f fc 77`,
 zero UART bytes immediately after reset and through the mandatory
-three-minute capture, bottom fan stopped, and no hydraulic or physical
-abnormality occurred. Frozen remains held in reset. R-1 is unauthorized
+three-minute capture, bottom fan stopped, current draw settled near `6 W`,
+and no hydraulic or physical abnormality occurred. R-1 is unauthorized
 although independent R0-W result review passed with no blocking correction.
-Evidence custody, a fresh physical report, and explicit authorization remain
-before R-1. No further UART, I2C, reset, or actuator action is currently
-authorized.
+Both complete R0-P/R0-W evidence trees now have verified second-copy custody
+on unmounted, kernel-read-only `POD3BACKUP`. A fresh physical report and
+explicit authorization remain before R-1. No further UART, I2C, reset, or
+actuator action is currently authorized.
 Read
 `notes/pod3-t1c-firmware-transition-result-20260728.md`,
 `notes/claude-review-t1c-result-20260728.md`, and
@@ -53,7 +57,8 @@ Read
 `notes/pod3-r0p-prebracket-result-20260728.md` and
 `notes/claude-review-5d5a927-r0p-disposition-20260728.md`, then
 `notes/pod3-r0w-idle-reset-hold-result-20260728.md` and
-`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`.
+`notes/claude-review-24bc8fc-r0w-disposition-20260728.md`, then
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`.
 
 Give a new agent this instruction:
 

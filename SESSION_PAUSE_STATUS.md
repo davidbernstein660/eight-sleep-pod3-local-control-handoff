@@ -13,9 +13,11 @@ retry language retained later as chronology.
   owner SSH, WAN isolation, the corrected normal-boot carrier, and runtime
   Wi-Fi power saving disabled for this boot. Hydraulics are reconnected and
   the reservoir is filled; a five-minute unpowered gravity check passed, but
-  the drained loop is unprimed and not pressure-tested. Frozen communications
-  are enabled and application `1.4.122` / `d5b41de` is running. T-1c passed
-  its exact transition evidence and five-minute physical watch at
+  the drained loop is unprimed and not pressure-tested. The Frozen
+  communications gate is enabled, but Frozen is now intentionally held in
+  reset at PCAL state `fc 7f fc 77`. Before the reset hold, application
+  `1.4.122` / `d5b41de` ran behind that gate. T-1c passed its exact
+  transition evidence and five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water motion,
   and no leak or abnormality. A-0 then completed one fixed three-minute
   receive-only application capture: `5,981` bytes, `169` CRC-valid frames,
@@ -66,9 +68,12 @@ retry language retained later as chronology.
   `6 W`. See `notes/pod3-r0w-idle-reset-hold-result-20260728.md`. Frozen
   remains held in reset. Independent R0-W review passed with no blocking
   correction; see
-  `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 remains
-  unauthorized pending evidence custody, a fresh physical report, and
-  explicit authorization. No live step is currently authorized.
+  `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. Both protected
+  R0-P/R0-W evidence trees now have verified, permission-preserving
+  second-copy custody on unmounted, kernel-read-only `POD3BACKUP`; see
+  `notes/pod3-r0p-r0w-second-copy-result-20260728.md`. R-1 remains
+  unauthorized pending a fresh physical report and explicit authorization.
+  No live step is currently authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

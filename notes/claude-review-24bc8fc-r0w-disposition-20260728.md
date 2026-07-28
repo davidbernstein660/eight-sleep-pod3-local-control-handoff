@@ -81,12 +81,13 @@ confined to Frozen.
 ## Current State And Next Gate
 
 Frozen remains held in reset, the most inert powered state available. There
-is no time pressure. Protected-evidence custody is next. R-1 remains a
-separate source-reviewed gate requiring:
+is no time pressure. Protected-evidence custody subsequently completed; see
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`. R-1 remains a separate
+source-reviewed gate requiring:
 
 ```text
 accepted R0-W review
--> verified evidence custody
+-> verified evidence custody (complete)
 -> fresh physical-state report
 -> separate explicit R-1 authorization
 ```

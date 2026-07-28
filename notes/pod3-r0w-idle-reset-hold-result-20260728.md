@@ -192,10 +192,9 @@ PCAL state: fc 7f fc 77
 There is no time pressure in this state. Do not automatically execute R-1.
 Independent result review passed with no blocking correction; see
 `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`. R-1 still
-requires verified evidence custody, a fresh physical report, and a separate
-explicit authorization. R-1 will release Frozen into bootloader, not
-application firmware; later Ping and firmware transition remain separate
-gates.
+requires a fresh physical report and a separate explicit authorization.
+R-1 will release Frozen into bootloader, not application firmware; later
+Ping and firmware transition remain separate gates.
 
 ## Protected Evidence
 
@@ -208,8 +207,9 @@ The complete result is in:
 The directory is mode `0700`; all 33 evidence files are mode `0600`.
 `evidence-hashes.txt` covers the other 32 files and verifies with zero
 failures. Raw/evidence material remains outside Git because it may contain
-device identity. No second-device custody copy has yet been made. Do not
-delete the volatile tree.
+device identity. The complete tree now has byte-identical,
+permission-preserving second-device custody on `POD3BACKUP`; see
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`.
 
 ## Independent Review Questions
 

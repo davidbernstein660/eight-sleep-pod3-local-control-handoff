@@ -11,9 +11,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Live commissioning checkpoint: the Pod is on hardened normal eMMC slot A
   with owner SSH and WAN isolation. Hydraulics are reconnected and the
   reservoir is filled; the gravity leak check passed, but the drained loop is
-  unprimed and not pressure-tested. Frozen application `1.4.122` /
-  `d5b41de` is running behind the owner-enabled communications gate. T-1c
-  passed its exact protocol evidence and five-minute physical watch at
+  unprimed and not pressure-tested. The Frozen communications gate is
+  enabled, but Frozen is now intentionally held in reset at PCAL state
+  `fc 7f fc 77`. Before that reset hold, application `1.4.122` / `d5b41de`
+  ran behind the gate. T-1c passed its exact protocol evidence and
+  five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water movement,
   and no leak or abnormality. A-0 then captured `5,981` bytes across `169`
   CRC-valid frames with an exact UART delta of `tx:+0 rx:+5981`. Eighteen
@@ -24,7 +26,8 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   acknowledgements, and passed counter and physical acceptance with no
   actuation. Vendor thermal/cloud services remain masked. No Home Assistant
   bridge or enable path exists. The next work is receive-only telemetry
-  decoding and the separately gated reset/prime safety path. Independent
+  decoding, the separately gated R-1/application restoration chain, and the
+  first-prime safety path. Independent
   A-0 and S-0 result reviews and verified second-copy custody are complete.
   The fixed-source, pre/post-stream-bracketed idle R-0 procedure passed
   independent review. Exactly one R0-P pre-bracket then passed with exact
@@ -33,10 +36,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   result review passed. Exactly one separately authorized R0-W later reached
   reset-held state `fc 7f fc 77` and produced no UART byte
   immediately after reset or during the mandatory three-minute capture. The
-  bottom fan stopped and the physical state remained safe. Frozen remains
-  held in reset. Independent R0-W result review passed; R-1 is unauthorized
-  pending evidence custody, a fresh physical report, and explicit
-  authorization.
+  bottom fan stopped; current draw is approximately `6 W`, and the physical
+  state remains safe. Independent R0-W result review passed. Both complete
+  protected R0-P/R0-W evidence trees now have byte-identical,
+  permission-preserving second-copy custody on unmounted, kernel-read-only
+  `POD3BACKUP`, including a post-unmount read-only reread. R-1 is
+  unauthorized pending a fresh physical report and explicit authorization.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and

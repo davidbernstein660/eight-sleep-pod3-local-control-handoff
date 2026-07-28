@@ -23,17 +23,23 @@ chronology. Read
 `notes/pod3-s0-thermal-disable-result-20260728.md`,
 `notes/claude-review-s0-result-20260728.md`, and
 `notes/pod3-s0-second-copy-result-20260728.md`, followed by
-`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md` and
+`notes/pod3-r0-idle-reset-hold-procedure-review-20260728.md`,
+`notes/pod3-r0p-prebracket-result-20260728.md`,
+`notes/pod3-r0w-idle-reset-hold-result-20260728.md`, and
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`, plus
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
 - Gate F owner access, the cold-boot PCAL communications-enable chain, and
   the Frozen bootloader-to-application transition have completed. The
-  running application self-identifies as `1.4.122` / `d5b41de`, matching the
-  retained J10 evidence and the bundled payload that was inspected offline.
+  application self-identified as `1.4.122` / `d5b41de` before the later R0-W
+  reset hold, matching the retained J10 evidence and the bundled payload that
+  was inspected offline. Frozen is currently held in reset at
+  `fc 7f fc 77`.
 - The hydraulic path is reconnected and the reservoir is filled, but the
   loop remains deliberately unprimed and has not yet been pressure-tested.
-  No pump, prime, TEC, target-enable, valve, reset, or vendor-service command
+  The only authorized reset action was the completed R0-W hold. No R-1
+  release, pump, prime, TEC, target-enable, valve, or vendor-service command
   has been authorized.
 - The separately authorized A-0 application capture ran for 180 seconds
   through a kernel-confirmed read-only UART descriptor. It captured `5,981`
@@ -71,8 +77,10 @@ step.
   the mandatory 180-second capture. Independent R0-W result review passed.
   Full snapshots also show Sensor `ttymxc0` remained `tx:0 rx:0`, confirming
   live protocol work stayed confined to Frozen. Frozen remains held in
-  reset; evidence custody remains before the separate R-1 fresh-report and
-  authorization gate.
+  reset. Both complete protected R0-P/R0-W evidence trees now have verified,
+  permission-preserving second-copy custody on unmounted, kernel-read-only
+  `POD3BACKUP`, including a post-unmount read-only reread. R-1 remains a
+  separate fresh-report and authorization gate.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

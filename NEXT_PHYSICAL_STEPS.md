@@ -5,11 +5,13 @@ the corrected modified clone as its normal-boot carrier. Strict owner SSH is
 available. The Pod is open on the bench with the complete hydraulic path
 reconnected and the reservoir filled. A five-minute unpowered gravity leak
 check passed, but the deliberately drained loop is still unprimed and not
-pressure-tested. Frozen communications are enabled, application firmware
-`1.4.122` / `d5b41de` is running, and the accepted physical baseline is
-approximately `6–7 W` with the low bottom fan on, no pump/water motion, and
-no leak or abnormality. All external debug fixtures are disconnected. The
-stock eMMC backup, Stage A capture, A/B access hardening, and second-copy
+pressure-tested. The Frozen communications gate is enabled, but Frozen is
+intentionally held in reset at PCAL state `fc 7f fc 77`. Application
+firmware `1.4.122` / `d5b41de` ran before the reset hold. The current
+accepted physical state is approximately `6 W`, with the bottom and rear
+fans off, no pump/water motion, and no leak or abnormality. All external
+debug fixtures are disconnected. The stock eMMC backup, Stage A capture,
+A/B access hardening, and second-copy
 custody gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
 `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
@@ -65,9 +67,13 @@ occurred. Read `notes/pod3-r0w-idle-reset-hold-result-20260728.md`.
 Frozen remains intentionally held in reset. Do not execute R-1. Independent
 R0-W result review passed with no blocking correction; see
 `notes/claude-review-24bc8fc-r0w-disposition-20260728.md`.
-Protected-evidence custody is next. R-1 then remains a fresh physical-report
-and separate-authorization gate. Its release enters bootloader, not
-application firmware; later Ping and firmware transition remain separate.
+Both complete R0-P/R0-W evidence trees now have verified,
+permission-preserving second-copy custody on unmounted, kernel-read-only
+`POD3BACKUP`; see
+`notes/pod3-r0p-r0w-second-copy-result-20260728.md`. R-1 remains a fresh
+physical-report and separate-authorization gate. Its release enters
+bootloader, not application firmware; later Ping and firmware transition
+remain separate.
 
 Source-review history:
 
