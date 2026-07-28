@@ -59,6 +59,17 @@ No firmware-transition, telemetry, or earlier hydraulic authorization
 inherits across the operator pump hold. The first pump start must be
 announced plainly before the command is sent.
 
+Valid cap-water or flow telemetry is not a precondition for the first
+bounded prime. In a deliberately drained loop, priming is the operation that
+fills the cover and creates flow, so requiring those observations first
+would be circular. Their absence or `sensor unavailable` status must be
+recorded honestly, while the initial prime is instead bounded by a fixed
+short interval, a reviewed stop/reset path, continuous reservoir and leak
+observation, and no automatic restart.
+
+Valid temperature telemetry remains a hard prerequisite for every TEC or
+temperature-target command. The prime exception does not weaken that gate.
+
 During each prime interval:
 
 - continuously watch reservoir level and every visible fitting;

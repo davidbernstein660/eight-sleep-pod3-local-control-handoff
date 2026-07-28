@@ -8,6 +8,17 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 
 ## Current Status
 
+- Live commissioning checkpoint: the Pod is on hardened normal eMMC slot A
+  with owner SSH and WAN isolation. Hydraulics are reconnected and the
+  reservoir is filled; the gravity leak check passed, but the drained loop is
+  unprimed and not pressure-tested. Frozen application `1.4.122` /
+  `d5b41de` is running behind the owner-enabled communications gate. T-1c
+  passed its exact protocol evidence and five-minute physical watch at
+  approximately `6 W`, with only the low bottom fan, no pump/water movement,
+  and no leak or abnormality. Vendor thermal/cloud services remain masked.
+  No Home Assistant bridge or actuation path exists. The next proposal is
+  A-0, a separately reviewed/authorized three-minute receive-only application
+  capture; it is not yet authorized.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
@@ -256,14 +267,16 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   are closed against retry. Targeted
   application tracing separately finds no
   auto-prime path, identifies `0x53` as an outbound status heartbeat, and the
-  retained stock jump shows pumps/TECs/valves remaining off while a low
-  bottom-fan state appears later. This narrows but does not authorize a
-  future `JumpToFirmware`. Wi-Fi power saving is on/default and must receive a
-  symmetric, reviewed A/B correction before long-running control
-  commissioning. See
-  `notes/post-b0-link-and-uart-counter-findings-20260727.md`. The next
-  reviewed-state milestone is independent review of the literal-only
-  firmware-transition packet; no live transition is authorized.
+  retained stock jump showed pumps/TECs/valves remaining off while a low
+  bottom-fan state appeared later. T-1c subsequently reproduced the expected
+  transition once: 39 CRC-valid frames, application self-identification,
+  unchanged PCAL/boot instance, and a stable five-minute `6 W` physical
+  watch. Wi-Fi power saving is disabled for the current boot only; the
+  persistent profile still requires a symmetric reviewed A/B correction
+  before long-running control. See
+  `notes/post-b0-link-and-uart-counter-findings-20260727.md`,
+  `notes/pod3-t1c-firmware-transition-result-20260728.md`, and
+  `notes/pod3-a0-passive-application-capture-review-20260728.md`.
   The exact B-1 disposition is
   `notes/claude-review-50093d6-b1-disposition-20260727.md`; the result is
   `notes/pod3-b1-single-temperature-query-result-20260727.md`; its offline
@@ -278,14 +291,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   `notes/claude-review-post-b2-pcal-hazard-disposition-20260728.md` and
   `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
   `notes/claude-review-72395a5-c0-disposition-20260728.md`.
-- Current physical constraint: the Pod is open on a workbench with no water
-  or tubes connected. No actuator command is permitted until the hydraulic
-  loop is deliberately restored and passes a new physical/safety gate.
-  Both cover and base were drained, so first priming must include bounded
-  pump intervals, positive pump-off checks, leak/level inspection, and owner
-  refill pauses; one reservoir fill must not be assumed sufficient. Opcode
-  `0x40` remains prohibited even with a disabled payload. See
-  `notes/current-open-bench-no-hydraulics-state-20260727.md` and
+- Current physical constraint: hoses are reconnected and the reservoir is
+  filled, but the deliberately drained cover/base loop is still unprimed and
+  not pressure-tested. The first prime requires bounded pump intervals,
+  positive pump-off checks, leak/level inspection, and owner refill pauses;
+  one reservoir fill must not be assumed sufficient. Every TEC/target remains
+  prohibited until valid temperature telemetry and stable full-loop
+  circulation are established. See
+  `notes/pod3-t1c-firmware-transition-result-20260728.md` and
   `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 - Privacy target: complete operation with WAN blocked, no vendor telemetry,
   cloud authentication, remote-support tunnel, or automatic update polling.

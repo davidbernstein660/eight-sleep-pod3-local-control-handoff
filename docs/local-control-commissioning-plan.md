@@ -3,19 +3,23 @@
 ## Status
 
 Gate F proved private owner SSH and root access on normal eMMC slot A. The Pod
-is currently an isolated, stable, approximately 5 W access-only system. Frank,
-DAC, thermal control, MCU updates, telemetry, Bluetooth, and vendor services
-remain masked.
+is currently isolated and stable at approximately `6 W`. The complete
+hydraulic path is reconnected, the reservoir is filled, and an unpowered
+five-minute gravity leak check passed, but the deliberately drained loop has
+not been primed or pressure-tested. Frozen communications are enabled and
+application firmware `1.4.122` / `d5b41de` is running. Frank, DAC, Capybara,
+Defibrillator, MCU updates, Bluetooth, and vendor/cloud services remain
+masked.
 
-No Home Assistant controller or thermal command path exists yet.
+No owner Home Assistant controller or thermal actuation path exists yet.
 
 This plan defines the next phase. It does not authorize an eMMC modification,
 service unmask, UART open, MCU command, thermal actuation, or unattended use.
 
-The current Pod is open on a workbench with no water or tubes connected.
-Accordingly, no actuator command of any kind is permitted in the present
-configuration. See
-`notes/current-open-bench-no-hydraulics-state-20260727.md`.
+The accepted T-1c transition and present physical state are recorded in
+`notes/pod3-t1c-firmware-transition-result-20260728.md`. Hydraulic
+commissioning remains governed by
+`notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
 ## Safety Model
 
@@ -36,11 +40,13 @@ Until commissioning is complete:
 - treat MCU flashing and bootloader entry as separate explicitly authorized
   experiments.
 
-Before any Tier-3 command, the complete hydraulic loop must be reconnected,
-filled, primed, bled, leak-checked, and instrumented for independent
-temperature and flow/pump-current observation. The present open/no-hose state
-is suitable only for structurally non-actuating work. A disabled argument
-does not make an actuator-family opcode suitable for the dry bench.
+Before any TEC or temperature-target command, the complete hydraulic loop
+must be primed, bled, pressure-observed, leak-checked, and instrumented for
+independent temperature and flow/pump-current observation. Reconnection,
+reservoir fill, and the gravity check are complete; they are not substitutes
+for priming or a pressure test. The first bounded prime has its own narrower
+gate and cannot require pre-existing flow that only priming can create. A
+disabled argument does not make an actuator-family opcode a telemetry step.
 
 The smart plug is an emergency stop. It should not automatically hard-cut the
 Pod for every brief broker, Wi-Fi, Home Assistant, or bridge outage. Repeated
@@ -377,6 +383,33 @@ interval restarts automatically. TECs remain prohibited until full-loop
 flow is stable and air/leak checks pass. See
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
+### T-1c Complete — A-0 Passive Application Capture Next
+
+The separately reviewed and authorized T-1c transition completed once.
+Frozen accepted exact literal frame `7e 01 10 de ad`, returned 1,410 bytes
+across 39 CRC-valid frames, and self-identified as application
+`1.4.122` / `d5b41de`. PCAL state and the Linux boot instance were unchanged,
+UART counters corroborated exact transmit/receive byte counts, and the
+five-minute attended watch remained at `6 W` with only the expected low
+bottom fan. Pumps, hydraulic motion, TECs, valves, leaks, heat, smell, and
+other abnormalities were not observed.
+
+Early application output carried an all-zero opcode-`0x41` temperature update
+and `sensor unavailable` cap-water/flow diagnostics. Those are observations,
+not a proof of sensor failure and not positive measurements of dry/zero flow.
+Valid temperature telemetry remains mandatory before a TEC command. Initial
+priming cannot require flow before the pump has filled the deliberately
+drained cover.
+
+The next proposed experiment is A-0: a fixed three-minute receive-only
+application capture. It opens Frozen `O_RDONLY`, contains no UART transmit
+path, allows bounded opening/closing frame fragments, verifies every complete
+post-synchronization frame CRC, and emits only count/range inventory to the
+review record. See
+`notes/pod3-a0-passive-application-capture-review-20260728.md`. Source review,
+a fresh physical report, and separate authorization are required before the
+UART is opened.
+
 See
 `notes/claude-review-dc59d3a-b2-result-disposition-20260727.md` and
 `notes/post-b2-capybara-subsystem-enable-analysis-20260727.md`, then
@@ -540,24 +573,22 @@ parity before observing what this hardware and firmware actually expose.
 
 ## Immediate Offline Work
 
-With C-3 closed, the next safe work is:
+With T-1c closed, the next safe work is:
 
-1. preserve B-0 through B-2 and C-0 through C-3 as completed experiments;
-   do not repeat them to reconfirm known facts;
-2. preserve the exact vendor-Frozen application handler analysis, the
-   CRC-valid bootloader Pong, and the offline application-header match;
-3. omit a live `0x04` query unless new evidence shows it would answer a
-   decision that the retained header cannot;
-4. independently review the completed post-power-cycle initialization and
-   literal-only firmware-transition sources;
-5. keep cold-state read, P0_1 enable, bootloader Ping, and firmware
-   transition as separate non-chained live authorizations;
-6. perform no hydraulic or live transition work until the Pod is deliberately
-   powered down and the reviewed physical restoration/prime procedure is
-   ready, including pump-off refill pauses for the drained loop;
-7. keep every actuator, generic-opcode, arbitrary-payload, and MCU-update
-   path structurally absent from the transition stage;
-8. design—not yet apply—the symmetric Wi-Fi power-save policy correction;
-9. preserve the open-bench/no-hydraulics actuation prohibition; and
-10. defer every deadman and Home Assistant actuation experiment until the
-    complete hydraulic and telemetry gates pass.
+1. preserve B-0 through B-2, C-0 through C-3, and T-1c as completed
+   experiments; do not repeat them to reconfirm known facts;
+2. independently review the A-0 fixed passive-application capture and
+   laptop checker;
+3. keep A-0 non-chained: source review, fresh physical report, and one
+   explicit authorization precede its UART open, followed by a stop for
+   result review;
+4. design the normal fixed off/disable action and independent P0_0
+   reset/hold fallback before any pump command;
+5. design the first prime as short fixed intervals with pump-off, refill,
+   leak, and no-auto-restart checkpoints;
+6. keep every target, prime, pump, TEC, valve, generic opcode, arbitrary
+   payload, and MCU-update path absent from A-0;
+7. design—not yet persist—the symmetric Wi-Fi power-save correction and
+   owner-controlled cold-start unit; and
+8. defer every Home Assistant actuation surface until telemetry, off,
+   hydraulic, and deadman gates pass.

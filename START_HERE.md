@@ -1,5 +1,23 @@
 # Start Here
 
+## Latest Checkpoint — 2026-07-28
+
+The Pod is powered on hardened normal eMMC slot A with private owner SSH and
+WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
+gravity leak check passed, but the deliberately drained loop is unprimed and
+not pressure-tested. Frozen communications are enabled and application
+`1.4.122` / `d5b41de` is running. T-1c passed 39 CRC-valid frames and a
+five-minute physical watch at approximately `6 W`, with only the low bottom
+fan, no pump/water movement, and no leak or abnormality. Vendor thermal/cloud
+services remain masked. No Home Assistant bridge or actuator path exists.
+
+The next proposal is A-0, a fixed three-minute `O_RDONLY` application
+capture with no UART transmit path. Its source and checker are ready for
+independent review, but no UART open or live run is authorized. Read
+`notes/pod3-t1c-firmware-transition-result-20260728.md`,
+`notes/claude-review-t1c-result-20260728.md`, and
+`notes/pod3-a0-passive-application-capture-review-20260728.md`.
+
 Give a new agent this instruction:
 
 ```text
@@ -193,19 +211,17 @@ The more important next design is the complete post-power-cycle startup
 sequence: C-1's communications-enable state is volatile, and hydraulic
 restoration must not be performed live merely to preserve it.
 
-That offline design is now complete. It keeps the next cold-boot PCAL read,
-fixed P0_1 enable, bootloader Ping, and one literal-only
-`JumpToFirmware` transition as separate, non-chained stages. The new helper
-can transmit only `7e 01 10 de ad`, exactly once, and captures ten seconds
-of CRC-framed startup evidence. It has not contacted the Pod and requires
-independent source review before any live use. Hydraulics must be restored
-while fully unpowered before the transition stage.
-
-Independent review of exact commit `26641f6` passes with no blocking
-correction. The ten-second helper may complete about two seconds before the
-known quiet bottom fan begins; this delayed fan is an expected possibility.
-No live stage is authorized by the review. See
-`notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
+That cold-boot design subsequently completed as separate, non-chained live
+authorizations: exact PCAL cold-state read, fixed P0_1 enable, bootloader
+Ping, and one literal-only `JumpToFirmware`. T-1c transmitted only
+`7e 01 10 de ad`, received 1,410 bytes across 39 valid frames, and the
+application self-identified as `1.4.122` / `d5b41de`. Its five-minute
+attended watch stayed at approximately `6 W`; only the quiet bottom fan ran.
+No pump, water motion, leak, TEC/high-power draw, or abnormal condition was
+observed. See
+`notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`,
+`notes/pod3-t1c-firmware-transition-result-20260728.md`, and
+`notes/claude-review-t1c-result-20260728.md`.
 
 The volatile P0_1 gate is a cold-start interlock, not a runtime deadman.
 Once enabled it remains enabled while power remains present; a bridge crash
@@ -241,11 +257,15 @@ by `notes/pod3-c2-passive-post-enable-result-20260728.md`,
 `notes/pod3-c3-bracketed-post-enable-ping-procedure-20260728.md`, followed
 by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
 `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
-`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`.
-Continue with the telemetry-first commissioning plan. The Pod is currently
-open on a bench with no water or tubes connected, so every actuator
-command—including opcode `0x40` with a disabled payload—is prohibited. The
-final system must satisfy docs/privacy-and-update-policy.md.
+`notes/post-c3-cold-boot-firmware-transition-design-20260728.md`, followed
+by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
+`notes/claude-review-t1c-result-20260728.md`, and
+`notes/pod3-a0-passive-application-capture-review-20260728.md`.
+Continue with the telemetry-first commissioning plan. The hydraulic path is
+reconnected and filled but remains unprimed and not pressure-tested. A-0 is
+receive-only and not yet authorized. Prime, target, pump, TEC, valve, reset,
+service start, and Home Assistant actuation remain unauthorized. The final
+system must satisfy docs/privacy-and-update-policy.md.
 ```
 
 This repository is the durable, sanitized source of truth for resuming the Eight Sleep Pod 3 local-control work if the current Linux live session disappears.

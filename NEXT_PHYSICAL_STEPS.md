@@ -2,14 +2,19 @@
 
 The Pod is powered in the accepted hardened normal eMMC slot-A boot, using
 the corrected modified clone as its normal-boot carrier. Strict owner SSH is
-available. The Pod is open on the bench with no hoses or intended water
-connected, and all external debug fixtures are disconnected. The stock eMMC
-backup, Stage A capture, A/B access hardening, and second-copy custody gates
-are complete. Read `START_HERE.md`,
+available. The Pod is open on the bench with the complete hydraulic path
+reconnected and the reservoir filled. A five-minute unpowered gravity leak
+check passed, but the deliberately drained loop is still unprimed and not
+pressure-tested. Frozen communications are enabled, application firmware
+`1.4.122` / `d5b41de` is running, and the accepted physical baseline is
+approximately `6 W` with the low bottom fan on, no pump/water motion, and no
+leak or abnormality. All external debug fixtures are disconnected. The stock
+eMMC backup, Stage A capture, A/B access hardening, and second-copy custody
+gates are complete. Read `START_HERE.md`,
 `notes/gate-f-first-normal-boot-result-20260727.md`,
-`notes/pod3-b0-passive-frozen-capture-result-20260727.md`, and
-`notes/pod3-b1-single-temperature-query-review-20260727.md` before
-continuing.
+`notes/pod3-t1c-firmware-transition-result-20260728.md`, and
+`notes/pod3-a0-passive-application-capture-review-20260728.md` before
+continuing. No physical or UART step is currently authorized.
 
 ## Authoritative Current Gate
 
@@ -291,8 +296,11 @@ by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
 
 Separately, exact application tracing finds no auto-prime path, treats `0x53`
 as outbound MCU status rather than a host deadman, and the retained stock
-jump shows pumps/TECs/valves off while a low bottom fan appears later. This
-narrows but does not authorize `JumpToFirmware`.
+jump showed pumps/TECs/valves off while a low bottom fan appeared later.
+T-1c has now reproduced that transition once on this owner-controlled boot:
+the expected application started, remained at `6 W`, and passed a five-minute
+attended physical watch. This does not authorize prime, pump, target, TEC, or
+another transition.
 
 P0_1 volatility is a cold-start interlock only. Once communications is
 enabled, a bridge crash does not close the gate. Do not use the gate as the
@@ -307,12 +315,18 @@ bounded prime interval. Never run the pump dry and never enable a TEC before
 stable full-loop circulation. See
 `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
-The firmware-transition source review now passes without a blocking
-correction. During a future T-1c observation, remember that the helper ends
-at ten seconds while the retained stock record places the quiet bottom fan
-near twelve seconds. A quiet fan beginning about two seconds after tool
-completion is an expected possibility. It does not excuse pump movement,
-unexpected wattage/heat, a leak, smell, smoke, or loud/abnormal fan behavior.
+The firmware transition is complete and independently accepted. The quiet
+bottom fan did begin after the ten-second helper and stayed below the
+wattmeter's visible resolution, exactly bounding wall power as a high-power
+pump/TEC tripwire rather than a sensitive fan detector.
+
+The next proposed live step is A-0, a fixed three-minute application capture
+using an `O_RDONLY` UART descriptor and no transmit path. Its checker permits
+one bounded opening and closing frame fragment, then requires strict CRC-valid
+framing and inventories temperature/cap-water/flow/pump/fan/valve/prime/fault
+evidence without printing raw diagnostics. It requires independent source
+review, a fresh physical report, and a separate single-run authorization.
+Nothing in the T-1c authorization carries into A-0.
 
 Before any later actuating Stage 3 command, require both a normal fixed
 off/disable operation and an independently reviewed P0_0 reset/hold fallback.
@@ -320,8 +334,10 @@ A reset pulse is an abrupt MCU restart into bootloader, not yet a proven
 graceful stop.
 
 Opcode `0x40` remains excluded in every form, including a disabled payload.
-Wi-Fi power saving is on/default; design a reviewed symmetric A/B correction
-before long-running control, but do not apply it ad hoc to the live slot. See
+Wi-Fi power saving was disabled at runtime for this boot, but the persistent
+profile remains default. Design a reviewed symmetric A/B correction before
+long-running control; do not mistake the volatile live setting for a durable
+fix. See
 `notes/post-b0-link-and-uart-counter-findings-20260727.md` and
 `notes/pod3-b1-single-temperature-query-review-20260727.md`, then
 `notes/claude-review-50093d6-b1-disposition-20260727.md` and
@@ -337,11 +353,12 @@ before long-running control, but do not apply it ad hoc to the live slot. See
 `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`, plus
 `notes/claude-review-72395a5-c0-disposition-20260728.md`.
 
-The Pod is presently open on a workbench with no water or tubes connected.
-This permits structurally non-actuating Tier-2 work, but no pump, TEC,
-target-temperature, solenoid, fan, vibration, Frank, or other actuator
-command. B-0 is already complete and is not awaiting a retry. See
-`notes/current-open-bench-no-hydraulics-state-20260727.md`.
+The Pod remains open on the workbench. Hoses and reservoir are now connected
+and filled, but the loop remains unprimed and not pressure-tested. This is
+still a non-actuating hold: no prime, pump, TEC, target-temperature,
+solenoid, vibration, Frank, or other actuator command is authorized. B-0
+through B-2, C-0 through C-3, and T-1c are complete and are not awaiting
+retries. See `notes/pod3-t1c-firmware-transition-result-20260728.md`.
 
 ## Stage A First Attempt — Closed
 

@@ -180,9 +180,23 @@ FW: [temps] 0 reads failed out of 0
 
 Those lines may reflect early initialization or the absence of later host
 queries; they do not establish a persistent sensor fault. They do establish
-that valid temperature/flow telemetry was not yet available and therefore
-prohibit treating the system as ready for priming, pump control, or a
-temperature target.
+that valid temperature/flow telemetry was not yet available.
+
+The safety consequences are deliberately separated:
+
+- a TEC or temperature target remains prohibited until valid temperature
+  telemetry and its failure behavior are established; but
+- the first bounded prime cannot require pre-existing cap-water or flow
+  telemetry, because filling the drained cover and creating flow are the
+  purpose of that operation.
+
+The strings `sensor unavailable` are also not equivalent to a positive
+measurement of “dry” or “zero flow.” They may represent an unprimed state,
+an optional-hardware state, or incomplete initialization. A longer passive
+capture is the next discriminator. Initial priming, when eventually
+reviewed, must instead rely on its fixed short interval, proven stop/reset
+path, reservoir observation, physical flow/leak checks, and no automatic
+restart.
 
 ## Five-Minute Physical Acceptance
 
@@ -209,6 +223,10 @@ Established:
 - the low bottom fan later entered its expected steady state; and
 - five minutes of attended operation remained at the filled-loop `6 W`
   baseline without hydraulic motion or a leak.
+
+The unchanged wall-power reading also bounds the wattmeter: it is useful as
+a high-power pump/TEC tripwire, but the low bottom fan is below its visible
+resolution and must be observed by sound/airflow or MCU telemetry.
 
 Not established:
 
@@ -237,4 +255,3 @@ Before any actuation:
 5. design and review a bounded prime with explicit pump-off and refill
    checkpoints; and
 6. retain the separate operator pump hold.
-

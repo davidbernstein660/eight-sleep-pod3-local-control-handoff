@@ -1,4 +1,4 @@
-# Session Pause Status - Updated 2026-07-27
+# Session Pause Status - Updated 2026-07-28
 
 This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
@@ -9,6 +9,19 @@ first.
 This section supersedes older “p4 absent,” “payload pending,” and SanDisk
 retry language retained later as chronology.
 
+- Current live checkpoint: the Pod is on hardened normal eMMC slot A with
+  owner SSH, WAN isolation, the corrected normal-boot carrier, and runtime
+  Wi-Fi power saving disabled for this boot. Hydraulics are reconnected and
+  the reservoir is filled; a five-minute unpowered gravity check passed, but
+  the drained loop is unprimed and not pressure-tested. Frozen communications
+  are enabled and application `1.4.122` / `d5b41de` is running. T-1c passed
+  its exact transition evidence and five-minute physical watch at
+  approximately `6 W`, with only the low bottom fan, no pump/water motion,
+  and no leak or abnormality. Frank, DAC, Capybara, Defibrillator, Bluetooth,
+  MCU updates, and vendor/cloud services remain masked. No Home Assistant
+  bridge or actuation path exists. The next proposed live experiment is the
+  separately reviewed and authorized A-0 three-minute receive-only
+  application capture; it is not yet authorized.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
@@ -292,15 +305,18 @@ retry language retained later as chronology.
   metadata, version `1.4.122`, and build `d5b41de*`, not bootloader version
   `1.0.0`. A live `0x04` query is omitted because it cannot prove the
   current application body byte-for-byte. C-1 state is volatile. The
-  post-power-cycle design is now complete for independent source review:
-  exact cold-state proof, fixed P0_1 enable, bootloader Ping, and one
-  literal-only `7e 01 10 de ad` firmware transition remain separate,
-  non-chained stages. Hydraulics must be restored while fully unpowered
-  before that transition. P0_1 is a cold-start interlock, not a runtime
-  deadman; persistent startup remains deferred. Independent review of exact
-  commit `26641f6` passes with no blocking correction. The known quiet
-  bottom fan may begin about two seconds after the ten-second helper reports
-  completion.
+  post-power-cycle chain subsequently completed as separate authorizations:
+  cold-state proof `ff 7f ff 77`, fixed P0_1 enable to `fd 7f fd 77`,
+  CRC-valid bootloader Pong, and one literal-only `7e 01 10 de ad`
+  transition. Hydraulics were restored while fully unpowered, the reservoir
+  was filled, and the gravity leak check passed before T-1c. T-1c then
+  received 1,410 bytes across 39 valid frames, including application
+  self-identification `1.4.122` / `d5b41de`; its five-minute watch stayed at
+  approximately `6 W` with only the expected low bottom fan and no hydraulic
+  motion or abnormality. P0_1 is a cold-start interlock, not a runtime
+  deadman; persistent startup remains deferred. The next proposal is A-0,
+  an independently reviewed, fixed three-minute receive-only application
+  capture with no UART transmit path. It is not yet authorized.
   See
   `notes/pod3-c1-frozen-communications-enable-review-20260728.md` and
   `notes/claude-review-9af6bf8-c1-disposition-20260728.md`, then
@@ -313,10 +329,14 @@ retry language retained later as chronology.
   by `notes/pod3-c3-bracketed-post-enable-ping-result-20260728.md` and
   `notes/post-c3-getfirmware-offline-analysis-20260728.md`, then
   `notes/post-c3-cold-boot-firmware-transition-design-20260728.md` and
-  `notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`.
-- The Pod is currently powered in its accepted access-only state. Gate D/Gate
-  E is independently accepted and its rollback evidence has verified
-  two-device custody. `POD3BACKUP` remains unmounted and kernel read-only.
+  `notes/claude-review-26641f6-firmware-transition-disposition-20260728.md`,
+  followed by `notes/pod3-t1c-firmware-transition-result-20260728.md`,
+  `notes/claude-review-t1c-result-20260728.md`, and
+  `notes/pod3-a0-passive-application-capture-review-20260728.md`.
+- The Pod is currently powered in its accepted owner-controlled,
+  non-actuating application state. Gate D/Gate E is independently accepted
+  and its rollback evidence has verified two-device custody. `POD3BACKUP`
+  remains unmounted and kernel read-only.
 - The no-SD Gate F assumption was wrong for this unit. The original was
   identified and preserved; the separately reviewed and authorized
   exact-range correction restored its pristine `mmcdev/mmcblk=2` environment
@@ -678,32 +698,23 @@ Next:
 5. Treat B-0, B-1, and B-2 as complete negative observations. B-1 and B-2
    transmitted exactly ten reviewed bytes in total and received zero; do not
    repeat them.
-6. Preserve the C-0 result `ff 7f ff 77`: P0_0 reset is released and P0_1
-   communications is disabled; the two non-default Port-1 outputs are known
-   LED controls written by exact U-Boot environment commands. C-0 is
-   complete. Independent review passed the fixed P0_1-only C-1 source packet
-   at exact commit `9af6bf8`; the separately authorized live run also passed
-   and left final state `fd 7f fd 77`. Preserve that communications-enabled
-   state and do not repeat C-1. C-2 then completed with passive silence and
-   must not be repeated. C-3 completed exactly once with exact PCAL and
-   boot-instance brackets and returned the CRC-valid bootloader Pong
-   `7e 03 81 00 42 75 e0`; do not repeat it. Offline `0x84` analysis then
-   identified the exact bundled application header and rejected a redundant
-   live GetFirmware query. The deliberate post-power-cycle design now exists
-   and awaits independent source review. It keeps cold-state read, fixed
-   enable, Ping, and transition separate; none is authorized. Do not
-   substitute a power cycle, Ping retry, service start, reset pulse, `0x04`,
-   or `JumpToFirmware`.
-7. Keep every Home Assistant actuation surface absent until telemetry and
-   failure behavior are accepted.
-8. Preserve the offline finding that prime is `0x52` command-gated, `0x53`
-   is outbound MCU status, and the retained stock jump remained idle except
-   for a later low bottom fan. This narrows but does not authorize a jump.
-9. Treat the current open-workbench/no-water/no-tubes configuration as a hard
-   prohibition on every actuator command. Restore and separately accept the
-   hydraulic setup before Tier 3. Both cover and base were drained: require
-   bounded prime intervals, positive pump-off/refill checkpoints, leak and
-   level inspection, and no TEC until full-loop circulation is stable. See
+6. Preserve C-0 through C-3 and T-1c as completed, non-repeat experiments.
+   The cold-state preimage, P0_1 enable, bootloader Pong, exact firmware
+   transition, application identity, and five-minute physical state are all
+   evidenced. Do not substitute a power cycle, Ping retry, service start,
+   reset pulse, `0x04`, or another `JumpToFirmware`.
+7. Independently review A-0 before any live action. Its proposed three-minute
+   helper is receive-only, fixed to `/dev/ttymxc2`, and has no UART transmit
+   path. A fresh physical report and separate authorization are still
+   required after source review.
+8. Keep every Home Assistant actuation surface absent until passive
+   telemetry, normal off/reset, hydraulic, and deadman behavior are accepted.
+9. Preserve the finding that prime is `0x52` command-gated and `0x53` is
+   outbound MCU status. The hydraulic path is now reconnected and filled but
+   remains unprimed and not pressure-tested. The first bounded prime must use
+   positive pump-off/refill checkpoints, leak and level observation, and no
+   automatic restart. Valid temperature telemetry remains mandatory before
+   any TEC. See
    `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
 The owner has provided and live-validated the isolated network. Owner SSH is
