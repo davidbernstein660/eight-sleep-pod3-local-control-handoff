@@ -214,8 +214,8 @@ class PublishClientTests(unittest.TestCase):
         client = self.make_client(fake)
         self.connect(client)
         with self.assertRaisesRegex(
-            TRANSPORT.MqttTransportError,
-            "publish failed",
+            TRANSPORT.MqttProtocolError,
+            "protocol failed",
         ):
             client.publish(
                 "eight_sleep/test/v1/status/link",
@@ -224,6 +224,32 @@ class PublishClientTests(unittest.TestCase):
             )
         self.assertFalse(client.connected)
         self.assertTrue(fake.closed)
+
+    def test_protocol_and_transport_failures_are_distinguished(self):
+        malformed = FakeSocket(
+            (
+                b"\x20\x03\x00\x00\x00",
+                b"\x40\x80\x80\x80\x80\x01",
+            )
+        )
+        client = self.make_client(malformed)
+        self.connect(client)
+        with self.assertRaises(TRANSPORT.MqttProtocolError):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+            )
+
+        closed = FakeSocket((b"\x20\x03\x00\x00\x00",))
+        client = self.make_client(closed)
+        self.connect(client)
+        with self.assertRaises(TRANSPORT.MqttConnectionLost):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+            )
 
     def test_puback_timeout_aborts_and_contains_no_secret_or_address(self):
         fake = FakeSocket(
@@ -241,6 +267,25 @@ class PublishClientTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertNotIn("not-a-real-password", message)
         self.assertNotIn(PRIVATE_TEST_IPV4, message)
+        self.assertFalse(client.connected)
+
+    def test_pingresp_timeout_is_transport_loss_not_puback_timeout(self):
+        fake = FakeSocket(
+            (b"\x20\x03\x00\x00\x00",),
+            fail_send_number=2,
+        )
+        client = self.make_client(fake)
+        self.connect(client)
+        with self.assertRaises(TRANSPORT.MqttPingrespTimeout) as caught:
+            client.ping()
+        self.assertIsInstance(
+            caught.exception,
+            TRANSPORT.MqttConnectionLost,
+        )
+        self.assertNotIsInstance(
+            caught.exception,
+            TRANSPORT.MqttPubackTimeout,
+        )
         self.assertFalse(client.connected)
 
     def test_connect_timeout_closes_partial_connection(self):

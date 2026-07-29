@@ -1,0 +1,33 @@
+[Unit]
+Description=Owner-controlled Pod 3 telemetry-only bridge
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/eight-local/mqtt/ENABLE_REVIEWED_TELEMETRY
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/eight-local/telemetry/pod3_telemetry_runtime.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+DevicePolicy=closed
+DeviceAllow=/dev/ttymxc2 r
+
+[Install]
+WantedBy=multi-user.target

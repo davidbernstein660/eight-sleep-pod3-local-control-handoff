@@ -1,6 +1,6 @@
 # Start Here
 
-## Latest Checkpoint — 2026-07-28
+## Latest Checkpoint — 2026-07-29
 
 The Pod is powered on hardened normal eMMC slot A with private owner SSH and
 WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
@@ -8,7 +8,7 @@ gravity leak check passed, but the deliberately drained loop is unprimed and
 not pressure-tested. The Frozen communications gate is enabled at PCAL state
 `fd 7f fd 77`. After the accepted R-0/R-1 stop cycle and post-release Ping,
 exactly one reviewed transition returned Frozen to application
-`1.4.122` / `d5b41de`. The application is now running. T-1c
+`1.4.122` / `d5b41de*`. The application is now running. T-1c
 passed 39 CRC-valid frames and a five-minute physical watch at approximately
 `6 W`, with only the low bottom fan, no pump/water movement, and no leak or
 abnormality. Vendor thermal/cloud services remain masked. A-0 is now
@@ -100,12 +100,15 @@ currently authorized.
 
 The canonical Home Assistant `telemetry_only` contract and strict shared
 fixture received final PASS dispositions from both independent reviewers and
-were owner-authorized/merged at `4745783`. A separate post-merge branch now
-contains only the first offline producer implementation slice. Its
-temperature-validity and numeric service-identity gates deliberately remain
-closed, and it has no top-level executable, installer, service, broker
-credential, or deployment authority. See
-`notes/pod3-telemetry-first-implementation-slice-review-20260729.md`.
+were owner-authorized/merged at `4745783`. The independently accepted first
+producer foundation was then owner-authorized/merged at `32e75d8`. The
+current offline review branch adds a bounded runtime coordinator and inert
+service-unit candidate, but runtime, temperature-validity, and numeric
+service-identity source gates remain closed. Nothing is installed or enabled;
+there is no marker, credential, broker change, HA integration, or deployment
+authority. See
+`notes/pod3-telemetry-first-implementation-slice-review-20260729.md` and
+`notes/pod3-telemetry-runtime-slice-review-20260729.md`.
 
 ## Time-Limited Owner SSH Gate
 
@@ -340,7 +343,7 @@ That cold-boot design subsequently completed as separate, non-chained live
 authorizations: exact PCAL cold-state read, fixed P0_1 enable, bootloader
 Ping, and one literal-only `JumpToFirmware`. T-1c transmitted only
 `7e 01 10 de ad`, received 1,410 bytes across 39 valid frames, and the
-application self-identified as `1.4.122` / `d5b41de`. Its five-minute
+application self-identified as `1.4.122` / `d5b41de*`. Its five-minute
 attended watch stayed at approximately `6 W`; only the quiet bottom fan ran.
 No pump, water motion, leak, TEC/high-power draw, or abnormal condition was
 observed. See

@@ -1,4 +1,4 @@
-# Session Pause Status - Updated 2026-07-28
+# Session Pause Status - Updated 2026-07-29
 
 This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
@@ -16,7 +16,7 @@ retry language retained later as chronology.
   the drained loop is unprimed and not pressure-tested. The Frozen
   communications gate is enabled at PCAL state `fd 7f fd 77`. After the
   accepted R-0/R-1 stop cycle and post-release Ping, exactly one reviewed
-  transition returned Frozen to application `1.4.122` / `d5b41de`; the
+  transition returned Frozen to application `1.4.122` / `d5b41de*`; the
   application is now running. T-1c passed its exact
   transition evidence and five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water motion,
@@ -142,12 +142,14 @@ retry language retained later as chronology.
   currently authorized.
 - The canonical Home Assistant `telemetry_only` contract/fixture received
   independent final PASS dispositions and was owner-authorized/merged at
-  `4745783`. A clean post-merge branch contains a deliberately non-deployable
-  first producer slice: receive/parser/state core, minimal publish-only MQTT
-  codec/transport, strict deployment/UART/privilege boundary, and host-only
-  tests. Temperature validity remains disabled and numeric service IDs remain
-  unset pending focused review and target inventory. No HA, broker, network,
-  or Pod state was changed.
+  `4745783`. The independently accepted first producer foundation was then
+  owner-authorized/merged at `32e75d8`. The current offline branch adds the
+  bounded reader/publisher coordinator, overwrite-only state/event slots,
+  reconnect cutoff and fresh-client lifecycle, monotonic freshness,
+  negotiated keepalive, ordered negative shutdown, and an inert systemd
+  candidate. Runtime approval, temperature validity, and numeric service IDs
+  remain closed/unset. The unit is uninstalled and disabled; no HA, broker,
+  network, credential, or Pod state changed.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
@@ -437,7 +439,7 @@ retry language retained later as chronology.
   transition. Hydraulics were restored while fully unpowered, the reservoir
   was filled, and the gravity leak check passed before T-1c. T-1c then
   received 1,410 bytes across 39 valid frames, including application
-  self-identification `1.4.122` / `d5b41de`; its five-minute watch stayed at
+  self-identification `1.4.122` / `d5b41de*`; its five-minute watch stayed at
   approximately `6 W` with only the expected low bottom fan and no hydraulic
   motion or abnormality. P0_1 is a cold-start interlock, not a runtime
   deadman; persistent startup remains deferred. A-0 subsequently completed
@@ -839,10 +841,12 @@ Next:
    `notes/pod3-a0-passive-application-capture-result-20260728.md`.
 8. Preserve the accepted independent A-0 result review and completed
    second-copy custody in `notes/claude-review-a0-result-20260728.md` and
-   `notes/pod3-a0-second-copy-result-20260728.md`. Decode its recurring
-   status families and design a receive-only telemetry bridge. Keep every
-   Home Assistant actuation surface absent until normal off/reset, hydraulic,
-   and deadman behavior are accepted.
+   `notes/pod3-a0-second-copy-result-20260728.md`. Review and freeze the
+   current nondeployable receive-only runtime, then close target inventory,
+   installer/rollback, broker/ACL, and HA read-only consumer gates in
+   separately reviewed slices. Keep every Home Assistant actuation surface
+   absent until normal off/reset, hydraulic, and deadman behavior are
+   accepted.
 9. Preserve the finding that prime is `0x52` command-gated and `0x53` is
    outbound MCU status. The hydraulic path is now reconnected and filled but
    remains unprimed and not pressure-tested. The first bounded prime must use
@@ -852,8 +856,8 @@ Next:
    `notes/hydraulic-restoration-and-first-prime-requirements-20260728.md`.
 
 The owner has provided and live-validated the isolated network. Owner SSH is
-proven. No Home Assistant, MQTT, local bridge, or thermal actuation exists
-yet.
+proven. No Home Assistant integration, broker provisioning, installed local
+bridge, or thermal actuation exists yet.
 
 Do not substitute a generic resistance “UART signature” or a
 “most console-looking” carrier pad for direct pin-85 continuity. If the

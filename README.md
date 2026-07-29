@@ -14,7 +14,7 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   unprimed and not pressure-tested. The Frozen communications gate is
   enabled at `fd 7f fd 77`. After the accepted R-0/R-1 stop cycle and
   post-release Ping, exactly one reviewed transition returned Frozen to
-  application `1.4.122` / `d5b41de`; the application is now running. T-1c
+  application `1.4.122` / `d5b41de*`; the application is now running. T-1c
   passed its exact protocol evidence and
   five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water movement,
@@ -111,13 +111,19 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   drive malformed-input invalidation and declared HA effects;
   bounded non-replay publishing, UART diagnostic ownership, and separate
   Pod/HA rollback gates are defined.
-  Deployment remains unauthorized. A clean post-merge implementation branch
-  now contains an offline-only Frozen parser/state core, minimal MQTT 5
-  publish-only packet/transport layers, and strict local configuration/UART/
-  privilege boundaries. The numeric service identity and temperature
-  validity policy remain deliberate fail-closed placeholders, so this source
-  is not live-runnable. Secure publisher coordination, installers, rollback,
-  HA integration, broker/ACL, and network commissioning remain open.
+  Deployment remains unauthorized. The independently accepted producer
+  foundation was merged to `main` at `32e75d8`: an offline-only Frozen
+  parser/state core, minimal MQTT 5 publish-only packet/transport layers, and
+  strict local configuration/UART/privilege boundaries. The current review
+  branch adds a bounded two-thread runtime coordinator and an inert systemd
+  candidate. The UART reader never waits on network work; seven
+  overwrite-only state slots plus one prompt-event slot prevent replay
+  queues; reconnects use a new cutoff and client; and negative availability,
+  freshness, keepalive, and shutdown ordering are host-tested. Runtime,
+  temperature-validity, and numeric-service-identity source gates remain
+  closed, the unit is neither installed nor enabled, and no deployment
+  marker or credential exists. Target inventory, installer/rollback, HA
+  integration, broker/ACL, and network commissioning remain open.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -673,15 +679,26 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `scripts/pod3_telemetry_platform.py` - strict root-only deployment-file,
   exact read-only UART, ownership, restoration, and permanent privilege-drop
   boundary; numeric service IDs remain unselected.
+- `scripts/pod3_telemetry_runtime.py` - deliberately gated two-thread
+  receive/publish coordinator with bounded latest-state slots, reconnect
+  cutoff, freshness, keepalive, and fail-closed shutdown.
+- `systemd/pod3-telemetry.service` - inert, uninstalled service candidate
+  requiring a separately reviewed enable marker and allowing only read
+  access to the Frozen UART.
 - `tests/test_pod3_telemetry_bridge_core.py`,
   `tests/test_pod3_mqtt5_publish_only.py`,
   `tests/test_pod3_mqtt5_transport.py`, and
-  `tests/test_pod3_telemetry_platform.py` - offline capability, protocol,
-  freshness, privacy, timeout, configuration, UART, and privilege tests.
+  `tests/test_pod3_telemetry_platform.py`, plus
+  `tests/test_pod3_telemetry_runtime.py` - offline capability, protocol,
+  freshness, privacy, timeout, configuration, concurrency, UART, lifecycle,
+  and privilege tests.
 - `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` -
   exact bounded review packet for the deliberately non-deployable first
   producer slice, including the temperature-envelope decision and reviewer
   split.
+- `notes/pod3-telemetry-runtime-slice-review-20260729.md` - bounded review
+  packet for the still-nondeployable coordinator/service slice, including
+  exact concurrency, freshness, reconnect, shutdown, and reviewer questions.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.
