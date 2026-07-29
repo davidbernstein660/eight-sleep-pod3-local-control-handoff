@@ -39,6 +39,11 @@ BRIDGE_HEARTBEAT_SECONDS = 30.0
 APPLICATION_HEARTBEAT_SECONDS = 30.0
 STATUS_COALESCE_SECONDS = 1.0
 EVENT_PUBLISH_DEADLINE_SECONDS = 2.0
+STATUS_HEARTBEAT_SECONDS = {
+    "status_bridge": BRIDGE_HEARTBEAT_SECONDS,
+    "status_link": LINK_HEARTBEAT_SECONDS,
+    "status_application": APPLICATION_HEARTBEAT_SECONDS,
+}
 
 RECONNECT_BACKOFF_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0)
 BACKOFF_JITTER_FRACTION = 0.10
@@ -239,10 +244,12 @@ class RuntimeCoordinator:
         "_condition",
         "_fatal_reason",
         "_generation",
+        "_in_flight",
+        "_in_flight_started",
         "_last_enqueued",
         "_last_bridge_state",
         "_last_link_state",
-        "_last_published",
+        "_last_publish_started",
         "_last_temperature_quality",
         "_link_availability_intent",
         "_lock",
@@ -275,10 +282,12 @@ class RuntimeCoordinator:
         self._token = 0
         self._publisher_ready = False
         self._bridge_running_acked = False
+        self._in_flight: Optional[PublishItem] = None
+        self._in_flight_started = False
         self._fatal_reason: Optional[str] = None
         self._acked_tokens: Dict[str, int] = {}
         self._last_enqueued: Dict[str, float] = {}
-        self._last_published: Dict[str, float] = {}
+        self._last_publish_started: Dict[str, float] = {}
         self._last_bridge_state: Optional[str] = None
         self._last_link_state: Optional[str] = None
         self._last_temperature_quality: Optional[str] = None
@@ -311,9 +320,11 @@ class RuntimeCoordinator:
             self._generation = self._state.connection_seq
             self._publisher_ready = False
             self._bridge_running_acked = False
+            self._in_flight = None
+            self._in_flight_started = False
             self._acked_tokens.clear()
             self._last_enqueued.clear()
-            self._last_published.clear()
+            self._last_publish_started.clear()
             self._last_bridge_state = "starting"
             self._last_link_state = "synchronizing"
             self._last_temperature_quality = "not_observed"
@@ -383,20 +394,20 @@ class RuntimeCoordinator:
     def feed_uart(self, chunk: bytes, now: Optional[float] = None) -> int:
         """Consume UART bytes without performing or awaiting network work."""
         observed_at = self._now(now)
-        with self._lock:
-            self._require_not_fatal_locked()
-        try:
-            frames = self._parser.feed(chunk)
-        except core.FrameCrcError:
-            self._record_uart_fatal("crc")
-            raise
-        except (core.FrameShapeError, core.SynchronizationError):
-            self._record_uart_fatal("shape")
-            raise
-
-        accepted_count = 0
         with self._condition:
             self._require_not_fatal_locked()
+            try:
+                frames = self._parser.feed(chunk)
+            except core.FrameCrcError:
+                self._record_uart_fatal_locked("crc")
+                self._condition.notify_all()
+                raise
+            except (core.FrameShapeError, core.SynchronizationError):
+                self._record_uart_fatal_locked("shape")
+                self._condition.notify_all()
+                raise
+
+            accepted_count = 0
             for frame in frames:
                 try:
                     observation = core.decode_application_frame(
@@ -430,7 +441,11 @@ class RuntimeCoordinator:
     def next_publish(self, now: Optional[float] = None):
         observed_at = self._now(now)
         with self._condition:
-            if not self._publisher_ready or self._generation < 1:
+            if (
+                not self._publisher_ready
+                or self._generation < 1
+                or self._in_flight is not None
+            ):
                 return None
             if self._slots.expire_event(observed_at, self._generation):
                 self._state.record_diagnostic_event_drop()
@@ -439,7 +454,7 @@ class RuntimeCoordinator:
                     observed_at,
                     force=True,
                 )
-
+            self._ensure_link_heartbeat_reservation_locked(observed_at)
             items = [
                 item
                 for item in (
@@ -454,18 +469,23 @@ class RuntimeCoordinator:
                 key=lambda item: item.key,
             )
             if negative:
-                return self._slots.take(negative[0].key)
+                return self._take_for_publish_locked(negative[0].key)
 
-            priority = (
-                "status_bridge",
-                EVENT_SLOT_KEY,
+            bridge = self._slots.get("status_bridge")
+            if (
+                bridge is not None
+                and bridge.generation == self._generation
+                and bridge.label == "bridge_running"
+                and not self._bridge_running_acked
+            ):
+                return self._take_for_publish_locked("status_bridge")
+
+            status_items = []
+            for key in (
                 "status_link",
-                "availability_link",
+                "status_bridge",
                 "status_application",
-                "telemetry_temperatures",
-                "availability_temperature",
-            )
-            for key in priority:
+            ):
                 item = self._slots.get(key)
                 if item is None or item.generation != self._generation:
                     continue
@@ -475,14 +495,93 @@ class RuntimeCoordinator:
                         and item.label == "link_synchronizing"
                     ):
                         continue
+                status_items.append(item)
+            selected_status = (
+                None
+                if not status_items
+                else min(
+                    status_items,
+                    key=self._status_deadline_locked,
+                )
+            )
+            link_availability = self._slots.get("availability_link")
+            pending_link = self._slots.get("status_link")
+            if (
+                pending_link is not None
+                and pending_link in status_items
+                and link_availability is not None
+                and link_availability.dependency
+                == ("status_link", pending_link.token)
+            ):
+                return self._take_for_publish_locked("status_link")
+            if (
+                selected_status is not None
+                and self._status_deadline_locked(selected_status)
+                <= observed_at
+                + mqtt_transport.PUBACK_DEADLINE_SECONDS
+                + PUBLISHER_IDLE_SECONDS
+            ):
+                return self._take_for_publish_locked(selected_status.key)
+
+            if (
+                link_availability is not None
+                and link_availability.generation == self._generation
+                and link_availability.dependency is not None
+            ):
+                dependency_key, dependency_token = (
+                    link_availability.dependency
+                )
+                if self._acked_tokens.get(dependency_key) == dependency_token:
+                    return self._take_for_publish_locked(
+                        "availability_link"
+                    )
+
+            event = self._slots.get(EVENT_SLOT_KEY)
+            if (
+                event is not None
+                and event.generation == self._generation
+                and self._bridge_running_acked
+            ):
+                return self._take_for_publish_locked(EVENT_SLOT_KEY)
+
+            if selected_status is not None:
+                return self._take_for_publish_locked(selected_status.key)
+
+            for key in (
+                "telemetry_temperatures",
+                "availability_temperature",
+            ):
+                item = self._slots.get(key)
+                if item is None or item.generation != self._generation:
+                    continue
                 if item.dependency is not None:
                     dependency_key, dependency_token = item.dependency
                     if self._acked_tokens.get(dependency_key) != (
                         dependency_token
                     ):
                         continue
-                return self._slots.take(key)
+                return self._take_for_publish_locked(key)
             return None
+
+    def publish_started(
+        self,
+        item: PublishItem,
+        now: Optional[float] = None,
+    ) -> None:
+        """Record a preamble/shutdown-independent network handoff boundary."""
+        observed_at = self._now(now)
+        with self._condition:
+            if item.generation != self._generation:
+                return
+            if self._in_flight is None:
+                self._in_flight = item
+                self._in_flight_started = False
+            elif self._in_flight.token != item.token:
+                raise TelemetryRuntimeError(
+                    "more than one MQTT publication is in flight"
+                )
+            self._last_publish_started[item.key] = observed_at
+            self._in_flight_started = True
 
     def publish_succeeded(
         self,
@@ -493,8 +592,19 @@ class RuntimeCoordinator:
         with self._condition:
             if item.generation != self._generation:
                 return
+            if self._in_flight is not None:
+                if self._in_flight.token != item.token:
+                    raise TelemetryRuntimeError(
+                        "MQTT acknowledgement did not match in-flight item"
+                    )
+                started = self._in_flight_started
+                self._in_flight = None
+                self._in_flight_started = False
+            else:
+                started = False
+            if not started:
+                self._last_publish_started[item.key] = observed_at
             self._acked_tokens[item.key] = item.token
-            self._last_published[item.key] = observed_at
             if item.key == "status_bridge" and item.label == "bridge_running":
                 self._bridge_running_acked = True
             self._condition.notify_all()
@@ -512,9 +622,11 @@ class RuntimeCoordinator:
             self._slots.reset()
             self._publisher_ready = False
             self._bridge_running_acked = False
+            self._in_flight = None
+            self._in_flight_started = False
             self._acked_tokens.clear()
             self._last_enqueued.clear()
-            self._last_published.clear()
+            self._last_publish_started.clear()
             self._last_bridge_state = None
             self._link_availability_intent = None
             self._temperature_availability_intent = None
@@ -632,6 +744,11 @@ class RuntimeCoordinator:
                 ),
                 "publisher_ready": self._publisher_ready,
                 "bridge_running_acked": self._bridge_running_acked,
+                "in_flight_key": (
+                    None
+                    if self._in_flight is None
+                    else self._in_flight.key
+                ),
                 "fatal_reason": self._fatal_reason,
                 "slot_keys": tuple(sorted(self._slots.keys)),
             }
@@ -687,10 +804,20 @@ class RuntimeCoordinator:
             self._last_enqueued[item.key] = item.admitted_monotonic
         return accepted
 
-    def _record_uart_fatal(self, fault_kind: str) -> None:
-        with self._condition:
-            self._record_uart_fatal_locked(fault_kind)
-            self._condition.notify_all()
+    def _take_for_publish_locked(
+        self,
+        key: str,
+    ) -> Optional[PublishItem]:
+        if self._in_flight is not None:
+            raise TelemetryRuntimeError(
+                "more than one MQTT publication is in flight"
+            )
+        item = self._slots.take(key)
+        if item is None:
+            return None
+        self._in_flight = item
+        self._in_flight_started = False
+        return item
 
     def _record_uart_fatal_locked(self, fault_kind: str) -> None:
         if self._fatal_reason is not None:
@@ -998,8 +1125,51 @@ class RuntimeCoordinator:
         interval: float,
         now: float,
     ) -> bool:
-        published = self._last_published.get(key)
-        return published is None or now - published >= interval
+        if self._in_flight is not None and self._in_flight.key == key:
+            return False
+        started = self._last_publish_started.get(key)
+        return started is None or now - started >= max(
+            STATUS_COALESCE_SECONDS,
+            interval - PUBLISHER_IDLE_SECONDS,
+        )
+
+    def _ensure_link_heartbeat_reservation_locked(self, now: float) -> None:
+        """Reserve one publish window before the ten-second link deadline."""
+        if (
+            self._in_flight is not None
+            and self._in_flight.key == "status_link"
+        ):
+            return
+        started = self._last_publish_started.get("status_link")
+        if started is None:
+            return
+        reserve_after = (
+            LINK_HEARTBEAT_SECONDS
+            - mqtt_transport.PUBACK_DEADLINE_SECONDS
+            - PUBLISHER_IDLE_SECONDS
+        )
+        if now - started < reserve_after:
+            return
+        current = self._slots.get("status_link")
+        if current is not None and current.generation == self._generation:
+            return
+        link_state = self._last_link_state or "synchronizing"
+        temperature_quality = (
+            self._last_temperature_quality or "not_observed"
+        )
+        self._queue_link_locked(
+            link_state,
+            temperature_quality,
+            now,
+            force=True,
+        )
+
+    def _status_deadline_locked(self, item: PublishItem) -> float:
+        interval = STATUS_HEARTBEAT_SECONDS[item.key]
+        started = self._last_publish_started.get(item.key)
+        if started is None:
+            return item.admitted_monotonic + interval
+        return started + interval
 
     def _coalesce_allows_locked(
         self,
@@ -1210,6 +1380,12 @@ class TelemetryRuntimeService:
                             in_flight.topic,
                             in_flight.payload,
                             in_flight.retain,
+                            on_sent=lambda item=in_flight: (
+                                self._coordinator.publish_started(
+                                    item,
+                                    now=self._monotonic(),
+                                )
+                            ),
                         )
                         self._coordinator.publish_succeeded(
                             in_flight,
@@ -1253,6 +1429,12 @@ class TelemetryRuntimeService:
                             in_flight.topic,
                             in_flight.payload,
                             in_flight.retain,
+                            on_sent=lambda item=in_flight: (
+                                self._coordinator.publish_started(
+                                    item,
+                                    now=self._monotonic(),
+                                )
+                            ),
                         )
                         self._coordinator.publish_succeeded(
                             in_flight,
@@ -1299,15 +1481,20 @@ class TelemetryRuntimeService:
             self._publisher_done.set()
 
     def _shutdown_connected(self, client) -> None:
-        sequence = self._coordinator.build_shutdown_sequence(
-            fatal=self._coordinator.fatal_reason is not None,
-            now=self._monotonic(),
-        )
         try:
+            sequence = self._coordinator.build_shutdown_sequence(
+                fatal=self._coordinator.fatal_reason is not None,
+                now=self._monotonic(),
+            )
+            if not sequence:
+                raise TelemetryRuntimeError(
+                    "connected shutdown has no negative sequence"
+                )
             for item in sequence:
                 client.publish(item.topic, item.payload, item.retain)
-        except mqtt_transport.MqttTransportError:
+        except Exception:
             client.abort()
+            self._cleanup_failed = True
 
 
 def require_runtime_deployment_approved() -> None:

@@ -2654,6 +2654,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, self.contract_text)
 
+    def test_status_cadence_uses_socket_handoff_not_puback_completion(self):
+        normalized = " ".join(self.contract_text.split())
+        for phrase in (
+            "completion of the socket `send`/`sendall` handoff",
+            "It does not mean the later `PUBACK`",
+            "must not start the cadence clock before the packet",
+        ):
+            self.assertIn(phrase, normalized)
+
     def test_contract_names_executable_consumer_safety_boundaries(self):
         for phrase in (
             "inspect the real `ReceiveMessage.retain` flag",

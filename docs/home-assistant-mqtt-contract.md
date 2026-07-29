@@ -454,6 +454,12 @@ diagnostic-counter change, and as a heartbeat no later than 30 seconds after
 the preceding bridge-status publication while connected. Coalesce ordinary
 changes so this topic is not published more than once per second.
 
+For every status cadence in this contract, `publication` means completion of
+the socket `send`/`sendall` handoff for the MQTT `PUBLISH` packet. It does not
+mean the later `PUBACK`; that acknowledgement has its own independent
+five-second deadline. A producer must not start the cadence clock before the
+packet has been handed to the socket.
+
 `status_seq` starts at `0` when a new MQTT connection tuple is created and
 increments before every bridge-status publication. The bridge must reconnect
 before it would wrap.

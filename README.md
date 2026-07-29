@@ -123,7 +123,11 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   temperature-validity, and numeric-service-identity source gates remain
   closed, the unit is neither installed nor enabled, and no deployment
   marker or credential exists. Target inventory, installer/rollback, HA
-  integration, broker/ACL, and network commissioning remain open.
+  integration, broker/ACL, and network commissioning remain open. First
+  review returned Claude `PASS` and three concrete HA-agent counterexamples;
+  the current delta makes parser/state cutoff capture atomic, prevents
+  in-flight heartbeat duplication with deadline ordering, and makes every
+  incomplete shutdown abort-only. That delta is awaiting independent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -699,6 +703,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/pod3-telemetry-runtime-slice-review-20260729.md` - bounded review
   packet for the still-nondeployable coordinator/service slice, including
   exact concurrency, freshness, reconnect, shutdown, and reviewer questions.
+- `notes/pod3-telemetry-runtime-review-delta-20260729.md` - narrow correction
+  packet for atomic cutoff capture, deadline-ordered heartbeat publication,
+  and abort-only failed shutdown after the first runtime review.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.

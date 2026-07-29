@@ -106,9 +106,13 @@ current offline review branch adds a bounded runtime coordinator and inert
 service-unit candidate, but runtime, temperature-validity, and numeric
 service-identity source gates remain closed. Nothing is installed or enabled;
 there is no marker, credential, broker change, HA integration, or deployment
-authority. See
+authority. Its first review produced one `PASS` and three concrete
+counterexamples; the current offline delta addresses atomic cutoff capture,
+heartbeat scheduling, and abort-only failed shutdown and is awaiting
+re-review. See
 `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` and
-`notes/pod3-telemetry-runtime-slice-review-20260729.md`.
+`notes/pod3-telemetry-runtime-slice-review-20260729.md`, then
+`notes/pod3-telemetry-runtime-review-delta-20260729.md`.
 
 ## Time-Limited Owner SSH Gate
 

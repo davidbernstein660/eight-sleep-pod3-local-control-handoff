@@ -156,6 +156,35 @@ class PublishClientTests(unittest.TestCase):
         self.assertEqual(fake.sent[1][0], 0x33)
         self.assertEqual(fake.sent[2][0], 0x32)
 
+    def test_sent_callback_runs_after_send_and_before_puback_receive(self):
+        fake = FakeSocket(
+            (
+                b"\x20\x03\x00\x00\x00",
+                b"\x40\x02\x00\x01",
+            )
+        )
+        client = self.make_client(fake)
+        self.connect(client)
+        boundaries = []
+
+        client.publish(
+            "eight_sleep/test/v1/status/link",
+            b"{}",
+            False,
+            on_sent=lambda: boundaries.append(
+                (fake.send_count, len(fake.responses))
+            ),
+        )
+
+        self.assertEqual(boundaries, [(2, 4)])
+        with self.assertRaises(TypeError):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+                on_sent=True,
+            )
+
     def test_connack_keepalive_and_packet_maximum_are_enforced(self):
         properties = b"\x13\x00\x1e" + b"\x27\x00\x00\x00\x0a"
         fake = FakeSocket((connack(properties),))

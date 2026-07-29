@@ -224,7 +224,15 @@ class PublishOnlyMqttClient:
         )
         self._server_maximum_packet_bytes = settings.maximum_packet_size
 
-    def publish(self, topic: str, payload: bytes, retain: bool) -> int:
+    def publish(
+        self,
+        topic: str,
+        payload: bytes,
+        retain: bool,
+        on_sent: Optional[Callable[[], None]] = None,
+    ) -> int:
+        if on_sent is not None and not callable(on_sent):
+            raise TypeError("MQTT sent callback is not callable")
         connection = self._require_connection()
         packet_identifier = self._next_packet_identifier
         packet = mqtt.build_qos1_publish(
@@ -238,6 +246,8 @@ class PublishOnlyMqttClient:
         try:
             connection.settimeout(_remaining(deadline, self._monotonic))
             connection.sendall(packet)
+            if on_sent is not None:
+                on_sent()
             response = receive_one_packet(
                 connection,
                 deadline,

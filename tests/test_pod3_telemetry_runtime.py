@@ -128,7 +128,9 @@ class FakeClient:
         self.connected = True
         self.trace.append("connect")
 
-    def publish(self, topic, payload, retain):
+    def publish(self, topic, payload, retain, on_sent=None):
+        if on_sent is not None:
+            on_sent()
         if self.block_first_publish and not self.publications:
             self.block_entered.set()
             if not self.block_release.wait(3.0):
@@ -324,7 +326,10 @@ class CoordinatorTests(unittest.TestCase):
         coordinator.publish_succeeded(link, now=110.6)
 
         coordinator.tick(now=130.5)
-        bridge = coordinator.next_publish(now=130.5)
+        reserved_link = coordinator.next_publish(now=130.5)
+        self.assertEqual(reserved_link.key, "status_link")
+        coordinator.publish_succeeded(reserved_link, now=130.6)
+        bridge = coordinator.next_publish(now=130.6)
         self.assertEqual(bridge.key, "status_bridge")
         self.assertEqual(payload_json(bridge)["state"], "starting")
 
@@ -418,13 +423,16 @@ class CoordinatorTests(unittest.TestCase):
         first_link = coordinator.next_publish(now=101.2)
         self.assertEqual(first_link.key, "status_link")
 
-        coordinator.tick(now=111.2)
-        coordinator.publish_succeeded(first_link, now=111.25)
-        replacement = coordinator.next_publish(now=111.3)
+        coordinator.feed_uart(
+            framed(temperature(0, 0, 0)),
+            now=101.3,
+        )
+        coordinator.publish_succeeded(first_link, now=101.4)
+        replacement = coordinator.next_publish(now=101.5)
         self.assertEqual(replacement.key, "status_link")
         self.assertNotEqual(first_link.token, replacement.token)
-        coordinator.publish_succeeded(replacement, now=111.4)
-        online = coordinator.next_publish(now=111.5)
+        coordinator.publish_succeeded(replacement, now=101.6)
+        online = coordinator.next_publish(now=101.7)
         self.assertEqual(online.key, "availability_link")
         self.assertEqual(
             online.dependency,
@@ -447,6 +455,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertNotIn("telemetry_temperatures", snapshot["slot_keys"])
 
         first = coordinator.next_publish(now=131.0)
+        coordinator.publish_succeeded(first, now=131.0)
         second = coordinator.next_publish(now=131.0)
         self.assertEqual(
             {first.key, second.key},
@@ -538,6 +547,140 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(coordinator.fatal_reason, "uart_crc")
         with self.assertRaises(RUNTIME.TelemetryRuntimeError):
             coordinator.feed_uart(good, now=103.0)
+
+    def test_cutoff_waits_for_atomic_parser_and_state_commit(self):
+        coordinator = self.make()
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8)
+            + framed(b"\x54" + b"\x00" * 21),
+            now=99.0,
+        )
+        parsed = threading.Event()
+        release = threading.Event()
+        inner = coordinator._parser
+
+        class BlockingParser:
+            def feed(self, chunk):
+                frames = inner.feed(chunk)
+                parsed.set()
+                if not release.wait(2.0):
+                    raise AssertionError("parser release was not supplied")
+                return frames
+
+        coordinator._parser = BlockingParser()
+        reader_errors = []
+
+        def feed_third():
+            try:
+                coordinator.feed_uart(
+                    framed(b"\x55" + b"\x00" * 45),
+                    now=100.0,
+                )
+            except BaseException as exc:
+                reader_errors.append(exc)
+
+        preamble = []
+
+        def begin():
+            preamble.extend(coordinator.begin_connection(now=100.1))
+
+        reader = threading.Thread(target=feed_third)
+        reader.start()
+        self.assertTrue(parsed.wait(1.0))
+        publisher = threading.Thread(target=begin)
+        publisher.start()
+        time.sleep(0.05)
+        self.assertTrue(publisher.is_alive())
+
+        release.set()
+        reader.join(2.0)
+        publisher.join(2.0)
+        self.assertFalse(reader.is_alive())
+        self.assertFalse(publisher.is_alive())
+        self.assertEqual(reader_errors, [])
+        self.assertEqual(coordinator.snapshot()["cutoff_frame_seq"], 3)
+
+        for item in preamble:
+            coordinator.publish_succeeded(item, now=100.2)
+        coordinator.finish_connection_startup(now=100.3)
+        self.assertIsNone(coordinator.next_publish(now=100.4))
+
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8),
+            now=101.0,
+        )
+        bridge = coordinator.next_publish(now=101.0)
+        self.assertEqual(bridge.key, "status_bridge")
+        self.assertEqual(payload_json(bridge)["mqtt_cutoff_frame_seq"], 3)
+        self.assertEqual(payload_json(bridge)["state"], "running")
+
+    def test_link_heartbeat_reservation_prevents_bridge_starvation(self):
+        coordinator = self.make()
+        complete_startup(coordinator, now=0.0)
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8)
+            + framed(b"\x54" + b"\x00" * 21),
+            now=1.0,
+        )
+        bridge_running = coordinator.next_publish(now=1.0)
+        coordinator.publish_succeeded(bridge_running, now=1.1)
+        link = coordinator.next_publish(now=1.2)
+        coordinator.publish_succeeded(link, now=1.3)
+        coordinator._slots.reset()
+        coordinator._last_publish_started["status_link"] = 20.5
+        coordinator._last_publish_started["status_bridge"] = 0.6
+
+        coordinator.feed_uart(
+            framed(diagnostic("FW: [capwater] sensor unavailable")),
+            now=25.5,
+        )
+        selected = coordinator.next_publish(now=25.5)
+        self.assertEqual(selected.key, "status_link")
+        self.assertEqual(
+            coordinator._last_publish_started["status_link"],
+            20.5,
+        )
+        coordinator.publish_started(selected, now=25.5)
+        self.assertEqual(
+            coordinator._last_publish_started["status_link"],
+            25.5,
+        )
+        self.assertLessEqual(25.5 - 20.5, 10.0)
+
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8),
+            now=30.4,
+        )
+        self.assertIsNone(coordinator.next_publish(now=30.4))
+        coordinator.publish_succeeded(selected, now=30.4)
+        self.assertEqual(
+            coordinator._last_publish_started["status_link"],
+            25.5,
+        )
+
+        coordinator.tick(now=30.6)
+        bridge = coordinator.next_publish(now=30.6)
+        self.assertEqual(bridge.key, "status_bridge")
+        coordinator.tick(now=35.4)
+        self.assertIsNone(coordinator.next_publish(now=35.4))
+        self.assertNotIn(
+            "status_bridge",
+            coordinator.snapshot()["slot_keys"],
+        )
+        self.assertIn(
+            "status_link",
+            coordinator.snapshot()["slot_keys"],
+        )
+        coordinator.publish_started(bridge, now=35.5)
+        coordinator.publish_succeeded(bridge, now=35.5)
+
+        next_item = coordinator.next_publish(now=35.5)
+        self.assertEqual(next_item.key, "status_link")
+        coordinator.publish_started(next_item, now=35.5)
+        self.assertLessEqual(
+            coordinator._last_publish_started["status_link"] - 25.5,
+            10.0,
+        )
 
     def test_fatal_shutdown_orders_negative_gates_and_fault_statuses(self):
         coordinator = self.make()
@@ -821,6 +964,28 @@ class RuntimeServiceTests(unittest.TestCase):
         self.assertEqual(client.publications[1][1], b"offline")
         self.assertEqual(client.publications[3][1], b"offline")
         self.assertEqual(result, [0])
+
+    def test_shutdown_construction_failure_aborts_without_disconnect(self):
+        uart = FakeUart()
+        client = FakeClient()
+        client.connected = True
+        coordinator = RUNTIME.RuntimeCoordinator("pod_test")
+        complete_startup(coordinator)
+        service = RUNTIME.TelemetryRuntimeService(
+            deployment_config(),
+            uart,
+            coordinator,
+            client_factory=ClientFactory(()),
+        )
+        coordinator._token = RUNTIME.core.UINT64_MAX
+
+        service._shutdown_connected(client)
+
+        self.assertTrue(client.aborted)
+        self.assertFalse(client.disconnected)
+        self.assertFalse(client.connected)
+        self.assertTrue(service._cleanup_failed)
+        self.assertEqual(client.publications, [])
 
     def test_direct_runtime_call_cannot_create_network_before_identity_proof(self):
         uart = FakeUart()
