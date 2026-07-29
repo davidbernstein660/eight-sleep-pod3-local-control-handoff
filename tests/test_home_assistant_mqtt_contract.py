@@ -14,6 +14,7 @@ FIXTURES = ROOT / "fixtures/mqtt/pod3-telemetry-v1-golden.json"
 
 WIRE_SCHEMA = "pod3.telemetry.v1"
 UINT64_MAX = (1 << 64) - 1
+MAX_RETIRED_SESSIONS = 64
 MAX_JSON_NUMBER_MAGNITUDE = Decimal("1e308")
 
 EXPECTED_TOPIC_SUFFIXES = {
@@ -413,6 +414,7 @@ class _ReferenceCoordinator:
         self.session_change_arm = "none"
         self.current_tuple_terminal = False
         self.retired_sessions = set()
+        self.retired_session_overflow = False
         self.session_frame_high_water = None
         self.session_cutoff_high_water = None
         self.session_uptime_high_water = None
@@ -503,6 +505,23 @@ class _ReferenceCoordinator:
     def _nondecreasing(value, high_water):
         return high_water is None or value >= high_water
 
+    def _increment_invalid_message_count(self):
+        self.invalid_message_count = min(
+            UINT64_MAX,
+            self.invalid_message_count + 1,
+        )
+
+    def _retire_session_alias(self, alias):
+        if alias in self.retired_sessions:
+            return True
+        if len(self.retired_sessions) >= MAX_RETIRED_SESSIONS:
+            self.retired_session_overflow = True
+            self._invalidate_bridge()
+            self.last_outcome = "reject_retired_session_overflow"
+            return False
+        self.retired_sessions.add(alias)
+        return True
+
     def _process_status_sequence(self, topic, value, raw):
         sequence = value["status_seq"]
         previous = self._status_seq[topic]
@@ -514,6 +533,7 @@ class _ReferenceCoordinator:
             if raw == self._status_raw[topic]:
                 self.last_outcome = "ignore_{}_duplicate".format(topic)
             else:
+                self._increment_invalid_message_count()
                 if topic == "bridge":
                     self._invalidate_bridge()
                 elif topic == "link":
@@ -524,6 +544,7 @@ class _ReferenceCoordinator:
                     topic
                 )
             return False
+        self._increment_invalid_message_count()
         if topic == "bridge":
             self._invalidate_bridge()
         elif topic == "link":
@@ -606,6 +627,7 @@ class _ReferenceCoordinator:
                 value["mqtt_cutoff_frame_seq"] != self.active_cutoff
                 or not self._bridge_payload_preserves_session_fields(value)
             ):
+                self._increment_invalid_message_count()
                 self._invalidate_bridge()
                 self.last_outcome = "reject_bridge_session_regression"
                 return
@@ -615,7 +637,10 @@ class _ReferenceCoordinator:
         self._refreshes["bridge"] += 1
 
         if value["state"] == "stopping":
-            self.retired_sessions.add(self._alias(self.active_session))
+            if not self._retire_session_alias(
+                self._alias(self.active_session)
+            ):
+                return
             self._invalidate_bridge()
             self.active_session = None
             self.active_connection = None
@@ -641,8 +666,10 @@ class _ReferenceCoordinator:
         )
 
     def _adopt_new_session(self, value, raw, initial):
-        if self.active_session is not None:
-            self.retired_sessions.add(self._alias(self.active_session))
+        if self.active_session is not None and not self._retire_session_alias(
+            self._alias(self.active_session)
+        ):
+            return
         self._clear_connection_state()
         self._clear_session_state()
         self.active_session = value["session_id"]
@@ -651,11 +678,16 @@ class _ReferenceCoordinator:
         self.session_change_arm = "none"
         self.current_tuple_terminal = False
         self._accept_bridge(value, raw, new_connection=True)
-        self.last_outcome = (
-            "adopt_initial_session" if initial else "adopt_new_session"
-        )
+        if self.last_outcome == "accept_bridge":
+            self.last_outcome = (
+                "adopt_initial_session" if initial else "adopt_new_session"
+            )
 
     def _apply_bridge(self, value, raw):
+        if self.retired_session_overflow:
+            self._invalidate_bridge()
+            self.last_outcome = "reject_retired_session_overflow"
+            return
         alias = self._alias(value["session_id"])
         if alias in self.retired_sessions:
             self._invalidate_bridge()
@@ -675,15 +707,16 @@ class _ReferenceCoordinator:
             if self.session_change_arm != "none":
                 self._adopt_new_session(value, raw, initial=False)
             else:
-                self.retired_sessions.add(alias)
                 self._invalidate_bridge()
-                self.last_outcome = (
-                    "reject_and_retire_unarmed_foreign_session"
-                )
+                if self._retire_session_alias(alias):
+                    self.last_outcome = (
+                        "reject_and_retire_unarmed_foreign_session"
+                    )
             return
 
         connection = value["mqtt_connection_seq"]
         if connection < self.active_connection:
+            self._increment_invalid_message_count()
             self._invalidate_bridge()
             self.last_outcome = "reject_connection_regression"
             return
@@ -696,6 +729,7 @@ class _ReferenceCoordinator:
             return
 
         if not self._bridge_candidate_preserves_session(value):
+            self._increment_invalid_message_count()
             self._invalidate_bridge()
             self.last_outcome = "reject_connection_high_water_regression"
             return
@@ -706,7 +740,12 @@ class _ReferenceCoordinator:
         self.session_change_arm = "none"
         self.current_tuple_terminal = False
         self._accept_bridge(value, raw, new_connection=True)
-        self.last_outcome = "advance_same_session_connection"
+        if self.last_outcome == "accept_bridge":
+            self.last_outcome = "advance_same_session_connection"
+        elif self.last_outcome == "accept_bridge_nonrunning":
+            self.last_outcome = (
+                "advance_same_session_connection_nonrunning"
+            )
 
     def _identity_matches_active(self, value):
         return (
@@ -717,7 +756,7 @@ class _ReferenceCoordinator:
         )
 
     def _apply_link(self, value, raw):
-        if not self._identity_matches_active(value) or not self.bridge_ready:
+        if not self._identity_matches_active(value):
             self._invalidate_link()
             self.last_outcome = "reject_link_identity_or_bridge"
             return
@@ -745,6 +784,7 @@ class _ReferenceCoordinator:
                 )
             )
         ):
+            self._increment_invalid_message_count()
             self._invalidate_link()
             self.last_outcome = "reject_link_session_regression"
             return
@@ -762,13 +802,17 @@ class _ReferenceCoordinator:
             else max(self.session_frame_high_water, value["frame_seq"])
         )
         self._refreshes["link"] += 1
-        self.link_ready = value["state"] == "healthy"
+        self.link_ready = (
+            self.bridge_ready and value["state"] == "healthy"
+        )
         self._temperature_quality_valid = (
             self.link_ready and value["temperature_quality"] == "valid"
         )
         if not self._temperature_quality_valid:
             self.temperature_ready = False
-        self.last_outcome = "accept_link"
+        self.last_outcome = (
+            "accept_link" if self.link_ready else "accept_link_nonhealthy"
+        )
 
     def _apply_application(self, value, raw):
         if not self._identity_matches_active(value) or not self.bridge_ready:
@@ -783,6 +827,7 @@ class _ReferenceCoordinator:
             self.application_identity is not None
             and identity != self.application_identity
         ):
+            self._increment_invalid_message_count()
             self.application_ready = False
             self.last_outcome = (
                 "reject_session_application_identity_change"
@@ -790,6 +835,7 @@ class _ReferenceCoordinator:
             return
 
         if value["frame_seq"] <= self.active_cutoff:
+            self._increment_invalid_message_count()
             self.application_ready = False
             self.last_outcome = "reject_application_before_cutoff"
             return
@@ -797,6 +843,7 @@ class _ReferenceCoordinator:
             value["frame_seq"],
             self._application_frame_high_water,
         ):
+            self._increment_invalid_message_count()
             self.application_ready = False
             self.last_outcome = "reject_application_frame_regression"
             return
@@ -826,6 +873,7 @@ class _ReferenceCoordinator:
 
         frame_seq = value["frame_seq"]
         if frame_seq <= self.active_cutoff:
+            self._increment_invalid_message_count()
             self.temperature_ready = False
             self.last_outcome = "reject_temperature_before_cutoff"
             return
@@ -838,6 +886,7 @@ class _ReferenceCoordinator:
             ):
                 self.last_outcome = "ignore_temperature_duplicate"
                 return
+            self._increment_invalid_message_count()
             self.temperature_ready = False
             if frame_seq == previous:
                 self.last_outcome = "reject_temperature_conflicting_duplicate"
@@ -869,6 +918,8 @@ class _ReferenceCoordinator:
         event_id = value["event_id"]
         previous = self._diagnostic_event_raw_by_id.get(event_id)
         if previous is not None:
+            if previous != raw:
+                self._increment_invalid_message_count()
             self.last_outcome = (
                 "ignore_event_duplicate"
                 if previous == raw
@@ -927,10 +978,7 @@ class _ReferenceCoordinator:
             raise ValueError("unsupported coordinator scenario topic")
 
     def _apply_invalid_case(self, topic):
-        self.invalid_message_count = min(
-            UINT64_MAX,
-            self.invalid_message_count + 1,
-        )
+        self._increment_invalid_message_count()
         if topic in {"availability/bridge", "status/bridge"}:
             self._invalidate_bridge()
             self.last_outcome = "reject_malformed_bridge"
@@ -963,6 +1011,9 @@ class _ReferenceCoordinator:
             "advance_same_session_connection": (
                 "retire_old_tuple_and_adopt_newer_connection"
             ),
+            "advance_same_session_connection_nonrunning": (
+                "retire_old_tuple_and_adopt_newer_connection_unavailable"
+            ),
             "accept_bridge": "refresh_bridge",
             "recover_deadline_current_tuple": (
                 "recover_current_tuple_and_disarm_deadline"
@@ -981,6 +1032,9 @@ class _ReferenceCoordinator:
             ),
             "reject_terminal_tuple": (
                 "invalidate_bridge_without_reviving_terminal_tuple"
+            ),
+            "reject_retired_session_overflow": (
+                "fail_closed_retired_session_overflow"
             ),
             "reject_and_retire_unarmed_foreign_session": (
                 "invalidate_bridge"
@@ -1023,10 +1077,10 @@ class _ReferenceCoordinator:
             "reject_temperature_identity_or_gate": "invalidate_temperature",
             "reject_temperature_before_cutoff": "invalidate_temperature",
             "reject_temperature_conflicting_duplicate": (
-                "invalidate_temperature"
+                "invalidate_temperature_on_conflicting_duplicate"
             ),
             "reject_temperature_frame_regression": (
-                "invalidate_temperature"
+                "invalidate_temperature_on_frame_regression"
             ),
             "ignore_temperature_duplicate": (
                 "ignore_duplicate_without_refresh"
@@ -1046,6 +1100,18 @@ class _ReferenceCoordinator:
                 "refresh_link"
                 if before["link_ready"]
                 else "establish_link_gate"
+            )
+        if outcome == "accept_bridge_nonrunning":
+            return (
+                "adopt_nonrunning_bridge_identity"
+                if before["active_tuple"] is None
+                else "invalidate_bridge"
+            )
+        if outcome == "accept_link_nonhealthy":
+            return (
+                "invalidate_link"
+                if before["link_ready"] or before["temperature_ready"]
+                else "keep_link_unavailable"
             )
         if outcome == "reject_link_session_regression":
             if (
@@ -1124,6 +1190,7 @@ class _ReferenceCoordinator:
             "session_change_arm": self.session_change_arm,
             "current_tuple_terminal": self.current_tuple_terminal,
             "retired_sessions": sorted(self.retired_sessions),
+            "retired_session_overflow": self.retired_session_overflow,
             "session_frame_high_water": self.session_frame_high_water,
             "session_cutoff_high_water": self.session_cutoff_high_water,
             "session_uptime_high_water": self.session_uptime_high_water,
@@ -1411,15 +1478,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.7",
+            "0.1.0-draft.8",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v5",
+            "pod3.telemetry.golden.v6",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.7",
+            "document_contract_version: 0.1.0-draft.8",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -1484,7 +1551,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 75)
+        self.assertEqual(len(ids), 91)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -1587,8 +1654,53 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "event_frame_200",
             "link_wrong_schema",
             "application_wrong_schema",
+            "bridge_live_starting_valid",
+            "bridge_live_fault_valid",
+            "bridge_same_session_connection_two_starting",
+            "link_live_synchronizing_valid",
+            "link_connection_two_synchronizing",
+            "link_live_stale_valid",
+            "link_live_fault_valid",
+            "bridge_retained_wrong_schema",
+            "availability_bridge_live_online",
+            "availability_link_retained_online",
+            "availability_link_live_online",
+            "availability_temperature_live_online",
+            "event_retained_valid_ignored",
+            "temperature_frame_123_conflict",
+            "temperature_frame_122_regression",
         }
         self.assertTrue(required.issubset(self.cases_by_id))
+
+    def test_all_valid_nonrunning_state_enums_are_executable(self):
+        bridge_states = {
+            _strict_wire_json(
+                _materialize_case(case),
+                self.fixtures["limits"],
+            )["state"]
+            for case in self.fixtures["cases"]
+            if case["topic_suffix"] == "status/bridge"
+            and not case["retain"]
+            and case["contract_result"] == "accept"
+        }
+        link_states = {
+            _strict_wire_json(
+                _materialize_case(case),
+                self.fixtures["limits"],
+            )["state"]
+            for case in self.fixtures["cases"]
+            if case["topic_suffix"] == "status/link"
+            and not case["retain"]
+            and case["contract_result"] == "accept"
+        }
+        self.assertEqual(
+            bridge_states,
+            {"starting", "running", "fault", "stopping"},
+        )
+        self.assertEqual(
+            link_states,
+            {"synchronizing", "healthy", "stale", "fault"},
+        )
 
     def test_decimal_sensitive_accept_fixture_detects_float_regression(self):
         case = self.cases_by_id[
@@ -1691,7 +1803,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             for case in self.fixtures["cases"]
             if case["retain"] and case["ha_effect"] == "ignore_positive"
         ]
-        self.assertEqual(len(retained_positive), 6)
+        self.assertEqual(len(retained_positive), 8)
         for case in retained_positive:
             with self.subTest(case=case["id"]):
                 oracle = _ReferenceCoordinator(
@@ -1714,13 +1826,70 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                     "ignore_retained_positive",
                 )
 
+    def test_all_live_online_availability_cases_cannot_arm_clean_coordinator(
+        self,
+    ):
+        live_online = [
+            case
+            for case in self.fixtures["cases"]
+            if case["topic_suffix"] in AVAILABILITY_TOPICS
+            and not case["retain"]
+            and _materialize_case(case) == b"online"
+        ]
+        self.assertEqual(len(live_online), 3)
+        for case in live_online:
+            with self.subTest(case=case["id"]):
+                oracle = _ReferenceCoordinator(
+                    self.fixtures["session_aliases"]
+                )
+                effect = oracle.consume_wire_case(
+                    case,
+                    _materialize_case(case),
+                    self.fixtures["limits"],
+                )
+                snapshot = oracle.snapshot()
+                self.assertEqual(effect, "ignore_positive")
+                self.assertIsNone(snapshot["active_tuple"])
+                self.assertFalse(snapshot["bridge_ready"])
+                self.assertFalse(snapshot["link_ready"])
+                self.assertFalse(snapshot["application_ready"])
+                self.assertFalse(snapshot["temperature_ready"])
+                self.assertEqual(
+                    snapshot["last_outcome"],
+                    "ignore_availability_online",
+                )
+
+    def test_retained_malformed_payload_is_validated_before_suppression(self):
+        oracle = _ReferenceCoordinator(self.fixtures["session_aliases"])
+        prime = self.cases_by_id["bridge_live_running_valid"]
+        oracle.consume_wire_case(
+            prime,
+            _materialize_case(prime),
+            self.fixtures["limits"],
+        )
+        malformed = self.cases_by_id["bridge_retained_wrong_schema"]
+        effect = oracle.consume_wire_case(
+            malformed,
+            _materialize_case(malformed),
+            self.fixtures["limits"],
+        )
+        snapshot = oracle.snapshot()
+        self.assertTrue(malformed["retain"])
+        self.assertEqual(effect, "invalidate_bridge")
+        self.assertFalse(snapshot["bridge_ready"])
+        self.assertEqual(snapshot["invalid_message_count"], 1)
+        self.assertEqual(
+            snapshot["last_outcome"],
+            "reject_malformed_bridge",
+        )
+
     def test_all_rejected_cases_apply_declared_fail_closed_effect(self):
         rejected = [
             case
             for case in self.fixtures["cases"]
             if case["contract_result"] == "reject"
         ]
-        self.assertEqual(len(rejected), 21)
+        self.assertEqual(len(rejected), 22)
         for case in rejected:
             with self.subTest(case=case["id"]):
                 oracle = _ReferenceCoordinator(
@@ -1816,6 +1985,47 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             UINT64_MAX,
         )
 
+    def test_sequence_error_scenarios_require_diagnostic_increments(self):
+        expected = {
+            "bridge_status_duplicate_conflict_and_regression": {
+                "bridge_status_seq_three_conflict": 1,
+                "bridge_status_seq_two_regression": 2,
+            },
+            "link_status_duplicate_conflict_and_regression": {
+                "link_status_seq_three_conflict": 1,
+                "link_status_seq_two_regression": 2,
+            },
+            "application_status_duplicate_conflict_and_regression": {
+                "application_status_seq_two_conflict": 1,
+                "application_status_seq_one_regression": 2,
+            },
+            "temperature_sequence_conflict_and_regression_are_counted": {
+                "temperature_frame_123_conflict": 1,
+                "temperature_frame_122_regression": 2,
+            },
+        }
+        scenarios = {
+            scenario["id"]: scenario
+            for scenario in self.fixtures["scenarios"]
+        }
+        for scenario_id, case_counts in expected.items():
+            steps = {
+                step["case_id"]: step
+                for step in scenarios[scenario_id]["steps"]
+                if "case_id" in step
+            }
+            for case_id, count in case_counts.items():
+                with self.subTest(
+                    scenario=scenario_id,
+                    case=case_id,
+                ):
+                    self.assertEqual(
+                        steps[case_id]["expect"][
+                            "invalid_message_count"
+                        ],
+                        count,
+                    )
+
     def test_failed_unload_cannot_reacquire_without_process_restart(self):
         oracle = _ReferenceMqttLifecycle()
         oracle.apply_action({"action": "pod_setup"})
@@ -1863,6 +2073,109 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 expected,
             )
 
+    def _execute_retired_session_cap_scenario(self, scenario):
+        self.assertEqual(
+            scenario["retired_limit"],
+            MAX_RETIRED_SESSIONS,
+        )
+        start = scenario["generated_counter_start"]
+        count = scenario["generated_count"]
+        overflow_counter = scenario["overflow_counter"]
+        self.assertEqual(count, MAX_RETIRED_SESSIONS + 1)
+        self.assertEqual(
+            overflow_counter,
+            start + MAX_RETIRED_SESSIONS,
+        )
+
+        alias_width = scenario["generated_alias_decimal_width"]
+        session_width = scenario["generated_session_id_hex_width"]
+        prefix = scenario["generated_alias_prefix"]
+        aliases = dict(self.fixtures["session_aliases"])
+        generated = []
+        for counter in range(start, start + count):
+            alias = "{}{:0{}d}".format(prefix, counter, alias_width)
+            session_id = "{:0{}x}".format(counter, session_width)
+            self.assertEqual(len(session_id), session_width)
+            self.assertNotIn(alias, aliases)
+            self.assertNotIn(session_id, aliases.values())
+            aliases[alias] = session_id
+            generated.append((counter, alias, session_id))
+
+        oracle = _ReferenceCoordinator(aliases)
+        self.assertEqual(
+            oracle.snapshot(),
+            self.fixtures["initial_states"][scenario["initial_state"]],
+        )
+
+        prime = self.cases_by_id[scenario["prime_case_id"]]
+        self.assertEqual(
+            oracle.consume_wire_case(
+                prime,
+                _materialize_case(prime),
+                self.fixtures["limits"],
+            ),
+            prime["ha_effect"],
+        )
+        self.assertEqual(oracle.snapshot()["active_tuple"], "A/1")
+
+        base = self.cases_by_id[
+            scenario["foreign_bridge_base_case_id"]
+        ]
+        base_raw = _materialize_case(base)
+        base_session = self.fixtures["session_aliases"][
+            scenario["foreign_base_alias"]
+        ].encode("ascii")
+        self.assertEqual(base_raw.count(base_session), 1)
+
+        for index, (counter, alias, session_id) in enumerate(
+            generated,
+            start=1,
+        ):
+            raw = base_raw.replace(base_session, session_id.encode("ascii"))
+            effect = oracle.consume_wire_case(
+                base,
+                raw,
+                self.fixtures["limits"],
+            )
+            snapshot = oracle.snapshot()
+            if counter < overflow_counter:
+                self.assertEqual(effect, "invalidate_bridge")
+                self.assertFalse(snapshot["retired_session_overflow"])
+                self.assertEqual(len(snapshot["retired_sessions"]), index)
+                self.assertIn(alias, snapshot["retired_sessions"])
+                self.assertEqual(
+                    snapshot["last_outcome"],
+                    "reject_and_retire_unarmed_foreign_session",
+                )
+            else:
+                self.assertEqual(
+                    effect,
+                    "fail_closed_retired_session_overflow",
+                )
+                self.assertTrue(snapshot["retired_session_overflow"])
+                self.assertEqual(
+                    len(snapshot["retired_sessions"]),
+                    MAX_RETIRED_SESSIONS,
+                )
+                self.assertNotIn(alias, snapshot["retired_sessions"])
+                self.assertEqual(
+                    snapshot["last_outcome"],
+                    "reject_retired_session_overflow",
+                )
+
+        probe = self.cases_by_id[
+            scenario["post_overflow_probe_case_id"]
+        ]
+        self.assertEqual(
+            oracle.consume_wire_case(
+                probe,
+                _materialize_case(probe),
+                self.fixtures["limits"],
+            ),
+            "fail_closed_retired_session_overflow",
+        )
+        self.assertEqual(oracle.snapshot(), scenario["expected_final"])
+
     def test_ordered_scenarios_are_executed_by_reference_oracles(self):
         scenarios = self.fixtures["scenarios"]
         scenario_ids = [scenario["id"] for scenario in scenarios]
@@ -1894,6 +2207,13 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "temperature_quality_is_load_bearing",
                 "malformed_and_negative_inputs_invalidate_current_state",
                 "connection_listener_detach_failure_requires_restart",
+                "same_session_reconnect_startup_sequence",
+                "valid_bridge_starting_and_fault_states",
+                "valid_link_synchronizing_stale_and_fault_states",
+                "temperature_sequence_conflict_and_regression_are_counted",
+                "live_online_availability_never_arms",
+                "retained_malformed_validates_before_suppression",
+                "retired_session_cap_fails_closed",
             },
         )
 
@@ -1903,6 +2223,9 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                     scenario["initial_state"],
                     self.fixtures["initial_states"],
                 )
+                if scenario["model"] == "coordinator_retirement_cap":
+                    self._execute_retired_session_cap_scenario(scenario)
+                    continue
                 if scenario["model"] == "coordinator":
                     oracle = _ReferenceCoordinator(
                         self.fixtures["session_aliases"]
@@ -2062,7 +2385,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             for case in self.fixtures["cases"]
             if "producer_publish_result" in case
         ]
-        self.assertEqual(len(overrides), 4)
+        self.assertEqual(len(overrides), 5)
         for case in overrides:
             self.assertTrue(case["retain"])
             self.assertEqual(case["contract_result"], "accept")
@@ -2099,7 +2422,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "The two detach-failure continuations are distinct",
             "`link state == \"healthy\"` and "
             "`temperature_quality == \"valid\"` are separate",
-            "The fixture currently contains `75` exact cases, `24` ordered "
+            "The fixture currently contains `91` exact cases, `31` ordered "
             "scenarios",
             "firmware-side verifier sends exact fixture bytes",
             "pre-validating only accepted cases",

@@ -93,15 +93,18 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
   contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. Its seventh draft removes Pod-owned MQTT Discovery, restricts
+  review branch. Its eighth draft removes Pod-owned MQTT Discovery, restricts
   the Pod to eight publish-only topics, and assigns raw-byte validation,
   non-restoring entities, process-session high-water/terminal-state handling,
   MQTT config-entry reload ownership (including non-recoverable
   `FAILED_UNLOAD` and distinct connection-listener/topic-subscription orphan
-  handling), retained-positive filtering, load-bearing temperature-quality
-  gating, transactional setup, and freshness enforcement to a read-only
-  HA-owned custom integration. Strict executable golden wire/lifecycle
-  fixtures now drive malformed-input invalidation and declared HA effects;
+  handling), retained/live-positive filtering, load-bearing
+  temperature-quality gating, valid startup/fault-state handling,
+  exact `starting`/`synchronizing` reconnect ordering, sequence-error
+  accounting, a bounded fail-closed retired-session set,
+  transactional setup, and freshness enforcement to a read-only HA-owned
+  custom integration. Strict executable golden wire/lifecycle fixtures now
+  drive malformed-input invalidation and declared HA effects;
   bounded non-replay publishing, UART diagnostic ownership, and separate
   Pod/HA rollback gates are defined.
   It remains unimplemented and non-authorizing; merge waits for full-contract
@@ -671,5 +674,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   seventh-round packet for executable retained-positive filtering, malformed
   and negative HA effects, the independent temperature-quality gate, and the
   distinct global connection-listener detach-failure continuation.
+- `notes/home-assistant-mqtt-contract-eighth-draft-review-20260729.md` -
+  eighth-round packet for diagnostic sequence accounting, valid non-running
+  state execution, retained/live edge coverage, and the 64-entry
+  retired-session fail-closed boundary.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.7
+document_contract_version: 0.1.0-draft.8
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -267,7 +267,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.7`.
+There are no other publish topics in document contract `0.1.0-draft.8`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -436,6 +436,13 @@ transport_lost
 protocol_error
 ```
 
+`starting` and `fault` are complete schema-valid status observations. They
+may establish or refresh the active identity and its high-water state, but
+they keep bridge and all dependent readiness unavailable and do not arm a
+session change. Only `running` establishes bridge readiness. `stopping`
+uses the retirement rule below. A valid non-running state is not malformed
+and does not increment the HA invalid-message counter.
+
 Publish immediately after connection setup, immediately on a state or
 diagnostic-counter change, and as a heartbeat no later than 30 seconds after
 the preceding bridge-status publication while connected. Coalesce ordinary
@@ -523,6 +530,16 @@ Cross-field invariants:
 - every other temperature quality requires both temperature fields to be
   non-null and `temperature_frame_seq <= frame_seq`; and
 - `valid` requires `last_temperature_frame_age_ms < 35000`.
+
+`synchronizing`, `stale`, and `fault` are complete schema-valid link
+observations. They advance accepted status/frame/counter high-water state but
+keep link and temperature readiness unavailable. Only `healthy` can
+establish link readiness, and temperature still separately requires
+`temperature_quality:"valid"`. A valid non-healthy state is not malformed
+and does not increment the HA invalid-message counter. In particular, the
+active tuple's `synchronizing` status is accepted while its bridge status is
+still `starting`; it advances high-water state but cannot establish link
+readiness before a fresh `running` bridge status.
 
 This is the sole temperature-quality carrier. On a settling, unavailable, or
 otherwise non-valid observation, the bridge must atomically:
@@ -1093,6 +1110,14 @@ the exact retained sequence
 `bridge running -> link healthy -> temperature valid` must leave a clean
 coordinator with no active tuple and every readiness gate false.
 
+The shared fixture must execute all three live `online` availability
+deliveries with `retain:false`, because a retained broker value delivered to
+an already-established subscription can carry `retain:false`. Those live
+values remain negative-gate metadata and cannot establish readiness. It must
+also execute retained link `online`, a retained diagnostic event, and a
+malformed retained status payload; the malformed payload must invalidate and
+increment diagnostics before retained-positive suppression is considered.
+
 An accepted non-retained `running` bridge status clears the bridge-negative
 latch for that active tuple. An accepted non-retained `healthy` link status
 clears the link-negative latch. An accepted strictly newer valid temperature
@@ -1136,7 +1161,12 @@ the connection high-water and require no growing tuple set. The
 retired-session set is capped at `64` entries. If the cap would be exceeded,
 the coordinator fails closed with all Pod entities unavailable until the
 next HA MQTT generation; it never evicts an old session and thereby permits
-rollback.
+rollback. A sticky `retired_session_overflow` condition records this state.
+While set, no bridge status—including a newer heartbeat from the previously
+active tuple—may establish readiness or change active/retired identity or
+high-water state. Exact negative evidence and malformed-message accounting
+remain safe to process. Only destruction of the coordinator at generation
+reset clears the condition.
 
 Tuple adoption and recovery are exact:
 
@@ -1223,7 +1253,11 @@ Across accepted greater status sequences in the same tuple:
   identical within one process session.
 
 A violation is a schema/state regression and invalidates the affected gate
-without rolling back any tracker.
+without rolling back any tracker. It increments the same bounded HA-local
+diagnostic counter. This includes bridge connection/high-water regression,
+link frame/counter regression, and application frame or immutable-identity
+regression. Schema-valid `starting`, `fault`, `synchronizing`, or `stale`
+states are not regressions merely because they keep readiness unavailable.
 
 Across a valid same-session connection advance, the new connection begins
 fresh per-topic `status_seq` trackers, but every session-scoped high-water
@@ -1354,7 +1388,7 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v5
+fixture format: pod3.telemetry.golden.v6
 wire schema: pod3.telemetry.v1
 ```
 
@@ -1367,7 +1401,7 @@ exactly one of:
 - `payload_utf8_fill` for a deterministic prefix/repeated-ASCII-byte/suffix
   construction used at exact byte boundaries.
 
-The fixture currently contains `75` exact cases, `24` ordered scenarios, and
+The fixture currently contains `91` exact cases, `31` ordered scenarios, and
 the same `8` exact topic suffixes. It covers duplicate keys, malformed JSON,
 invalid UTF-8, BOM,
 `2048/2049` byte payloads, `32/33` object keys, non-finite constants,
@@ -1377,13 +1411,25 @@ identity rollback, process-session high-water preservation from link,
 temperature, application, and diagnostic-event frames, terminal and armed
 recovery paths, per-status deduplication/conflict/frame-regression, MQTT
 config-entry subscription ownership, `FAILED_UNLOAD` restart recovery, and
-retained/live treatment. Reject
-cases may intentionally exceed envelope limits; fixture validation must not
-discard the very bytes the consumer is required to reject.
+retained/live treatment. Reject cases may intentionally exceed envelope
+limits; fixture validation must not discard the very bytes the consumer is
+required to reject.
+
+The retired-session-cap scenario is a deterministic exact-wire vector rather
+than 65 hand-copied payloads. It takes the reviewed foreign-session bridge
+case, replaces its one fixed 32-byte synthetic session ID with lowercase
+zero-padded 32-hex counters `1..65`, and maps them to aliases `R01..R65`.
+Both repositories must execute each materialized payload in order. The first
+64 must grow the set without overflow; counter 65 must leave the 64 prior
+entries intact, set `retired_session_overflow`, and fail closed; and a
+subsequent current-tuple bridge heartbeat must remain unable to re-arm.
 
 Ordered fixture scenarios are independently executable specifications, not
-case-ID inventories. Each scenario declares its model and a complete initial
-snapshot. Each step names one exact wire case or lifecycle action.
+case-ID inventories. Each ordinary scenario declares its model and a complete
+initial snapshot, and each step names one exact wire case or lifecycle
+action. The retirement-cap scenario instead declares the exact deterministic
+materialization above plus a complete final snapshot and mandatory boundary
+checks after every generated delivery.
 `scenario_expectation_requirements` declares the load-bearing fields required
 for that topic/action, and `coordinator_outcome_invariants` independently
 declares readiness effects. Every changed field must be listed; every
@@ -1437,7 +1483,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.7
+document_contract_version: 0.1.0-draft.8
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```
@@ -1456,7 +1502,13 @@ The HA integration must test at least:
 | HA startup with populated restore cache | entities initialize unavailable; cache is not adopted |
 | retained positive replay | retained online/status/identity never re-arms |
 | retained offline replay | affected gate invalidates immediately |
+| live `online` availability with `retain:false` | cannot establish readiness without fresh status/telemetry |
+| malformed retained status | validation invalidates and increments before retained-positive suppression |
+| retained link `online` and retained diagnostic event | neither establishes current link/event state |
 | retained running bridge → healthy link → valid temperature from a clean generation | no tuple adopted; all readiness remains false |
+| bridge `starting` → `running` → `fault` | identity/high-water advances; only `running` is ready; valid states are not malformed |
+| link `synchronizing` → `healthy` → `stale`/`fault` | only `healthy` is link-ready; valid non-healthy states clear dependent temperature without a diagnostic increment |
+| active connection 1 → connection 2 `starting` → link `synchronizing` → bridge `running` | connection 2 is adopted immediately but remains unavailable through synchronization; session high-waters survive |
 | new valid bridge → link → temperature | numeric temperatures become available |
 | valid → identical values with newer sequence | freshness advances without requiring value variance |
 | valid → settling/unavailable link quality | pending temperature slot is superseded; entities unavailable |
@@ -1467,6 +1519,7 @@ The HA integration must test at least:
 | regressed temperature sequence | temperature invalidated and diagnostic incremented |
 | duplicate bridge/link/application `status_seq` | byte-identical duplicate ignored; deadline not refreshed |
 | conflicting equal or regressed status sequence | affected gate invalidated; diagnostic incremented |
+| 64 retired sessions → 65th distinct retirement → current-tuple heartbeat | sticky generation-wide fail-closed overflow; no eviction or re-arm |
 | higher connection sequence in same session | old tuple retired; dependent state clears; process-session high-waters survive |
 | higher connection with regressed cutoff/frame/uptime/counter/identity | candidate not adopted; current high-waters remain |
 | bridge offline → late same-tuple heartbeat | tuple remains terminal and unavailable |
