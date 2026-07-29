@@ -91,6 +91,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   kernel-read-only `POD3BACKUP`, including a post-unmount read-only reread.
   Transition result review and custody are closed.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
+- Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
+  contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
+  review branch. It defines publish-only topics, dual availability,
+  freshness, discovery, identity, secret, reconnect, compatibility, and
+  rollback boundaries. It is unimplemented and non-authorizing; merge waits
+  for Claude and HA-box-agent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -627,5 +633,8 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   write-window, mask, ordering, and forbidden-primitive invariants.
 - `tests/test_mmc_hardware_region_identity.sh` - positive and negative
   synthetic-sysfs fixtures for the boot0/boot1-to-parent identity gate.
+- `docs/home-assistant-mqtt-contract.md` - proposed canonical
+  `telemetry_only` MQTT topics, schemas, availability, discovery, security,
+  compatibility, and deployment boundaries.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

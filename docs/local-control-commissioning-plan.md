@@ -491,6 +491,11 @@ network interruption.
 
 ## Stage 2 — Telemetry-Only Commissioning
 
+Home Assistant calls this same rollout “Phase 1.” Its canonical mode name is
+`telemetry_only`. The proposed cross-repository wire contract is
+`docs/home-assistant-mqtt-contract.md`; it remains a reviewed draft and does
+not authorize implementation or deployment.
+
 The first live component may publish only observed state:
 
 - water and board temperatures;
