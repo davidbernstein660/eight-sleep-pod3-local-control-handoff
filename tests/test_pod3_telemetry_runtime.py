@@ -201,6 +201,32 @@ def complete_startup(coordinator, now=100.0):
     return preamble
 
 
+def complete_sequential_startup_at_transport_bounds(
+    coordinator,
+    on_ack=None,
+):
+    preamble = coordinator.begin_connection(now=0.0)
+    now = 0.0
+    link_handoffs = []
+    for item in preamble:
+        handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(item, now=handoff)
+        if item.key == "status_link":
+            link_handoffs.append(handoff)
+        now = (
+            handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(item, now=now)
+        if on_ack is not None:
+            on_ack(item, now)
+    coordinator.finish_connection_startup(now=now)
+    return preamble, now, link_handoffs
+
+
 class SlotTests(unittest.TestCase):
     def make_item(self, key, token, *, event=False):
         return RUNTIME.PublishItem(
@@ -315,8 +341,8 @@ class CoordinatorTests(unittest.TestCase):
                 "availability_link",
                 "availability_temperature",
                 "status_bridge",
-                "status_link",
                 "availability_bridge",
+                "status_link",
             ],
         )
         self.assertEqual(
@@ -329,13 +355,293 @@ class CoordinatorTests(unittest.TestCase):
             "starting",
         )
         self.assertEqual(
-            payload_json(preamble[3])["state"],
+            preamble[3].payload,
+            b"online",
+        )
+        self.assertTrue(preamble[3].retain)
+        self.assertEqual(
+            payload_json(preamble[4])["state"],
             "synchronizing",
         )
+        self.assertFalse(preamble[4].retain)
         snapshot = coordinator.snapshot()
         self.assertEqual(snapshot["connection_seq"], 1)
         self.assertEqual(snapshot["cutoff_frame_seq"], 2)
         self.assertFalse(snapshot["publisher_ready"])
+
+    def test_sequential_preamble_preserves_first_live_link_cadence(self):
+        coordinator = self.make()
+
+        def feed_after_bridge_online(item, now):
+            if item.key == "availability_bridge":
+                coordinator.feed_uart(
+                    framed(b"\x53" + b"\x00" * 8)
+                    + framed(b"\x54" + b"\x00" * 21),
+                    now=now,
+                )
+
+        _, now, link_handoffs = (
+            complete_sequential_startup_at_transport_bounds(
+                coordinator,
+                on_ack=feed_after_bridge_online,
+            )
+        )
+        self.assertEqual(link_handoffs, [16.5])
+        bridge = coordinator.next_publish(now=now)
+        self.assertEqual(bridge.key, "status_bridge")
+        self.assertEqual(payload_json(bridge)["state"], "running")
+        bridge_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(bridge, now=bridge_handoff)
+        now = (
+            bridge_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(bridge, now=now)
+
+        link = coordinator.next_publish(now=now)
+        self.assertEqual(link.key, "status_link")
+        self.assertEqual(payload_json(link)["state"], "healthy")
+        link_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        self.assertLessEqual(
+            link_handoff - link_handoffs[-1],
+            RUNTIME.LINK_HEARTBEAT_SECONDS,
+        )
+        self.assertEqual(link_handoff - link_handoffs[-1], 8.0)
+
+    def test_delayed_first_frame_inserts_synchronizing_cadence_barrier(self):
+        coordinator = self.make()
+        _, now, link_handoffs = (
+            complete_sequential_startup_at_transport_bounds(coordinator)
+        )
+        self.assertEqual(link_handoffs, [16.5])
+        frame_time = (
+            link_handoffs[-1]
+            + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+            - 0.1
+        )
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8)
+            + framed(b"\x54" + b"\x00" * 21),
+            now=frame_time,
+        )
+
+        barrier = coordinator.next_publish(now=frame_time)
+        self.assertEqual(barrier.key, "status_link")
+        self.assertEqual(barrier.label, "link_synchronizing")
+        self.assertEqual(payload_json(barrier)["state"], "synchronizing")
+        barrier_handoff = (
+            frame_time
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(barrier, now=barrier_handoff)
+        link_handoffs.append(barrier_handoff)
+        self.assertAlmostEqual(
+            link_handoffs[-1] - link_handoffs[-2],
+            8.9,
+        )
+        now = (
+            barrier_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(barrier, now=now)
+
+        bridge = coordinator.next_publish(now=now)
+        self.assertEqual(bridge.key, "status_bridge")
+        self.assertEqual(payload_json(bridge)["state"], "running")
+        bridge_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(bridge, now=bridge_handoff)
+        now = (
+            bridge_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(bridge, now=now)
+
+        link = coordinator.next_publish(now=now)
+        self.assertEqual(link.key, "status_link")
+        self.assertEqual(payload_json(link)["state"], "healthy")
+        link_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        self.assertEqual(link_handoff - link_handoffs[-1], 8.0)
+        self.assertLessEqual(
+            link_handoff - link_handoffs[-1],
+            RUNTIME.LINK_HEARTBEAT_SECONDS,
+        )
+
+    def test_startup_cadence_barrier_brackets_direct_admission_boundary(self):
+        cases = (
+            (
+                RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS - 0.001,
+                "status_bridge",
+                "running",
+            ),
+            (
+                RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS,
+                "status_bridge",
+                "running",
+            ),
+            (
+                RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS + 0.001,
+                "status_link",
+                "synchronizing",
+            ),
+        )
+        for offset, expected_key, expected_state in cases:
+            with self.subTest(offset=offset):
+                coordinator = self.make()
+                _, _, link_handoffs = (
+                    complete_sequential_startup_at_transport_bounds(
+                        coordinator
+                    )
+                )
+                frame_time = link_handoffs[-1] + offset
+                coordinator.feed_uart(
+                    framed(b"\x53" + b"\x00" * 8)
+                    + framed(b"\x54" + b"\x00" * 21),
+                    now=frame_time,
+                )
+
+                selected = coordinator.next_publish(now=frame_time)
+                self.assertEqual(selected.key, expected_key)
+                self.assertEqual(
+                    payload_json(selected)["state"],
+                    expected_state,
+                )
+
+    def test_startup_first_frame_phase_sweep_preserves_link_cadence(self):
+        handoff_seconds = (
+            RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        puback_seconds = RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        for scheduler_delay in (
+            0.0,
+            RUNTIME.SCHEDULER_EXECUTION_MARGIN_SECONDS,
+        ):
+            for offset_tenths in range(35, 86):
+                with self.subTest(
+                    scheduler_delay=scheduler_delay,
+                    offset_tenths=offset_tenths,
+                ):
+                    coordinator = self.make()
+                    _, _, link_handoffs = (
+                        complete_sequential_startup_at_transport_bounds(
+                            coordinator
+                        )
+                    )
+                    link_handoff = link_handoffs[-1]
+
+                    frame_time = (
+                        link_handoff + (offset_tenths / 10.0)
+                    )
+                    coordinator.feed_uart(
+                        framed(b"\x53" + b"\x00" * 8)
+                        + framed(b"\x54" + b"\x00" * 21),
+                        now=frame_time,
+                    )
+                    now = frame_time + scheduler_delay
+                    healthy_seen = False
+                    for _ in range(3):
+                        item = coordinator.next_publish(now=now)
+                        self.assertIsNotNone(item)
+                        handoff = now + handoff_seconds
+                        coordinator.publish_started(item, now=handoff)
+                        if item.key == "status_link":
+                            self.assertLessEqual(
+                                handoff - link_handoff,
+                                RUNTIME.LINK_HEARTBEAT_SECONDS + 1e-9,
+                            )
+                            link_handoff = handoff
+                            if payload_json(item)["state"] == "healthy":
+                                healthy_seen = True
+                        now = (
+                            handoff
+                            + puback_seconds
+                        )
+                        coordinator.publish_succeeded(item, now=now)
+                        now += scheduler_delay
+                        if healthy_seen:
+                            break
+                    self.assertTrue(healthy_seen)
+
+    def test_startup_barrier_supersedes_pending_positive_temperature(self):
+        coordinator = self.make()
+        coordinator._state.temperature_policy = (
+            RUNTIME.core.TemperaturePolicy(approved=True)
+        )
+        _, _, link_handoffs = (
+            complete_sequential_startup_at_transport_bounds(coordinator)
+        )
+        link_handoff = link_handoffs[-1]
+
+        frame_time = (
+            link_handoff
+            + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+            - 0.1
+        )
+        coordinator.feed_uart(
+            framed(temperature(2475, 2462, 2493))
+            + framed(temperature(2475, 2462, 2493)),
+            now=frame_time,
+        )
+        self.assertIn(
+            "telemetry_temperatures",
+            coordinator.snapshot()["slot_keys"],
+        )
+
+        barrier = coordinator.next_publish(now=frame_time)
+        self.assertEqual(barrier.key, "status_link")
+        self.assertEqual(payload_json(barrier)["state"], "synchronizing")
+        self.assertNotIn(
+            "telemetry_temperatures",
+            coordinator.snapshot()["slot_keys"],
+        )
+        for key in (
+            "availability_link",
+            "availability_temperature",
+        ):
+            self.assertIsNone(coordinator._slots.get(key))
+
+        barrier_handoff = (
+            frame_time
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(barrier, now=barrier_handoff)
+        now = (
+            barrier_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(barrier, now=now)
+        bridge = coordinator.next_publish(now=now)
+        self.assertEqual(bridge.key, "status_bridge")
+        self.assertEqual(payload_json(bridge)["state"], "running")
+        bridge_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(bridge, now=bridge_handoff)
+        now = (
+            bridge_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(bridge, now=now)
+        link = coordinator.next_publish(now=now)
+        self.assertEqual(link.key, "status_link")
+        self.assertEqual(payload_json(link)["state"], "healthy")
+        link_handoff = (
+            now
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        self.assertEqual(link_handoff - barrier_handoff, 8.0)
 
     def test_starting_and_synchronizing_heartbeats_continue_before_fresh_frame(self):
         coordinator = self.make()

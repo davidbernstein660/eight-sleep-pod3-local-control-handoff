@@ -2670,6 +2670,18 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "Replacing an unsent status payload must not move its service "
             "deadline",
             "released 12 seconds after their preceding handoff",
+            "link `synchronizing` publication is intentionally the final "
+            "preamble item",
+            "anchors the first post-cutoff "
+            "`bridge running -> link healthy` chain",
+            "derived 4.5-second lower-priority admission interval",
+            "another non-running link `synchronizing` cadence barrier",
+            "maximum accepted handoff gap "
+            "from that barrier is eight seconds",
+            "atomically discards any unsent "
+            "link-online, temperature-online, or numeric-temperature slots",
+            "fixed preamble already received PUBACKs for retained link and "
+            "temperature `offline`",
             "protected tail suppresses keepalive `PINGREQ`",
         ):
             self.assertIn(phrase, normalized)

@@ -851,16 +851,47 @@ At every successful `CONNACK`:
 3. clear all state/event slots and any prior connection readiness;
 4. publish retained link `offline` and receive bounded PUBACK;
 5. publish retained temperature `offline` and receive bounded PUBACK;
-6. publish immediate bridge `starting` and link `synchronizing` status;
+6. publish immediate bridge `starting` status;
 7. publish retained bridge `online` and receive bounded PUBACK;
-8. wait for a newly accepted frame with
+8. publish immediate link `synchronizing` status and receive bounded PUBACK;
+9. wait for a newly accepted frame with
    `frame_seq > mqtt_cutoff_frame_seq`;
-9. publish fresh bridge `running` status;
-10. publish fresh link status and retained link `online`;
-11. publish application status only after the current-process identity and a
+10. publish fresh bridge `running` status;
+11. publish fresh link status and retained link `online`;
+12. publish application status only after the current-process identity and a
     post-cutoff frame are both established; and
-12. publish temperature only from a post-cutoff valid observation, followed
+13. publish temperature only from a post-cutoff valid observation, followed
     by retained temperature `online`.
+
+The link `synchronizing` publication is intentionally the final preamble
+item. Retained bridge `online` is negative-only evidence at the HA consumer
+and cannot establish readiness, while retained link and temperature remain
+`offline`. Publishing `synchronizing` last therefore weakens no freshness
+gate and anchors the first post-cutoff
+`bridge running -> link healthy` chain inside the ten-second link cadence
+even when every preamble handoff and PUBACK consumes its complete bound.
+
+The first `bridge running` publication may proceed directly only while no
+more than the derived 4.5-second lower-priority admission interval has
+elapsed since the most recent link-status handoff. Above that boundary, the
+producer first publishes and acknowledges another non-running link
+`synchronizing` cadence barrier. The barrier cannot establish link or
+temperature readiness. It refreshes the unavailable link observation before
+the ordering-critical
+`bridge running -> link healthy` chain, whose maximum accepted handoff gap
+from that barrier is eight seconds. This rule covers a first post-cutoff
+frame observed after the fixed preamble as well as one observed during it;
+the producer must not make first-frame timing choose between bridge-before-
+link ordering and the ten-second link cadence.
+
+Before constructing the barrier, the producer atomically discards any unsent
+link-online, temperature-online, or numeric-temperature slots derived from
+the first frame. It does not enqueue redundant offline publications: the
+fixed preamble already received PUBACKs for retained link and temperature
+`offline`, and no dependent positive can have been published before the
+first bridge-running ACK. After the barrier, current observations may
+repopulate overwrite-only slots, but ordinary dependency ordering still
+withholds them until bridge `running` is acknowledged.
 
 The UART is not drained, closed, reopened, or resynchronized on MQTT
 reconnect. The cutoff separates current publication eligibility while the

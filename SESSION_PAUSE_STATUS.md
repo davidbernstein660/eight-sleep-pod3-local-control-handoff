@@ -161,7 +161,14 @@ retry language retained later as chronology.
   offline fairness delta anchors both clocks to one handoff timestamp,
   narrows accepted PUBACK to a schedulable 3.5 seconds, preserves status
   deadlines across latest-state overwrites, uses earliest-deadline service,
-  and bounds idle waits by the next release. It awaits convergence review.
+  and bounds idle waits by the next release. Its review returned Claude
+  `PASS` and one HA startup-cadence counterexample in the fixed preamble. The
+  current startup delta publishes retained bridge `online` before the final
+  non-running link `synchronizing` status and inserts an unavailable
+  synchronizing cadence barrier when a delayed first frame reaches the
+  protected link tail. Retained positive evidence remains unable to establish
+  HA readiness; both the exact reported path and its delayed-frame
+  composition remain inside cadence. It awaits convergence review.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

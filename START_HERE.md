@@ -114,12 +114,19 @@ thin idle margin, a split handoff/PUBACK timestamp, and multi-cycle bridge
 starvation under repeated accepted slow acknowledgements. The current
 fairness delta uses one handoff timestamp, a serviceable 3.5-second PUBACK
 bound, immutable earliest-deadline status scheduling, and deadline-bounded
-idle waits; it is awaiting convergence review. See
+idle waits. Its review returned Claude `PASS` and one HA startup-cadence
+counterexample. The current startup delta makes link `synchronizing` the
+final preamble item and inserts another unavailable synchronizing cadence
+barrier when a delayed first frame reaches the protected link tail. All HA
+gates remain unavailable, and both immediate and delayed first-frame paths
+stay inside the ten-second link cadence; it is awaiting convergence review.
+See
 `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` and
 `notes/pod3-telemetry-runtime-slice-review-20260729.md`, then
 `notes/pod3-telemetry-runtime-review-delta-20260729.md` and
 `notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md`, followed by
-`notes/pod3-telemetry-runtime-fairness-review-delta-20260729.md`.
+`notes/pod3-telemetry-runtime-fairness-review-delta-20260729.md` and
+`notes/pod3-telemetry-runtime-startup-cadence-review-delta-20260729.md`.
 
 ## Time-Limited Owner SSH Gate
 

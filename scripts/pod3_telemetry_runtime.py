@@ -390,6 +390,13 @@ class RuntimeCoordinator:
                     label="bridge_starting",
                 ),
                 self._new_item_locked(
+                    "availability_bridge",
+                    b"online",
+                    True,
+                    observed_at,
+                    label="startup_bridge_online",
+                ),
+                self._new_item_locked(
                     "status_link",
                     self._state.link_status(
                         "synchronizing",
@@ -398,13 +405,6 @@ class RuntimeCoordinator:
                     False,
                     observed_at,
                     label="link_synchronizing",
-                ),
-                self._new_item_locked(
-                    "availability_bridge",
-                    b"online",
-                    True,
-                    observed_at,
-                    label="startup_bridge_online",
                 ),
             )
             self._condition.notify_all()
@@ -508,6 +508,14 @@ class RuntimeCoordinator:
                 and bridge.label == "bridge_running"
                 and not self._bridge_running_acked
             ):
+                # Preserve bridge-before-healthy-link ordering without letting
+                # the first running/PUBACK/link chain consume the protected
+                # tail of the preceding synchronizing-link cadence.
+                if self._startup_bridge_needs_link_barrier_locked(
+                    observed_at
+                ):
+                    self._queue_startup_link_barrier_locked(observed_at)
+                    return self._take_for_publish_locked("status_link")
                 return self._take_for_publish_locked("status_bridge")
 
             status_items = []
@@ -1269,12 +1277,49 @@ class RuntimeCoordinator:
             force=True,
         )
 
+    def _queue_startup_link_barrier_locked(self, now: float) -> None:
+        """Refresh unavailable link evidence before a long startup chain."""
+        # The fixed preamble has already acknowledged both retained
+        # dependent gates offline.  No positive dependent publication can
+        # precede the first bridge-running ACK, so discard unsent positive
+        # slots instead of spending cadence on redundant offline packets.
+        self._slots.clear("availability_link")
+        self._slots.clear("availability_temperature")
+        self._slots.clear("telemetry_temperatures")
+        self._link_availability_intent = "offline"
+        self._temperature_availability_intent = "offline"
+        self._queued_temperature_frame = None
+        self._queue_link_locked(
+            "synchronizing",
+            "unavailable",
+            now,
+            force=True,
+        )
+        self._last_link_state = "synchronizing"
+        self._last_temperature_quality = "unavailable"
+
     def _link_lower_priority_blocked_locked(self, now: float) -> bool:
         """Withhold work that could consume the next link-handoff budget."""
         started = self._last_publish_started.get("status_link")
         return (
             started is not None
             and now - started >= LINK_LOWER_PRIORITY_ADMISSION_SECONDS
+        )
+
+    def _startup_bridge_needs_link_barrier_locked(
+        self,
+        now: float,
+    ) -> bool:
+        """Protect startup while permitting the exact schedulable boundary.
+
+        Equality plus the complete execution allowance reaches, but does not
+        exceed, the cadence.  Blocking equality could make an acknowledged
+        barrier reinsert itself on every publisher iteration.
+        """
+        started = self._last_publish_started.get("status_link")
+        return (
+            started is not None
+            and now - started > LINK_LOWER_PRIORITY_ADMISSION_SECONDS
         )
 
     def _status_deadline_locked(self, item: PublishItem) -> float:

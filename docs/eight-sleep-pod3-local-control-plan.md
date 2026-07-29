@@ -59,9 +59,13 @@ step.
   a deliberately nondeployable receive-only runtime. Current runtime
   hardening binds cadence and PUBACK to one handoff timestamp, rejects broker
   acknowledgements outside the schedulable local bound, and preserves all
-  status heartbeat deadlines under bounded latest-state overwrites. Target
-  deployment, the HA read-only consumer, and the first bounded
-  prime/pressure test remain separate gates. Each hardware write or
+  status heartbeat deadlines under bounded latest-state overwrites. The fixed
+  connection preamble now ends with link `synchronizing`, keeping retained
+  positive evidence powerless, and a non-running synchronizing cadence
+  barrier protects delayed first-frame transitions before bridge `running`.
+  The complete first post-cutoff live-link chain is therefore inside the same
+  cadence proof. Target deployment, the HA read-only consumer, and the first
+  bounded prime/pressure test remain separate gates. Each hardware write or
   actuation remains separately reviewed and authorized.
 - Exact S-0 source and delta review passed. One separately authorized idle
   run then sent only the two reviewed `enabled=0` frames, received one exact
