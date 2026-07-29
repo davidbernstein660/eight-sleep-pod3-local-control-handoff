@@ -492,9 +492,10 @@ network interruption.
 ## Stage 2 — Telemetry-Only Commissioning
 
 Home Assistant calls this same rollout “Phase 1.” Its canonical mode name is
-`telemetry_only`. The proposed cross-repository wire contract is
-`docs/home-assistant-mqtt-contract.md`; it remains a reviewed draft and does
-not authorize implementation or deployment. Its current tenth draft removes
+`telemetry_only`. The accepted cross-repository wire contract is
+`docs/home-assistant-mqtt-contract.md`; its independently accepted tenth
+draft was merged at `4745783`. Contract acceptance authorizes neither
+implementation deployment nor live device contact. The contract removes
 Pod-owned MQTT Discovery, limits the Pod to eight publish-only topics, and
 uses a tracked HA-owned read-only integration for current-generation
 freshness, strict raw-byte/schema validation, non-restoring entities,

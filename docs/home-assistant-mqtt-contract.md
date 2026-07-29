@@ -7,14 +7,15 @@ document_contract_version: 0.1.0-draft.10
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
-status: proposed; unimplemented; independent review required
+status: accepted interface; implementation incomplete; deployment unauthorized
 ```
 
-This is the proposed canonical interface contract between the
+This is the accepted canonical interface contract between the
 owner-controlled Pod 3 Linux bridge and the owner-controlled Home Assistant
-integration. It becomes authoritative only after review and merge. It does
-not authorize installation, Pod contact, MQTT provisioning, UART access,
-Home Assistant configuration, or any live change.
+integration. Draft 10 received independent Claude and HA-box-agent PASS
+dispositions and was merged to `main` in commit `4745783`. Acceptance of the
+interface does not authorize installation, Pod contact, MQTT provisioning,
+UART access, Home Assistant configuration, or any live change.
 
 Terminology crosswalk:
 
@@ -1834,14 +1835,17 @@ the Pod bridge has no transmit capability.
 
 ## Current Next Step
 
-This draft requires:
+The contract/fixture review cycle and owner-authorized merge are complete.
+The next work is separate, reviewable implementation in both repositories:
 
-1. full-contract first-principles review by Claude;
-2. read-only HA-agent review against HA `2026.7.1` APIs and state behavior;
-3. reconciliation of any findings in this draft PR;
-4. owner acceptance and merge of the contract and fixtures; and
-5. separate implementation/review cycles in the Pod and HA repositories.
+1. implement the Pod producer behind its deliberate temperature-envelope,
+   target-import, numeric-service-identity, and rollback gates;
+2. implement the HA-owned read-only integration against the canonical fixture;
+3. run independent source and offline conformance reviews on both sides;
+4. close the exact broker reservation, credential/ACL, transport, and
+   Firewalla deployment gates; and
+5. build and test disabled-first A/B Pod and reversible HA installers before
+   any live enable authorization.
 
-Only after merge should the HA repository replace its ignored handoff with
-the reviewed integration plan and pin the canonical URL, commit, fixture
-hash, and wire schema. No implementation or deployment is authorized here.
+The HA repository should pin the canonical URL, merge commit, fixture hash,
+and wire schema. No implementation branch by itself authorizes deployment.

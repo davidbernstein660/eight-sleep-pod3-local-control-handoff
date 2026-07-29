@@ -91,9 +91,10 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   kernel-read-only `POD3BACKUP`, including a post-unmount read-only reread.
   Transition result review and custody are closed.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
-- Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
-  contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. Its tenth draft removes Pod-owned MQTT Discovery, restricts
+- Home Assistant MQTT handoff: the canonical `telemetry_only` contract and
+  shared fixture were accepted by both independent reviewers and merged to
+  `main` at `4745783`. Its frozen tenth draft removes Pod-owned MQTT
+  Discovery, restricts
   the Pod to eight publish-only topics, and assigns raw-byte validation,
   non-restoring entities, process-session high-water/terminal-state handling,
   MQTT config-entry reload ownership (including non-recoverable
@@ -110,8 +111,13 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   drive malformed-input invalidation and declared HA effects;
   bounded non-replay publishing, UART diagnostic ownership, and separate
   Pod/HA rollback gates are defined.
-  It remains unimplemented and non-authorizing; merge waits for full-contract
-  Claude and HA-box-agent review.
+  Deployment remains unauthorized. A clean post-merge implementation branch
+  now contains an offline-only Frozen parser/state core, minimal MQTT 5
+  publish-only packet/transport layers, and strict local configuration/UART/
+  privilege boundaries. The numeric service identity and temperature
+  validity policy remain deliberate fail-closed placeholders, so this source
+  is not live-runnable. Secure publisher coordination, installers, rollback,
+  HA integration, broker/ACL, and network commissioning remain open.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -648,7 +654,7 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   write-window, mask, ordering, and forbidden-primitive invariants.
 - `tests/test_mmc_hardware_region_identity.sh` - positive and negative
   synthetic-sysfs fixtures for the boot0/boot1-to-parent identity gate.
-- `docs/home-assistant-mqtt-contract.md` - proposed canonical
+- `docs/home-assistant-mqtt-contract.md` - accepted canonical
   `telemetry_only` MQTT topics, schemas, retained-negative availability,
   HA-owned read-only integration, security, compatibility, and deployment
   boundaries.
@@ -657,6 +663,25 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   fixtures.
 - `tests/test_home_assistant_mqtt_contract.py` - host-only contract/fixture
   byte-envelope, schema, boundary, scenario, consistency, and secret checks.
+- `scripts/pod3_telemetry_bridge_core.py` - dependency-free receive-side
+  Frozen framing, sanitized decoding, freshness state, and wire-payload core;
+  numeric temperature validity defaults fail closed.
+- `scripts/pod3_mqtt5_publish_only.py` and
+  `scripts/pod3_mqtt5_transport.py` - minimal MQTT 5 QoS-1 publish-only codec
+  and bounded plain IPv4 transport with no application receive/subscription
+  surface.
+- `scripts/pod3_telemetry_platform.py` - strict root-only deployment-file,
+  exact read-only UART, ownership, restoration, and permanent privilege-drop
+  boundary; numeric service IDs remain unselected.
+- `tests/test_pod3_telemetry_bridge_core.py`,
+  `tests/test_pod3_mqtt5_publish_only.py`,
+  `tests/test_pod3_mqtt5_transport.py`, and
+  `tests/test_pod3_telemetry_platform.py` - offline capability, protocol,
+  freshness, privacy, timeout, configuration, UART, and privilege tests.
+- `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` -
+  exact bounded review packet for the deliberately non-deployable first
+  producer slice, including the temperature-envelope decision and reviewer
+  split.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.
