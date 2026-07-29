@@ -93,13 +93,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
   contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. Its third draft removes Pod-owned MQTT Discovery, restricts
-  the Pod to eight publish-only topics, and assigns strict generation,
-  retained-replay, schema, and freshness handling to a read-only HA-owned
-  custom integration. Shared golden payload fixtures, bounded non-replay
-  publishing, UART diagnostic ownership, and separate Pod/HA rollback gates
-  are defined. It remains unimplemented and non-authorizing; merge waits for
-  full-contract Claude and HA-box-agent review.
+  review branch. Its fourth draft removes Pod-owned MQTT Discovery, restricts
+  the Pod to eight publish-only topics, and assigns raw-byte validation,
+  non-restoring entities, anti-rollback tuple/sequence handling, transactional
+  setup, and freshness enforcement to a read-only HA-owned custom
+  integration. Versioned golden wire fixtures, bounded non-replay publishing,
+  UART diagnostic ownership, and separate Pod/HA rollback gates are defined.
+  It remains unimplemented and non-authorizing; merge waits for full-contract
+  Claude and HA-box-agent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -641,13 +642,17 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   HA-owned read-only integration, security, compatibility, and deployment
   boundaries.
 - `fixtures/mqtt/pod3-telemetry-v1-golden.json` - canonical valid and
-  deliberately invalid cross-repository MQTT payload fixtures.
+  deliberately invalid cross-repository MQTT wire-byte and state-machine
+  fixtures.
 - `tests/test_home_assistant_mqtt_contract.py` - host-only contract/fixture
-  consistency and secret-boundary checks.
+  byte-envelope, schema, boundary, scenario, consistency, and secret checks.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.
 - `notes/home-assistant-mqtt-contract-consolidated-review-20260729.md` -
   third-round full-contract packet for the HA-owned integration pivot.
+- `notes/home-assistant-mqtt-contract-fourth-draft-review-20260729.md` -
+  fourth-round packet for non-restoring diagnostic entities, raw-byte
+  validation, tuple/status anti-rollback, and transactional HA setup.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

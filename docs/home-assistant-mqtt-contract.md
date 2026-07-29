@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.3
+document_contract_version: 0.1.0-draft.4
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -66,7 +66,8 @@ The first bridge is telemetry-only:
   dormant command handlers;
 - MQTT authorization is a dedicated publish-only identity restricted to the
   eight exact topics in this contract;
-- telemetry and events are never persisted or queued for later replay; and
+- Pod bridge telemetry and event buffers are never persisted or queued for
+  later replay; and
 - no Home Assistant climate, switch, button, number, select, service, or
   control callback capable of actuation exists in `telemetry_only`.
 
@@ -266,7 +267,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.3`.
+There are no other publish topics in document contract `0.1.0-draft.4`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -302,17 +303,41 @@ Home Assistant treats the topics asymmetrically:
   non-retained status or telemetry payload in the current HA MQTT connection
   generation.
 
+This is a governing invariant for every current or future topic: retained
+messages may provide only safe-direction negative evidence. Positive
+availability, identity, or telemetry always requires complete, schema-valid,
+non-retained evidence received in the current HA MQTT connection generation.
+Adding a topic must preserve this asymmetry explicitly.
+
 Temperature availability remains an independent retained negative gate by
 deliberate choice. Its stale retained `online` value is harmless because HA
 ignores it for positive recovery. Its retained `offline` value can invalidate
 temperature promptly for HA or another strict consumer that was absent when
 the fault occurred.
 
-## Strict JSON Envelope
+## Strict Wire-Byte And JSON Envelope
+
+Every one of the eight HA subscriptions must call `mqtt.async_subscribe` with
+`encoding=None`. The coordinator therefore receives bytes and owns the
+complete decoding boundary. It must process every payload in this exact
+order:
+
+1. require a bytes payload;
+2. reject zero bytes or more than `2048` bytes before decoding;
+3. reject the UTF-8 BOM byte prefix `ef bb bf`;
+4. decode once as strict UTF-8, with no replacement characters or fallback;
+5. for availability topics, require the decoded value to be exactly
+   `online` or `offline`; or
+6. for JSON topics, parse exactly one complete object with the rules below.
+
+An undecodable payload must reach the coordinator, invalidate the affected
+current state, and increment the bounded HA malformed counter. Relying on
+HA Core's default UTF-8 subscription decoding is forbidden because Core may
+drop invalid bytes before the integration callback.
 
 Every JSON payload:
 
-- is UTF-8 without a BOM and is at most `2048` encoded bytes;
+- is strict UTF-8 without a BOM and is `1..2048` encoded bytes;
 - is one top-level object with at most `32` keys;
 - contains only JSON scalar values; arrays and nested objects are rejected;
 - has no duplicate keys, NaN, Infinity, comments, or trailing data;
@@ -322,6 +347,13 @@ Every JSON payload:
 - contains no wall-clock timestamp or raw bytes; and
 - is serialized compactly with stable key ordering for fixtures, while
   consumers must not depend on key order.
+
+JSON number tokens must be parsed without first rounding through a binary
+float, for example with `decimal.Decimal`. Literal `NaN`, `Infinity`, and
+`-Infinity` are rejected, and every parsed non-integer number must be finite
+with absolute magnitude no greater than `1e308`. This explicitly rejects
+overflow tokens such as `1e309`, which Python's default JSON float conversion
+otherwise turns into infinity.
 
 Unknown additive scalar fields within `pod3.telemetry.v1` are ignored after
 the envelope limits pass. An unknown structured field requires a new schema.
@@ -334,14 +366,20 @@ Field-wide limits:
 | Field family | Exact rule |
 | --- | --- |
 | `session_id` | lowercase ASCII matching `^[0-9a-f]{32}$` |
-| `mqtt_connection_seq`, `frame_seq`, counters, `uptime_s` | JSON integer `0..18446744073709551615`; Boolean rejected |
+| `mqtt_connection_seq`, `status_seq`, `frame_seq`, counters, `uptime_s` | JSON integer `0..18446744073709551615`; Boolean rejected |
 | age fields | JSON integer `0..3600000` milliseconds or `null` where specified |
 | version/build strings | printable ASCII, length `1..64`, no control characters |
-| Celsius values | finite JSON number, not Boolean; final plausibility range remains a deployment gate |
+| Celsius values | finite JSON number, not Boolean; exact integer centidegrees after multiplying by `100`; final plausibility range remains a deployment gate |
 
 Pod wall-clock time is not a freshness source. Freshness uses monotonic time,
 current connection generation, message receipt, session identity, and
-sequence values. Home Assistant may record its own receipt time.
+sequence values. Home Assistant records a local UTC
+`last_fresh_message_received_at` entity attribute for human and diagnostic
+inspection, but never uses it instead of monotonic deadlines and never
+restores it. An HA event-loop stall can delay both message processing and
+timer callbacks; the receipt attribute makes the last accepted evidence
+observable after the loop recovers but cannot make an automation run during
+the stall.
 
 ## Bridge Status Schema
 
@@ -352,6 +390,7 @@ Topic: `<base>/status/bridge`
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
+  "status_seq": 2,
   "state": "running",
   "bridge_version": "reviewed-source-version",
   "uptime_s": 42,
@@ -369,6 +408,7 @@ Required fields:
 | `schema` | exact string `pod3.telemetry.v1` |
 | `session_id` | session identifier rule above |
 | `mqtt_connection_seq` | integer `1..2^64-1` |
+| `status_seq` | integer `1..2^64-1`, increasing independently for this status topic within the connection tuple |
 | `state` | exact enum below |
 | `bridge_version` | printable ASCII string, length `1..64` |
 | `uptime_s` | integer `0..2^64-1` |
@@ -401,6 +441,10 @@ diagnostic-counter change, and as a heartbeat no later than 30 seconds after
 the preceding bridge-status publication while connected. Coalesce ordinary
 changes so this topic is not published more than once per second.
 
+`status_seq` starts at `0` when a new MQTT connection tuple is created and
+increments before every bridge-status publication. The bridge must reconnect
+before it would wrap.
+
 `bridge_version` identifies reviewed bridge source, not MCU firmware.
 `diagnostic_event_drop_total` is a saturating per-process counter and makes
 event loss under broker pressure visible. `broker_fault_total` is also
@@ -415,6 +459,7 @@ Topic: `<base>/status/link`
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
+  "status_seq": 2,
   "state": "healthy",
   "frame_seq": 123,
   "mqtt_cutoff_frame_seq": 120,
@@ -434,6 +479,7 @@ Required fields:
 | `schema` | exact string `pod3.telemetry.v1` |
 | `session_id` | session identifier rule above |
 | `mqtt_connection_seq` | integer `1..2^64-1` |
+| `status_seq` | integer `1..2^64-1`, increasing independently for this status topic within the connection tuple |
 | `state` | exact enum below |
 | `frame_seq` | integer `0..2^64-1` |
 | `mqtt_cutoff_frame_seq` | integer `0..2^64-1`; must equal active bridge status |
@@ -494,6 +540,10 @@ Publish link status immediately on link or temperature-quality transition
 and as a heartbeat no later than 10 seconds after the preceding link-status
 publication. Coalesce ordinary changes so this topic is not published more
 than once per second.
+
+`status_seq` starts at `0` for this topic in each MQTT connection tuple and
+increments before every link-status publication. The bridge must reconnect
+before it would wrap.
 
 Initial thresholds, based on the observed nominal ten-second telemetry set:
 
@@ -581,6 +631,7 @@ Topic: `<base>/status/application`
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
+  "status_seq": 1,
   "frame_seq": 123,
   "quality": "observed",
   "version": "1.4.122",
@@ -595,6 +646,7 @@ Required fields:
 | `schema` | exact string `pod3.telemetry.v1` |
 | `session_id` | session identifier rule above |
 | `mqtt_connection_seq` | integer `1..2^64-1`, matching active bridge status |
+| `status_seq` | integer `1..2^64-1`, increasing independently for this status topic within the connection tuple |
 | `frame_seq` | integer `1..2^64-1`, newer than active cutoff |
 | `quality` | exact string `observed` |
 | `version` | printable ASCII string, length `1..64` |
@@ -616,6 +668,10 @@ later than 30 seconds after the preceding application-status publication.
 If the bridge attaches after the startup banner and has no current-process
 observation, publish nothing and leave the HA entity unavailable. Never
 publish hardware-information diagnostics.
+
+`status_seq` starts at `0` for this topic in each MQTT connection tuple and
+increments before every application-status publication. The bridge must
+reconnect before it would wrap.
 
 ## Diagnostic Event Schema
 
@@ -668,11 +724,11 @@ Required interpretation:
 - each `(session_id, frame_seq, event_type)` is emitted at most once; and
 - QoS 1 is at-least-once, so HA deduplicates by `event_id`.
 
-Events are never retained, written to disk, or replayed. At most one event
-may wait for publishing and at most one QoS-1 packet may be in flight
-globally. An event must begin publishing within two seconds of its UART
-observation. If the event slot is occupied, the broker is not ready, the
-deadline expires, or its PUBACK fails, drop the event and increment
+The Pod bridge never retains an event, writes it to disk, or replays it. At
+most one event may wait for publishing and at most one QoS-1 packet may be in
+flight globally. An event must begin publishing within two seconds of its
+UART observation. If the event slot is occupied, the broker is not ready,
+the deadline expires, or its PUBACK fails, drop the event and increment
 `diagnostic_event_drop_total`.
 
 ## Pod MQTT Concurrency, Deadlines, And Non-Replay
@@ -763,14 +819,33 @@ mqtt.is_connected
 mqtt.ReceiveMessage
 ```
 
-The integration uses ordinary `SensorEntity`, `BinarySensorEntity`, and
-`EventEntity` classes. It must not inherit `RestoreEntity`, `RestoreSensor`,
-or another state-restoring class.
+The integration uses only ordinary `SensorEntity` and `BinarySensorEntity`
+classes. It must not use or inherit `EventEntity`, `RestoreEntity`,
+`RestoreSensor`, or another state-restoring class. `EventEntity` is
+specifically forbidden because HA `2026.7.1` implements it as a
+`RestoreEntity` and restores its last event.
+
+The diagnostic topic is represented by a plain, non-restoring
+`SensorEntity` named as a last diagnostic observation, not as a current fault.
+Its state is the allowlisted `event_type`; its attributes are the sanitized
+`event_id`, `severity`, `frame_seq`, and HA-local receipt time. It begins
+unavailable, clears on every HA generation change, never adopts recorder or
+restore state, and becomes available only after a fresh current-generation
+event.
+
+The Pod no-disk rule applies to the Pod bridge's queue and retry behavior.
+HA Recorder may retain the already-sanitized diagnostic sensor's historical
+rows only under the owner-controlled HA-08 recorder policy; the integration
+itself uses no storage or restore API. Until HA-08 is explicitly decided,
+the diagnostic-observation entity must be excluded from Recorder. Recorder
+history never establishes current state.
 
 The integration:
 
 - subscribes once to each of the eight exact topics through one coordinator,
   not once per entity;
+- requests `encoding=None` on all eight subscriptions and validates raw bytes
+  itself;
 - publishes nothing;
 - registers no service or command/control entity;
 - performs no UART, Pod SSH, or network action other than receiving through
@@ -783,16 +858,52 @@ The integration:
 One coordinator owns all MQTT callbacks, parsing, identity, sequence,
 deadlines, and entity updates.
 
-Setup order:
+The integration manifest must contain the exact dependency:
 
-1. construct the coordinator and entities in unavailable state;
-2. register a synchronous `@callback` connection-status handler;
+```json
+{
+  "dependencies": ["mqtt"]
+}
+```
+
+Setup is transactional. A local cleanup stack owns each acquired resource
+until setup commits:
+
+1. construct the coordinator and entities in unavailable `setting_up`
+   lifecycle state; callbacks may synchronously clear/generate negative
+   state, but positive evidence cannot be applied before setup commits;
+2. register a synchronous `@callback` connection-status handler and
+   immediately put its unsubscribe callback on the cleanup stack;
 3. immediately and synchronously seed that handler with
    `mqtt.is_connected(hass)`, with no `await` between registration and seed;
-4. register exactly one subscription callback for each exact topic;
+4. register exactly one subscription callback for each exact topic with
+   `encoding=None`, putting each returned unsubscribe callback on the cleanup
+   stack immediately after that registration succeeds;
 5. set `subscriptions_registered` only after all eight registrations
-   succeed; and
-6. add entities while they remain unavailable.
+   succeed;
+6. register every timer cancellation and temporary `hass.data` entry with
+   the cleanup stack immediately when created;
+7. forward/add the ordinary entity platforms while every entity remains
+   unavailable, registering platform unload/removal immediately after each
+   successful boundary; and
+8. only after every boundary succeeds, mark the coordinator `running` and
+   transfer the cleanup stack to the config-entry unload path.
+
+If subscription 1 through 8, entity forwarding, entity addition, timer
+creation, or any later setup step fails, setup must synchronously mark the
+coordinator `stopped`, advance/clear its generation and state, cancel all
+timers, invoke every acquired unsubscribe/listener cleanup in reverse order,
+unload every partially forwarded platform/entity, remove temporary
+`hass.data`, and only then re-raise the original exception. Cleanup is
+idempotent and callbacks require lifecycle state `setting_up` or `running`
+and recheck generation before applying work. Positive callbacks additionally
+require `running` and `subscriptions_registered`. A retry therefore cannot
+coexist with an orphan callback or a duplicate coordinator.
+
+Normal unload uses the same cleanup path. Tests must inject a failure after
+every acquisition and forwarding boundary and prove zero surviving
+subscriptions, listeners, timers, entities, or coordinator data before a
+retry.
 
 Every disconnect, reconnect, integration reload, or initial connected seed
 increments an HA-local connection generation and synchronously clears:
@@ -800,7 +911,9 @@ increments an HA-local connection generation and synchronously clears:
 - current values and attributes;
 - active Pod session/connection identity;
 - bridge, link, temperature, and application readiness;
-- sequence trackers and deduplication state; and
+- per-topic sequence trackers, connection high-water value, retired-session
+  set, and deduplication state;
+- every `last_fresh_message_received_at` value; and
 - all generation-tagged timers.
 
 The connection callback remains bounded and synchronous so the clear occurs
@@ -820,6 +933,7 @@ temperature quality/freshness
 application identity freshness
 broker fault and dropped-event counters
 HA malformed/sequence diagnostic count
+last fresh HA-local receipt time per current entity/gate
 ```
 
 A plain broker connection never makes Pod telemetry available.
@@ -855,26 +969,95 @@ re-arm an entity after HA start or broker reconnect.
 Only a complete, non-retained bridge-status message may adopt an active
 `(session_id, mqtt_connection_seq)`.
 
-If a later valid bridge status announces a different session or connection
-tuple, clear all dependent state before adopting it. A malformed bridge
-status clears the active identity and all dependent state.
+The coordinator tracks one active tuple, the active session's greatest
+accepted `mqtt_connection_seq`, and retired session IDs within each HA
+connection generation. Lower connection sequences in the active session are
+implicitly retired by the high-water value and require no growing tuple set.
+The retired-session set is capped at `64` entries. If the cap would be
+exceeded, the coordinator fails closed with all Pod entities unavailable
+until the next HA MQTT generation; it never evicts an old session and thereby
+permits rollback.
+
+Tuple adoption is exact:
+
+1. With no active tuple at the start of an HA generation, the first complete
+   valid non-retained bridge status may establish one.
+2. Within the active `session_id`, a strictly greater
+   `mqtt_connection_seq` advances the high-water value, clears every
+   dependent state and sequence tracker, and establishes the newer tuple.
+3. An equal connection sequence refers to the active tuple and is processed
+   by the bridge `status_seq` rule below.
+4. A connection sequence below the active high-water value or any message
+   from a retired session can never be adopted in that HA generation. Such a
+   message invalidates bridge and dependent readiness but leaves the active
+   identity, high-water value, and retired-session set unchanged.
+5. A different `session_id` may become authoritative only when no tuple has
+   yet been adopted in the generation, or after the current bridge was
+   explicitly invalidated by exact bridge `offline`, a current-tuple
+   `stopping` status, or expiry of the bridge heartbeat deadline. Adoption
+   retires the old session and clears all dependent state first.
+6. A malformed bridge payload invalidates bridge and dependent readiness but
+   does not arm a session change. A missing LWT can therefore delay a
+   legitimate new-session adoption until the old bridge deadline expires,
+   which is a deliberate fail-closed outcome.
+
+The producer maintains an independent `status_seq` for bridge, link, and
+application status within each MQTT connection tuple. For each topic, HA
+records the last accepted sequence and raw payload:
+
+- the first valid value may be any integer `1..2^64-1`, because HA may attach
+  after earlier publications;
+- a greater value is accepted and refreshes that topic's deadline; gaps are
+  allowed;
+- an equal value with byte-identical payload is a QoS-1 duplicate and is
+  ignored without refreshing freshness;
+- an equal value with different bytes is a conflicting duplicate and
+  invalidates the affected state;
+- a lower value is a regression and invalidates the affected state; and
+- malformed, conflicting, or regressed status increments the bounded
+  HA-local diagnostic counter.
+
+Across accepted greater status sequences in the same tuple:
+
+- bridge `mqtt_cutoff_frame_seq` is immutable, while `uptime_s`,
+  `broker_fault_total`, and `diagnostic_event_drop_total` never decrease;
+- link `mqtt_cutoff_frame_seq` is immutable, while `frame_seq`,
+  `crc_error_total`, `shape_error_total`, and any non-null
+  `temperature_frame_seq` never decrease; and
+- application `frame_seq` never decreases, while `version` and `build` remain
+  identical within one process session.
+
+A violation is a schema/state regression and invalidates the affected gate
+without rolling back any tracker.
+
+Bridge invalidation also invalidates every dependent gate. Link invalidation
+also invalidates temperature. Application invalidation clears only
+application identity. None of these errors resets a sequence tracker or
+makes an older tuple eligible.
 
 For the active tuple:
 
-- link status must match both values;
-- application status must match both values;
+- link status must match both identity values and its status-sequence rule;
+- application status must match both identity values and its
+  status-sequence rule;
 - temperature must match both values and arrive after fresh `running` bridge
   status and fresh `healthy` link status;
 - a temperature `frame_seq` must be strictly greater than the last accepted
   temperature sequence;
-- an equal temperature sequence is a QoS-1 duplicate and is ignored without
-  refreshing freshness;
-- a lower temperature sequence is invalid, clears current temperature, and
-  increments the HA diagnostic counter;
+- an equal temperature sequence with byte-identical payload is a QoS-1
+  duplicate and is ignored without refreshing freshness;
+- an equal temperature sequence with different bytes, or a lower sequence,
+  invalidates current temperature and increments the HA diagnostic counter;
 - gaps are allowed;
-- event IDs are deduplicated within the active tuple; and
-- a mismatched identity invalidates the affected dependent gate rather than
-  being queued for later.
+- event IDs are deduplicated within the active tuple; an equal ID with
+  different bytes is dropped and counted; and
+- a mismatched dependent identity invalidates the affected dependent gate
+  rather than being queued for later.
+
+The required rollback fixture is `A → B → late A`: after tuple B is accepted,
+the late non-retained A bridge status must invalidate readiness without
+re-adopting A or clearing B from the active/retired tracking state. A later
+strictly newer B heartbeat may recover readiness.
 
 Messages received before all subscription registrations complete may
 invalidate through exact negative availability, but cannot supply positive
@@ -913,6 +1096,13 @@ counter capped at `2^64-1`. Malformed application status invalidates
 application identity.
 Malformed events are dropped and counted without invalidating temperatures.
 
+Each accepted positive bridge, link, temperature, application, or diagnostic
+observation sets that entity/gate's HA-local UTC
+`last_fresh_message_received_at` attribute at callback receipt. A duplicate,
+retained positive, malformed payload, or regressed sequence does not update
+it. The attribute is cleared on generation reset and setup/unload failure and
+is diagnostic only; all enforcement continues to use monotonic time.
+
 ### HA Load, Unload, And Upgrade Failure
 
 If the custom integration fails to import, set up, reload, or remain
@@ -930,19 +1120,37 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v1
+fixture format: pod3.telemetry.golden.v2
 wire schema: pod3.telemetry.v1
 ```
 
-It contains valid and deliberately invalid raw payload strings so duplicate
-keys, malformed JSON, non-finite numbers, Boolean-as-integer values, identity
-errors, and retained/live treatment remain testable.
+It contains valid and deliberately invalid exact wire bytes. Each case uses
+exactly one of:
+
+- `payload_utf8` for literal UTF-8 text;
+- `payload_hex` for arbitrary bytes, including undecodable UTF-8 and BOM
+  cases; or
+- `payload_utf8_fill` for a deterministic prefix/repeated-ASCII-byte/suffix
+  construction used at exact byte boundaries.
+
+The fixtures cover duplicate keys, malformed JSON, invalid UTF-8, BOM,
+`2048/2049` byte payloads, `32/33` object keys, non-finite constants,
+exponent overflow, Boolean-as-integer values, unsigned-integer boundaries,
+centidegree precision, identity rollback, per-status deduplication and
+regression, and retained/live treatment. Reject cases may intentionally
+exceed envelope limits; fixture validation must not discard the very bytes
+the consumer is required to reject.
 
 The HA repository must carry an exact reviewed copy, record:
 
 - this repository's immutable source commit;
 - the fixture SHA-256; and
 - the exact `pod3.telemetry.v1` compatibility decision.
+
+The HA repository must also contain a test that hashes its vendored fixture
+file and compares the result to the recorded SHA-256. Merely recording the
+hash in prose is insufficient. The expected digest and immutable source
+commit live outside the vendored fixture so the check is not self-asserting.
 
 Both repositories test their producer/consumer behavior against the same
 bytes. No Git submodule, floating URL, runtime GitHub fetch, or network
@@ -956,7 +1164,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.3
+document_contract_version: 0.1.0-draft.4
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```
@@ -982,20 +1190,33 @@ The HA integration must test at least:
 | duplicate temperature sequence | ignored; deadline not refreshed |
 | gap in temperature sequence | accepted |
 | regressed temperature sequence | temperature invalidated and diagnostic incremented |
-| new Pod session or MQTT connection sequence | all dependent state clears before new tuple adoption |
+| duplicate bridge/link/application `status_seq` | byte-identical duplicate ignored; deadline not refreshed |
+| conflicting equal or regressed status sequence | affected gate invalidated; diagnostic incremented |
+| higher connection sequence in same session | old tuple retired; dependent state clears before adoption |
+| new Pod session after negative/deadline arm | old session retired; dependent state clears before adoption |
+| A → B → late A tuple | A never re-adopted; readiness invalid until a newer B heartbeat |
 | HA-first broker restart, retained state preserved | unavailable until fresh non-retained current-generation evidence |
 | bridge-first broker restart, retained state preserved | same result |
 | HA-first and bridge-first restart, retained state lost | same result |
 | MQTT integration reload | generation reset; unavailable until fresh |
 | custom-integration reload | generation reset; unavailable until fresh |
 | Pod bridge restart | new tuple clears old state |
+| invalid UTF-8 and UTF-8 BOM | callback receives bytes; affected state invalidated; diagnostic incremented |
+| 2048/2049-byte and 32/33-key boundaries | exact limit accepted; one over rejected |
+| NaN/Infinity/`1e309`, integer bounds, and centidegree precision | exact valid boundary accepted; invalid value rejected |
 | malformed JSON/type/enum/identity matrices | affected state invalidated; never guessed |
 | old timer fires after new generation | no effect |
-| integration import/setup failure | entities absent or unavailable |
+| integration import/setup failure after every acquisition/forwarding boundary | rollback leaves no callback, subscription, timer, entity, or coordinator residue |
 | Pod/UART disconnect | negative gate or timer makes entities unavailable |
+| HA event-loop delay | monotonic invalidation occurs after recovery; last accepted local receipt time remains inspectable |
+| diagnostic observation across reload/restart | plain sensor starts unavailable and does not restore an old event |
 
 Static tests must prove no MQTT publish call, command entity, service
-registration, or control callback exists in the HA component.
+registration, control callback, `EventEntity`, `RestoreEntity`, or
+`RestoreSensor` exists in the HA component. They must also prove all eight
+subscriptions pass `encoding=None`, the manifest has exact
+`"dependencies": ["mqtt"]`, and the vendored fixture SHA-256 matches its
+pinned digest.
 
 ## Independent Wire-Truth Verification
 

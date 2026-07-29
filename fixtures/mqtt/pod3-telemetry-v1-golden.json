@@ -1,8 +1,8 @@
 {
-  "fixture_format": "pod3.telemetry.golden.v1",
+  "fixture_format": "pod3.telemetry.golden.v2",
   "wire_schema": "pod3.telemetry.v1",
   "topic_generation": "v1",
-  "source_contract_version": "0.1.0-draft.3",
+  "source_contract_version": "0.1.0-draft.4",
   "limits": {
     "max_payload_bytes": 2048,
     "max_object_keys": 32,
@@ -11,7 +11,9 @@
   "case_semantics": {
     "contract_result": "payload syntax and schema result independent of retain policy",
     "producer_publish_result": "optional retain/topic publication override; defaults to contract_result",
-    "ha_effect": "required consumer action after envelope/schema and current-generation checks"
+    "ha_effect": "required consumer action after envelope/schema and current-generation checks",
+    "envelope_result": "optional strict wire-byte/UTF-8/JSON envelope result before topic schema checks; defaults to accept",
+    "wire_representation": "exactly one of payload_utf8, payload_hex, or payload_utf8_fill"
   },
   "topic_suffixes": [
     "availability/bridge",
@@ -29,7 +31,7 @@
       "topic_suffix": "availability/bridge",
       "retain": true,
       "encoding": "text",
-      "payload": "online",
+      "payload_utf8": "online",
       "contract_result": "accept",
       "ha_effect": "ignore_positive"
     },
@@ -38,7 +40,7 @@
       "topic_suffix": "availability/bridge",
       "retain": true,
       "encoding": "text",
-      "payload": "offline",
+      "payload_utf8": "offline",
       "contract_result": "accept",
       "ha_effect": "invalidate_bridge"
     },
@@ -47,7 +49,7 @@
       "topic_suffix": "availability/link",
       "retain": false,
       "encoding": "text",
-      "payload": "offline",
+      "payload_utf8": "offline",
       "contract_result": "accept",
       "ha_effect": "invalidate_link"
     },
@@ -56,7 +58,7 @@
       "topic_suffix": "availability/temperature",
       "retain": true,
       "encoding": "text",
-      "payload": "online",
+      "payload_utf8": "online",
       "contract_result": "accept",
       "ha_effect": "ignore_positive"
     },
@@ -65,7 +67,7 @@
       "topic_suffix": "availability/temperature",
       "retain": false,
       "encoding": "text",
-      "payload": "unknown",
+      "payload_utf8": "unknown",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
     },
@@ -74,7 +76,7 @@
       "topic_suffix": "status/bridge",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "adopt_active_identity"
@@ -84,7 +86,7 @@
       "topic_suffix": "status/bridge",
       "retain": true,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "producer_publish_result": "reject",
@@ -95,7 +97,7 @@
       "topic_suffix": "status/bridge",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v2\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v2\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "invalidate_bridge"
@@ -105,7 +107,7 @@
       "topic_suffix": "status/bridge",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":true,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":true,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "invalidate_bridge"
@@ -115,8 +117,9 @@
       "topic_suffix": "status/bridge",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"schema\":\"pod3.telemetry.v2\",\"session_id\":\"0123456789abcdef0123456789abcdef\"}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"schema\":\"pod3.telemetry.v2\",\"session_id\":\"0123456789abcdef0123456789abcdef\"}",
       "json_parse": "reject",
+      "envelope_result": "reject",
       "contract_result": "reject",
       "ha_effect": "invalidate_bridge"
     },
@@ -125,8 +128,9 @@
       "topic_suffix": "status/bridge",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"future\":{\"nested\":true}}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"future\":{\"nested\":true}}",
       "json_parse": "accept",
+      "envelope_result": "reject",
       "contract_result": "reject",
       "ha_effect": "invalidate_bridge"
     },
@@ -135,7 +139,7 @@
       "topic_suffix": "status/link",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "establish_link_gate"
@@ -145,7 +149,7 @@
       "topic_suffix": "status/link",
       "retain": true,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "producer_publish_result": "reject",
@@ -156,7 +160,7 @@
       "topic_suffix": "status/link",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"state\":\"healthy\",\"frame_seq\":121,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"settling\",\"temperature_frame_seq\":121,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"healthy\",\"frame_seq\":121,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"settling\",\"temperature_frame_seq\":121,\"crc_error_total\":0,\"shape_error_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "invalidate_temperature"
@@ -166,7 +170,7 @@
       "topic_suffix": "status/link",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"fedcba9876543210fedcba9876543210\",\"mqtt_connection_seq\":1,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"fedcba9876543210fedcba9876543210\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"healthy\",\"frame_seq\":123,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":812,\"last_temperature_frame_age_ms\":812,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":123,\"crc_error_total\":0,\"shape_error_total\":0}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_context": "active_identity_from_bridge_live_running_valid",
@@ -177,7 +181,7 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "establish_temperature_gate"
@@ -187,7 +191,7 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": true,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
       "json_parse": "accept",
       "contract_result": "accept",
       "producer_publish_result": "reject",
@@ -198,7 +202,7 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":null,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":null,\"right_c\":24.62,\"heatsink_c\":24.93}",
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
@@ -208,8 +212,9 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":NaN,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":NaN,\"right_c\":24.62,\"heatsink_c\":24.93}",
       "json_parse": "reject",
+      "envelope_result": "reject",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
     },
@@ -218,7 +223,7 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":false,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":false,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
@@ -228,8 +233,9 @@
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\"} trailing",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\"} trailing",
       "json_parse": "reject",
+      "envelope_result": "reject",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
     },
@@ -238,7 +244,7 @@
       "topic_suffix": "status/application",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":1,\"frame_seq\":123,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "establish_application_state"
@@ -248,7 +254,7 @@
       "topic_suffix": "status/application",
       "retain": true,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":1,\"frame_seq\":123,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
       "json_parse": "accept",
       "contract_result": "accept",
       "producer_publish_result": "reject",
@@ -259,20 +265,339 @@
       "topic_suffix": "event/diagnostic",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"event_id\":\"0123456789abcdef0123456789abcdef:123:fdc1004_config_write_failed\",\"event_type\":\"fdc1004_config_write_failed\",\"severity\":\"warning\"}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"event_id\":\"0123456789abcdef0123456789abcdef:123:fdc1004_config_write_failed\",\"event_type\":\"fdc1004_config_write_failed\",\"severity\":\"warning\"}",
       "json_parse": "accept",
       "contract_result": "accept",
-      "ha_effect": "emit_diagnostic_event"
+      "ha_effect": "update_diagnostic_observation_sensor"
     },
     {
       "id": "event_unknown_type",
       "topic_suffix": "event/diagnostic",
       "retain": false,
       "encoding": "json",
-      "payload": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"event_id\":\"0123456789abcdef0123456789abcdef:123:unknown\",\"event_type\":\"unknown\",\"severity\":\"warning\"}",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":123,\"event_id\":\"0123456789abcdef0123456789abcdef:123:unknown\",\"event_type\":\"unknown\",\"severity\":\"warning\"}",
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "drop_event_and_count"
+    },
+    {
+      "id": "availability_bridge_live_offline_arm",
+      "topic_suffix": "availability/bridge",
+      "retain": false,
+      "encoding": "text",
+      "payload_utf8": "offline",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_and_arm_new_session"
+    },
+    {
+      "id": "bridge_empty_payload",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_hex": "",
+      "json_parse": "not_reached",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_invalid_utf8",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_hex": "ff",
+      "json_parse": "not_reached",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_utf8_bom",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_hex": "efbbbf7b7d",
+      "json_parse": "not_reached",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_exact_2048_bytes",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8_fill": {
+        "prefix": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"pad\":\"",
+        "fill_ascii": "x",
+        "count": 1737,
+        "suffix": "\"}"
+      },
+      "json_parse": "accept",
+      "envelope_result": "accept",
+      "contract_result": "accept",
+      "ha_effect": "adopt_active_identity"
+    },
+    {
+      "id": "bridge_2049_bytes",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8_fill": {
+        "prefix": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"pad\":\"",
+        "fill_ascii": "x",
+        "count": 1738,
+        "suffix": "\"}"
+      },
+      "json_parse": "not_reached",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_exact_32_keys",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"x00\":0,\"x01\":1,\"x02\":2,\"x03\":3,\"x04\":4,\"x05\":5,\"x06\":6,\"x07\":7,\"x08\":8,\"x09\":9,\"x10\":10,\"x11\":11,\"x12\":12,\"x13\":13,\"x14\":14,\"x15\":15,\"x16\":16,\"x17\":17,\"x18\":18,\"x19\":19,\"x20\":20}",
+      "json_parse": "accept",
+      "envelope_result": "accept",
+      "contract_result": "accept",
+      "ha_effect": "adopt_active_identity"
+    },
+    {
+      "id": "bridge_33_keys",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0,\"x00\":0,\"x01\":1,\"x02\":2,\"x03\":3,\"x04\":4,\"x05\":5,\"x06\":6,\"x07\":7,\"x08\":8,\"x09\":9,\"x10\":10,\"x11\":11,\"x12\":12,\"x13\":13,\"x14\":14,\"x15\":15,\"x16\":16,\"x17\":17,\"x18\":18,\"x19\":19,\"x20\":20,\"x21\":21}",
+      "json_parse": "not_reached",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_uint64_maximum",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":18446744073709551615,\"status_seq\":18446744073709551615,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":18446744073709551615,\"mqtt_cutoff_frame_seq\":18446744073709551615,\"broker_fault_total\":18446744073709551615,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":18446744073709551615}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "adopt_active_identity"
+    },
+    {
+      "id": "bridge_uint64_overflow",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":18446744073709551616,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":42,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_bridge"
+    },
+    {
+      "id": "bridge_same_session_connection_two",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":60,\"mqtt_cutoff_frame_seq\":130,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "retire_old_tuple_and_adopt_newer_connection"
+    },
+    {
+      "id": "bridge_new_session_b",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"fedcba9876543210fedcba9876543210\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":1,\"mqtt_cutoff_frame_seq\":2,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "retire_session_a_and_adopt_session_b"
+    },
+    {
+      "id": "bridge_late_retired_session_a",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":61,\"mqtt_cutoff_frame_seq\":130,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_context": "session_b_active_session_a_retired",
+      "ha_effect": "invalidate_bridge_without_readopting_retired_session"
+    },
+    {
+      "id": "bridge_status_seq_three",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":43,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_bridge"
+    },
+    {
+      "id": "bridge_status_seq_three_duplicate",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":43,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "ignore_duplicate_without_refresh"
+    },
+    {
+      "id": "bridge_status_seq_two_regression",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":44,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_on_status_regression"
+    },
+    {
+      "id": "link_status_seq_three",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"healthy\",\"frame_seq\":124,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":124,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_link"
+    },
+    {
+      "id": "link_status_seq_three_duplicate",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"healthy\",\"frame_seq\":124,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":124,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "ignore_duplicate_without_refresh"
+    },
+    {
+      "id": "link_status_seq_two_regression",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"state\":\"healthy\",\"frame_seq\":125,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":125,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_link_on_status_regression"
+    },
+    {
+      "id": "application_status_seq_two",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"frame_seq\":124,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_application"
+    },
+    {
+      "id": "application_status_seq_two_duplicate",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"frame_seq\":124,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "ignore_duplicate_without_refresh"
+    },
+    {
+      "id": "application_status_seq_one_regression",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":1,\"frame_seq\":125,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_application_on_status_regression"
+    },
+    {
+      "id": "temperature_exponent_overflow",
+      "topic_suffix": "telemetry/temperatures",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":1e309,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "json_parse": "accept",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_temperature"
+    },
+    {
+      "id": "temperature_infinity_constant",
+      "topic_suffix": "telemetry/temperatures",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":Infinity,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "json_parse": "reject",
+      "envelope_result": "reject",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_temperature"
+    },
+    {
+      "id": "temperature_sub_centidegree_precision",
+      "topic_suffix": "telemetry/temperatures",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":124,\"quality\":\"valid\",\"left_c\":24.751,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "json_parse": "accept",
+      "contract_result": "reject",
+      "ha_effect": "invalidate_temperature"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "tuple_a_to_b_to_late_a",
+      "case_ids": [
+        "bridge_live_running_valid",
+        "availability_bridge_live_offline_arm",
+        "bridge_new_session_b",
+        "bridge_late_retired_session_a"
+      ],
+      "required_result": "session_b_remains_active_and_bridge_readiness_is_invalidated_until_newer_b"
+    },
+    {
+      "id": "same_session_connection_increases",
+      "case_ids": [
+        "bridge_live_running_valid",
+        "bridge_same_session_connection_two"
+      ],
+      "required_result": "connection_one_retired_and_connection_two_active"
+    },
+    {
+      "id": "bridge_status_duplicate_then_regression",
+      "case_ids": [
+        "bridge_live_running_valid",
+        "bridge_status_seq_three",
+        "bridge_status_seq_three_duplicate",
+        "bridge_status_seq_two_regression"
+      ],
+      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_bridge"
+    },
+    {
+      "id": "link_status_duplicate_then_regression",
+      "case_ids": [
+        "link_live_healthy_valid",
+        "link_status_seq_three",
+        "link_status_seq_three_duplicate",
+        "link_status_seq_two_regression"
+      ],
+      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_link"
+    },
+    {
+      "id": "application_status_duplicate_then_regression",
+      "case_ids": [
+        "application_live_observed_valid",
+        "application_status_seq_two",
+        "application_status_seq_two_duplicate",
+        "application_status_seq_one_regression"
+      ],
+      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_application"
     }
   ]
 }
