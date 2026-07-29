@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.8
+document_contract_version: 0.1.0-draft.9
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -267,7 +267,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.8`.
+There are no other publish topics in document contract `0.1.0-draft.9`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -302,6 +302,11 @@ Home Assistant treats the topics asymmetrically:
   evidence. Positive recovery requires the corresponding complete,
   non-retained status or telemetry payload in the current HA MQTT connection
   generation.
+
+Neither retained nor live `online` may clear an existing negative latch,
+terminal tuple, session-change arm, retired identity, sequence tracker, or
+high-water state. In particular, `bridge offline -> online -> late status`
+remains terminal and armed exactly as it was immediately after `offline`.
 
 This is a governing invariant for every current or future topic: retained
 messages may provide only safe-direction negative evidence. Positive
@@ -740,6 +745,13 @@ Required interpretation:
 - raw diagnostic text is never published;
 - each `(session_id, frame_seq, event_type)` is emitted at most once; and
 - QoS 1 is at-least-once, so HA deduplicates by `event_id`.
+
+A byte-identical repeated `event_id` is a QoS duplicate: ignore it without
+refreshing the diagnostic sensor or freshness. An equal ID with different
+wire bytes, a mismatched active identity, or a frame at/before the active
+cutoff is rejected, dropped, and increments the saturating HA-local
+invalid-message counter exactly once. None of those paths changes the
+accepted event-ID set or diagnostic frame high-water.
 
 The Pod bridge never retains an event, writes it to disk, or replays it. At
 most one event may wait for publishing and at most one QoS-1 packet may be in
@@ -1194,6 +1206,8 @@ Tuple adoption and recovery are exact:
    dependent readiness, terminalizes the active connection tuple, and arms
    a session change with reason `offline`. A later status from that exact
    tuple cannot clear the negative latch even with a greater `status_seq`.
+   Neither retained nor live bridge `online` clears the terminal flag or
+   arm.
    Recovery of the same process session requires a strictly greater
    `mqtt_connection_seq` satisfying rule 3. A different session may also be
    adopted while this arm remains active.
@@ -1220,6 +1234,13 @@ Tuple adoption and recovery are exact:
    from the candidate. A complete valid foreign-session candidate received
    without such permission is retired and rejected; bounded-set overflow
    fails closed.
+   A permitted new session's complete valid `starting` status adopts that
+   identity immediately, retires the old session, clears dependent state,
+   and initializes its high-waters while every readiness gate remains false.
+   Its matching `synchronizing` link status may advance link high-waters
+   before bridge readiness; only its later `running` bridge status can
+   establish bridge readiness. This applies identically to `offline` and
+   still-active `deadline` arms.
 9. A malformed, conflicting, regressed, or fault-state bridge payload
    invalidates bridge and dependent readiness but does not arm a session
    change. A missing LWT can therefore delay legitimate new-session adoption
@@ -1296,7 +1317,12 @@ For the active tuple:
   invalidates current temperature and increments the HA diagnostic counter;
 - gaps are allowed;
 - event IDs are deduplicated within the active tuple; an equal ID with
-  different bytes is dropped and counted; and
+  byte-identical payload is ignored without refreshing the diagnostic
+  observation, while an equal ID with different bytes is dropped and
+  increments the saturating HA-local invalid-message counter;
+- a diagnostic event with mismatched active identity or a frame at/before
+  the active cutoff is dropped and increments that same counter without
+  changing the accepted event ID set or frame high-water; and
 - a mismatched dependent identity invalidates the affected dependent gate
   rather than being queued for later.
 
@@ -1309,6 +1335,13 @@ Required executable rollback fixtures include:
 - `A -> offline -> late same-tuple A`: the late status cannot clear the
   negative latch; only a valid higher connection or permitted new session
   can recover;
+- `A -> offline -> live online -> retained online -> late same-tuple A`:
+  neither positive availability delivery changes the terminal tuple or
+  offline arm, and late A remains rejected;
+- `A -> offline/deadline -> B starting -> B synchronizing -> B running`:
+  B is adopted unavailable at `starting`, A is retired, synchronization
+  advances without readiness, and only `running` establishes bridge
+  readiness;
 - `A -> deadline -> newer A recovery -> delayed B`: A recovery disarms the
   deadline arm, so B is not adopted; and
 - `A -> stopping -> higher-connection A`: all A connections remain retired,
@@ -1388,7 +1421,7 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v6
+fixture format: pod3.telemetry.golden.v7
 wire schema: pod3.telemetry.v1
 ```
 
@@ -1401,7 +1434,7 @@ exactly one of:
 - `payload_utf8_fill` for a deterministic prefix/repeated-ASCII-byte/suffix
   construction used at exact byte boundaries.
 
-The fixture currently contains `91` exact cases, `31` ordered scenarios, and
+The fixture currently contains `97` exact cases, `36` ordered scenarios, and
 the same `8` exact topic suffixes. It covers duplicate keys, malformed JSON,
 invalid UTF-8, BOM,
 `2048/2049` byte payloads, `32/33` object keys, non-finite constants,
@@ -1411,9 +1444,12 @@ identity rollback, process-session high-water preservation from link,
 temperature, application, and diagnostic-event frames, terminal and armed
 recovery paths, per-status deduplication/conflict/frame-regression, MQTT
 config-entry subscription ownership, `FAILED_UNLOAD` restart recovery, and
-retained/live treatment. Reject cases may intentionally exceed envelope
-limits; fixture validation must not discard the very bytes the consumer is
-required to reject.
+retained/live treatment. It also composes positive availability after a
+negative latch, new-process startup under both offline and deadline arms,
+primed dependent-state clearing on bridge fault, and diagnostic-event
+duplicate/conflict/rejection accounting. Reject cases may intentionally
+exceed envelope limits; fixture validation must not discard the very bytes
+the consumer is required to reject.
 
 The retired-session-cap scenario is a deterministic exact-wire vector rather
 than 65 hand-copied payloads. It takes the reviewed foreign-session bridge
@@ -1483,7 +1519,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.8
+document_contract_version: 0.1.0-draft.9
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```
@@ -1503,12 +1539,15 @@ The HA integration must test at least:
 | retained positive replay | retained online/status/identity never re-arms |
 | retained offline replay | affected gate invalidates immediately |
 | live `online` availability with `retain:false` | cannot establish readiness without fresh status/telemetry |
+| bridge `offline` → live and retained `online` → late same-tuple heartbeat | terminal tuple and offline arm survive both online forms; late heartbeat remains rejected |
 | malformed retained status | validation invalidates and increments before retained-positive suppression |
 | retained link `online` and retained diagnostic event | neither establishes current link/event state |
 | retained running bridge → healthy link → valid temperature from a clean generation | no tuple adopted; all readiness remains false |
-| bridge `starting` → `running` → `fault` | identity/high-water advances; only `running` is ready; valid states are not malformed |
+| bridge `starting` → `running` → ready link/application/temperature → `fault` | identity/high-water advances; fault clears every primed dependent gate without being mislabeled malformed |
 | link `synchronizing` → `healthy` → `stale`/`fault` | only `healthy` is link-ready; valid non-healthy states clear dependent temperature without a diagnostic increment |
 | active connection 1 → connection 2 `starting` → link `synchronizing` → bridge `running` | connection 2 is adopted immediately but remains unavailable through synchronization; session high-waters survive |
+| active session A → offline arm → B `starting` → B `synchronizing` → B `running` | A retired; B adopted unavailable at starting; only running establishes bridge readiness |
+| active session A → deadline arm → B `starting` → B `synchronizing` → B `running` | same new-process semantics without relying on an LWT |
 | new valid bridge → link → temperature | numeric temperatures become available |
 | valid → identical values with newer sequence | freshness advances without requiring value variance |
 | valid → settling/unavailable link quality | pending temperature slot is superseded; entities unavailable |
@@ -1519,6 +1558,8 @@ The HA integration must test at least:
 | regressed temperature sequence | temperature invalidated and diagnostic incremented |
 | duplicate bridge/link/application `status_seq` | byte-identical duplicate ignored; deadline not refreshed |
 | conflicting equal or regressed status sequence | affected gate invalidated; diagnostic incremented |
+| diagnostic event → byte-identical QoS duplicate → equal-ID/different-bytes conflict | duplicate ignored without refresh/count; conflict dropped and counted once |
+| diagnostic event with foreign identity or frame at/before cutoff | dropped and counted; accepted-event IDs and frame high-water unchanged |
 | 64 retired sessions → 65th distinct retirement → current-tuple heartbeat | sticky generation-wide fail-closed overflow; no eviction or re-arm |
 | higher connection sequence in same session | old tuple retired; dependent state clears; process-session high-waters survive |
 | higher connection with regressed cutoff/frame/uptime/counter/identity | candidate not adopted; current high-waters remain |

@@ -93,7 +93,7 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
   contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. Its eighth draft removes Pod-owned MQTT Discovery, restricts
+  review branch. Its ninth draft removes Pod-owned MQTT Discovery, restricts
   the Pod to eight publish-only topics, and assigns raw-byte validation,
   non-restoring entities, process-session high-water/terminal-state handling,
   MQTT config-entry reload ownership (including non-recoverable
@@ -101,7 +101,9 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   handling), retained/live-positive filtering, load-bearing
   temperature-quality gating, valid startup/fault-state handling,
   exact `starting`/`synchronizing` reconnect ordering, sequence-error
-  accounting, a bounded fail-closed retired-session set,
+  accounting, negative-latch composition, offline/deadline new-process
+  startup, diagnostic-event deduplication/counting, a bounded fail-closed
+  retired-session set,
   transactional setup, and freshness enforcement to a read-only HA-owned
   custom integration. Strict executable golden wire/lifecycle fixtures now
   drive malformed-input invalidation and declared HA effects;
@@ -678,5 +680,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   eighth-round packet for diagnostic sequence accounting, valid non-running
   state execution, retained/live edge coverage, and the 64-entry
   retired-session fail-closed boundary.
+- `notes/home-assistant-mqtt-contract-ninth-draft-review-20260729.md` -
+  ninth-round packet for online-after-offline latch preservation,
+  offline/deadline new-process startup, primed fault clearing, and
+  diagnostic-event deduplication/rejection accounting.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

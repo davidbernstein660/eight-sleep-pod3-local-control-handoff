@@ -682,6 +682,11 @@ class _ReferenceCoordinator:
             self.last_outcome = (
                 "adopt_initial_session" if initial else "adopt_new_session"
             )
+        elif (
+            self.last_outcome == "accept_bridge_nonrunning"
+            and not initial
+        ):
+            self.last_outcome = "adopt_new_session_nonrunning"
 
     def _apply_bridge(self, value, raw):
         if self.retired_session_overflow:
@@ -907,11 +912,13 @@ class _ReferenceCoordinator:
 
     def _apply_diagnostic_event(self, value, raw):
         if not self._identity_matches_active(value) or not self.bridge_ready:
+            self._increment_invalid_message_count()
             self.last_outcome = "reject_event_identity_or_bridge"
             return
 
         frame_seq = value["frame_seq"]
         if frame_seq <= self.active_cutoff:
+            self._increment_invalid_message_count()
             self.last_outcome = "reject_event_before_cutoff"
             return
 
@@ -1008,6 +1015,9 @@ class _ReferenceCoordinator:
         direct = {
             "adopt_initial_session": "adopt_active_identity",
             "adopt_new_session": "retire_session_a_and_adopt_session_b",
+            "adopt_new_session_nonrunning": (
+                "retire_session_a_and_adopt_session_b_unavailable"
+            ),
             "advance_same_session_connection": (
                 "retire_old_tuple_and_adopt_newer_connection"
             ),
@@ -1478,15 +1488,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.8",
+            "0.1.0-draft.9",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v6",
+            "pod3.telemetry.golden.v7",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.8",
+            "document_contract_version: 0.1.0-draft.9",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -1551,7 +1561,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 91)
+        self.assertEqual(len(ids), 97)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -1657,8 +1667,10 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "bridge_live_starting_valid",
             "bridge_live_fault_valid",
             "bridge_same_session_connection_two_starting",
+            "bridge_new_session_b_starting",
             "link_live_synchronizing_valid",
             "link_connection_two_synchronizing",
+            "link_new_session_b_synchronizing",
             "link_live_stale_valid",
             "link_live_fault_valid",
             "bridge_retained_wrong_schema",
@@ -1667,6 +1679,10 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "availability_link_live_online",
             "availability_temperature_live_online",
             "event_retained_valid_ignored",
+            "event_live_valid_duplicate",
+            "event_live_valid_conflict",
+            "event_identity_mismatch",
+            "event_before_cutoff",
             "temperature_frame_123_conflict",
             "temperature_frame_122_regression",
         }
@@ -2026,6 +2042,118 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                         count,
                     )
 
+    def test_online_after_offline_composition_is_explicit(self):
+        scenario = next(
+            scenario
+            for scenario in self.fixtures["scenarios"]
+            if scenario["id"]
+            == "bridge_online_after_offline_cannot_rearm"
+        )
+        self.assertEqual(
+            [step["case_id"] for step in scenario["steps"]],
+            [
+                "bridge_live_running_valid",
+                "availability_bridge_live_offline_arm",
+                "availability_bridge_live_online",
+                "availability_bridge_retained_online",
+                "bridge_status_seq_six_after_offline",
+            ],
+        )
+        for step in scenario["steps"][2:4]:
+            self.assertEqual(step["expect"]["session_change_arm"], "offline")
+            self.assertTrue(step["expect"]["current_tuple_terminal"])
+            self.assertFalse(step["expect"]["bridge_ready"])
+        self.assertEqual(
+            scenario["steps"][-1]["expect"]["last_outcome"],
+            "reject_terminal_tuple",
+        )
+
+    def test_new_process_startup_covers_offline_and_deadline_arms(self):
+        scenarios = {
+            scenario["id"]: scenario
+            for scenario in self.fixtures["scenarios"]
+        }
+        for scenario_id in (
+            "new_process_startup_after_offline",
+            "new_process_startup_after_deadline",
+        ):
+            with self.subTest(scenario=scenario_id):
+                scenario = scenarios[scenario_id]
+                start, sync, running = scenario["steps"][-3:]
+                self.assertEqual(
+                    [
+                        start["case_id"],
+                        sync["case_id"],
+                        running["case_id"],
+                    ],
+                    [
+                        "bridge_new_session_b_starting",
+                        "link_new_session_b_synchronizing",
+                        "bridge_new_session_b",
+                    ],
+                )
+                self.assertEqual(start["expect"]["active_tuple"], "B/1")
+                self.assertEqual(start["expect"]["retired_sessions"], ["A"])
+                self.assertFalse(start["expect"]["bridge_ready"])
+                self.assertFalse(sync["expect"]["bridge_ready"])
+                self.assertTrue(running["expect"]["bridge_ready"])
+
+    def test_bridge_fault_clears_primed_dependent_readiness(self):
+        scenario = next(
+            scenario
+            for scenario in self.fixtures["scenarios"]
+            if scenario["id"] == "valid_bridge_starting_and_fault_states"
+        )
+        before_fault = scenario["steps"][-2]["expect"]
+        fault = scenario["steps"][-1]["expect"]
+        self.assertTrue(before_fault["bridge_ready"])
+        self.assertTrue(before_fault["link_ready"])
+        self.assertTrue(before_fault["application_ready"])
+        self.assertTrue(before_fault["temperature_ready"])
+        self.assertFalse(fault["bridge_ready"])
+        self.assertFalse(fault["link_ready"])
+        self.assertFalse(fault["application_ready"])
+        self.assertFalse(fault["temperature_ready"])
+
+    def test_diagnostic_event_dedup_and_rejection_counts_are_explicit(self):
+        original = self.cases_by_id["event_live_valid"]
+        duplicate = self.cases_by_id["event_live_valid_duplicate"]
+        conflict = self.cases_by_id["event_live_valid_conflict"]
+        original_raw = _materialize_case(original)
+        duplicate_raw = _materialize_case(duplicate)
+        conflict_raw = _materialize_case(conflict)
+        self.assertEqual(original_raw, duplicate_raw)
+        self.assertNotEqual(original_raw, conflict_raw)
+        original_value = _strict_wire_json(
+            original_raw,
+            self.fixtures["limits"],
+        )
+        conflict_value = _strict_wire_json(
+            conflict_raw,
+            self.fixtures["limits"],
+        )
+        self.assertEqual(
+            original_value["event_id"],
+            conflict_value["event_id"],
+        )
+
+        scenarios = {
+            scenario["id"]: scenario
+            for scenario in self.fixtures["scenarios"]
+        }
+        dedup = scenarios["diagnostic_event_duplicate_conflict"]["steps"]
+        self.assertNotIn("invalid_message_count", dedup[2]["expect"])
+        self.assertEqual(dedup[2]["expect"]["diagnostic_event_count"], 1)
+        self.assertEqual(dedup[3]["expect"]["invalid_message_count"], 1)
+        self.assertEqual(dedup[3]["expect"]["diagnostic_event_count"], 1)
+
+        rejected = scenarios[
+            "diagnostic_event_rejections_are_counted"
+        ]["steps"]
+        self.assertEqual(rejected[1]["expect"]["invalid_message_count"], 1)
+        self.assertEqual(rejected[2]["expect"]["invalid_message_count"], 2)
+        self.assertEqual(rejected[2]["expect"]["diagnostic_event_count"], 0)
+
     def test_failed_unload_cannot_reacquire_without_process_restart(self):
         oracle = _ReferenceMqttLifecycle()
         oracle.apply_action({"action": "pod_setup"})
@@ -2207,12 +2335,17 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "temperature_quality_is_load_bearing",
                 "malformed_and_negative_inputs_invalidate_current_state",
                 "connection_listener_detach_failure_requires_restart",
+                "bridge_online_after_offline_cannot_rearm",
+                "new_process_startup_after_offline",
+                "new_process_startup_after_deadline",
                 "same_session_reconnect_startup_sequence",
                 "valid_bridge_starting_and_fault_states",
                 "valid_link_synchronizing_stale_and_fault_states",
                 "temperature_sequence_conflict_and_regression_are_counted",
                 "live_online_availability_never_arms",
                 "retained_malformed_validates_before_suppression",
+                "diagnostic_event_duplicate_conflict",
+                "diagnostic_event_rejections_are_counted",
                 "retired_session_cap_fails_closed",
             },
         )
@@ -2422,7 +2555,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "The two detach-failure continuations are distinct",
             "`link state == \"healthy\"` and "
             "`temperature_quality == \"valid\"` are separate",
-            "The fixture currently contains `91` exact cases, `31` ordered "
+            "The fixture currently contains `97` exact cases, `36` ordered "
             "scenarios",
             "firmware-side verifier sends exact fixture bytes",
             "pre-validating only accepted cases",
