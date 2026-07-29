@@ -522,10 +522,12 @@ runtime and an inert service-unit candidate. It remains nondeployable:
 runtime and temperature-validity source approvals are false, service
 UID/GID values are unset, no unit or enable marker is installed, and target,
 installer/rollback, broker/ACL, HA-consumer, and attended commissioning gates
-remain open. The first runtime review's three concrete counterexamples are
-addressed in the current offline delta by atomic parser/state cutoff capture,
-deadline-ordered single-in-flight heartbeat publication, and abort-only
-incomplete shutdown. Independent delta review remains open.
+remain open. The first runtime review's three concrete counterexamples were
+addressed by atomic cutoff capture, single-in-flight heartbeat publication,
+and abort-only incomplete shutdown. Its review left one precise link-cadence
+edge; the current narrow delta adds a bounded socket handoff and two-stage
+admission covering the remaining and following publish windows. Independent
+delta review remains open.
 
 The first live component may publish only observed state:
 

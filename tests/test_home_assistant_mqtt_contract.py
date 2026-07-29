@@ -2660,6 +2660,11 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "completion of the socket `send`/`sendall` handoff",
             "It does not mean the later `PUBACK`",
             "must not start the cadence clock before the packet",
+            "bounds each MQTT `PUBLISH` socket handoff to 0.5 seconds",
+            "`PUBACK` deadline begins only after the completed handoff",
+            "After 3.9 seconds from the preceding link handoff",
+            "link heartbeat is released at 9.4 seconds",
+            "protected tail suppresses keepalive `PINGREQ`",
         ):
             self.assertIn(phrase, normalized)
 

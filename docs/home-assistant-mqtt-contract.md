@@ -460,6 +460,21 @@ mean the later `PUBACK`; that acknowledgement has its own independent
 five-second deadline. A producer must not start the cadence clock before the
 packet has been handed to the socket.
 
+The plain transport bounds each MQTT `PUBLISH` socket handoff to 0.5 seconds
+and aborts the connection if that bound expires. The independent five-second
+`PUBACK` deadline begins only after the completed handoff.
+
+For the ten-second link-status cadence, single-in-flight admission must
+reserve both a lower-priority publication and the following link handoff.
+After 3.9 seconds from the preceding link handoff, no new lower-priority
+publication may be selected: pending lower-priority work causes link status
+to publish first. With no such work, the link heartbeat is released at 9.4
+seconds if no newer link status is already pending. These values derive from
+one five-second `PUBACK`, two 0.5-second handoffs, and one 0.1-second
+publisher poll interval. Availability-negative state retains its existing
+fail-closed priority. The same protected tail suppresses keepalive `PINGREQ`;
+an auxiliary network operation may not consume the reserved link budget.
+
 `status_seq` starts at `0` when a new MQTT connection tuple is created and
 increments before every bridge-status publication. The bridge must reconnect
 before it would wrap.
@@ -794,6 +809,7 @@ Exact initial network deadlines:
 
 ```text
 TCP/MQTT connect through CONNACK: 10 seconds
+each MQTT PUBLISH socket handoff:  0.5 seconds
 every QoS-1 PUBACK:                5 seconds
 event admission-to-publish:       2 seconds
 ```

@@ -36,9 +36,15 @@ def connack(properties: bytes = b"") -> bytes:
 
 
 class FakeSocket:
-    def __init__(self, responses=(), fail_send_number=None):
+    def __init__(
+        self,
+        responses=(),
+        fail_send_number=None,
+        timeout_when_empty=False,
+    ):
         self.responses = bytearray(b"".join(responses))
         self.fail_send_number = fail_send_number
+        self.timeout_when_empty = timeout_when_empty
         self.send_count = 0
         self.sent = []
         self.timeouts = []
@@ -60,6 +66,8 @@ class FakeSocket:
 
     def recv(self, byte_count):
         if not self.responses:
+            if self.timeout_when_empty:
+                raise socket.timeout()
             return b""
         chunk = bytes(self.responses[:byte_count])
         del self.responses[:byte_count]
@@ -163,20 +171,39 @@ class PublishClientTests(unittest.TestCase):
                 b"\x40\x02\x00\x01",
             )
         )
-        client = self.make_client(fake)
+        clock = [100.0]
+        client = TRANSPORT.PublishOnlyMqttClient(
+            socket_factory=Factory(fake),
+            monotonic=lambda: clock[0],
+        )
         self.connect(client)
         boundaries = []
+
+        def sent():
+            boundaries.append(
+                (
+                    fake.send_count,
+                    len(fake.responses),
+                    fake.timeouts[-1],
+                )
+            )
+            clock[0] += 2.0
 
         client.publish(
             "eight_sleep/test/v1/status/link",
             b"{}",
             False,
-            on_sent=lambda: boundaries.append(
-                (fake.send_count, len(fake.responses))
-            ),
+            on_sent=sent,
         )
 
-        self.assertEqual(boundaries, [(2, 4)])
+        self.assertEqual(
+            boundaries,
+            [(2, 4, TRANSPORT.PUBLISH_HANDOFF_DEADLINE_SECONDS)],
+        )
+        self.assertEqual(
+            fake.timeouts[-1],
+            TRANSPORT.PUBACK_DEADLINE_SECONDS - 2.0,
+        )
         with self.assertRaises(TypeError):
             client.publish(
                 "eight_sleep/test/v1/status/link",
@@ -283,7 +310,7 @@ class PublishClientTests(unittest.TestCase):
     def test_puback_timeout_aborts_and_contains_no_secret_or_address(self):
         fake = FakeSocket(
             (b"\x20\x03\x00\x00\x00",),
-            fail_send_number=2,
+            timeout_when_empty=True,
         )
         client = self.make_client(fake)
         self.connect(client)
@@ -296,6 +323,104 @@ class PublishClientTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertNotIn("not-a-real-password", message)
         self.assertNotIn(PRIVATE_TEST_IPV4, message)
+        self.assertFalse(client.connected)
+
+    def test_publish_handoff_timeout_is_transport_loss(self):
+        fake = FakeSocket(
+            (b"\x20\x03\x00\x00\x00",),
+            fail_send_number=2,
+        )
+        client = self.make_client(fake)
+        self.connect(client)
+        with self.assertRaises(
+            TRANSPORT.MqttPublishHandoffTimeout
+        ) as caught:
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+            )
+        self.assertIsInstance(
+            caught.exception,
+            TRANSPORT.MqttConnectionLost,
+        )
+        self.assertNotIsInstance(
+            caught.exception,
+            TRANSPORT.MqttPubackTimeout,
+        )
+        self.assertEqual(
+            fake.timeouts[-1],
+            TRANSPORT.PUBLISH_HANDOFF_DEADLINE_SECONDS,
+        )
+        self.assertFalse(client.connected)
+
+    def test_late_successful_handoff_return_is_rejected(self):
+        clock = [100.0]
+
+        class LateSuccessSocket(FakeSocket):
+            def sendall(self, payload):
+                super().sendall(payload)
+                if self.send_count == 2:
+                    clock[0] += (
+                        TRANSPORT.PUBLISH_HANDOFF_DEADLINE_SECONDS
+                        + 0.01
+                    )
+
+        fake = LateSuccessSocket(
+            (
+                b"\x20\x03\x00\x00\x00",
+                b"\x40\x02\x00\x01",
+            )
+        )
+        client = TRANSPORT.PublishOnlyMqttClient(
+            socket_factory=Factory(fake),
+            monotonic=lambda: clock[0],
+        )
+        self.connect(client)
+        callback_count = []
+
+        with self.assertRaises(TRANSPORT.MqttPublishHandoffTimeout):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+                on_sent=lambda: callback_count.append(1),
+            )
+
+        self.assertEqual(callback_count, [])
+        self.assertFalse(client.connected)
+
+    def test_late_successful_puback_return_is_rejected(self):
+        clock = [100.0]
+
+        class LatePubackSocket(FakeSocket):
+            def recv(self, byte_count):
+                chunk = super().recv(byte_count)
+                if self.send_count == 2 and chunk:
+                    clock[0] += (
+                        TRANSPORT.PUBACK_DEADLINE_SECONDS + 0.01
+                    )
+                return chunk
+
+        fake = LatePubackSocket(
+            (
+                b"\x20\x03\x00\x00\x00",
+                b"\x40\x02\x00\x01",
+            )
+        )
+        client = TRANSPORT.PublishOnlyMqttClient(
+            socket_factory=Factory(fake),
+            monotonic=lambda: clock[0],
+        )
+        self.connect(client)
+
+        with self.assertRaises(TRANSPORT.MqttPubackTimeout):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+            )
+
         self.assertFalse(client.connected)
 
     def test_pingresp_timeout_is_transport_loss_not_puback_timeout(self):
@@ -375,6 +500,10 @@ class CapabilityTests(unittest.TestCase):
     def test_source_has_fixed_complete_deadlines(self):
         text = SOURCE.read_text(encoding="utf-8")
         self.assertIn("CONNECT_DEADLINE_SECONDS = 10.0", text)
+        self.assertIn(
+            "PUBLISH_HANDOFF_DEADLINE_SECONDS = 0.5",
+            text,
+        )
         self.assertIn("PUBACK_DEADLINE_SECONDS = 5.0", text)
         self.assertIn("socket.inet_pton", text)
 

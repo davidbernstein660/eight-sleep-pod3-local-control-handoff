@@ -16,6 +16,7 @@ import pod3_mqtt5_publish_only as mqtt
 
 
 CONNECT_DEADLINE_SECONDS = 10.0
+PUBLISH_HANDOFF_DEADLINE_SECONDS = 0.5
 PUBACK_DEADLINE_SECONDS = 5.0
 KEEP_ALIVE_SECONDS = 60
 PLAIN_MQTT_PORT = 1883
@@ -40,6 +41,10 @@ class MqttProtocolError(MqttTransportError):
 
 class MqttConnectionLost(MqttTransportError):
     """The TCP transport failed or closed outside a deadline expiry."""
+
+
+class MqttPublishHandoffTimeout(MqttConnectionLost):
+    """A publish packet was not handed to the socket within its bound."""
 
 
 class MqttPingrespTimeout(MqttConnectionLost):
@@ -242,17 +247,37 @@ class PublishOnlyMqttClient:
             retain,
         )
         self._require_server_packet_size(packet)
-        deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
+        handoff_deadline = (
+            self._monotonic() + PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
         try:
-            connection.settimeout(_remaining(deadline, self._monotonic))
+            connection.settimeout(
+                _remaining(handoff_deadline, self._monotonic)
+            )
             connection.sendall(packet)
-            if on_sent is not None:
-                on_sent()
+            if self._monotonic() > handoff_deadline:
+                raise socket.timeout()
+        except socket.timeout as exc:
+            self.abort()
+            raise MqttPublishHandoffTimeout(
+                "MQTT publish socket handoff timed out"
+            ) from exc
+        except OSError as exc:
+            self.abort()
+            raise MqttConnectionLost(
+                "MQTT publish transport failed"
+            ) from exc
+        deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
+        if on_sent is not None:
+            on_sent()
+        try:
             response = receive_one_packet(
                 connection,
                 deadline,
                 self._monotonic,
             )
+            if self._monotonic() > deadline:
+                raise socket.timeout()
             reason = mqtt.parse_puback(response, packet_identifier)
         except socket.timeout as exc:
             self.abort()

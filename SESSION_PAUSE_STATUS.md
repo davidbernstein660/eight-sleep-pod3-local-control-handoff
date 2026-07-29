@@ -150,10 +150,12 @@ retry language retained later as chronology.
   candidate. Runtime approval, temperature validity, and numeric service IDs
   remain closed/unset. The unit is uninstalled and disabled; no HA, broker,
   network, credential, or Pod state changed. First runtime review returned
-  Claude `PASS` and three concrete HA-agent counterexamples. The current
-  offline delta addresses atomic parser/state cutoff capture, heartbeat
-  deadline/in-flight ownership, and abort-only incomplete shutdown; it awaits
-  independent re-review.
+  Claude `PASS` and three concrete HA-agent counterexamples. The first
+  offline delta closed atomic cutoff capture, heartbeat in-flight ownership,
+  and abort-only incomplete shutdown; its review returned Claude `PASS` and
+  one remaining HA cadence counterexample. The current narrow delta adds a
+  bounded socket handoff and two-stage link admission; it awaits independent
+  re-review.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

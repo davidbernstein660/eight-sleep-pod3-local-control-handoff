@@ -280,6 +280,25 @@ class CoordinatorTests(unittest.TestCase):
             monotonic=lambda: 100.0,
         )
 
+    def prepare_current_link(self):
+        coordinator = self.make()
+        complete_startup(coordinator, now=0.0)
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8)
+            + framed(b"\x54" + b"\x00" * 21),
+            now=1.0,
+        )
+        bridge = coordinator.next_publish(now=1.0)
+        coordinator.publish_started(bridge, now=1.1)
+        coordinator.publish_succeeded(bridge, now=1.1)
+        link = coordinator.next_publish(now=1.2)
+        coordinator.publish_started(link, now=1.3)
+        coordinator.publish_succeeded(link, now=1.3)
+        online = coordinator.next_publish(now=1.4)
+        coordinator.publish_started(online, now=1.4)
+        coordinator.publish_succeeded(online, now=1.4)
+        return coordinator, 1.3
+
     def test_post_connack_preamble_is_exact_and_cutoff_bound(self):
         coordinator = self.make()
         coordinator.feed_uart(
@@ -614,73 +633,195 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(payload_json(bridge)["mqtt_cutoff_frame_seq"], 3)
         self.assertEqual(payload_json(bridge)["state"], "running")
 
-    def test_link_heartbeat_reservation_prevents_bridge_starvation(self):
-        coordinator = self.make()
-        complete_startup(coordinator, now=0.0)
-        coordinator.feed_uart(
-            framed(b"\x53" + b"\x00" * 8)
-            + framed(b"\x54" + b"\x00" * 21),
-            now=1.0,
-        )
-        bridge_running = coordinator.next_publish(now=1.0)
-        coordinator.publish_succeeded(bridge_running, now=1.1)
-        link = coordinator.next_publish(now=1.2)
-        coordinator.publish_succeeded(link, now=1.3)
-        coordinator._slots.reset()
-        coordinator._last_publish_started["status_link"] = 20.5
-        coordinator._last_publish_started["status_bridge"] = 0.6
-
+    def test_link_admission_prevents_lower_priority_starvation(self):
+        coordinator, prior_link_start = self.prepare_current_link()
         coordinator.feed_uart(
             framed(diagnostic("FW: [capwater] sensor unavailable")),
-            now=25.5,
+            now=6.1,
         )
-        selected = coordinator.next_publish(now=25.5)
+        selected = coordinator.next_publish(now=6.1)
         self.assertEqual(selected.key, "status_link")
         self.assertEqual(
             coordinator._last_publish_started["status_link"],
-            20.5,
+            prior_link_start,
         )
-        coordinator.publish_started(selected, now=25.5)
-        self.assertEqual(
-            coordinator._last_publish_started["status_link"],
-            25.5,
-        )
-        self.assertLessEqual(25.5 - 20.5, 10.0)
-
-        coordinator.feed_uart(
-            framed(b"\x53" + b"\x00" * 8),
-            now=30.4,
-        )
-        self.assertIsNone(coordinator.next_publish(now=30.4))
-        coordinator.publish_succeeded(selected, now=30.4)
-        self.assertEqual(
-            coordinator._last_publish_started["status_link"],
-            25.5,
-        )
-
-        coordinator.tick(now=30.6)
-        bridge = coordinator.next_publish(now=30.6)
-        self.assertEqual(bridge.key, "status_bridge")
-        coordinator.tick(now=35.4)
-        self.assertIsNone(coordinator.next_publish(now=35.4))
+        coordinator.tick(now=6.4)
+        self.assertIsNone(coordinator.next_publish(now=6.4))
         self.assertNotIn(
-            "status_bridge",
-            coordinator.snapshot()["slot_keys"],
-        )
-        self.assertIn(
             "status_link",
             coordinator.snapshot()["slot_keys"],
         )
-        coordinator.publish_started(bridge, now=35.5)
-        coordinator.publish_succeeded(bridge, now=35.5)
-
-        next_item = coordinator.next_publish(now=35.5)
-        self.assertEqual(next_item.key, "status_link")
-        coordinator.publish_started(next_item, now=35.5)
-        self.assertLessEqual(
-            coordinator._last_publish_started["status_link"] - 25.5,
-            10.0,
+        link_start = 6.5
+        coordinator.publish_started(selected, now=link_start)
+        self.assertEqual(
+            coordinator._last_publish_started["status_link"],
+            link_start,
         )
+        self.assertLessEqual(link_start - prior_link_start, 10.0)
+
+        coordinator.feed_uart(
+            framed(b"\x53" + b"\x00" * 8),
+            now=link_start + 4.8,
+        )
+        self.assertIsNone(
+            coordinator.next_publish(now=link_start + 4.8)
+        )
+        coordinator.publish_succeeded(
+            selected,
+            now=link_start + 4.9,
+        )
+        self.assertEqual(
+            coordinator._last_publish_started["status_link"],
+            link_start,
+        )
+
+    def test_link_admission_blocks_review_counterexample(self):
+        coordinator, prior_link_start = self.prepare_current_link()
+        event_time = prior_link_start + 4.8
+        coordinator.feed_uart(
+            framed(diagnostic("FW: [capwater] sensor unavailable")),
+            now=event_time,
+        )
+
+        link = coordinator.next_publish(now=event_time)
+        self.assertEqual(link.key, "status_link")
+        self.assertIn(
+            "event_diagnostic",
+            coordinator.snapshot()["slot_keys"],
+        )
+
+        link_start = event_time + 0.4
+        coordinator.publish_started(link, now=link_start)
+        self.assertLessEqual(link_start - prior_link_start, 10.0)
+        coordinator.publish_succeeded(link, now=link_start + 4.9)
+
+        after_expiry = link_start + 4.9
+        next_link = coordinator.next_publish(now=after_expiry)
+        self.assertEqual(next_link.key, "status_link")
+        self.assertEqual(
+            coordinator.snapshot()["diagnostic_event_drop_total"],
+            1,
+        )
+
+    def test_link_admission_allows_safe_threshold_minus_epsilon(self):
+        coordinator, prior_link_start = self.prepare_current_link()
+        event_selected = (
+            prior_link_start
+            + RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS
+            - 0.1
+        )
+        coordinator.feed_uart(
+            framed(diagnostic("FW: [capwater] sensor unavailable")),
+            now=event_selected,
+        )
+        event = coordinator.next_publish(now=event_selected)
+        self.assertEqual(event.key, "event_diagnostic")
+
+        event_handoff = (
+            event_selected
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+            - 0.1
+        )
+        coordinator.publish_started(event, now=event_handoff)
+        event_ack = (
+            event_handoff
+            + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+            - 0.1
+        )
+        coordinator.publish_succeeded(event, now=event_ack)
+        self.assertIsNone(coordinator.next_publish(now=event_ack))
+
+        release = (
+            prior_link_start
+            + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+            + 0.01
+        )
+        link = coordinator.next_publish(now=release)
+        self.assertEqual(link.key, "status_link")
+        link_start = (
+            release
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+            - 0.1
+        )
+        coordinator.publish_started(link, now=link_start)
+        self.assertLessEqual(link_start - prior_link_start, 10.0)
+
+    def test_link_admission_boundary_grid_preserves_handoff_cadence(self):
+        cutoff = RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS
+        self.assertAlmostEqual(cutoff, 3.9)
+        self.assertAlmostEqual(
+            RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS,
+            9.4,
+        )
+        offsets = (
+            cutoff - 0.1,
+            cutoff - 0.001,
+            cutoff,
+            cutoff + 0.001,
+            4.8,
+            9.3,
+        )
+        durations = (0.0, 0.25, 0.5)
+        for offset in offsets:
+            for lower_handoff in durations:
+                for lower_ack in (0.0, 2.5, 5.0):
+                    for link_handoff in durations:
+                        with self.subTest(
+                            offset=offset,
+                            lower_handoff=lower_handoff,
+                            lower_ack=lower_ack,
+                            link_handoff=link_handoff,
+                        ):
+                            coordinator, prior = (
+                                self.prepare_current_link()
+                            )
+                            selected_at = prior + offset
+                            coordinator.feed_uart(
+                                framed(
+                                    diagnostic(
+                                        "FW: [capwater] "
+                                        "sensor unavailable"
+                                    )
+                                ),
+                                now=selected_at,
+                            )
+                            item = coordinator.next_publish(
+                                now=selected_at
+                            )
+                            if item.key == "event_diagnostic":
+                                handoff = selected_at + lower_handoff
+                                coordinator.publish_started(
+                                    item,
+                                    now=handoff,
+                                )
+                                ack = handoff + lower_ack
+                                coordinator.publish_succeeded(
+                                    item,
+                                    now=ack,
+                                )
+                                link_selected = max(
+                                    ack,
+                                    prior
+                                    + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+                                    + 0.000001,
+                                )
+                                item = coordinator.next_publish(
+                                    now=link_selected
+                                )
+                            else:
+                                link_selected = selected_at
+                            self.assertEqual(item.key, "status_link")
+                            link_started = (
+                                link_selected + link_handoff
+                            )
+                            coordinator.publish_started(
+                                item,
+                                now=link_started,
+                            )
+                            self.assertLessEqual(
+                                link_started - prior,
+                                RUNTIME.LINK_HEARTBEAT_SECONDS,
+                            )
 
     def test_fatal_shutdown_orders_negative_gates_and_fault_statuses(self):
         coordinator = self.make()
@@ -897,6 +1038,40 @@ class RuntimeServiceTests(unittest.TestCase):
         self.assertFalse(runner.is_alive())
         self.assertEqual(result, [0])
 
+    def test_keepalive_is_withheld_inside_link_admission_guard(self):
+        clock = ControlledClock()
+        uart = FakeUart()
+        client = FakeClient()
+        client.server_keep_alive_seconds = 2
+        coordinator = RUNTIME.RuntimeCoordinator(
+            "pod_test",
+            monotonic=clock,
+        )
+        service = RUNTIME.TelemetryRuntimeService(
+            deployment_config(),
+            uart,
+            coordinator,
+            client_factory=ClientFactory((client,)),
+            monotonic=clock,
+        )
+        result = []
+        runner = self.run_service_in_thread(service, result)
+        wait_until(lambda: len(client.publications) >= 5)
+
+        clock.advance(
+            RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS + 0.1
+        )
+        time.sleep(0.3)
+        self.assertEqual(client.ping_count, 0)
+        self.assertFalse(
+            coordinator.auxiliary_network_allowed(now=clock())
+        )
+
+        service.request_stop()
+        runner.join(5.0)
+        self.assertFalse(runner.is_alive())
+        self.assertEqual(result, [0])
+
     def test_clean_shutdown_publishes_negative_then_closes_uart_before_disconnect(self):
         trace = []
         uart = FakeUart(trace=trace)
@@ -1064,6 +1239,12 @@ class StaticBoundaryTests(unittest.TestCase):
         self.assertEqual(
             RUNTIME.classify_network_fault(
                 RUNTIME.mqtt_transport.MqttConnectionLost()
+            ),
+            "transport_lost",
+        )
+        self.assertEqual(
+            RUNTIME.classify_network_fault(
+                RUNTIME.mqtt_transport.MqttPublishHandoffTimeout()
             ),
             "transport_lost",
         )

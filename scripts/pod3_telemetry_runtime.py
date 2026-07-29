@@ -39,6 +39,17 @@ BRIDGE_HEARTBEAT_SECONDS = 30.0
 APPLICATION_HEARTBEAT_SECONDS = 30.0
 STATUS_COALESCE_SECONDS = 1.0
 EVENT_PUBLISH_DEADLINE_SECONDS = 2.0
+LINK_LOWER_PRIORITY_ADMISSION_SECONDS = (
+    LINK_HEARTBEAT_SECONDS
+    - mqtt_transport.PUBACK_DEADLINE_SECONDS
+    - (2.0 * mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS)
+    - PUBLISHER_IDLE_SECONDS
+)
+LINK_HEARTBEAT_RELEASE_SECONDS = (
+    LINK_HEARTBEAT_SECONDS
+    - mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+    - PUBLISHER_IDLE_SECONDS
+)
 STATUS_HEARTBEAT_SECONDS = {
     "status_bridge": BRIDGE_HEARTBEAT_SECONDS,
     "status_link": LINK_HEARTBEAT_SECONDS,
@@ -506,6 +517,16 @@ class RuntimeCoordinator:
             )
             link_availability = self._slots.get("availability_link")
             pending_link = self._slots.get("status_link")
+            if self._link_lower_priority_blocked_locked(observed_at):
+                if (
+                    pending_link is not None
+                    and pending_link in status_items
+                ):
+                    return self._take_for_publish_locked("status_link")
+                if items:
+                    self._queue_link_heartbeat_locked(observed_at)
+                    return self._take_for_publish_locked("status_link")
+                return None
             if (
                 pending_link is not None
                 and pending_link in status_items
@@ -562,6 +583,22 @@ class RuntimeCoordinator:
                         continue
                 return self._take_for_publish_locked(key)
             return None
+
+    def auxiliary_network_allowed(
+        self,
+        now: Optional[float] = None,
+    ) -> bool:
+        """Allow keepalive only outside the protected link-handoff tail."""
+        observed_at = self._now(now)
+        with self._condition:
+            return (
+                self._publisher_ready
+                and self._generation >= 1
+                and self._in_flight is None
+                and not self._link_lower_priority_blocked_locked(
+                    observed_at
+                )
+            )
 
     def publish_started(
         self,
@@ -1134,7 +1171,7 @@ class RuntimeCoordinator:
         )
 
     def _ensure_link_heartbeat_reservation_locked(self, now: float) -> None:
-        """Reserve one publish window before the ten-second link deadline."""
+        """Release link heartbeat with one bounded handoff still available."""
         if (
             self._in_flight is not None
             and self._in_flight.key == "status_link"
@@ -1143,16 +1180,14 @@ class RuntimeCoordinator:
         started = self._last_publish_started.get("status_link")
         if started is None:
             return
-        reserve_after = (
-            LINK_HEARTBEAT_SECONDS
-            - mqtt_transport.PUBACK_DEADLINE_SECONDS
-            - PUBLISHER_IDLE_SECONDS
-        )
-        if now - started < reserve_after:
+        if now - started < LINK_HEARTBEAT_RELEASE_SECONDS:
             return
         current = self._slots.get("status_link")
         if current is not None and current.generation == self._generation:
             return
+        self._queue_link_heartbeat_locked(now)
+
+    def _queue_link_heartbeat_locked(self, now: float) -> None:
         link_state = self._last_link_state or "synchronizing"
         temperature_quality = (
             self._last_temperature_quality or "not_observed"
@@ -1162,6 +1197,14 @@ class RuntimeCoordinator:
             temperature_quality,
             now,
             force=True,
+        )
+
+    def _link_lower_priority_blocked_locked(self, now: float) -> bool:
+        """Withhold work that could consume the next link-handoff budget."""
+        started = self._last_publish_started.get("status_link")
+        return (
+            started is not None
+            and now - started >= LINK_LOWER_PRIORITY_ADMISSION_SECONDS
         )
 
     def _status_deadline_locked(self, item: PublishItem) -> float:
@@ -1417,6 +1460,9 @@ class TelemetryRuntimeService:
                                 and last_network_activity is not None
                                 and now - last_network_activity
                                 >= ping_interval
+                                and self._coordinator.auxiliary_network_allowed(
+                                    now
+                                )
                             ):
                                 client.ping()
                                 last_network_activity = self._monotonic()

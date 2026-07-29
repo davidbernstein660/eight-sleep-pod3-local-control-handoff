@@ -124,10 +124,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   closed, the unit is neither installed nor enabled, and no deployment
   marker or credential exists. Target inventory, installer/rollback, HA
   integration, broker/ACL, and network commissioning remain open. First
-  review returned Claude `PASS` and three concrete HA-agent counterexamples;
-  the current delta makes parser/state cutoff capture atomic, prevents
-  in-flight heartbeat duplication with deadline ordering, and makes every
-  incomplete shutdown abort-only. That delta is awaiting independent review.
+  review returned Claude `PASS` and three concrete HA-agent counterexamples.
+  The first delta closed atomic cutoff capture, in-flight duplication, and
+  abort-only shutdown; its review returned Claude `PASS` and one remaining HA
+  timing counterexample. The current narrow cadence delta bounds socket
+  handoff and protects both sides of lower-priority admission. It awaits
+  independent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -706,6 +708,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/pod3-telemetry-runtime-review-delta-20260729.md` - narrow correction
   packet for atomic cutoff capture, deadline-ordered heartbeat publication,
   and abort-only failed shutdown after the first runtime review.
+- `notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md` - second
+  narrow correction packet for the remaining ten-second link-cadence
+  counterexample and its explicit socket-handoff bound.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.

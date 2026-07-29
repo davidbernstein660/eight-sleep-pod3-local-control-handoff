@@ -107,12 +107,14 @@ service-unit candidate, but runtime, temperature-validity, and numeric
 service-identity source gates remain closed. Nothing is installed or enabled;
 there is no marker, credential, broker change, HA integration, or deployment
 authority. Its first review produced one `PASS` and three concrete
-counterexamples; the current offline delta addresses atomic cutoff capture,
-heartbeat scheduling, and abort-only failed shutdown and is awaiting
+counterexamples. The first correction review produced Claude `PASS` and one
+remaining HA link-cadence counterexample; the current narrow cadence delta
+adds a bounded socket handoff and two-stage admission and is awaiting
 re-review. See
 `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` and
 `notes/pod3-telemetry-runtime-slice-review-20260729.md`, then
-`notes/pod3-telemetry-runtime-review-delta-20260729.md`.
+`notes/pod3-telemetry-runtime-review-delta-20260729.md` and
+`notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md`.
 
 ## Time-Limited Owner SSH Gate
 
