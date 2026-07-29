@@ -561,6 +561,24 @@ class TelemetryState:
         self.temperature_quality = "unavailable"
         self.last_temperature = None
 
+    def record_broker_fault(self, fault_kind: str) -> None:
+        if fault_kind not in (
+            "connect_timeout",
+            "puback_timeout",
+            "transport_lost",
+            "protocol_error",
+        ):
+            raise ValueError("broker fault kind is invalid")
+        self.broker_fault_total = _saturating_increment(
+            self.broker_fault_total
+        )
+        self.last_broker_fault = fault_kind
+
+    def record_diagnostic_event_drop(self) -> None:
+        self.diagnostic_event_drop_total = _saturating_increment(
+            self.diagnostic_event_drop_total
+        )
+
     def _require_connection(self) -> None:
         if self.connection_seq < 1:
             raise TelemetryCoreError("MQTT connection has not begun")

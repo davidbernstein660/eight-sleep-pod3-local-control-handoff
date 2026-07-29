@@ -2654,6 +2654,38 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, self.contract_text)
 
+    def test_status_cadence_uses_socket_handoff_not_puback_completion(self):
+        normalized = " ".join(self.contract_text.split())
+        for phrase in (
+            "completion of the socket `send`/`sendall` handoff",
+            "It does not mean the later `PUBACK`",
+            "must not start the cadence clock before the packet",
+            "bounds each MQTT `PUBLISH` socket handoff to 0.5 seconds",
+            "anchors the independent 3.5-second `PUBACK` deadline",
+            "passes that same timestamp to the coordinator",
+            "After 4.5 seconds from the preceding link handoff",
+            "link heartbeat is released at 8.5 seconds",
+            "condition wait is bounded by the earliest status-release",
+            "earliest-deadline-first service",
+            "Replacing an unsent status payload must not move its service "
+            "deadline",
+            "released 12 seconds after their preceding handoff",
+            "link `synchronizing` publication is intentionally the final "
+            "preamble item",
+            "anchors the first post-cutoff "
+            "`bridge running -> link healthy` chain",
+            "derived 4.5-second lower-priority admission interval",
+            "another non-running link `synchronizing` cadence barrier",
+            "maximum accepted handoff gap "
+            "from that barrier is eight seconds",
+            "atomically discards any unsent "
+            "link-online, temperature-online, or numeric-temperature slots",
+            "fixed preamble already received PUBACKs for retained link and "
+            "temperature `offline`",
+            "protected tail suppresses keepalive `PINGREQ`",
+        ):
+            self.assertIn(phrase, normalized)
+
     def test_contract_names_executable_consumer_safety_boundaries(self):
         for phrase in (
             "inspect the real `ReceiveMessage.retain` flag",

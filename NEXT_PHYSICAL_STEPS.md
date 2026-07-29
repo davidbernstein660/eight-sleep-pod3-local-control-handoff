@@ -8,7 +8,7 @@ check passed, but the deliberately drained loop is still unprimed and not
 pressure-tested. The Frozen communications gate is enabled. Exactly one R-1
 released Frozen from the accepted reset hold and parked the latch at
 `fd 7f fd 77`. After the accepted post-release Ping, exactly one reviewed
-transition returned Frozen to application `1.4.122` / `d5b41de`. The
+transition returned Frozen to application `1.4.122` / `d5b41de*`. The
 current accepted physical state is approximately `6 W`, with the low bottom
 fan on, rear fan off, one large green indicator, no pump/water motion, and
 no leak or abnormality. LED state is non-gating. All external debug

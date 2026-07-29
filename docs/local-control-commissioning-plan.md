@@ -7,7 +7,7 @@ is currently isolated and stable at approximately `6 W`. The complete
 hydraulic path is reconnected, the reservoir is filled, and an unpowered
 five-minute gravity leak check passed, but the deliberately drained loop has
 not been primed or pressure-tested. Frozen communications are enabled and
-application firmware `1.4.122` / `d5b41de` is running. Frank, DAC, Capybara,
+application firmware `1.4.122` / `d5b41de*` is running. Frank, DAC, Capybara,
 Defibrillator, MCU updates, Bluetooth, and vendor/cloud services remain
 masked. A-0 has now proven an autonomous CRC-valid application stream with
 18 plausible nonzero temperature updates and zero UART transmission.
@@ -407,7 +407,7 @@ flow is stable and air/leak checks pass. See
 The separately reviewed and authorized T-1c transition completed once.
 Frozen accepted exact literal frame `7e 01 10 de ad`, returned 1,410 bytes
 across 39 CRC-valid frames, and self-identified as application
-`1.4.122` / `d5b41de`. PCAL state and the Linux boot instance were unchanged,
+`1.4.122` / `d5b41de*`. PCAL state and the Linux boot instance were unchanged,
 UART counters corroborated exact transmit/receive byte counts, and the
 five-minute attended watch remained at `6 W` with only the expected low
 bottom fan. Pumps, hydraulic motion, TECs, valves, leaks, heat, smell, and
@@ -515,6 +515,19 @@ live-availability, malformed, negative, sequence-error, and diagnostic-event
 inputs;
 those fixtures and retained-negative availability gates supersede broader
 examples in this commissioning-plan section.
+
+The accepted first Pod producer foundation was merged at `32e75d8`. The
+current offline review slice adds its bounded UART-reader/MQTT-publisher
+runtime and an inert service-unit candidate. It remains nondeployable:
+runtime and temperature-validity source approvals are false, service
+UID/GID values are unset, no unit or enable marker is installed, and target,
+installer/rollback, broker/ACL, HA-consumer, and attended commissioning gates
+remain open. The first runtime review's three concrete counterexamples were
+addressed by atomic cutoff capture, single-in-flight heartbeat publication,
+and abort-only incomplete shutdown. Its review left one precise link-cadence
+edge; the current narrow delta adds a bounded socket handoff and two-stage
+admission covering the remaining and following publish windows. Independent
+delta review remains open.
 
 The first live component may publish only observed state:
 
@@ -714,8 +727,9 @@ With T-1c and A-0 closed, the next safe work is:
 2. preserve the accepted independent A-0 and S-0 result reviews and their
    completed second-copy custody;
 3. keep the raw evidence outside Git and cloud storage;
-4. decode the observed temperature metadata and recurring status families,
-   then design a receive-only telemetry parser/bridge with no transmit path;
+4. review and freeze the current receive-only producer runtime, then close
+   target import/identity, installer/rollback, broker/ACL, and HA read-only
+   consumer work as separate offline gates with no transmit path;
 5. independently review the now-implemented exact two-side thermal disable
    and independent P0_0 reset-hold/release primitives, then separately
    implement/review the prime-cancel no-op before any pump command;

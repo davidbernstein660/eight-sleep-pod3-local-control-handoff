@@ -13,7 +13,7 @@ Treat claims with these grades:
 
 Claude's review contains useful warnings, but some quoted file contents were not actually read from this owner's SD card. Do not copy those details into scripts as facts. Resolve them from the clone and, later, from the live pod.
 
-## Authoritative Live-Commissioning Update - 2026-07-28
+## Authoritative Live-Commissioning Update - 2026-07-29
 
 This section supersedes older controller-readiness language retained later as
 chronology. Read
@@ -31,18 +31,16 @@ chronology. Read
 `docs/local-control-commissioning-plan.md` before designing the next live
 step.
 
-- Gate F owner access, the cold-boot PCAL communications-enable chain, and
-  the Frozen bootloader-to-application transition have completed. The
-  application self-identified as `1.4.122` / `d5b41de` before the later R0-W
-  reset hold, matching the retained J10 evidence and the bundled payload that
-  was inspected offline. Exactly one later R-1 released reset and parked the
-  latch at `fd 7f fd 77`; Frozen is currently in bootloader, not application.
+- Gate F owner access, the cold-boot PCAL communications-enable chain, the
+  R-0/R-1 stop cycle, BL-0, post-release Ping, and one later reviewed
+  bootloader-to-application transition have completed. Frozen is currently
+  in application `1.4.122` / `d5b41de*`, matching retained J10 evidence and
+  the bundled payload inspected offline. PCAL remains parked at
+  `fd 7f fd 77`.
 - The hydraulic path is reconnected and the reservoir is filled, but the
   loop remains deliberately unprimed and has not yet been pressure-tested.
-  The completed R0-W hold and one later R-1 release are the only authorized
-  reset actions. No Ping, firmware re-transition, pump, prime, TEC,
-  target-enable, valve, or vendor-service command has been authorized after
-  R-1.
+  No repeat Ping/transition, reset, pump, prime, TEC, target-enable, valve,
+  or vendor-service command is authorized.
 - The separately authorized A-0 application capture ran for 180 seconds
   through a kernel-confirmed read-only UART descriptor. It captured `5,981`
   bytes as `169` complete CRC-valid frames. The UART driver independently
@@ -56,10 +54,19 @@ step.
 - Exact semantics of the opcode-`0x41` metadata byte observed as `9` remain
   unresolved. Do not send a TEC or temperature target until its vendor-side
   handling is understood and reviewed.
-- Independent result review accepted A-0. The next work is offline: decode
-  only the fields needed for a receive-only bridge, design a graceful Frozen
-  reset stop, and design the first bounded prime/pressure test. Each hardware
-  write or actuation remains separately reviewed and authorized.
+- Independent result review accepted A-0. The telemetry contract and first
+  producer foundation are merged; the current work remains offline review of
+  a deliberately nondeployable receive-only runtime. Current runtime
+  hardening binds cadence and PUBACK to one handoff timestamp, rejects broker
+  acknowledgements outside the schedulable local bound, and preserves all
+  status heartbeat deadlines under bounded latest-state overwrites. The fixed
+  connection preamble now ends with link `synchronizing`, keeping retained
+  positive evidence powerless, and a non-running synchronizing cadence
+  barrier protects delayed first-frame transitions before bridge `running`.
+  The complete first post-cutoff live-link chain is therefore inside the same
+  cadence proof. Target deployment, the HA read-only consumer, and the first
+  bounded prime/pressure test remain separate gates. Each hardware write or
+  actuation remains separately reviewed and authorized.
 - Exact S-0 source and delta review passed. One separately authorized idle
   run then sent only the two reviewed `enabled=0` frames, received one exact
   disabled acknowledgement per side, reconciled `tx:+18 rx:+1111`, and
@@ -124,6 +131,12 @@ step.
   condition, retained as one proven firmware safety layer rather than
   complete TEC coverage. The complete transition-evidence tree now has
   verified second-copy custody on unmounted, kernel-read-only `POD3BACKUP`.
+- The canonical `telemetry_only` contract was merged at `4745783`, and the
+  accepted first producer foundation was merged at `32e75d8`. The current
+  offline branch adds bounded reader/publisher coordination and an inert
+  service candidate. Runtime, temperature, and numeric-identity gates remain
+  closed; nothing is installed or enabled, and no Pod, broker, or HA state
+  changed.
 - The raw A-0 evidence remains intentionally outside Git because it may
   contain device identity. Its complete 33-file tree now has byte-identical,
   permission-preserving second-copy custody on unmounted, kernel-read-only

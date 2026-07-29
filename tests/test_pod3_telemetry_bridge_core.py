@@ -554,6 +554,34 @@ class TelemetryStateTests(unittest.TestCase):
             state.temperature_payload(monotonic_now=101.0)
         )
 
+    def test_broker_fault_and_event_drop_counters_are_bounded(self):
+        state = self.approved_state()
+        for fault_kind in (
+            "connect_timeout",
+            "puback_timeout",
+            "transport_lost",
+            "protocol_error",
+        ):
+            state.record_broker_fault(fault_kind)
+            self.assertEqual(state.last_broker_fault, fault_kind)
+        self.assertEqual(state.broker_fault_total, 4)
+
+        state.record_diagnostic_event_drop()
+        self.assertEqual(state.diagnostic_event_drop_total, 1)
+
+        state.broker_fault_total = CORE.UINT64_MAX
+        state.diagnostic_event_drop_total = CORE.UINT64_MAX
+        state.record_broker_fault("transport_lost")
+        state.record_diagnostic_event_drop()
+        self.assertEqual(state.broker_fault_total, CORE.UINT64_MAX)
+        self.assertEqual(
+            state.diagnostic_event_drop_total,
+            CORE.UINT64_MAX,
+        )
+
+        with self.assertRaises(ValueError):
+            state.record_broker_fault("uart_fault")
+
     def test_wire_temperature_keeps_exact_centidegree_literals(self):
         state = self.approved_state()
         state.begin_mqtt_connection(monotonic_now=100.0)

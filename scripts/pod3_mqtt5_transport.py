@@ -16,7 +16,8 @@ import pod3_mqtt5_publish_only as mqtt
 
 
 CONNECT_DEADLINE_SECONDS = 10.0
-PUBACK_DEADLINE_SECONDS = 5.0
+PUBLISH_HANDOFF_DEADLINE_SECONDS = 0.5
+PUBACK_DEADLINE_SECONDS = 3.5
 KEEP_ALIVE_SECONDS = 60
 PLAIN_MQTT_PORT = 1883
 MAX_INBOUND_PACKET_BYTES = mqtt.MAX_MQTT_PACKET_BYTES
@@ -32,6 +33,22 @@ class MqttConnectTimeout(MqttTransportError):
 
 class MqttPubackTimeout(MqttTransportError):
     """A QoS-1 publish did not receive its bounded acknowledgement."""
+
+
+class MqttProtocolError(MqttTransportError):
+    """The broker sent a syntactically or semantically invalid MQTT packet."""
+
+
+class MqttConnectionLost(MqttTransportError):
+    """The TCP transport failed or closed outside a deadline expiry."""
+
+
+class MqttPublishHandoffTimeout(MqttConnectionLost):
+    """A publish packet was not handed to the socket within its bound."""
+
+
+class MqttPingrespTimeout(MqttConnectionLost):
+    """A keepalive request did not receive its bounded response."""
 
 
 def validate_numeric_ipv4(value: str) -> str:
@@ -75,7 +92,7 @@ def _recv_exact(
         connection.settimeout(_remaining(deadline, monotonic))
         chunk = connection.recv(byte_count - len(received))
         if not chunk:
-            raise MqttTransportError("broker closed the MQTT transport")
+            raise MqttConnectionLost("broker closed the MQTT transport")
         received.extend(chunk)
     return bytes(received)
 
@@ -93,7 +110,7 @@ def receive_one_packet(
         if not digit[0] & 0x80:
             break
     else:
-        raise MqttTransportError(
+        raise MqttProtocolError(
             "broker sent an oversized remaining-length field"
         )
     try:
@@ -101,12 +118,14 @@ def receive_one_packet(
             bytes(remaining_encoded)
         )
     except mqtt.MqttCodecError as exc:
-        raise MqttTransportError("broker sent malformed MQTT length") from exc
+        raise MqttProtocolError(
+            "broker sent malformed MQTT length"
+        ) from exc
     if consumed != len(remaining_encoded):
-        raise MqttTransportError("broker MQTT length did not reconcile")
+        raise MqttProtocolError("broker MQTT length did not reconcile")
     packet_size = 1 + len(remaining_encoded) + remaining
     if packet_size > MAX_INBOUND_PACKET_BYTES:
-        raise MqttTransportError("broker MQTT packet exceeds local bound")
+        raise MqttProtocolError("broker MQTT packet exceeds local bound")
     body = _recv_exact(connection, remaining, deadline, monotonic)
     return fixed + bytes(remaining_encoded) + body
 
@@ -189,11 +208,17 @@ class PublishOnlyMqttClient:
             raise MqttConnectTimeout(
                 "MQTT connect-through-CONNACK timed out"
             ) from exc
-        except (OSError, mqtt.MqttCodecError, MqttTransportError) as exc:
+        except (mqtt.MqttCodecError, MqttProtocolError) as exc:
             if connection is not None:
                 _close_quietly(connection)
-            raise MqttTransportError(
-                "MQTT connect-through-CONNACK failed"
+            raise MqttProtocolError(
+                "MQTT connect-through-CONNACK failed (protocol)"
+            ) from exc
+        except (OSError, MqttConnectionLost) as exc:
+            if connection is not None:
+                _close_quietly(connection)
+            raise MqttConnectionLost(
+                "MQTT connect-through-CONNACK failed (transport)"
             ) from exc
         self._connection = connection
         self._next_packet_identifier = 1
@@ -204,7 +229,15 @@ class PublishOnlyMqttClient:
         )
         self._server_maximum_packet_bytes = settings.maximum_packet_size
 
-    def publish(self, topic: str, payload: bytes, retain: bool) -> int:
+    def publish(
+        self,
+        topic: str,
+        payload: bytes,
+        retain: bool,
+        on_sent: Optional[Callable[[float], None]] = None,
+    ) -> int:
+        if on_sent is not None and not callable(on_sent):
+            raise TypeError("MQTT sent callback is not callable")
         connection = self._require_connection()
         packet_identifier = self._next_packet_identifier
         packet = mqtt.build_qos1_publish(
@@ -214,22 +247,48 @@ class PublishOnlyMqttClient:
             retain,
         )
         self._require_server_packet_size(packet)
-        deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
+        handoff_deadline = (
+            self._monotonic() + PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
         try:
-            connection.settimeout(_remaining(deadline, self._monotonic))
+            connection.settimeout(
+                _remaining(handoff_deadline, self._monotonic)
+            )
             connection.sendall(packet)
+            handoff_completed = self._monotonic()
+            if handoff_completed > handoff_deadline:
+                raise socket.timeout()
+        except socket.timeout as exc:
+            self.abort()
+            raise MqttPublishHandoffTimeout(
+                "MQTT publish socket handoff timed out"
+            ) from exc
+        except OSError as exc:
+            self.abort()
+            raise MqttConnectionLost(
+                "MQTT publish transport failed"
+            ) from exc
+        deadline = handoff_completed + PUBACK_DEADLINE_SECONDS
+        if on_sent is not None:
+            on_sent(handoff_completed)
+        try:
             response = receive_one_packet(
                 connection,
                 deadline,
                 self._monotonic,
             )
+            if self._monotonic() > deadline:
+                raise socket.timeout()
             reason = mqtt.parse_puback(response, packet_identifier)
         except socket.timeout as exc:
             self.abort()
             raise MqttPubackTimeout("MQTT PUBACK timed out") from exc
-        except (OSError, mqtt.MqttCodecError, MqttTransportError) as exc:
+        except (mqtt.MqttCodecError, MqttProtocolError) as exc:
             self.abort()
-            raise MqttTransportError("MQTT publish failed") from exc
+            raise MqttProtocolError("MQTT publish protocol failed") from exc
+        except (OSError, MqttConnectionLost) as exc:
+            self.abort()
+            raise MqttConnectionLost("MQTT publish transport failed") from exc
         self._next_packet_identifier = (
             1 if packet_identifier == 65535 else packet_identifier + 1
         )
@@ -251,10 +310,13 @@ class PublishOnlyMqttClient:
             mqtt.parse_pingresp(response)
         except socket.timeout as exc:
             self.abort()
-            raise MqttPubackTimeout("MQTT PINGRESP timed out") from exc
-        except (OSError, mqtt.MqttCodecError, MqttTransportError) as exc:
+            raise MqttPingrespTimeout("MQTT PINGRESP timed out") from exc
+        except (mqtt.MqttCodecError, MqttProtocolError) as exc:
             self.abort()
-            raise MqttTransportError("MQTT ping failed") from exc
+            raise MqttProtocolError("MQTT ping protocol failed") from exc
+        except (OSError, MqttConnectionLost) as exc:
+            self.abort()
+            raise MqttConnectionLost("MQTT ping transport failed") from exc
 
     def graceful_disconnect(self) -> None:
         connection = self._connection
@@ -269,7 +331,7 @@ class PublishOnlyMqttClient:
                 maximum_packet_bytes is not None
                 and len(packet) > maximum_packet_bytes
             ):
-                raise MqttTransportError(
+                raise MqttProtocolError(
                     "MQTT packet exceeds broker maximum"
                 )
             connection.settimeout(PUBACK_DEADLINE_SECONDS)
@@ -295,7 +357,7 @@ class PublishOnlyMqttClient:
         maximum = self._server_maximum_packet_bytes
         if maximum is not None and len(packet) > maximum:
             self.abort()
-            raise MqttTransportError("MQTT packet exceeds broker maximum")
+            raise MqttProtocolError("MQTT packet exceeds broker maximum")
 
     def _clear_negotiated_settings(self) -> None:
         self._server_keep_alive_seconds = None

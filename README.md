@@ -14,7 +14,7 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   unprimed and not pressure-tested. The Frozen communications gate is
   enabled at `fd 7f fd 77`. After the accepted R-0/R-1 stop cycle and
   post-release Ping, exactly one reviewed transition returned Frozen to
-  application `1.4.122` / `d5b41de`; the application is now running. T-1c
+  application `1.4.122` / `d5b41de*`; the application is now running. T-1c
   passed its exact protocol evidence and
   five-minute physical watch at
   approximately `6 W`, with only the low bottom fan, no pump/water movement,
@@ -111,13 +111,40 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   drive malformed-input invalidation and declared HA effects;
   bounded non-replay publishing, UART diagnostic ownership, and separate
   Pod/HA rollback gates are defined.
-  Deployment remains unauthorized. A clean post-merge implementation branch
-  now contains an offline-only Frozen parser/state core, minimal MQTT 5
-  publish-only packet/transport layers, and strict local configuration/UART/
-  privilege boundaries. The numeric service identity and temperature
-  validity policy remain deliberate fail-closed placeholders, so this source
-  is not live-runnable. Secure publisher coordination, installers, rollback,
-  HA integration, broker/ACL, and network commissioning remain open.
+  Deployment remains unauthorized. The independently accepted producer
+  foundation was merged to `main` at `32e75d8`: an offline-only Frozen
+  parser/state core, minimal MQTT 5 publish-only packet/transport layers, and
+  strict local configuration/UART/privilege boundaries. The current review
+  branch adds a bounded two-thread runtime coordinator and an inert systemd
+  candidate. The UART reader never waits on network work; seven
+  overwrite-only state slots plus one prompt-event slot prevent replay
+  queues; reconnects use a new cutoff and client; and negative availability,
+  freshness, keepalive, and shutdown ordering are host-tested. Runtime,
+  temperature-validity, and numeric-service-identity source gates remain
+  closed, the unit is neither installed nor enabled, and no deployment
+  marker or credential exists. Target inventory, installer/rollback, HA
+  integration, broker/ACL, and network commissioning remain open. First
+  review returned Claude `PASS` and three concrete HA-agent counterexamples.
+  The first delta closed atomic cutoff capture, in-flight duplication, and
+  abort-only shutdown; its review returned Claude `PASS` and one remaining HA
+  timing counterexample. The current narrow cadence delta bounds socket
+  handoff and protects both sides of lower-priority admission. Its review
+  returned Claude `PASS WITH ONE NON-BLOCKING NOTE` on the thin idle margin
+  and two HA-agent counterexamples: a discarded handoff timestamp could
+  extend PUBACK time, and repeated legal slow acknowledgements could starve
+  bridge status. The current fairness delta uses one authoritative handoff
+  timestamp, a serviceable 3.5-second PUBACK bound, immutable
+  earliest-deadline status service, a full one-second scheduling margin, and
+  deadline-bounded idle waits. Its review returned Claude `PASS` and one
+  HA-agent startup counterexample: the fixed preamble placed link
+  `synchronizing` early enough that the first post-cutoff live link handoff
+  could be 12 seconds later. The current startup-cadence delta places
+  retained bridge `online` before the final non-running link
+  `synchronizing` observation and inserts another unavailable
+  `synchronizing` cadence barrier if a delayed first frame leaves too little
+  room for the ordered bridge-running chain. Retained positive evidence
+  remains powerless; both the immediate and delayed maximum-timing paths
+  stay within link cadence. It awaits independent convergence review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -673,15 +700,40 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `scripts/pod3_telemetry_platform.py` - strict root-only deployment-file,
   exact read-only UART, ownership, restoration, and permanent privilege-drop
   boundary; numeric service IDs remain unselected.
+- `scripts/pod3_telemetry_runtime.py` - deliberately gated two-thread
+  receive/publish coordinator with bounded latest-state slots, reconnect
+  cutoff, freshness, keepalive, and fail-closed shutdown.
+- `systemd/pod3-telemetry.service` - inert, uninstalled service candidate
+  requiring a separately reviewed enable marker and allowing only read
+  access to the Frozen UART.
 - `tests/test_pod3_telemetry_bridge_core.py`,
   `tests/test_pod3_mqtt5_publish_only.py`,
   `tests/test_pod3_mqtt5_transport.py`, and
-  `tests/test_pod3_telemetry_platform.py` - offline capability, protocol,
-  freshness, privacy, timeout, configuration, UART, and privilege tests.
+  `tests/test_pod3_telemetry_platform.py`, plus
+  `tests/test_pod3_telemetry_runtime.py` - offline capability, protocol,
+  freshness, privacy, timeout, configuration, concurrency, UART, lifecycle,
+  and privilege tests.
 - `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` -
   exact bounded review packet for the deliberately non-deployable first
   producer slice, including the temperature-envelope decision and reviewer
   split.
+- `notes/pod3-telemetry-runtime-slice-review-20260729.md` - bounded review
+  packet for the still-nondeployable coordinator/service slice, including
+  exact concurrency, freshness, reconnect, shutdown, and reviewer questions.
+- `notes/pod3-telemetry-runtime-review-delta-20260729.md` - narrow correction
+  packet for atomic cutoff capture, deadline-ordered heartbeat publication,
+  and abort-only failed shutdown after the first runtime review.
+- `notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md` - second
+  narrow correction packet for the remaining ten-second link-cadence
+  counterexample and its explicit socket-handoff bound.
+- `notes/pod3-telemetry-runtime-fairness-review-delta-20260729.md` - third
+  narrow correction packet for one authoritative handoff/PUBACK timestamp,
+  serviceable multi-status fairness under repeated slow acknowledgements,
+  immutable status deadlines, and deadline-bounded idle wakeups.
+- `notes/pod3-telemetry-runtime-startup-cadence-review-delta-20260729.md` -
+  fourth narrow correction packet incorporating all five sequential startup
+  publications into the link-cadence proof without weakening retained
+  negative or fresh-evidence gates.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.

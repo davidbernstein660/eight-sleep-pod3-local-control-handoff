@@ -454,6 +454,42 @@ diagnostic-counter change, and as a heartbeat no later than 30 seconds after
 the preceding bridge-status publication while connected. Coalesce ordinary
 changes so this topic is not published more than once per second.
 
+For every status cadence in this contract, `publication` means completion of
+the socket `send`/`sendall` handoff for the MQTT `PUBLISH` packet. It does not
+mean the later `PUBACK`; that acknowledgement has its own independent
+3.5-second deadline. A producer must not start the cadence clock before the
+packet has been handed to the socket.
+
+The plain transport bounds each MQTT `PUBLISH` socket handoff to 0.5 seconds
+and aborts the connection if that bound expires. One authoritative monotonic
+timestamp captured immediately after `sendall()` both starts cadence and
+anchors the independent 3.5-second `PUBACK` deadline. The transport passes
+that same timestamp to the coordinator; it must not resample either clock
+after a scheduling pause.
+
+For the ten-second link-status cadence, single-in-flight admission must
+reserve both a lower-priority publication and the following link handoff.
+After 4.5 seconds from the preceding link handoff, no new lower-priority
+publication may be selected: pending lower-priority work causes link status
+to publish first. With no such work, the link heartbeat is released at 8.5
+seconds if no newer link status is already pending. These values derive from
+one 3.5-second `PUBACK`, two 0.5-second handoffs, and a full one-second
+scheduler margin. The publisher's condition wait is bounded by the earliest
+status-release or event-expiry deadline rather than relying on a fixed poll
+to notice the boundary. Availability-negative state retains its existing
+fail-closed priority. The same protected tail suppresses keepalive `PINGREQ`;
+an auxiliary network operation may not consume the reserved link budget.
+
+Bridge, link, and application status use earliest-deadline-first service once
+their bounded latest-state slots exist. Replacing an unsent status payload
+must not move its service deadline. Bridge and application heartbeat slots
+are released 12 seconds after their preceding handoff. At maximum accepted
+transport timing, a link/lower-priority/link service cycle consumes eight
+seconds plus one second of scheduler margin; two such cycles therefore
+service simultaneous bridge and application heartbeats within their
+30-second limits. Status work has priority over diagnostic events after
+availability dependencies, while expired events remain drop-and-count.
+
 `status_seq` starts at `0` when a new MQTT connection tuple is created and
 increments before every bridge-status publication. The bridge must reconnect
 before it would wrap.
@@ -788,7 +824,8 @@ Exact initial network deadlines:
 
 ```text
 TCP/MQTT connect through CONNACK: 10 seconds
-every QoS-1 PUBACK:                5 seconds
+each MQTT PUBLISH socket handoff:  0.5 seconds
+every QoS-1 PUBACK:                3.5 seconds
 event admission-to-publish:       2 seconds
 ```
 
@@ -814,16 +851,47 @@ At every successful `CONNACK`:
 3. clear all state/event slots and any prior connection readiness;
 4. publish retained link `offline` and receive bounded PUBACK;
 5. publish retained temperature `offline` and receive bounded PUBACK;
-6. publish immediate bridge `starting` and link `synchronizing` status;
+6. publish immediate bridge `starting` status;
 7. publish retained bridge `online` and receive bounded PUBACK;
-8. wait for a newly accepted frame with
+8. publish immediate link `synchronizing` status and receive bounded PUBACK;
+9. wait for a newly accepted frame with
    `frame_seq > mqtt_cutoff_frame_seq`;
-9. publish fresh bridge `running` status;
-10. publish fresh link status and retained link `online`;
-11. publish application status only after the current-process identity and a
+10. publish fresh bridge `running` status;
+11. publish fresh link status and retained link `online`;
+12. publish application status only after the current-process identity and a
     post-cutoff frame are both established; and
-12. publish temperature only from a post-cutoff valid observation, followed
+13. publish temperature only from a post-cutoff valid observation, followed
     by retained temperature `online`.
+
+The link `synchronizing` publication is intentionally the final preamble
+item. Retained bridge `online` is negative-only evidence at the HA consumer
+and cannot establish readiness, while retained link and temperature remain
+`offline`. Publishing `synchronizing` last therefore weakens no freshness
+gate and anchors the first post-cutoff
+`bridge running -> link healthy` chain inside the ten-second link cadence
+even when every preamble handoff and PUBACK consumes its complete bound.
+
+The first `bridge running` publication may proceed directly only while no
+more than the derived 4.5-second lower-priority admission interval has
+elapsed since the most recent link-status handoff. Above that boundary, the
+producer first publishes and acknowledges another non-running link
+`synchronizing` cadence barrier. The barrier cannot establish link or
+temperature readiness. It refreshes the unavailable link observation before
+the ordering-critical
+`bridge running -> link healthy` chain, whose maximum accepted handoff gap
+from that barrier is eight seconds. This rule covers a first post-cutoff
+frame observed after the fixed preamble as well as one observed during it;
+the producer must not make first-frame timing choose between bridge-before-
+link ordering and the ten-second link cadence.
+
+Before constructing the barrier, the producer atomically discards any unsent
+link-online, temperature-online, or numeric-temperature slots derived from
+the first frame. It does not enqueue redundant offline publications: the
+fixed preamble already received PUBACKs for retained link and temperature
+`offline`, and no dependent positive can have been published before the
+first bridge-running ACK. After the barrier, current observations may
+repopulate overwrite-only slots, but ordinary dependency ordering still
+withholds them until bridge `running` is acknowledged.
 
 The UART is not drained, closed, reopened, or resynchronized on MQTT
 reconnect. The cutoff separates current publication eligibility while the
