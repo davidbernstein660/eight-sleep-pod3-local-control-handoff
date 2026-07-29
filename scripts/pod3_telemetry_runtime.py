@@ -39,21 +39,36 @@ BRIDGE_HEARTBEAT_SECONDS = 30.0
 APPLICATION_HEARTBEAT_SECONDS = 30.0
 STATUS_COALESCE_SECONDS = 1.0
 EVENT_PUBLISH_DEADLINE_SECONDS = 2.0
+SCHEDULER_EXECUTION_MARGIN_SECONDS = 1.0
 LINK_LOWER_PRIORITY_ADMISSION_SECONDS = (
     LINK_HEARTBEAT_SECONDS
     - mqtt_transport.PUBACK_DEADLINE_SECONDS
     - (2.0 * mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS)
-    - PUBLISHER_IDLE_SECONDS
+    - SCHEDULER_EXECUTION_MARGIN_SECONDS
 )
 LINK_HEARTBEAT_RELEASE_SECONDS = (
     LINK_HEARTBEAT_SECONDS
     - mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
-    - PUBLISHER_IDLE_SECONDS
+    - SCHEDULER_EXECUTION_MARGIN_SECONDS
 )
 STATUS_HEARTBEAT_SECONDS = {
     "status_bridge": BRIDGE_HEARTBEAT_SECONDS,
     "status_link": LINK_HEARTBEAT_SECONDS,
     "status_application": APPLICATION_HEARTBEAT_SECONDS,
+}
+MAX_LINK_WITH_LOWER_SERVICE_SECONDS = (
+    (2.0 * mqtt_transport.PUBACK_DEADLINE_SECONDS)
+    + (2.0 * mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS)
+    + SCHEDULER_EXECUTION_MARGIN_SECONDS
+)
+NON_LINK_HEARTBEAT_RELEASE_SECONDS = (
+    min(BRIDGE_HEARTBEAT_SECONDS, APPLICATION_HEARTBEAT_SECONDS)
+    - (2.0 * MAX_LINK_WITH_LOWER_SERVICE_SECONDS)
+)
+STATUS_HEARTBEAT_RELEASE_SECONDS = {
+    "status_bridge": NON_LINK_HEARTBEAT_RELEASE_SECONDS,
+    "status_link": LINK_HEARTBEAT_RELEASE_SECONDS,
+    "status_application": NON_LINK_HEARTBEAT_RELEASE_SECONDS,
 }
 
 RECONNECT_BACKOFF_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0)
@@ -270,6 +285,7 @@ class RuntimeCoordinator:
         "_queued_temperature_frame",
         "_slots",
         "_state",
+        "_status_deadlines",
         "_temperature_availability_intent",
         "_token",
         "_topics",
@@ -299,6 +315,7 @@ class RuntimeCoordinator:
         self._acked_tokens: Dict[str, int] = {}
         self._last_enqueued: Dict[str, float] = {}
         self._last_publish_started: Dict[str, float] = {}
+        self._status_deadlines: Dict[str, float] = {}
         self._last_bridge_state: Optional[str] = None
         self._last_link_state: Optional[str] = None
         self._last_temperature_quality: Optional[str] = None
@@ -336,6 +353,7 @@ class RuntimeCoordinator:
             self._acked_tokens.clear()
             self._last_enqueued.clear()
             self._last_publish_started.clear()
+            self._status_deadlines.clear()
             self._last_bridge_state = "starting"
             self._last_link_state = "synchronizing"
             self._last_temperature_quality = "not_observed"
@@ -465,6 +483,7 @@ class RuntimeCoordinator:
                     observed_at,
                     force=True,
                 )
+            self._schedule_current_locked(observed_at, force=False)
             self._ensure_link_heartbeat_reservation_locked(observed_at)
             items = [
                 item
@@ -536,15 +555,6 @@ class RuntimeCoordinator:
             ):
                 return self._take_for_publish_locked("status_link")
             if (
-                selected_status is not None
-                and self._status_deadline_locked(selected_status)
-                <= observed_at
-                + mqtt_transport.PUBACK_DEADLINE_SECONDS
-                + PUBLISHER_IDLE_SECONDS
-            ):
-                return self._take_for_publish_locked(selected_status.key)
-
-            if (
                 link_availability is not None
                 and link_availability.generation == self._generation
                 and link_availability.dependency is not None
@@ -557,6 +567,9 @@ class RuntimeCoordinator:
                         "availability_link"
                     )
 
+            if selected_status is not None:
+                return self._take_for_publish_locked(selected_status.key)
+
             event = self._slots.get(EVENT_SLOT_KEY)
             if (
                 event is not None
@@ -564,9 +577,6 @@ class RuntimeCoordinator:
                 and self._bridge_running_acked
             ):
                 return self._take_for_publish_locked(EVENT_SLOT_KEY)
-
-            if selected_status is not None:
-                return self._take_for_publish_locked(selected_status.key)
 
             for key in (
                 "telemetry_temperatures",
@@ -618,6 +628,10 @@ class RuntimeCoordinator:
                     "more than one MQTT publication is in flight"
                 )
             self._last_publish_started[item.key] = observed_at
+            if item.key in STATUS_HEARTBEAT_SECONDS:
+                self._status_deadlines[item.key] = (
+                    observed_at + STATUS_HEARTBEAT_SECONDS[item.key]
+                )
             self._in_flight_started = True
 
     def publish_succeeded(
@@ -641,6 +655,10 @@ class RuntimeCoordinator:
                 started = False
             if not started:
                 self._last_publish_started[item.key] = observed_at
+                if item.key in STATUS_HEARTBEAT_SECONDS:
+                    self._status_deadlines[item.key] = (
+                        observed_at + STATUS_HEARTBEAT_SECONDS[item.key]
+                    )
             self._acked_tokens[item.key] = item.token
             if item.key == "status_bridge" and item.label == "bridge_running":
                 self._bridge_running_acked = True
@@ -664,6 +682,7 @@ class RuntimeCoordinator:
             self._acked_tokens.clear()
             self._last_enqueued.clear()
             self._last_publish_started.clear()
+            self._status_deadlines.clear()
             self._last_bridge_state = None
             self._link_availability_intent = None
             self._temperature_availability_intent = None
@@ -764,6 +783,43 @@ class RuntimeCoordinator:
         with self._condition:
             self._condition.wait(timeout)
 
+    def publisher_wait_timeout(
+        self,
+        maximum: float,
+        now: Optional[float] = None,
+    ) -> float:
+        """Bound an idle wait by the next status or event deadline."""
+        if type(maximum) not in (int, float) or maximum <= 0:
+            raise ValueError("maximum wait is invalid")
+        observed_at = self._now(now)
+        with self._condition:
+            if (
+                not self._publisher_ready
+                or self._generation < 1
+                or self._in_flight is not None
+            ):
+                return float(maximum)
+            deadlines = []
+            for key, release in STATUS_HEARTBEAT_RELEASE_SECONDS.items():
+                started = self._last_publish_started.get(key)
+                if started is not None:
+                    deadlines.append(started + release)
+            event = self._slots.get(EVENT_SLOT_KEY)
+            if (
+                event is not None
+                and event.generation == self._generation
+            ):
+                deadlines.append(
+                    event.admitted_monotonic
+                    + EVENT_PUBLISH_DEADLINE_SECONDS
+                )
+            if not deadlines:
+                return float(maximum)
+            return max(
+                0.0,
+                min(float(maximum), min(deadlines) - observed_at),
+            )
+
     def snapshot(self) -> Dict:
         with self._lock:
             return {
@@ -839,6 +895,19 @@ class RuntimeCoordinator:
         accepted = self._slots.put(item)
         if accepted:
             self._last_enqueued[item.key] = item.admitted_monotonic
+            if (
+                item.key in STATUS_HEARTBEAT_SECONDS
+                and item.key not in self._status_deadlines
+            ):
+                started = self._last_publish_started.get(item.key)
+                basis = (
+                    item.admitted_monotonic
+                    if started is None
+                    else started
+                )
+                self._status_deadlines[item.key] = (
+                    basis + STATUS_HEARTBEAT_SECONDS[item.key]
+                )
         return accepted
 
     def _take_for_publish_locked(
@@ -1165,9 +1234,10 @@ class RuntimeCoordinator:
         if self._in_flight is not None and self._in_flight.key == key:
             return False
         started = self._last_publish_started.get(key)
+        release = STATUS_HEARTBEAT_RELEASE_SECONDS.get(key, interval)
         return started is None or now - started >= max(
             STATUS_COALESCE_SECONDS,
-            interval - PUBLISHER_IDLE_SECONDS,
+            release,
         )
 
     def _ensure_link_heartbeat_reservation_locked(self, now: float) -> None:
@@ -1208,11 +1278,12 @@ class RuntimeCoordinator:
         )
 
     def _status_deadline_locked(self, item: PublishItem) -> float:
-        interval = STATUS_HEARTBEAT_SECONDS[item.key]
-        started = self._last_publish_started.get(item.key)
-        if started is None:
-            return item.admitted_monotonic + interval
-        return started + interval
+        deadline = self._status_deadlines.get(item.key)
+        if deadline is None:
+            raise TelemetryRuntimeError(
+                "status publication has no service deadline"
+            )
+        return deadline
 
     def _coalesce_allows_locked(
         self,
@@ -1423,10 +1494,10 @@ class TelemetryRuntimeService:
                             in_flight.topic,
                             in_flight.payload,
                             in_flight.retain,
-                            on_sent=lambda item=in_flight: (
+                            on_sent=lambda handoff_completed, item=in_flight: (
                                 self._coordinator.publish_started(
                                     item,
-                                    now=self._monotonic(),
+                                    now=handoff_completed,
                                 )
                             ),
                         )
@@ -1468,17 +1539,20 @@ class TelemetryRuntimeService:
                                 last_network_activity = self._monotonic()
                                 continue
                             self._coordinator.wait_for_work(
-                                PUBLISHER_IDLE_SECONDS
+                                self._coordinator.publisher_wait_timeout(
+                                    PUBLISHER_IDLE_SECONDS,
+                                    now=now,
+                                )
                             )
                             continue
                         client.publish(
                             in_flight.topic,
                             in_flight.payload,
                             in_flight.retain,
-                            on_sent=lambda item=in_flight: (
+                            on_sent=lambda handoff_completed, item=in_flight: (
                                 self._coordinator.publish_started(
                                     item,
-                                    now=self._monotonic(),
+                                    now=handoff_completed,
                                 )
                             ),
                         )

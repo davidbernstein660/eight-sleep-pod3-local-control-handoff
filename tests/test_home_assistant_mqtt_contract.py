@@ -2661,9 +2661,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "It does not mean the later `PUBACK`",
             "must not start the cadence clock before the packet",
             "bounds each MQTT `PUBLISH` socket handoff to 0.5 seconds",
-            "`PUBACK` deadline begins only after the completed handoff",
-            "After 3.9 seconds from the preceding link handoff",
-            "link heartbeat is released at 9.4 seconds",
+            "anchors the independent 3.5-second `PUBACK` deadline",
+            "passes that same timestamp to the coordinator",
+            "After 4.5 seconds from the preceding link handoff",
+            "link heartbeat is released at 8.5 seconds",
+            "condition wait is bounded by the earliest status-release",
+            "earliest-deadline-first service",
+            "Replacing an unsent status payload must not move its service "
+            "deadline",
+            "released 12 seconds after their preceding handoff",
             "protected tail suppresses keepalive `PINGREQ`",
         ):
             self.assertIn(phrase, normalized)

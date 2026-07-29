@@ -109,12 +109,17 @@ there is no marker, credential, broker change, HA integration, or deployment
 authority. Its first review produced one `PASS` and three concrete
 counterexamples. The first correction review produced Claude `PASS` and one
 remaining HA link-cadence counterexample; the current narrow cadence delta
-adds a bounded socket handoff and two-stage admission and is awaiting
-re-review. See
+added a bounded socket handoff and two-stage admission. Its review found a
+thin idle margin, a split handoff/PUBACK timestamp, and multi-cycle bridge
+starvation under repeated accepted slow acknowledgements. The current
+fairness delta uses one handoff timestamp, a serviceable 3.5-second PUBACK
+bound, immutable earliest-deadline status scheduling, and deadline-bounded
+idle waits; it is awaiting convergence review. See
 `notes/pod3-telemetry-first-implementation-slice-review-20260729.md` and
 `notes/pod3-telemetry-runtime-slice-review-20260729.md`, then
 `notes/pod3-telemetry-runtime-review-delta-20260729.md` and
-`notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md`.
+`notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md`, followed by
+`notes/pod3-telemetry-runtime-fairness-review-delta-20260729.md`.
 
 ## Time-Limited Owner SSH Gate
 

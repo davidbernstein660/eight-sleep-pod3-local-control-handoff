@@ -179,12 +179,13 @@ class PublishClientTests(unittest.TestCase):
         self.connect(client)
         boundaries = []
 
-        def sent():
+        def sent(handoff_completed):
             boundaries.append(
                 (
                     fake.send_count,
                     len(fake.responses),
                     fake.timeouts[-1],
+                    handoff_completed,
                 )
             )
             clock[0] += 2.0
@@ -198,7 +199,14 @@ class PublishClientTests(unittest.TestCase):
 
         self.assertEqual(
             boundaries,
-            [(2, 4, TRANSPORT.PUBLISH_HANDOFF_DEADLINE_SECONDS)],
+            [
+                (
+                    2,
+                    4,
+                    TRANSPORT.PUBLISH_HANDOFF_DEADLINE_SECONDS,
+                    100.0,
+                )
+            ],
         )
         self.assertEqual(
             fake.timeouts[-1],
@@ -384,7 +392,9 @@ class PublishClientTests(unittest.TestCase):
                 "eight_sleep/test/v1/status/link",
                 b"{}",
                 False,
-                on_sent=lambda: callback_count.append(1),
+                on_sent=lambda handoff_completed: callback_count.append(
+                    handoff_completed
+                ),
             )
 
         self.assertEqual(callback_count, [])
@@ -421,6 +431,49 @@ class PublishClientTests(unittest.TestCase):
                 False,
             )
 
+        self.assertFalse(client.connected)
+
+    def test_one_handoff_timestamp_anchors_callback_and_puback_deadline(self):
+        clock = [100.0]
+        callback_timestamps = []
+
+        class PausedAfterHandoffSocket(FakeSocket):
+            def sendall(self, payload):
+                super().sendall(payload)
+                if self.send_count == 2:
+                    clock[0] = 100.5
+
+            def recv(self, byte_count):
+                chunk = super().recv(byte_count)
+                if self.send_count == 2 and chunk:
+                    clock[0] = 105.4
+                return chunk
+
+        def sent(handoff_completed):
+            callback_timestamps.append(handoff_completed)
+            clock[0] = 102.5
+
+        fake = PausedAfterHandoffSocket(
+            (
+                b"\x20\x03\x00\x00\x00",
+                b"\x40\x02\x00\x01",
+            )
+        )
+        client = TRANSPORT.PublishOnlyMqttClient(
+            socket_factory=Factory(fake),
+            monotonic=lambda: clock[0],
+        )
+        self.connect(client)
+
+        with self.assertRaises(TRANSPORT.MqttPubackTimeout):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+                on_sent=sent,
+            )
+
+        self.assertEqual(callback_timestamps, [100.5])
         self.assertFalse(client.connected)
 
     def test_pingresp_timeout_is_transport_loss_not_puback_timeout(self):
@@ -504,7 +557,7 @@ class CapabilityTests(unittest.TestCase):
             "PUBLISH_HANDOFF_DEADLINE_SECONDS = 0.5",
             text,
         )
-        self.assertIn("PUBACK_DEADLINE_SECONDS = 5.0", text)
+        self.assertIn("PUBACK_DEADLINE_SECONDS = 3.5", text)
         self.assertIn("socket.inet_pton", text)
 
 

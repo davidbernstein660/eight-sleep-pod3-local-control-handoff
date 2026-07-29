@@ -56,10 +56,13 @@ step.
   handling is understood and reviewed.
 - Independent result review accepted A-0. The telemetry contract and first
   producer foundation are merged; the current work remains offline review of
-  a deliberately nondeployable receive-only runtime. Target deployment, the
-  HA read-only consumer, and the first bounded prime/pressure test remain
-  separate gates. Each hardware write or actuation remains separately
-  reviewed and authorized.
+  a deliberately nondeployable receive-only runtime. Current runtime
+  hardening binds cadence and PUBACK to one handoff timestamp, rejects broker
+  acknowledgements outside the schedulable local bound, and preserves all
+  status heartbeat deadlines under bounded latest-state overwrites. Target
+  deployment, the HA read-only consumer, and the first bounded
+  prime/pressure test remain separate gates. Each hardware write or
+  actuation remains separately reviewed and authorized.
 - Exact S-0 source and delta review passed. One separately authorized idle
   run then sent only the two reviewed `enabled=0` frames, received one exact
   disabled acknowledgement per side, reconciled `tx:+18 rx:+1111`, and

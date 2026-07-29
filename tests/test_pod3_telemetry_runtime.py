@@ -100,11 +100,13 @@ class FakeClient:
         connect_error=None,
         block_connect=False,
         block_first_publish=False,
+        monotonic=time.monotonic,
     ):
         self.trace = [] if trace is None else trace
         self.connect_error = connect_error
         self.block_connect = block_connect
         self.block_first_publish = block_first_publish
+        self.monotonic = monotonic
         self.connect_entered = threading.Event()
         self.connect_release = threading.Event()
         self.block_entered = threading.Event()
@@ -130,7 +132,7 @@ class FakeClient:
 
     def publish(self, topic, payload, retain, on_sent=None):
         if on_sent is not None:
-            on_sent()
+            on_sent(self.monotonic())
         if self.block_first_publish and not self.publications:
             self.block_entered.set()
             if not self.block_release.wait(3.0):
@@ -693,15 +695,33 @@ class CoordinatorTests(unittest.TestCase):
         link_start = event_time + 0.4
         coordinator.publish_started(link, now=link_start)
         self.assertLessEqual(link_start - prior_link_start, 10.0)
-        coordinator.publish_succeeded(link, now=link_start + 4.9)
+        link_ack = (
+            link_start + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(link, now=link_ack)
 
-        after_expiry = link_start + 4.9
-        next_link = coordinator.next_publish(now=after_expiry)
-        self.assertEqual(next_link.key, "status_link")
+        bridge = coordinator.next_publish(now=link_ack)
+        self.assertEqual(bridge.key, "status_bridge")
         self.assertEqual(
             coordinator.snapshot()["diagnostic_event_drop_total"],
             1,
         )
+        bridge_start = (
+            link_ack
+            + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+        )
+        coordinator.publish_started(bridge, now=bridge_start)
+        bridge_ack = (
+            bridge_start + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+        )
+        coordinator.publish_succeeded(bridge, now=bridge_ack)
+        next_link = coordinator.next_publish(
+            now=max(
+                bridge_ack,
+                link_start + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS,
+            )
+        )
+        self.assertEqual(next_link.key, "status_link")
 
     def test_link_admission_allows_safe_threshold_minus_epsilon(self):
         coordinator, prior_link_start = self.prepare_current_link()
@@ -748,10 +768,10 @@ class CoordinatorTests(unittest.TestCase):
 
     def test_link_admission_boundary_grid_preserves_handoff_cadence(self):
         cutoff = RUNTIME.LINK_LOWER_PRIORITY_ADMISSION_SECONDS
-        self.assertAlmostEqual(cutoff, 3.9)
+        self.assertAlmostEqual(cutoff, 4.5)
         self.assertAlmostEqual(
             RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS,
-            9.4,
+            8.5,
         )
         offsets = (
             cutoff - 0.1,
@@ -759,12 +779,16 @@ class CoordinatorTests(unittest.TestCase):
             cutoff,
             cutoff + 0.001,
             4.8,
-            9.3,
+            8.4,
         )
         durations = (0.0, 0.25, 0.5)
         for offset in offsets:
             for lower_handoff in durations:
-                for lower_ack in (0.0, 2.5, 5.0):
+                for lower_ack in (
+                    0.0,
+                    RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS / 2.0,
+                    RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS,
+                ):
                     for link_handoff in durations:
                         with self.subTest(
                             offset=offset,
@@ -822,6 +846,101 @@ class CoordinatorTests(unittest.TestCase):
                                 link_started - prior,
                                 RUNTIME.LINK_HEARTBEAT_SECONDS,
                             )
+
+    def test_repeated_maximum_pubacks_serve_every_status_deadline(self):
+        coordinator = self.make()
+        complete_startup(coordinator, now=0.0)
+        now = 1.0
+        coordinator.feed_uart(
+            framed(diagnostic("FW: Firmware initialized v1.4.122"))
+            + framed(diagnostic("FW: d5b41de*"))
+            + framed(b"\x53" + b"\x00" * 8),
+            now=now,
+        )
+        handoffs = {
+            key: []
+            for key in (
+                "status_bridge",
+                "status_link",
+                "status_application",
+            )
+        }
+
+        for _ in range(160):
+            coordinator.feed_uart(
+                framed(b"\x53" + b"\x00" * 8)
+                + framed(
+                    diagnostic("FW: [capwater] sensor unavailable")
+                ),
+                now=now,
+            )
+            item = coordinator.next_publish(now=now)
+            if item is None:
+                delay = coordinator.publisher_wait_timeout(
+                    0.05,
+                    now=now,
+                )
+                now += delay if delay else 0.000001
+                continue
+            handoff = (
+                now
+                + RUNTIME.mqtt_transport.PUBLISH_HANDOFF_DEADLINE_SECONDS
+            )
+            coordinator.publish_started(item, now=handoff)
+            if item.key in handoffs:
+                handoffs[item.key].append(handoff)
+            now = (
+                handoff
+                + RUNTIME.mqtt_transport.PUBACK_DEADLINE_SECONDS
+            )
+            coordinator.publish_succeeded(item, now=now)
+
+        for key, maximum in RUNTIME.STATUS_HEARTBEAT_SECONDS.items():
+            with self.subTest(key=key):
+                observed = handoffs[key]
+                self.assertGreaterEqual(len(observed), 3)
+                self.assertLessEqual(
+                    max(
+                        later - earlier
+                        for earlier, later in zip(
+                            observed,
+                            observed[1:],
+                        )
+                    ),
+                    maximum,
+                )
+
+    def test_idle_wait_targets_status_release_deadline(self):
+        coordinator, prior_link_start = self.prepare_current_link()
+        self.assertAlmostEqual(
+            coordinator.publisher_wait_timeout(
+                100.0,
+                now=prior_link_start,
+            ),
+            RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS,
+        )
+        just_before = (
+            prior_link_start
+            + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+            - 0.001
+        )
+        self.assertAlmostEqual(
+            coordinator.publisher_wait_timeout(
+                100.0,
+                now=just_before,
+            ),
+            0.001,
+        )
+        self.assertEqual(
+            coordinator.publisher_wait_timeout(
+                100.0,
+                now=(
+                    prior_link_start
+                    + RUNTIME.LINK_HEARTBEAT_RELEASE_SECONDS
+                ),
+            ),
+            0.0,
+        )
 
     def test_fatal_shutdown_orders_negative_gates_and_fault_statuses(self):
         coordinator = self.make()
@@ -1015,7 +1134,7 @@ class RuntimeServiceTests(unittest.TestCase):
     def test_short_negotiated_keepalive_is_serviced_in_publisher_thread(self):
         clock = ControlledClock()
         uart = FakeUart()
-        client = FakeClient()
+        client = FakeClient(monotonic=clock)
         client.server_keep_alive_seconds = 2
         coordinator = RUNTIME.RuntimeCoordinator(
             "pod_test",
@@ -1041,7 +1160,7 @@ class RuntimeServiceTests(unittest.TestCase):
     def test_keepalive_is_withheld_inside_link_admission_guard(self):
         clock = ControlledClock()
         uart = FakeUart()
-        client = FakeClient()
+        client = FakeClient(monotonic=clock)
         client.server_keep_alive_seconds = 2
         coordinator = RUNTIME.RuntimeCoordinator(
             "pod_test",

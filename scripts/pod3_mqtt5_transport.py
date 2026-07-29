@@ -17,7 +17,7 @@ import pod3_mqtt5_publish_only as mqtt
 
 CONNECT_DEADLINE_SECONDS = 10.0
 PUBLISH_HANDOFF_DEADLINE_SECONDS = 0.5
-PUBACK_DEADLINE_SECONDS = 5.0
+PUBACK_DEADLINE_SECONDS = 3.5
 KEEP_ALIVE_SECONDS = 60
 PLAIN_MQTT_PORT = 1883
 MAX_INBOUND_PACKET_BYTES = mqtt.MAX_MQTT_PACKET_BYTES
@@ -234,7 +234,7 @@ class PublishOnlyMqttClient:
         topic: str,
         payload: bytes,
         retain: bool,
-        on_sent: Optional[Callable[[], None]] = None,
+        on_sent: Optional[Callable[[float], None]] = None,
     ) -> int:
         if on_sent is not None and not callable(on_sent):
             raise TypeError("MQTT sent callback is not callable")
@@ -255,7 +255,8 @@ class PublishOnlyMqttClient:
                 _remaining(handoff_deadline, self._monotonic)
             )
             connection.sendall(packet)
-            if self._monotonic() > handoff_deadline:
+            handoff_completed = self._monotonic()
+            if handoff_completed > handoff_deadline:
                 raise socket.timeout()
         except socket.timeout as exc:
             self.abort()
@@ -267,9 +268,9 @@ class PublishOnlyMqttClient:
             raise MqttConnectionLost(
                 "MQTT publish transport failed"
             ) from exc
-        deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
+        deadline = handoff_completed + PUBACK_DEADLINE_SECONDS
         if on_sent is not None:
-            on_sent()
+            on_sent(handoff_completed)
         try:
             response = receive_one_packet(
                 connection,

@@ -128,8 +128,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   The first delta closed atomic cutoff capture, in-flight duplication, and
   abort-only shutdown; its review returned Claude `PASS` and one remaining HA
   timing counterexample. The current narrow cadence delta bounds socket
-  handoff and protects both sides of lower-priority admission. It awaits
-  independent review.
+  handoff and protects both sides of lower-priority admission. Its review
+  returned Claude `PASS WITH ONE NON-BLOCKING NOTE` on the thin idle margin
+  and two HA-agent counterexamples: a discarded handoff timestamp could
+  extend PUBACK time, and repeated legal slow acknowledgements could starve
+  bridge status. The current fairness delta uses one authoritative handoff
+  timestamp, a serviceable 3.5-second PUBACK bound, immutable
+  earliest-deadline status service, a full one-second scheduling margin, and
+  deadline-bounded idle waits. It awaits independent convergence review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -711,6 +717,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `notes/pod3-telemetry-runtime-cadence-review-delta-20260729.md` - second
   narrow correction packet for the remaining ten-second link-cadence
   counterexample and its explicit socket-handoff bound.
+- `notes/pod3-telemetry-runtime-fairness-review-delta-20260729.md` - third
+  narrow correction packet for one authoritative handoff/PUBACK timestamp,
+  serviceable multi-status fairness under repeated slow acknowledgements,
+  immutable status deadlines, and deadline-bounded idle wakeups.
 - `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
   second-round packet reconciling Claude's UART-ownership finding and the
   HA `2026.7.1` blocking corrections.

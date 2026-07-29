@@ -154,8 +154,14 @@ retry language retained later as chronology.
   offline delta closed atomic cutoff capture, heartbeat in-flight ownership,
   and abort-only incomplete shutdown; its review returned Claude `PASS` and
   one remaining HA cadence counterexample. The current narrow delta adds a
-  bounded socket handoff and two-stage link admission; it awaits independent
-  re-review.
+  bounded socket handoff and two-stage link admission. Its review returned a
+  Claude non-blocking idle-margin note and two HA counterexamples: cadence
+  and PUBACK used different post-handoff samples, and repeated accepted slow
+  acknowledgements could permanently starve bridge status. The current
+  offline fairness delta anchors both clocks to one handoff timestamp,
+  narrows accepted PUBACK to a schedulable 3.5 seconds, preserves status
+  deadlines across latest-state overwrites, uses earliest-deadline service,
+  and bounds idle waits by the next release. It awaits convergence review.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.
