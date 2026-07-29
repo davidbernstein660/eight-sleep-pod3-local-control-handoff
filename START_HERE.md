@@ -98,6 +98,15 @@ custody subsequently passed; see
 Ping, transition, UART/I2C action, reset, prime, or actuator action is
 currently authorized.
 
+The canonical Home Assistant `telemetry_only` contract and strict shared
+fixture received final PASS dispositions from both independent reviewers and
+were owner-authorized/merged at `4745783`. A separate post-merge branch now
+contains only the first offline producer implementation slice. Its
+temperature-validity and numeric service-identity gates deliberately remain
+closed, and it has no top-level executable, installer, service, broker
+credential, or deployment authority. See
+`notes/pod3-telemetry-first-implementation-slice-review-20260729.md`.
+
 ## Time-Limited Owner SSH Gate
 
 Grant this laptop access for at most four hours with exactly:

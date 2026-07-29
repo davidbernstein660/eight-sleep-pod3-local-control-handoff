@@ -140,6 +140,14 @@ retry language retained later as chronology.
   `notes/pod3-reviewed-firmware-transition-second-copy-result-20260728.md`.
   Transition result review and custody are closed. No further live step is
   currently authorized.
+- The canonical Home Assistant `telemetry_only` contract/fixture received
+  independent final PASS dispositions and was owner-authorized/merged at
+  `4745783`. A clean post-merge branch contains a deliberately non-deployable
+  first producer slice: receive/parser/state core, minimal publish-only MQTT
+  codec/transport, strict deployment/UART/privilege boundary, and host-only
+  tests. Temperature validity remains disabled and numeric service IDs remain
+  unset pending focused review and target inventory. No HA, broker, network,
+  or Pod state was changed.
 - The attended on-card recovery-button boot completed successfully on
   2026-07-26. Exactly one p4 run contains `STATUS_SUCCESS` and contains
   neither `STATUS_IN_PROGRESS` nor `STATUS_FAILED`.

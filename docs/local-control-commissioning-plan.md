@@ -492,9 +492,10 @@ network interruption.
 ## Stage 2 — Telemetry-Only Commissioning
 
 Home Assistant calls this same rollout “Phase 1.” Its canonical mode name is
-`telemetry_only`. The proposed cross-repository wire contract is
-`docs/home-assistant-mqtt-contract.md`; it remains a reviewed draft and does
-not authorize implementation or deployment. Its current tenth draft removes
+`telemetry_only`. The accepted cross-repository wire contract is
+`docs/home-assistant-mqtt-contract.md`; its independently accepted tenth
+draft was merged at `4745783`. Contract acceptance authorizes neither
+implementation deployment nor live device contact. The contract removes
 Pod-owned MQTT Discovery, limits the Pod to eight publish-only topics, and
 uses a tracked HA-owned read-only integration for current-generation
 freshness, strict raw-byte/schema validation, non-restoring entities,
@@ -537,6 +538,14 @@ Acceptance requires:
   reported separately;
 - no vendor destination, DNS name, telemetry SDK, update checker, or release
   poll exists;
+- the initial plain transport accepts only canonical RFC1918 numeric IPv4 and
+  exact port `1883`; any later TLS/hostname path is a separate reviewed
+  implementation with no fallback;
+- no production call site overrides the source-level temperature-validity
+  gate;
+- the local unknown-diagnostic drop counter is sampled throughout the
+  attended soak; a recurring or increasing value is stop-and-review evidence,
+  not a reason to publish the raw diagnostic;
 - local logs are bounded and omit secrets/raw occupancy history by default;
 - process crash and restart cause no command replay;
 - the UART ownership and reconnect behavior are deterministic; and
