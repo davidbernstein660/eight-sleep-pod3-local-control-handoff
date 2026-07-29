@@ -409,6 +409,7 @@ class _ReferenceCoordinator:
         self.link_ready = False
         self.application_ready = False
         self.temperature_ready = False
+        self._temperature_quality_valid = False
         self.session_change_arm = "none"
         self.current_tuple_terminal = False
         self.retired_sessions = set()
@@ -445,6 +446,7 @@ class _ReferenceCoordinator:
             "temperature": 0,
             "diagnostic_event": 0,
         }
+        self.invalid_message_count = 0
         self.last_outcome = "initial"
 
     def _alias(self, session_id):
@@ -458,16 +460,19 @@ class _ReferenceCoordinator:
         self.link_ready = False
         self.application_ready = False
         self.temperature_ready = False
+        self._temperature_quality_valid = False
 
     def _invalidate_link(self):
         self.link_ready = False
         self.temperature_ready = False
+        self._temperature_quality_valid = False
 
     def _clear_connection_state(self):
         self.bridge_ready = False
         self.link_ready = False
         self.application_ready = False
         self.temperature_ready = False
+        self._temperature_quality_valid = False
         for topic in self._status_seq:
             self._status_seq[topic] = None
             self._status_raw[topic] = None
@@ -758,7 +763,10 @@ class _ReferenceCoordinator:
         )
         self._refreshes["link"] += 1
         self.link_ready = value["state"] == "healthy"
-        if not self.link_ready:
+        self._temperature_quality_valid = (
+            self.link_ready and value["temperature_quality"] == "valid"
+        )
+        if not self._temperature_quality_valid:
             self.temperature_ready = False
         self.last_outcome = "accept_link"
 
@@ -810,6 +818,7 @@ class _ReferenceCoordinator:
             not self._identity_matches_active(value)
             or not self.bridge_ready
             or not self.link_ready
+            or not self._temperature_quality_valid
         ):
             self.temperature_ready = False
             self.last_outcome = "reject_temperature_identity_or_gate"
@@ -881,34 +890,211 @@ class _ReferenceCoordinator:
         self._refreshes["diagnostic_event"] += 1
         self.last_outcome = "accept_diagnostic_event"
 
-    def apply_case(self, case, raw, value):
+    def _apply_valid_case(self, case, raw, value):
         topic = case["topic_suffix"]
-        if topic == "availability/bridge":
+        if topic in AVAILABILITY_TOPICS:
             text = raw.decode("utf-8")
-            if text != "offline":
-                raise ValueError("scenario bridge availability must be offline")
-            self._invalidate_bridge()
-            if self.active_session is not None:
-                self.current_tuple_terminal = True
-                self.session_change_arm = "offline"
-            self.last_outcome = "bridge_offline_terminalized_tuple"
-            return
+            if text == "online":
+                self.last_outcome = "ignore_availability_online"
+                return "ignore_positive"
+            if topic == "availability/bridge":
+                self._invalidate_bridge()
+                if self.active_session is not None:
+                    self.current_tuple_terminal = True
+                    self.session_change_arm = "offline"
+                    self.last_outcome = "bridge_offline_terminalized_tuple"
+                    return "invalidate_bridge_and_arm_new_session"
+                self.last_outcome = "bridge_offline_without_active_tuple"
+                return "invalidate_bridge"
+            if topic == "availability/link":
+                self._invalidate_link()
+                self.last_outcome = "link_offline_invalidated"
+                return "invalidate_link"
+            self.temperature_ready = False
+            self.last_outcome = "temperature_offline_invalidated"
+            return "invalidate_temperature"
         if topic == "status/bridge":
             self._apply_bridge(value, raw)
-            return
-        if topic == "status/link":
+        elif topic == "status/link":
             self._apply_link(value, raw)
-            return
-        if topic == "status/application":
+        elif topic == "status/application":
             self._apply_application(value, raw)
-            return
-        if topic == "telemetry/temperatures":
+        elif topic == "telemetry/temperatures":
             self._apply_temperature(value, raw)
-            return
-        if topic == "event/diagnostic":
+        elif topic == "event/diagnostic":
             self._apply_diagnostic_event(value, raw)
-            return
-        raise ValueError("unsupported coordinator scenario topic")
+        else:
+            raise ValueError("unsupported coordinator scenario topic")
+
+    def _apply_invalid_case(self, topic):
+        self.invalid_message_count = min(
+            UINT64_MAX,
+            self.invalid_message_count + 1,
+        )
+        if topic in {"availability/bridge", "status/bridge"}:
+            self._invalidate_bridge()
+            self.last_outcome = "reject_malformed_bridge"
+            return "invalidate_bridge"
+        if topic in {"availability/link", "status/link"}:
+            self._invalidate_link()
+            self.last_outcome = "reject_malformed_link"
+            return "invalidate_link"
+        if topic in {
+            "availability/temperature",
+            "telemetry/temperatures",
+        }:
+            self.temperature_ready = False
+            self.last_outcome = "reject_malformed_temperature"
+            return "invalidate_temperature"
+        if topic == "status/application":
+            self.application_ready = False
+            self.last_outcome = "reject_malformed_application"
+            return "invalidate_application"
+        if topic == "event/diagnostic":
+            self.last_outcome = "drop_malformed_event"
+            return "drop_event_and_count"
+        raise ValueError("unsupported malformed coordinator topic")
+
+    def _effect_for_valid_case(self, value, before):
+        outcome = self.last_outcome
+        direct = {
+            "adopt_initial_session": "adopt_active_identity",
+            "adopt_new_session": "retire_session_a_and_adopt_session_b",
+            "advance_same_session_connection": (
+                "retire_old_tuple_and_adopt_newer_connection"
+            ),
+            "accept_bridge": "refresh_bridge",
+            "recover_deadline_current_tuple": (
+                "recover_current_tuple_and_disarm_deadline"
+            ),
+            "retire_stopping_session": (
+                "retire_entire_session_and_arm_stopping"
+            ),
+            "reject_connection_high_water_regression": (
+                "invalidate_bridge_without_adopting_regressed_connection"
+            ),
+            "reject_connection_regression": (
+                "invalidate_bridge_without_adopting_regressed_connection"
+            ),
+            "reject_retired_session": (
+                "invalidate_bridge_without_readopting_retired_session"
+            ),
+            "reject_terminal_tuple": (
+                "invalidate_bridge_without_reviving_terminal_tuple"
+            ),
+            "reject_and_retire_unarmed_foreign_session": (
+                "invalidate_bridge"
+            ),
+            "reject_bridge_conflicting_duplicate": (
+                "invalidate_bridge_on_conflicting_duplicate"
+            ),
+            "reject_bridge_status_regression": (
+                "invalidate_bridge_on_status_regression"
+            ),
+            "reject_bridge_session_regression": "invalidate_bridge",
+            "ignore_bridge_duplicate": "ignore_duplicate_without_refresh",
+            "reject_link_identity_or_bridge": "invalidate_link",
+            "reject_link_conflicting_duplicate": (
+                "invalidate_link_on_conflicting_duplicate"
+            ),
+            "reject_link_status_regression": (
+                "invalidate_link_on_status_regression"
+            ),
+            "ignore_link_duplicate": "ignore_duplicate_without_refresh",
+            "reject_application_identity_or_bridge": (
+                "invalidate_application"
+            ),
+            "reject_application_conflicting_duplicate": (
+                "invalidate_application_on_conflicting_duplicate"
+            ),
+            "reject_application_status_regression": (
+                "invalidate_application_on_status_regression"
+            ),
+            "reject_application_frame_regression": (
+                "invalidate_application_on_frame_regression"
+            ),
+            "reject_session_application_identity_change": (
+                "invalidate_application_on_session_identity_change"
+            ),
+            "ignore_application_duplicate": (
+                "ignore_duplicate_without_refresh"
+            ),
+            "accept_temperature": "establish_temperature_gate",
+            "reject_temperature_identity_or_gate": "invalidate_temperature",
+            "reject_temperature_before_cutoff": "invalidate_temperature",
+            "reject_temperature_conflicting_duplicate": (
+                "invalidate_temperature"
+            ),
+            "reject_temperature_frame_regression": (
+                "invalidate_temperature"
+            ),
+            "ignore_temperature_duplicate": (
+                "ignore_duplicate_without_refresh"
+            ),
+            "accept_diagnostic_event": (
+                "update_diagnostic_observation_sensor"
+            ),
+            "ignore_event_duplicate": "ignore_duplicate_without_refresh",
+            "reject_event_conflicting_duplicate": "drop_event_and_count",
+            "reject_event_identity_or_bridge": "drop_event_and_count",
+            "reject_event_before_cutoff": "drop_event_and_count",
+        }
+        if outcome == "accept_link":
+            if value["temperature_quality"] != "valid":
+                return "invalidate_temperature"
+            return (
+                "refresh_link"
+                if before["link_ready"]
+                else "establish_link_gate"
+            )
+        if outcome == "reject_link_session_regression":
+            if (
+                before["link_frame_high_water"] is not None
+                and value["frame_seq"] < before["link_frame_high_water"]
+            ):
+                return "invalidate_link_on_frame_regression"
+            return "invalidate_link_on_session_counter_regression"
+        if outcome == "accept_application":
+            return (
+                "refresh_application"
+                if before["application_ready"]
+                else "establish_application_state"
+            )
+        try:
+            return direct[outcome]
+        except KeyError as exc:
+            raise ValueError(
+                "no HA-effect mapping for coordinator outcome {}".format(
+                    outcome
+                )
+            ) from exc
+
+    def consume_wire_case(self, case, raw, limits):
+        """Apply one exact MQTT delivery and return its derived HA effect."""
+        before = self.snapshot()
+        try:
+            _validate_case_contract(case, raw, limits)
+        except (UnicodeDecodeError, ValueError, json.JSONDecodeError):
+            return self._apply_invalid_case(case["topic_suffix"])
+
+        topic = case["topic_suffix"]
+        value = (
+            None
+            if topic in AVAILABILITY_TOPICS
+            else _strict_wire_json(raw, limits)
+        )
+        if case["retain"]:
+            if (
+                topic not in AVAILABILITY_TOPICS
+                or raw.decode("utf-8") == "online"
+            ):
+                self.last_outcome = "ignore_retained_positive"
+                return "ignore_positive"
+
+        direct_effect = self._apply_valid_case(case, raw, value)
+        if direct_effect is not None:
+            return direct_effect
+        return self._effect_for_valid_case(value, before)
 
     def apply_action(self, action):
         if action != "bridge_deadline_expired":
@@ -966,6 +1152,7 @@ class _ReferenceCoordinator:
             "link_refreshes": self._refreshes["link"],
             "application_refreshes": self._refreshes["application"],
             "temperature_refreshes": self._refreshes["temperature"],
+            "invalid_message_count": self.invalid_message_count,
             "diagnostic_event_count": self._refreshes[
                 "diagnostic_event"
             ],
@@ -1079,12 +1266,20 @@ class _ReferenceMqttLifecycle:
             self.mqtt_entry_state = "loaded"
             self.mqtt_client_id = step["mqtt_client_id"]
             self.pod_subscriptions_to_restore_count = 0
-            self.current_client_subscription_count = (
-                self.orphan_callback_count
-            )
             self.pod_lifecycle = "restart_required"
             self.entities_available = False
-            self.last_outcome = "copied_orphan_remains_inert_until_restart"
+            if self.mqtt_connection_listener_count:
+                self.current_client_subscription_count = 0
+                self.last_outcome = (
+                    "global_listener_orphan_remains_inert_until_restart"
+                )
+            else:
+                self.current_client_subscription_count = (
+                    self.orphan_callback_count
+                )
+                self.last_outcome = (
+                    "copied_orphan_remains_inert_until_restart"
+                )
             return
         if action == "ha_process_restart":
             if not self.restart_required:
@@ -1216,15 +1411,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.6",
+            "0.1.0-draft.7",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v4",
+            "pod3.telemetry.golden.v5",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.6",
+            "document_contract_version: 0.1.0-draft.7",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -1289,7 +1484,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 71)
+        self.assertEqual(len(ids), 75)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -1390,6 +1585,8 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "application_frame_140_regression",
             "temperature_frame_200",
             "event_frame_200",
+            "link_wrong_schema",
+            "application_wrong_schema",
         }
         self.assertTrue(required.issubset(self.cases_by_id))
 
@@ -1488,6 +1685,137 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 self.assertFalse(snapshot["entities_available"])
                 self.assertFalse(snapshot["restart_required"])
 
+    def test_all_retained_positive_cases_cannot_arm_clean_coordinator(self):
+        retained_positive = [
+            case
+            for case in self.fixtures["cases"]
+            if case["retain"] and case["ha_effect"] == "ignore_positive"
+        ]
+        self.assertEqual(len(retained_positive), 6)
+        for case in retained_positive:
+            with self.subTest(case=case["id"]):
+                oracle = _ReferenceCoordinator(
+                    self.fixtures["session_aliases"]
+                )
+                effect = oracle.consume_wire_case(
+                    case,
+                    _materialize_case(case),
+                    self.fixtures["limits"],
+                )
+                snapshot = oracle.snapshot()
+                self.assertEqual(effect, "ignore_positive")
+                self.assertIsNone(snapshot["active_tuple"])
+                self.assertFalse(snapshot["bridge_ready"])
+                self.assertFalse(snapshot["link_ready"])
+                self.assertFalse(snapshot["application_ready"])
+                self.assertFalse(snapshot["temperature_ready"])
+                self.assertEqual(
+                    snapshot["last_outcome"],
+                    "ignore_retained_positive",
+                )
+
+    def test_all_rejected_cases_apply_declared_fail_closed_effect(self):
+        rejected = [
+            case
+            for case in self.fixtures["cases"]
+            if case["contract_result"] == "reject"
+        ]
+        self.assertEqual(len(rejected), 21)
+        for case in rejected:
+            with self.subTest(case=case["id"]):
+                oracle = _ReferenceCoordinator(
+                    self.fixtures["session_aliases"]
+                )
+                for prime_id in (
+                    "bridge_live_running_valid",
+                    "link_live_healthy_valid",
+                    "application_live_observed_valid",
+                    "temperature_live_valid",
+                ):
+                    prime = self.cases_by_id[prime_id]
+                    oracle.consume_wire_case(
+                        prime,
+                        _materialize_case(prime),
+                        self.fixtures["limits"],
+                    )
+
+                effect = oracle.consume_wire_case(
+                    case,
+                    _materialize_case(case),
+                    self.fixtures["limits"],
+                )
+                snapshot = oracle.snapshot()
+                self.assertEqual(effect, case["ha_effect"])
+                self.assertEqual(snapshot["invalid_message_count"], 1)
+                if effect == "invalidate_bridge":
+                    self.assertFalse(snapshot["bridge_ready"])
+                    self.assertFalse(snapshot["link_ready"])
+                    self.assertFalse(snapshot["application_ready"])
+                    self.assertFalse(snapshot["temperature_ready"])
+                elif effect == "invalidate_link":
+                    self.assertTrue(snapshot["bridge_ready"])
+                    self.assertFalse(snapshot["link_ready"])
+                    self.assertTrue(snapshot["application_ready"])
+                    self.assertFalse(snapshot["temperature_ready"])
+                elif effect == "invalidate_temperature":
+                    self.assertTrue(snapshot["bridge_ready"])
+                    self.assertTrue(snapshot["link_ready"])
+                    self.assertTrue(snapshot["application_ready"])
+                    self.assertFalse(snapshot["temperature_ready"])
+                elif effect == "invalidate_application":
+                    self.assertTrue(snapshot["bridge_ready"])
+                    self.assertTrue(snapshot["link_ready"])
+                    self.assertFalse(snapshot["application_ready"])
+                    self.assertTrue(snapshot["temperature_ready"])
+                elif effect == "drop_event_and_count":
+                    self.assertTrue(snapshot["bridge_ready"])
+                    self.assertTrue(snapshot["link_ready"])
+                    self.assertTrue(snapshot["application_ready"])
+                    self.assertTrue(snapshot["temperature_ready"])
+                else:
+                    self.fail("unexpected rejected-case effect")
+
+    def test_connection_listener_orphan_is_not_a_topic_subscription(self):
+        oracle = _ReferenceMqttLifecycle()
+        oracle.apply_action({"action": "pod_setup"})
+        oracle.apply_action(
+            {
+                "action": "mqtt_unload_in_progress_cleanup_failure",
+                "failed_resource": "mqtt_connection_listener",
+            }
+        )
+        oracle.apply_action(
+            {
+                "action": "mqtt_loaded_after_detach_failure",
+                "mqtt_client_id": "C2",
+            }
+        )
+        snapshot = oracle.snapshot()
+        self.assertEqual(snapshot["mqtt_connection_listener_count"], 1)
+        self.assertEqual(snapshot["current_client_subscription_count"], 0)
+        self.assertEqual(snapshot["pod_subscriptions_to_restore_count"], 0)
+        self.assertEqual(snapshot["orphan_callback_count"], 1)
+        self.assertTrue(snapshot["restart_required"])
+        self.assertEqual(
+            snapshot["last_outcome"],
+            "global_listener_orphan_remains_inert_until_restart",
+        )
+
+    def test_invalid_message_counter_saturates(self):
+        oracle = _ReferenceCoordinator(self.fixtures["session_aliases"])
+        oracle.invalid_message_count = UINT64_MAX
+        case = self.cases_by_id["bridge_invalid_utf8"]
+        effect = oracle.consume_wire_case(
+            case,
+            _materialize_case(case),
+            self.fixtures["limits"],
+        )
+        self.assertEqual(effect, "invalidate_bridge")
+        self.assertEqual(
+            oracle.snapshot()["invalid_message_count"],
+            UINT64_MAX,
+        )
+
     def test_failed_unload_cannot_reacquire_without_process_restart(self):
         oracle = _ReferenceMqttLifecycle()
         oracle.apply_action({"action": "pod_setup"})
@@ -1562,6 +1890,10 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "pod_unload_cancels_scheduled_reacquisition",
                 "mqtt_unload_during_partial_reacquisition",
                 "reacquisition_failure_rolls_back",
+                "retained_positive_chain_never_arms",
+                "temperature_quality_is_load_bearing",
+                "malformed_and_negative_inputs_invalidate_current_state",
+                "connection_listener_detach_failure_requires_restart",
             },
         )
 
@@ -1597,21 +1929,18 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                             case = self.cases_by_id[step["case_id"]]
                             case_topic = case["topic_suffix"]
                             raw = _materialize_case(case)
-                            _validate_case_contract(
+                            actual_ha_effect = oracle.consume_wire_case(
                                 case,
                                 raw,
                                 self.fixtures["limits"],
                             )
-                            value = (
-                                None
-                                if case["topic_suffix"]
-                                in AVAILABILITY_TOPICS
-                                else _strict_wire_json(
-                                    raw,
-                                    self.fixtures["limits"],
-                                )
+                            self.assertEqual(
+                                actual_ha_effect,
+                                step.get("ha_effect", case["ha_effect"]),
+                                "declared HA effect mismatch for {}".format(
+                                    case["id"]
+                                ),
                             )
-                            oracle.apply_case(case, raw, value)
                         elif scenario["model"] == "coordinator":
                             oracle.apply_action(step["action"])
                         else:
@@ -1761,6 +2090,19 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "subscriptions_to_restore",
             "FAILED_UNLOAD",
             "detach before HA takes that snapshot",
+        ):
+            self.assertIn(phrase, self.contract_text)
+
+    def test_contract_names_executable_consumer_safety_boundaries(self):
+        for phrase in (
+            "inspect the real `ReceiveMessage.retain` flag",
+            "The two detach-failure continuations are distinct",
+            "`link state == \"healthy\"` and "
+            "`temperature_quality == \"valid\"` are separate",
+            "The fixture currently contains `75` exact cases, `24` ordered "
+            "scenarios",
+            "firmware-side verifier sends exact fixture bytes",
+            "pre-validating only accepted cases",
         ):
             self.assertIn(phrase, self.contract_text)
 

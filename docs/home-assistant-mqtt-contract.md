@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.6
+document_contract_version: 0.1.0-draft.7
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -267,7 +267,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.6`.
+There are no other publish topics in document contract `0.1.0-draft.7`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -871,8 +871,10 @@ Setup is transactional. It has two nested ownership scopes:
 - the Pod config-entry scope owns the coordinator, entities, timers,
   temporary `hass.data`, platform forwarding, and one listener attached to
   the exact MQTT `ConfigEntry`; and
-- the current-MQTT-client scope owns the connection-status listener and the
-  eight exact subscription unsubscribe callbacks returned by that client.
+- the current-MQTT-client scope owns the removal handle for one global MQTT
+  connection-status dispatcher listener and the eight exact topic-subscription
+  unsubscribe callbacks returned by that client. Grouping both in this cleanup
+  scope does not make them the same HA resource type.
 
 The Pod setup transaction:
 
@@ -973,9 +975,19 @@ raises. A detach failure is recorded, positive callbacks remain generation
 and lifecycle gated, no current-process reacquisition is permitted, and a
 controlled HA restart is required. The design does not rely on an exception
 escaping the config-entry state callback: HA logs and suppresses exceptions
-from `async_on_state_change` listeners. If a failed unsubscribe is copied
-into a replacement MQTT client, that orphan callback must therefore remain
-inert until process restart destroys it.
+from `async_on_state_change` listeners.
+
+The two detach-failure continuations are distinct and must not be conflated:
+
+- a failed topic unsubscribe leaves one old-client topic subscription eligible
+  for HA's `subscriptions_to_restore` snapshot; if copied into the replacement
+  client, the orphan subscription remains inert until restart; but
+- a failed connection-status-listener removal leaves one global dispatcher
+  callback. It is not a topic subscription, is not part of
+  `subscriptions_to_restore`, and cannot create a copied C2 topic
+  subscription. After C2 loads there must still be zero Pod topic
+  subscriptions, no reacquisition, and one lifecycle/generation-gated orphan
+  dispatcher callback until restart.
 
 This entry-state listener is distinct from the MQTT connection-status
 listener. The former owns client replacement; the latter owns broker
@@ -996,6 +1008,14 @@ MQTT C1 loaded with 8 subscriptions
   -> public in-process reload is rejected
   -> controlled HA restart destroys the old listener/coordinator
   -> clean C2 setup acquires exactly 8
+
+MQTT C1 loaded with 8 subscriptions
+  -> connection-status-listener removal alone fails
+  -> all 8 topic subscriptions are removed before snapshot
+  -> C2 loads with 0 Pod topic subscriptions and 1 inert global listener
+  -> no in-process reacquisition occurs
+  -> controlled HA restart destroys the orphan
+  -> clean C3 setup acquires 1 listener and exactly 8 subscriptions
 ```
 
 On the successful path, no old-client callback may fire after replacement,
@@ -1009,7 +1029,9 @@ a reacquisition task is scheduled, MQTT unloading again during partial
 reacquisition, and failure after the connection listener and after each of
 subscriptions `1..8`. Every obsolete or partial path remains unavailable and
 must either roll back to zero resources or require the controlled restart
-boundary above.
+boundary above. The connection-listener failure must have its own
+post-replacement/restart scenario; it cannot reuse a topic-subscription orphan
+count.
 
 Every broker disconnect, reconnect, custom-integration reload, MQTT-client
 detach/reacquire, or initial connected seed increments an HA-local connection
@@ -1060,6 +1082,16 @@ A plain broker connection never makes Pod telemetry available.
 - temperature and application status must be non-retained, match the active
   identity, and arrive only after their prerequisite gates; and
 - a later negative indication always invalidates immediately.
+
+The coordinator must inspect the real `ReceiveMessage.retain` flag on every
+delivery; HA Core does not filter retained messages for the integration.
+Wire-byte, UTF-8, JSON, and topic-schema validation occurs before a message can
+be accepted or used as positive evidence. A malformed retained payload is
+therefore still fail-closed for its affected state rather than being silently
+treated as a harmless valid retained positive. After successful validation,
+the exact retained sequence
+`bridge running -> link healthy -> temperature valid` must leave a clean
+coordinator with no active tuple and every readiness gate false.
 
 An accepted non-retained `running` bridge status clears the bridge-negative
 latch for that active tuple. An accepted non-retained `healthy` link status
@@ -1284,6 +1316,14 @@ Temperature is available only while all are true:
 6. no later retained/live negative gate or malformed affected payload has
    invalidated it.
 
+`link state == "healthy"` and `temperature_quality == "valid"` are separate
+load-bearing facts. A healthy link carrying `settling`, `not_observed`, or
+`unavailable` may establish UART-link health, but it must synchronously clear
+temperature readiness. A later otherwise-valid temperature payload cannot
+establish temperature readiness until a newer accepted current-tuple link
+status reports `temperature_quality:"valid"`. Temperature telemetry never
+overrides the quality gate by itself.
+
 Malformed bridge, link, or temperature payloads immediately invalidate the
 affected current state and increment a saturating HA-local diagnostic
 counter capped at `2^64-1`. Malformed application status invalidates
@@ -1314,7 +1354,7 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v4
+fixture format: pod3.telemetry.golden.v5
 wire schema: pod3.telemetry.v1
 ```
 
@@ -1327,7 +1367,9 @@ exactly one of:
 - `payload_utf8_fill` for a deterministic prefix/repeated-ASCII-byte/suffix
   construction used at exact byte boundaries.
 
-The fixtures cover duplicate keys, malformed JSON, invalid UTF-8, BOM,
+The fixture currently contains `75` exact cases, `24` ordered scenarios, and
+the same `8` exact topic suffixes. It covers duplicate keys, malformed JSON,
+invalid UTF-8, BOM,
 `2048/2049` byte payloads, `32/33` object keys, non-finite constants,
 exponent overflow, Boolean-as-integer values, unsigned-integer boundaries,
 centidegree precision (including a Decimal-sensitive accepted value),
@@ -1352,6 +1394,26 @@ repository must execute its real coordinator/lifecycle implementation
 against the same steps and expected state rather than merely checking that
 referenced case IDs exist.
 
+The firmware-side verifier sends exact fixture bytes through the reference
+consumer boundary rather than pre-validating only accepted cases. Validation
+failure therefore reaches the fail-closed state transition, increments the
+HA-local invalid-message model counter, and is compared with the case's
+declared `ha_effect`. Retained-positive cases likewise reach the oracle with
+their real `retain` value. For an ordered scenario whose precondition changes
+the correct effect of otherwise-identical bytes, the step declares an explicit
+contextual `ha_effect` override. The verifier derives the actual effect from
+state transitions and compares it with that declaration; it does not copy the
+fixture value into oracle state.
+
+Both repositories must additionally run every `contract_result:"reject"`
+case against a coordinator whose bridge, link, application, and temperature
+states are already current. The declared `ha_effect` must occur, the affected
+state must become unavailable immediately, and the saturating invalid-message
+counter must advance; a rejected diagnostic event is instead dropped and
+counted without invalidating temperatures. Every retained-positive case must
+also run from a clean coordinator and prove it cannot adopt an identity or
+readiness gate.
+
 The HA repository must carry an exact reviewed copy, record:
 
 - this repository's immutable source commit;
@@ -1375,7 +1437,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.6
+document_contract_version: 0.1.0-draft.7
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```
@@ -1394,9 +1456,11 @@ The HA integration must test at least:
 | HA startup with populated restore cache | entities initialize unavailable; cache is not adopted |
 | retained positive replay | retained online/status/identity never re-arms |
 | retained offline replay | affected gate invalidates immediately |
+| retained running bridge → healthy link → valid temperature from a clean generation | no tuple adopted; all readiness remains false |
 | new valid bridge → link → temperature | numeric temperatures become available |
 | valid → identical values with newer sequence | freshness advances without requiring value variance |
 | valid → settling/unavailable link quality | pending temperature slot is superseded; entities unavailable |
+| healthy link with settling quality → valid temperature payload | link may remain healthy; temperature remains unavailable because quality is independently load-bearing |
 | valid → no temperature for 35 seconds | temperature unavailable |
 | duplicate temperature sequence | ignored; deadline not refreshed |
 | gap in temperature sequence | accepted |
@@ -1419,7 +1483,8 @@ The HA integration must test at least:
 | MQTT reload → Pod unload → Pod retry | no restored/orphan callbacks; exactly one coordinator and eight current-client subscriptions |
 | link/application heartbeat with greater `status_seq` but lower `frame_seq` | affected gate invalidated; frame high-water unchanged |
 | accepted temperature/event frame 200 → same-session connection cutoff 130 | connection candidate rejected; session frame high-water remains 200 |
-| detach callback failure | remaining callbacks still run; orphan callback inert; no reacquisition before controlled HA restart |
+| topic-subscription detach callback failure | remaining callbacks run; copied orphan topic callback inert; no reacquisition before controlled HA restart |
+| connection-status-listener detach failure | all eight topics removed; C2 has zero copied Pod topics and one inert global listener; restart required |
 | Pod unload while reacquisition is scheduled | lifecycle token invalidates task; no acquired resource survives |
 | MQTT unload during partial reacquisition | partial resources roll back; no positive callback or copied Pod subscription survives |
 | custom-integration reload | generation reset; unavailable until fresh |
