@@ -10,6 +10,10 @@ Include:
 - Sanitized measurement procedures, corrected sweep results, and capture
   tooling without raw serial captures.
 - Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
+- The sanitized telemetry-only MQTT contract, cross-repository valid/invalid
+  payload fixtures, host-only contract tests, and review packets. They
+  contain no broker address, credential, hardware identity, raw UART frame,
+  or Home Assistant runtime state.
 - The helper scripts in `scripts/`.
 - Non-device mock and rendered-template safety tests in `tests/`.
 - Sanitized, disabled-until-installed recovery service-unit sources. A unit

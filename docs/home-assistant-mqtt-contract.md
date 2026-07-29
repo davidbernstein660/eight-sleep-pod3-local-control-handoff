@@ -3,17 +3,18 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.2
+document_contract_version: 0.1.0-draft.3
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
 status: proposed; unimplemented; independent review required
 ```
 
-This is the proposed canonical interface contract between the owner-controlled
-Pod 3 Linux bridge and Home Assistant. It becomes authoritative only after
-review and merge. It does not authorize installation, Pod contact, MQTT
-provisioning, UART access, or any live change.
+This is the proposed canonical interface contract between the
+owner-controlled Pod 3 Linux bridge and the owner-controlled Home Assistant
+integration. It becomes authoritative only after review and merge. It does
+not authorize installation, Pod contact, MQTT provisioning, UART access,
+Home Assistant configuration, or any live change.
 
 Terminology crosswalk:
 
@@ -23,20 +24,21 @@ firmware commissioning plan: Stage 2
 canonical mode name: telemetry_only
 ```
 
-“Firmware side” in this exchange means the owner-controlled Linux userspace
-bridge running on the Pod's i.MX8M system. It does not mean replacement
-STM32 firmware. Frozen application `1.4.122` / `d5b41de` remains the
-controller firmware.
+“Firmware side” means the owner-controlled Linux userspace bridge on the
+Pod's i.MX8M system. It does not mean replacement STM32 firmware. Frozen
+application `1.4.122` / `d5b41de` remains the controller firmware.
 
 Contract ownership:
 
-- this file owns MQTT topics, payload schemas, QoS/retain behavior,
-  availability, discovery, stable non-secret identifiers, reconnect
-  behavior, credential-file metadata, and the telemetry-only capability
-  boundary;
+- this file owns the cross-repository wire schema, exact Pod publish topics,
+  QoS/retain behavior, freshness rules, stable non-secret identifiers,
+  reconnect behavior, credential-file metadata, and the telemetry-only
+  capability boundary;
+- the Home Assistant repository owns the read-only consumer implementation,
+  entity presentation, dashboards, recorder policy, backup/restore, and
+  HA-side troubleshooting, while conforming to this contract;
 - the Home Assistant plan owns the broker account, secret value, Mosquitto
-  ACL implementation, VLAN/firewall policy, entity presentation, dashboards,
-  recorder policy, backup/restore, and HA-side troubleshooting; and
+  ACL implementation, and VLAN/firewall policy; and
 - deployment-specific values remain outside both tracked repositories.
 
 Current repository:
@@ -44,10 +46,11 @@ Current repository:
 ```text
 GitHub: https://github.com/davidbernstein660/eight-sleep-pod3-local-control-handoff
 tracked contract: docs/home-assistant-mqtt-contract.md
+canonical fixtures: fixtures/mqtt/pod3-telemetry-v1-golden.json
 current local checkout: /home/ubuntu/eight-sleep-pod3-local-control-handoff
 ```
 
-The repository URL and tracked relative path are durable. The local checkout
+The repository URL and tracked relative paths are durable. The local checkout
 path is informational only.
 
 ## Non-Negotiable Capability Boundary
@@ -58,22 +61,30 @@ The first bridge is telemetry-only:
 - the descriptor's actual access mode is rechecked with `F_GETFL`;
 - no UART write primitive, frame builder, command opcode, I2C operation,
   GPIO operation, service control, or MCU-update capability exists;
-- MQTT sends no `SUBSCRIBE` packet;
+- the Pod MQTT client sends no `SUBSCRIBE` packet;
 - there are no command topics, command callbacks, control entities, or
   dormant command handlers;
 - MQTT authorization is a dedicated publish-only identity restricted to the
-  exact topics in this contract;
-- no telemetry is retained or buffered for later replay; and
-- no Home Assistant climate, switch, button, number, select, or service
-  capable of actuation exists in `telemetry_only`.
+  eight exact topics in this contract;
+- telemetry and events are never persisted or queued for later replay; and
+- no Home Assistant climate, switch, button, number, select, service, or
+  control callback capable of actuation exists in `telemetry_only`.
+
+The load-bearing MQTT actuation boundary is the Pod's structural absence of
+subscriptions. Nothing published by Home Assistant or another broker client
+can reach Frozen through this bridge. Broker ACLs and the HA integration's
+absence of publishing are independent defense in depth; neither may replace
+the Pod-side no-subscription property.
 
 Receiving MQTT protocol acknowledgements such as `CONNACK`, `PUBACK`, and
 broker TCP responses is not an MQTT subscription. The bridge must never
 request application-topic delivery.
 
-Do not add unused actuation code “for later.” Control will use a separate
-component, credential/ACL decision, capability boundary, contract revision,
-and safety review.
+The HA integration must contain no MQTT publish call, command entity,
+registered service, or control callback. Its repository must enforce those
+absences mechanically. Do not add unused actuation code “for later.” Control
+will use a separate component, credential/ACL decision, capability boundary,
+contract revision, and safety review.
 
 ## Hard Secret And Identity Rules
 
@@ -87,17 +98,17 @@ Never commit or publish:
   or
 - raw occupancy or biometrics data.
 
-The MQTT `node_id`, client ID, Home Assistant device identifier, session ID,
-and discovery identifiers must not derive from hardware identity, IP
-address, MAC address, vendor serial, or display name.
+The MQTT `node_id`, client ID, Home Assistant device identifier, and
+ephemeral session ID must not derive from hardware identity, IP address, MAC
+address, vendor serial, or display name.
 
-Raw startup diagnostics are whitelisted into non-identifying event codes.
-Unknown diagnostic strings are dropped and counted locally; they are never
-forwarded verbatim.
+Raw startup diagnostics are allowlisted into non-identifying event codes.
+Unknown diagnostic strings are dropped and counted; they are never forwarded
+verbatim.
 
 ## Deployment Configuration Outside Git
 
-The future implementation must load non-secret deployment settings from:
+The future Pod implementation must load non-secret deployment settings from:
 
 ```text
 /etc/eight-local/mqtt/config.json
@@ -113,8 +124,6 @@ Required keys:
   "broker_host": "<configured outside Git>",
   "broker_port": 1883,
   "node_id": "<stable operator-chosen ID>",
-  "display_name": "<operator-chosen HA label>",
-  "discovery_prefix": "homeassistant",
   "transport": "plain"
 }
 ```
@@ -165,18 +174,21 @@ The runtime must use bounded privileged startup:
    termios state, and verify the actual descriptor flags and identity;
 5. clear supplementary groups and permanently set GID/UID to a dedicated
    non-login service account;
-6. prove the privilege cannot be regained; and
-7. only then create an MQTT client, create a network socket, or connect to
+6. prove privilege cannot be regained;
+7. start the continuously serviced read-only UART parser; and
+8. only then create an MQTT client, create a network socket, or connect to
    the broker.
 
 A long-running network client must never retain UID/GID `0`. If the UART
 must be reopened after privilege drop, the process exits and the reviewed
 supervisor starts a new bounded initialization; it does not regain privilege
 in process. A broker reconnect reuses the already-open read-only UART
-descriptor and never re-enters privileged initialization. Exact
-service-account IDs and privilege-drop calls remain implementation-review
-details. Do not weaken UART or secret permissions globally to avoid this
-boundary.
+descriptor and never drains, closes, reopens, or resynchronizes a healthy
+UART merely because MQTT changed state.
+
+Exact service-account IDs and privilege-drop calls remain implementation
+review details. Do not weaken UART or secret permissions globally to avoid
+this boundary.
 
 ## Stable And Ephemeral Identifiers
 
@@ -198,33 +210,23 @@ pod3_local_01
 Derived stable identifiers:
 
 ```text
-MQTT client ID:              eight_sleep_<node_id>_telemetry
-Home Assistant device ID:    eight_sleep_<node_id>
-discovery object ID:         eight_sleep_<node_id>
+MQTT client ID:           eight_sleep_<node_id>_telemetry
+Home Assistant device ID: eight_sleep_<node_id>
 ```
 
-Changing `display_name` must not change any identifier. Changing `node_id`
-is an explicit identity migration, not a routine configuration edit.
+Changing the HA display name must not change either identifier. Changing
+`node_id` is an explicit identity migration, not a routine configuration
+edit.
 
-`display_name` is a label only and must match:
-
-```text
-^[A-Za-z0-9][A-Za-z0-9 _-]{0,47}$
-```
-
-The implementation constructs a typed JSON object and lets the JSON
-serializer escape all configured strings. It must not perform textual
-replacement into serialized JSON.
-
-### Ephemeral Session ID
+### Ephemeral Session And Sequence Values
 
 At each bridge-process start, generate a fresh random 128-bit lowercase hex
-`session_id` from the kernel CSPRNG. It must not be persisted or derived
-from device data.
+`session_id` from the kernel CSPRNG. It must not be persisted or derived from
+device data.
 
 `frame_seq` is an unsigned 64-bit integer:
 
-- starts at `0` before synchronization;
+- starts at `0` before UART synchronization;
 - increments once for every complete CRC-valid Frozen frame accepted after
   synchronization, including frames not exposed as HA entities;
 - never decreases within one `session_id`; and
@@ -234,138 +236,116 @@ from device data.
 `mqtt_connection_seq` starts at `0` and increments on each successful broker
 connection within one process session.
 
-The tuple `(session_id, frame_seq)` distinguishes fresh wire observations
-from reconnects and duplicate QoS delivery without using hardware identity.
+At each successful `CONNACK`, capture the current `frame_seq` as
+`mqtt_cutoff_frame_seq`. Only UART observations with
+`frame_seq > mqtt_cutoff_frame_seq` may be published during that MQTT
+connection. The tuple `(session_id, mqtt_connection_seq, frame_seq)`
+distinguishes current observations without using hardware identity.
 
-## Topic Variables
+## Exact Pod Publish Topics
 
 ```text
-<node_id>          configured stable ID
-<base>             eight_sleep/<node_id>/v1
-<discovery_prefix> configured prefix; currently expected homeassistant
+<node_id> configured stable ID
+<base>    eight_sleep/<node_id>/v1
 ```
 
-No wildcard publish is allowed. The dedicated broker identity may publish
-only these exact topics after variable substitution:
+No wildcard publish is allowed. The dedicated Pod identity may publish only
+these eight exact topics after substitution:
 
 | Topic | Purpose | QoS | Retain |
 | --- | --- | ---: | --- |
-| `<base>/availability/bridge` | MQTT client/process availability | 1 | yes |
-| `<base>/availability/link` | current UART link-health gate | 1 | yes |
-| `<base>/availability/temperature` | current valid-temperature gate | 1 | yes |
-| `<base>/status/bridge` | bridge/session state | 1 | no |
-| `<base>/status/link` | UART/parser/freshness detail | 1 | no |
-| `<base>/status/application` | currently observed MCU application identity or explicit unavailable reset | 1 | yes |
-| `<base>/telemetry/temperatures` | decoded temperature observation | 1 | no |
-| `<base>/event/diagnostic` | whitelisted, non-identifying diagnostic event | 1 | no |
-| `<discovery_prefix>/device/eight_sleep_<node_id>/config` | one HA device-discovery document | 1 | yes |
+| `<base>/availability/bridge` | MQTT client/process negative gate and LWT | 1 | yes |
+| `<base>/availability/link` | current UART-link negative gate | 1 | yes |
+| `<base>/availability/temperature` | current temperature-quality negative gate | 1 | yes |
+| `<base>/status/bridge` | bridge/session/broker state heartbeat | 1 | no |
+| `<base>/status/link` | UART/parser/temperature-quality heartbeat | 1 | no |
+| `<base>/status/application` | currently observed MCU application identity | 1 | no |
+| `<base>/telemetry/temperatures` | decoded valid temperature observation | 1 | no |
+| `<base>/event/diagnostic` | allowlisted non-identifying diagnostic event | 1 | no |
 
-There are no other publish topics in document contract `0.1.0-draft.2`.
+There is no MQTT Discovery publication. The Pod credential cannot create or
+redefine Home Assistant entities. The HA repository owns entity definitions.
+
+There are no other publish topics in document contract `0.1.0-draft.3`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
 ACL change.
 
-## Availability Semantics
+## Retained Availability Is Negative-Only Evidence
 
-Bridge-process availability, UART-link health, and temperature freshness are
-deliberately separate.
-
-### Bridge Availability
-
-`<base>/availability/bridge` has exact text payloads:
+Each availability topic has exact text payloads:
 
 ```text
 online
 offline
 ```
 
-Before CONNECT, register a QoS-1 retained LWT of `offline`. After a
-successful connection, publish retained `online`. On graceful shutdown,
-publish retained `offline` before DISCONNECT.
+Before CONNECT, the bridge registers a QoS-1 retained LWT of `offline` on
+`<base>/availability/bridge`. On graceful shutdown it publishes retained
+`offline` for temperature, link, and bridge before DISCONNECT.
 
-This topic means only that the MQTT bridge session is connected. It does not
-mean the Pod UART is healthy or telemetry is fresh.
+The bridge publishes retained bridge `online` after successful connection,
+link `online` after a new post-cutoff healthy UART observation, and
+temperature `online` after a new post-cutoff valid temperature observation.
+These values describe Pod state for independent observers.
 
-### Link Availability
+Home Assistant treats the topics asymmetrically:
 
-`<base>/availability/link` has the same exact text payloads.
+- any exact `offline` payload, retained or live, immediately invalidates the
+  corresponding gate;
+- a malformed availability payload also invalidates that gate;
+- a retained `online` payload is historical and never establishes current
+  availability; and
+- even a live `online` availability payload is not sufficient positive
+  evidence. Positive recovery requires the corresponding complete,
+  non-retained status or telemetry payload in the current HA MQTT connection
+  generation.
 
-On every MQTT connection, the bridge must publish retained `offline` and
-receive its QoS-1 `PUBACK` before trusting any UART bytes for that broker
-connection. The descriptor was already opened during bounded privileged
-initialization; it is not reopened here. Link availability may become
-retained `online` only after:
+Temperature availability remains an independent retained negative gate by
+deliberate choice. Its stale retained `online` value is harmless because HA
+ignores it for positive recovery. Its retained `offline` value can invalidate
+temperature promptly for HA or another strict consumer that was absent when
+the fault occurred.
 
-1. exact `/dev/ttymxc2` identity and machine mapping pass;
-2. forbidden-owner scans pass;
-3. the descriptor is proven `O_RDONLY`;
-4. termios is set and restorable;
-5. pending UART input has been drained through `EAGAIN` after the link
-   `offline` acknowledgement;
-6. parser state and per-connection publication state have been reset;
-7. synchronization finds the required consecutive CRC-valid frames after
-   that drain boundary; and
-8. a new CRC-valid application frame has been observed during the current
-   MQTT connection.
+## Strict JSON Envelope
 
-Publish link `offline` on a parser fault, UART close, owner conflict, or
-freshness timeout.
+Every JSON payload:
 
-### Temperature Availability
-
-`<base>/availability/temperature` uses the same exact `online` / `offline`
-text payloads at QoS 1 with retain enabled. It is a bridge-generated gate
-derived from newly observed temperature-frame quality, not a sensor value.
-
-The bridge must publish retained temperature `offline` and receive `PUBACK`:
-
-- on every broker connection, before bridge `online`;
-- whenever link availability becomes `offline`;
-- on `settling`, `unavailable`, null, nonnumeric, missing, or wrong-schema
-  temperature data; and
-- when no valid temperature frame has arrived for 35 seconds.
-
-For a valid temperature frame, publish the nonretained temperature state
-first and receive its QoS-1 `PUBACK`; only then publish retained temperature
-`online` and receive its `PUBACK`. This ordering prevents an old numeric
-state from becoming briefly available before its fresh replacement.
-
-Temperature entities require bridge, link, and temperature availability with
-Home Assistant `availability_mode: all`. A connected bridge cannot make stale
-or explicitly non-valid telemetry appear available.
-
-## JSON Encoding Rules
-
-All JSON payloads:
-
-- are UTF-8 objects with no duplicate keys;
-- use the exact field names below;
-- carry the exact `schema` value `pod3.telemetry.v1`, `session_id`, and
-  relevant sequence values;
-- contain no NaN, Infinity, comments, wall-clock timestamp, or raw bytes;
-- use JSON `null`, never magic numeric sentinels, for unknown values; and
-- are serialized compactly with stable key ordering for fixtures, while
+- is UTF-8 without a BOM and is at most `2048` encoded bytes;
+- is one top-level object with at most `32` keys;
+- contains only JSON scalar values; arrays and nested objects are rejected;
+- has no duplicate keys, NaN, Infinity, comments, or trailing data;
+- uses the exact field names and types below;
+- carries the exact `schema` value `pod3.telemetry.v1`;
+- treats a JSON Boolean as a Boolean, never as an integer;
+- contains no wall-clock timestamp or raw bytes; and
+- is serialized compactly with stable key ordering for fixtures, while
   consumers must not depend on key order.
 
-Pod wall-clock time is not a freshness source. Freshness is based on local
-monotonic time, frame receipt, `session_id`, and `frame_seq`. Home Assistant
-may record its own receipt time.
+Unknown additive scalar fields within `pod3.telemetry.v1` are ignored after
+the envelope limits pass. An unknown structured field requires a new schema.
+A missing required field, different schema, unknown enum, malformed
+identifier, out-of-range value, or wrong known-field type invalidates the
+affected current state. It must not be guessed.
 
-Unknown additive fields within `pod3.telemetry.v1` must be ignored. A
-missing or different `schema`, an unknown enum value, or a known field with
-the wrong type makes the affected payload unavailable and produces a local
-bounded diagnostic; it must not be guessed.
+Field-wide limits:
+
+| Field family | Exact rule |
+| --- | --- |
+| `session_id` | lowercase ASCII matching `^[0-9a-f]{32}$` |
+| `mqtt_connection_seq`, `frame_seq`, counters, `uptime_s` | JSON integer `0..18446744073709551615`; Boolean rejected |
+| age fields | JSON integer `0..3600000` milliseconds or `null` where specified |
+| version/build strings | printable ASCII, length `1..64`, no control characters |
+| Celsius values | finite JSON number, not Boolean; final plausibility range remains a deployment gate |
+
+Pod wall-clock time is not a freshness source. Freshness uses monotonic time,
+current connection generation, message receipt, session identity, and
+sequence values. Home Assistant may record its own receipt time.
 
 ## Bridge Status Schema
 
-Topic:
-
-```text
-<base>/status/bridge
-```
-
-Schema:
+Topic: `<base>/status/bridge`
 
 ```json
 {
@@ -373,10 +353,29 @@ Schema:
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
   "state": "running",
-  "bridge_version": "<reviewed source version>",
-  "uptime_s": 42
+  "bridge_version": "reviewed-source-version",
+  "uptime_s": 42,
+  "mqtt_cutoff_frame_seq": 120,
+  "broker_fault_total": 0,
+  "last_broker_fault": "none",
+  "diagnostic_event_drop_total": 0
 }
 ```
+
+Required fields:
+
+| Field | Type and constraint |
+| --- | --- |
+| `schema` | exact string `pod3.telemetry.v1` |
+| `session_id` | session identifier rule above |
+| `mqtt_connection_seq` | integer `1..2^64-1` |
+| `state` | exact enum below |
+| `bridge_version` | printable ASCII string, length `1..64` |
+| `uptime_s` | integer `0..2^64-1` |
+| `mqtt_cutoff_frame_seq` | integer `0..2^64-1` |
+| `broker_fault_total` | saturating integer `0..2^64-1` |
+| `last_broker_fault` | exact enum below |
+| `diagnostic_event_drop_total` | saturating integer `0..2^64-1` |
 
 `state` is one of:
 
@@ -387,21 +386,29 @@ fault
 stopping
 ```
 
-Publish immediately after connection setup, immediately on a state change,
-and as a heartbeat no later than 30 seconds after the preceding bridge-status
-publication while connected. Coalesce changes so this topic is not published
-more than once per second. `bridge_version` identifies reviewed bridge source,
-not MCU firmware.
-
-## Link Status Schema
-
-Topic:
+`last_broker_fault` is one of:
 
 ```text
-<base>/status/link
+none
+connect_timeout
+puback_timeout
+transport_lost
+protocol_error
 ```
 
-Schema:
+Publish immediately after connection setup, immediately on a state or
+diagnostic-counter change, and as a heartbeat no later than 30 seconds after
+the preceding bridge-status publication while connected. Coalesce ordinary
+changes so this topic is not published more than once per second.
+
+`bridge_version` identifies reviewed bridge source, not MCU firmware.
+`diagnostic_event_drop_total` is a saturating per-process counter and makes
+event loss under broker pressure visible. `broker_fault_total` is also
+per-process and appears on the first successful status after recovery.
+
+## Link Status And Temperature-Quality Schema
+
+Topic: `<base>/status/link`
 
 ```json
 {
@@ -410,12 +417,32 @@ Schema:
   "mqtt_connection_seq": 1,
   "state": "healthy",
   "frame_seq": 123,
+  "mqtt_cutoff_frame_seq": 120,
   "last_valid_frame_age_ms": 812,
   "last_temperature_frame_age_ms": 812,
+  "temperature_quality": "valid",
+  "temperature_frame_seq": 123,
   "crc_error_total": 0,
   "shape_error_total": 0
 }
 ```
+
+Required fields:
+
+| Field | Type and constraint |
+| --- | --- |
+| `schema` | exact string `pod3.telemetry.v1` |
+| `session_id` | session identifier rule above |
+| `mqtt_connection_seq` | integer `1..2^64-1` |
+| `state` | exact enum below |
+| `frame_seq` | integer `0..2^64-1` |
+| `mqtt_cutoff_frame_seq` | integer `0..2^64-1`; must equal active bridge status |
+| `last_valid_frame_age_ms` | age integer or `null` as specified below |
+| `last_temperature_frame_age_ms` | age integer or `null` as specified below |
+| `temperature_quality` | exact enum below |
+| `temperature_frame_seq` | integer `0..2^64-1` or `null` as specified below |
+| `crc_error_total` | saturating integer `0..2^64-1` |
+| `shape_error_total` | saturating integer `0..2^64-1` |
 
 `state` is one of:
 
@@ -426,63 +453,79 @@ stale
 fault
 ```
 
-Before the first accepted frame, `frame_seq` is `0` and
-`last_valid_frame_age_ms` is `null`. Before the first accepted temperature
-frame, `last_temperature_frame_age_ms` is `null`.
-
-Publish immediately when the broker connection enters `synchronizing`,
-immediately on every link-state transition, and as a heartbeat no later than
-10 seconds after the preceding link-status publication while connected.
-Coalesce changes so this topic is not published more than once per second.
-This bounded heartbeat lets an HA restart recover link state and keeps the
-`telemetry_age` diagnostic moving without requiring retained status.
-
-The two age fields intentionally distinguish UART-link health from
-temperature freshness. Diagnostic traffic can keep the link healthy while
-temperature frames are absent. Home Assistant's per-temperature
-`expire_after` is a backup temperature-freshness timer. The normative
-bridge-published temperature availability handles explicit non-valid samples
-and the same 35-second missing-frame deadline; HA's timer is an independent
-consumer-side backstop.
-
-The current evidence shows a nominal ten-second telemetry set. Initial
-contract thresholds are:
+`temperature_quality` is one of:
 
 ```text
-link stale: no new CRC-valid frame for 30 seconds
-HA temperature expire_after: 35 seconds
+not_observed
+settling
+valid
+unavailable
+```
+
+Before the first accepted frame, `frame_seq` is `0` and
+`last_valid_frame_age_ms` is `null`. Before the first accepted temperature
+frame, `last_temperature_frame_age_ms` and `temperature_frame_seq` are
+`null`, and `temperature_quality` is `not_observed`.
+
+Cross-field invariants:
+
+- `frame_seq >= mqtt_cutoff_frame_seq`;
+- `healthy` requires `frame_seq > mqtt_cutoff_frame_seq`, non-null
+  `last_valid_frame_age_ms`, and age below `30000`;
+- `stale` requires a non-null `last_valid_frame_age_ms` of at least `30000`;
+- `not_observed` requires both temperature fields to be `null`;
+- every other temperature quality requires both temperature fields to be
+  non-null and `temperature_frame_seq <= frame_seq`; and
+- `valid` requires `last_temperature_frame_age_ms < 35000`.
+
+This is the sole temperature-quality carrier. On a settling, unavailable, or
+otherwise non-valid observation, the bridge must atomically:
+
+1. clear any pending unsent valid-temperature slot;
+2. record the new `temperature_quality` and `temperature_frame_seq`;
+3. prioritize retained temperature `offline`; and
+4. publish an updated link status.
+
+A network worker must not later publish the superseded temperature slot.
+Non-valid temperature payloads with null numeric fields are not published to
+`telemetry/temperatures`.
+
+Publish link status immediately on link or temperature-quality transition
+and as a heartbeat no later than 10 seconds after the preceding link-status
+publication. Coalesce ordinary changes so this topic is not published more
+than once per second.
+
+Initial thresholds, based on the observed nominal ten-second telemetry set:
+
+```text
+Pod link stale: no new CRC-valid frame for 30 seconds
+HA link-status deadline: 25 seconds
+HA temperature deadline: 35 seconds
 ```
 
 These are telemetry-health thresholds, not actuator deadman values. They
-must be rechecked against an attended network/UART soak before persistent
-deployment.
+must be rechecked in an attended network/UART soak.
 
-Any CRC/shape error after synchronization:
+Any CRC or shape error after synchronization:
 
-1. marks link `fault` and availability `offline`;
+1. marks link `fault` and retained link/temperature availability `offline`;
 2. invalidates current telemetry;
 3. closes and restores the UART;
-4. exits nonzero so a reviewed supervisor may start a new process and new
+4. exits nonzero so a reviewed supervisor may start a new process and
    `session_id`; and
-5. is never silently skipped within the accepted stream.
-
-The exact supervisor restart policy remains an implementation-review item,
-but it may not conceal a corrupt frame.
+5. is never hidden by automatic resynchronization.
 
 ## Temperature Schema
 
-Topic:
+Topic: `<base>/telemetry/temperatures`
 
-```text
-<base>/telemetry/temperatures
-```
-
-Valid example:
+Only a fully valid temperature observation is published:
 
 ```json
 {
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
+  "mqtt_connection_seq": 1,
   "frame_seq": 123,
   "quality": "valid",
   "left_c": 24.75,
@@ -491,117 +534,116 @@ Valid example:
 }
 ```
 
-Settling/unavailable example:
+Required fields:
 
-```json
-{
-  "schema": "pod3.telemetry.v1",
-  "session_id": "0123456789abcdef0123456789abcdef",
-  "frame_seq": 1,
-  "quality": "settling",
-  "left_c": null,
-  "right_c": null,
-  "heatsink_c": null
-}
-```
+| Field | Type and constraint |
+| --- | --- |
+| `schema` | exact string `pod3.telemetry.v1` |
+| `session_id` | session identifier rule above |
+| `mqtt_connection_seq` | integer `1..2^64-1`, matching active bridge status |
+| `frame_seq` | integer `1..2^64-1`, strictly newer than active cutoff and last accepted temperature |
+| `quality` | exact string `valid` |
+| `left_c` | finite JSON number, not Boolean |
+| `right_c` | finite JSON number, not Boolean |
+| `heatsink_c` | finite JSON number, not Boolean |
 
 Rules:
 
 - units are degrees Celsius;
 - numeric precision is at most `0.01 °C`, matching the observed centidegree
   representation;
-- `quality` is `valid`, `settling`, or `unavailable`;
-- the known all-zero first startup frame is `settling`, not `0 °C`;
+- `quality` has the only permitted value `valid` on this topic;
+- the known all-zero first startup frame is `settling` in link status and
+  produces no temperature payload;
 - a malformed/CRC-invalid frame produces no temperature payload;
-- identical numeric samples are still fresh when carried by a newly
+- identical numeric samples are fresh only when carried by a strictly newer
   accepted `frame_seq`;
+- gaps in `frame_seq` are allowed;
+- a repeated temperature `frame_seq` is a QoS duplicate and does not refresh
+  freshness;
+- a regression is invalid and immediately invalidates current temperature;
 - sensor-value variance is not a freshness test; and
 - the exact numeric plausibility envelope is pending implementation review.
 
 Until that envelope is approved, no live implementation may label a numeric
-sample `valid`. This intentionally leaves FW-06 partially open rather than
-inventing a safety range.
+sample `valid`. This intentionally leaves FW-06 partially open.
 
 Normal publication is once per accepted opcode-`0x41` temperature frame,
-approximately every ten seconds in current evidence. There is no
-change-only suppression; the cadence itself proves freshness and is low
-enough not to flood the broker.
+approximately every ten seconds in current evidence. There is no change-only
+suppression.
 
 ## Application Status Schema
 
-Topic:
-
-```text
-<base>/status/application
-```
-
-Example:
+Topic: `<base>/status/application`
 
 ```json
 {
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
-  "frame_seq": 17,
+  "mqtt_connection_seq": 1,
+  "frame_seq": 123,
   "quality": "observed",
   "version": "1.4.122",
   "build": "d5b41de"
 }
 ```
 
-Connection/reset example:
+Required fields:
 
-```json
-{
-  "schema": "pod3.telemetry.v1",
-  "session_id": "0123456789abcdef0123456789abcdef",
-  "frame_seq": 0,
-  "quality": "unavailable",
-  "version": null,
-  "build": null
-}
-```
+| Field | Type and constraint |
+| --- | --- |
+| `schema` | exact string `pod3.telemetry.v1` |
+| `session_id` | session identifier rule above |
+| `mqtt_connection_seq` | integer `1..2^64-1`, matching active bridge status |
+| `frame_seq` | integer `1..2^64-1`, newer than active cutoff |
+| `quality` | exact string `observed` |
+| `version` | printable ASCII string, length `1..64` |
+| `build` | printable ASCII string, length `1..64` |
 
-Publish only after the bridge observes the application identity in the
-current UART session. Do not fill this from Git, an earlier capture, a
-cached file, bundled update payload, or expected configuration.
+The topic is non-retained. Publish only after the bridge observes application
+identity in the current UART process session and a new frame newer than the
+current MQTT cutoff. Do not fill it from Git, an earlier capture, a cached
+file, bundled update payload, or expected configuration.
 
-This status topic is retained, but it is not telemetry and may contain only
-the non-identifying version/build fields above. On every MQTT connection,
-publish and acknowledge the retained `quality:"unavailable"` reset before
-bridge availability becomes `online`. If the bridge attaches after the
-startup banner, the reset remains authoritative and the HA entity stays
-unavailable.
+`frame_seq` is the latest accepted application-frame freshness witness used
+for this publication; it need not be the original startup-banner frame.
+Version/build may be retained only in process memory within the same UART
+process session. A post-cutoff frame is required before using that
+current-session identity after MQTT reconnect.
 
-Publish application status—whether `observed` or `unavailable`—immediately
-on a state change and as a heartbeat no later than 30 seconds after the
-preceding application-status publication while connected. Coalesce changes
-so this topic is not published more than once per second. Following a broker
-reconnect, first publish the unavailable reset; only after a new UART frame
-may an identity already observed in the same process/UART session be
-republished. Never restore it from disk or a previous process.
-
-Never publish the hardware-information diagnostic.
+Publish immediately when identity becomes observed and as a heartbeat no
+later than 30 seconds after the preceding application-status publication.
+If the bridge attaches after the startup banner and has no current-process
+observation, publish nothing and leave the HA entity unavailable. Never
+publish hardware-information diagnostics.
 
 ## Diagnostic Event Schema
 
-Topic:
-
-```text
-<base>/event/diagnostic
-```
-
-Example:
+Topic: `<base>/event/diagnostic`
 
 ```json
 {
   "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
-  "frame_seq": 7,
-  "event_id": "0123456789abcdef0123456789abcdef:7:fdc1004_config_write_failed",
+  "mqtt_connection_seq": 1,
+  "frame_seq": 123,
+  "event_id": "0123456789abcdef0123456789abcdef:123:fdc1004_config_write_failed",
   "event_type": "fdc1004_config_write_failed",
   "severity": "warning"
 }
 ```
+
+Required fields:
+
+| Field | Type and constraint |
+| --- | --- |
+| `schema` | exact string `pod3.telemetry.v1` |
+| `session_id` | session identifier rule above |
+| `mqtt_connection_seq` | integer `1..2^64-1`, matching active bridge status |
+| `frame_seq` | integer `1..2^64-1`, newer than active cutoff |
+| `event_id` | exact `<session_id>:<frame_seq>:<event_type>` string |
+| `event_type` | exact enum below |
+| `severity` | exact string `warning` |
 
 Allowed `event_type` values:
 
@@ -611,6 +653,8 @@ capwater_unavailable
 flowrate_unavailable
 tec_right_locked_pump
 ```
+
+`severity` is exactly `warning` in this schema.
 
 Required interpretation:
 
@@ -622,488 +666,377 @@ Required interpretation:
   interlock and is not complete TEC safety coverage;
 - raw diagnostic text is never published;
 - each `(session_id, frame_seq, event_type)` is emitted at most once; and
-- QoS 1 is at-least-once, so HA-side alerting may deduplicate by `event_id`.
+- QoS 1 is at-least-once, so HA deduplicates by `event_id`.
 
-Events are not retained and are never replayed after reconnect.
+Events are never retained, written to disk, or replayed. At most one event
+may wait for publishing and at most one QoS-1 packet may be in flight
+globally. An event must begin publishing within two seconds of its UART
+observation. If the event slot is occupied, the broker is not ready, the
+deadline expires, or its PUBACK fails, drop the event and increment
+`diagnostic_event_drop_total`.
 
-## Home Assistant MQTT Discovery
+## Pod MQTT Concurrency, Deadlines, And Non-Replay
 
-The bridge owns one device-discovery publication:
+The UART reader and parser are independent of the MQTT publisher:
 
-```text
-<discovery_prefix>/device/eight_sleep_<node_id>/config
-QoS: 1
-retain: true
-```
+- the UART reader continuously drains the already-open descriptor and never
+  awaits DNS, connect, publish, PUBACK, backoff, or any network operation;
+- the publisher receives state through one bounded overwrite-only latest
+  slot per state topic, never through a FIFO queue;
+- replacing a slot discards the older unsent state;
+- availability-negative changes have priority over ordinary state;
+- events use only the bounded prompt-delivery slot above;
+- no payload is written to disk for retry; and
+- no pre-reconnect observation may be published after reconnect.
 
-Retained device discovery is selected because the bridge is forbidden to
-subscribe to Home Assistant's birth topic. The official HA documentation
-supports retained discovery as the no-subscription alternative and
-recommends device discovery for a device with multiple components:
+There is at most one QoS-1 packet in flight. The publisher is an asynchronous
+state machine; waiting for a PUBACK must never block UART reading.
 
-- https://www.home-assistant.io/integrations/mqtt/
-- https://www.home-assistant.io/integrations/sensor.mqtt/
-- https://www.home-assistant.io/integrations/event.mqtt/
-
-The discovery document must include mandatory `device`, `origin`, and
-`components` maps and exactly the payload below. This is the normative
-discovery template, not an illustrative sketch. Before serialization, the
-implementation constructs this exact object with only these typed string
-substitutions:
-
-| Token | Replacement |
-| --- | --- |
-| `<node_id>` | validated configured `node_id` |
-| `<display_name>` | configured display label after the regex validation above |
-| `<base>` | `eight_sleep/<node_id>/v1` |
-| `<bridge_version>` | reviewed bridge source version |
-
-No other key, component, topic, template, availability input, or event type
-may be generated. The result is compact JSON with stable key ordering and is
-the implementation's golden discovery fixture.
-
-```json
-{
-  "device": {
-    "identifiers": [
-      "eight_sleep_<node_id>"
-    ],
-    "name": "<display_name>",
-    "manufacturer": "Eight Sleep",
-    "model": "Pod 3 (owner-local telemetry)"
-  },
-  "origin": {
-    "name": "pod3-local-telemetry-bridge",
-    "sw_version": "<bridge_version>"
-  },
-  "components": {
-    "left_temperature": {
-      "platform": "sensor",
-      "name": "Left temperature",
-      "default_entity_id": "sensor.<node_id>_left_temperature",
-      "unique_id": "eight_sleep_<node_id>_left_temperature",
-      "state_topic": "<base>/telemetry/temperatures",
-      "value_template": "{{ value_json.left_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.left_c is number else none }}",
-      "device_class": "temperature",
-      "unit_of_measurement": "°C",
-      "state_class": "measurement",
-      "suggested_display_precision": 2,
-      "qos": 1,
-      "expire_after": 35,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/link",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/temperature",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        }
-      ]
-    },
-    "right_temperature": {
-      "platform": "sensor",
-      "name": "Right temperature",
-      "default_entity_id": "sensor.<node_id>_right_temperature",
-      "unique_id": "eight_sleep_<node_id>_right_temperature",
-      "state_topic": "<base>/telemetry/temperatures",
-      "value_template": "{{ value_json.right_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.right_c is number else none }}",
-      "device_class": "temperature",
-      "unit_of_measurement": "°C",
-      "state_class": "measurement",
-      "suggested_display_precision": 2,
-      "qos": 1,
-      "expire_after": 35,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/link",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/temperature",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        }
-      ]
-    },
-    "heatsink_temperature": {
-      "platform": "sensor",
-      "name": "Heatsink temperature",
-      "default_entity_id": "sensor.<node_id>_heatsink_temperature",
-      "unique_id": "eight_sleep_<node_id>_heatsink_temperature",
-      "state_topic": "<base>/telemetry/temperatures",
-      "value_template": "{{ value_json.heatsink_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.heatsink_c is number else none }}",
-      "device_class": "temperature",
-      "unit_of_measurement": "°C",
-      "state_class": "measurement",
-      "suggested_display_precision": 2,
-      "qos": 1,
-      "expire_after": 35,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/link",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/temperature",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        }
-      ]
-    },
-    "bridge_state": {
-      "platform": "sensor",
-      "name": "Bridge state",
-      "default_entity_id": "sensor.<node_id>_bridge_state",
-      "unique_id": "eight_sleep_<node_id>_bridge_state",
-      "device_class": "enum",
-      "options": [
-        "starting",
-        "running",
-        "fault",
-        "stopping"
-      ],
-      "entity_category": "diagnostic",
-      "state_topic": "<base>/status/bridge",
-      "value_template": "{{ value_json.state if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['starting', 'running', 'fault', 'stopping'] else none }}",
-      "qos": 1,
-      "expire_after": 65,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/status/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline",
-          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['starting', 'running', 'fault', 'stopping'] else 'offline' }}"
-        }
-      ]
-    },
-    "link_state": {
-      "platform": "sensor",
-      "name": "Link state",
-      "default_entity_id": "sensor.<node_id>_link_state",
-      "unique_id": "eight_sleep_<node_id>_link_state",
-      "device_class": "enum",
-      "options": [
-        "synchronizing",
-        "healthy",
-        "stale",
-        "fault"
-      ],
-      "entity_category": "diagnostic",
-      "state_topic": "<base>/status/link",
-      "value_template": "{{ value_json.state if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['synchronizing', 'healthy', 'stale', 'fault'] else none }}",
-      "qos": 1,
-      "expire_after": 25,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/status/link",
-          "payload_available": "online",
-          "payload_not_available": "offline",
-          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['synchronizing', 'healthy', 'stale', 'fault'] else 'offline' }}"
-        }
-      ]
-    },
-    "telemetry_age": {
-      "platform": "sensor",
-      "name": "Temperature telemetry age",
-      "default_entity_id": "sensor.<node_id>_temperature_telemetry_age",
-      "unique_id": "eight_sleep_<node_id>_temperature_telemetry_age",
-      "device_class": "duration",
-      "unit_of_measurement": "s",
-      "state_class": "measurement",
-      "suggested_display_precision": 3,
-      "entity_category": "diagnostic",
-      "state_topic": "<base>/status/link",
-      "value_template": "{{ ((value_json.last_temperature_frame_age_ms / 1000) | round(3)) if value_json.schema == 'pod3.telemetry.v1' and value_json.last_temperature_frame_age_ms is number else none }}",
-      "qos": 1,
-      "expire_after": 25,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/status/link",
-          "payload_available": "online",
-          "payload_not_available": "offline",
-          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.last_temperature_frame_age_ms is number else 'offline' }}"
-        }
-      ]
-    },
-    "application_version": {
-      "platform": "sensor",
-      "name": "Application version",
-      "default_entity_id": "sensor.<node_id>_application_version",
-      "unique_id": "eight_sleep_<node_id>_application_version",
-      "entity_category": "diagnostic",
-      "state_topic": "<base>/status/application",
-      "value_template": "{{ (value_json.version ~ ' / ' ~ value_json.build) if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'observed' and value_json.version is string and (value_json.version | length) > 0 and value_json.build is string and (value_json.build | length) > 0 else none }}",
-      "qos": 1,
-      "expire_after": 65,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/link",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/status/application",
-          "payload_available": "online",
-          "payload_not_available": "offline",
-          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'observed' and value_json.version is string and (value_json.version | length) > 0 and value_json.build is string and (value_json.build | length) > 0 else 'offline' }}"
-        }
-      ]
-    },
-    "diagnostic_event": {
-      "platform": "event",
-      "name": "Diagnostic event",
-      "default_entity_id": "event.<node_id>_diagnostic_event",
-      "unique_id": "eight_sleep_<node_id>_diagnostic_event",
-      "entity_category": "diagnostic",
-      "state_topic": "<base>/event/diagnostic",
-      "value_template": "{{ value if value_json.schema == 'pod3.telemetry.v1' else none }}",
-      "event_types": [
-        "fdc1004_config_write_failed",
-        "capwater_unavailable",
-        "flowrate_unavailable",
-        "tec_right_locked_pump"
-      ],
-      "qos": 1,
-      "availability_mode": "all",
-      "availability": [
-        {
-          "topic": "<base>/availability/bridge",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        },
-        {
-          "topic": "<base>/availability/link",
-          "payload_available": "online",
-          "payload_not_available": "offline"
-        }
-      ]
-    }
-  }
-}
-```
-
-Discovery requirements:
-
-- identifiers and unique IDs use only `eight_sleep_<node_id>` plus fixed
-  component suffixes;
-- no `connections`, MAC, serial number, configuration URL, hardware identity,
-  command topic, or control component appears;
-- `force_update` is deliberately omitted/default-false; identical valid
-  temperature messages reset `expire_after` without forcing recorder churn;
-- `link_state` and `telemetry_age` deliberately remain gated by bridge and
-  schema health rather than link availability, so they can display
-  `stale`/`fault` while the bridge is still running;
-- temperature entities have three retained availability inputs: bridge,
-  link, and bridge-generated temperature validity/freshness;
-- a `settling`, `unavailable`, null, nonnumeric, missing, wrong-schema, or
-  35-second-missing temperature produces retained temperature `offline`;
-- event types exactly match the whitelist above; and
-- removing the bridge requires an explicit separately authorized retained
-  empty payload to this one discovery topic.
-
-The separate temperature-availability input is required because HA `2026.7.1`
-resets an MQTT sensor's `expire_after` timer before evaluating its state
-template, and a template result of `None` sets `unknown`, not necessarily
-`unavailable`. Therefore `null` handling alone is not a safety or freshness
-boundary. A dedicated retained topic also avoids carrying an old in-memory
-quality result across a broker reconnect. This behavior is verified in the
-official source:
-
-- https://github.com/home-assistant/core/blob/2026.7.1/homeassistant/components/mqtt/sensor.py#L285-L317
-- https://github.com/home-assistant/core/blob/2026.7.1/homeassistant/components/mqtt/entity.py#L625-L726
-
-The rendered discovery document must validate on the installed HA version
-and become a byte-exact implementation fixture before broker provisioning.
-
-### Required HA State-Transition Fixtures
-
-The HA-side review must exercise these sequences against the rendered
-discovery document:
-
-| Sequence | Required result |
-| --- | --- |
-| discovery plus retained bridge/link/temperature availability, no telemetry yet | all temperatures unavailable |
-| valid temperature | corresponding numeric states available |
-| valid → identical valid before 35 s | states remain available; expiration is refreshed without `force_update` |
-| valid → `settling` | all temperature entities immediately unavailable |
-| valid → `unavailable` | all temperature entities immediately unavailable |
-| valid → no temperature message for 35 s | temperature entities expire unavailable |
-| HA restart | retained discovery/availability restore configuration; temperatures stay unavailable until a new nonretained valid message |
-| broker restart | reconnect republishes link and temperature offline, bridge online, and discovery; no cached telemetry; temperatures wait for a new valid message |
-| Pod/UART disconnect | retained link offline makes temperatures and application unavailable |
-| missing/wrong wire schema | affected entity unavailable or event suppressed; never guessed |
-
-## Connect, Reconnect, And Buffering
-
-The client uses a clean MQTT session:
+Exact initial network deadlines:
 
 ```text
-MQTT 3.1.1: clean_session=true
-MQTT 5: clean_start=true, session_expiry_interval=0
-keepalive: 15 seconds
+TCP/MQTT connect through CONNACK: 10 seconds
+every QoS-1 PUBACK:                5 seconds
+event admission-to-publish:       2 seconds
 ```
 
-Protocol selection depends on the eventual client library; the contract does
-not require MQTT 5.
+On connect or PUBACK timeout, transport loss, or MQTT protocol error:
 
-Connection order:
+1. classify and increment the broker fault without classifying a UART fault;
+2. forcibly close the MQTT transport so the LWT remains the crash backstop;
+3. discard all application slots and in-flight/pending publish state;
+4. destroy the MQTT client object;
+5. continue servicing and validating UART;
+6. reconnect with exponential backoff `1, 2, 4, 8, 16, 32, 60` seconds,
+   capped at 60 seconds with bounded jitter; and
+7. create a fresh MQTT client object before the next attempt.
 
-1. complete the bounded privileged initialization above: validate local
-   config/credential metadata, validate UART identity/ownership, open and
-   configure the exact UART read-only descriptor, permanently drop
-   privilege, and prove privilege cannot be regained;
-2. create a fresh MQTT client object with the fixed client ID and register
-   the retained bridge `offline` LWT;
-3. connect and receive `CONNACK`;
-4. publish retained link `offline` and receive its QoS-1 `PUBACK`;
-5. publish retained temperature `offline` and receive its QoS-1 `PUBACK`;
-6. publish retained application `quality:"unavailable"` and receive its
-   QoS-1 `PUBACK`;
-7. publish the retained discovery document and receive its QoS-1 `PUBACK`;
-8. publish immediate bridge `starting` and link `synchronizing` status;
-9. publish retained bridge `online` and receive its QoS-1 `PUBACK`;
-10. drain pending UART input through nonblocking `EAGAIN`, without publishing
-   it, and reset parser/per-connection publication state at that boundary;
-11. synchronize on two consecutive CRC-valid application frames received
-    after the drain boundary;
-12. wait for a newly observed applicable frame;
-13. if application identity was observed during this same process/UART
-    session, republish that retained observed status and receive `PUBACK`;
-14. publish immediate bridge `running` and link `healthy` status;
-15. publish retained link `online` and receive its QoS-1 `PUBACK`; and
-16. publish only telemetry/events observed after the current connection's
-    drain boundary.
+Recreating the client object is mandatory; the implementation may not rely
+on an unproven library claim that queued or in-flight QoS messages were
+forgotten.
 
-Publishing link and temperature `offline` plus application `unavailable`
-before bridge `online` prevents a reconnect window where HA could combine a
-fresh bridge-online value with stale retained health, freshness, or
-application identity.
+At every successful `CONNACK`:
 
-On network or broker loss:
+1. increment `mqtt_connection_seq`;
+2. capture `mqtt_cutoff_frame_seq`;
+3. clear all state/event slots and any prior connection readiness;
+4. publish retained link `offline` and receive bounded PUBACK;
+5. publish retained temperature `offline` and receive bounded PUBACK;
+6. publish immediate bridge `starting` and link `synchronizing` status;
+7. publish retained bridge `online` and receive bounded PUBACK;
+8. wait for a newly accepted frame with
+   `frame_seq > mqtt_cutoff_frame_seq`;
+9. publish fresh bridge `running` status;
+10. publish fresh link status and retained link `online`;
+11. publish application status only after the current-process identity and a
+    post-cutoff frame are both established; and
+12. publish temperature only from a post-cutoff valid observation, followed
+    by retained temperature `online`.
 
-- the bridge may continue reading and validating the UART as sole owner;
-- no MQTT payload is queued for later delivery;
-- any unacknowledged telemetry/event publish is discarded rather than
-  retransmitted on the new connection;
-- the selected client library must either prove that clean reconnect drops
-  its local in-flight/queued state or recreate the client object;
-- no prior telemetry sample or event is cached for reconnect publication;
-  the only bounded status exception is current-process application identity,
-  which remains unavailable until a new post-boundary UART frame;
-- reconnect uses exponential backoff `1, 2, 4, 8, 16, 32, 60` seconds,
-  capped at 60 seconds with bounded jitter;
-- after reconnect, the existing UART descriptor is not reopened and no
-  privilege is regained; and
-- the connection sequence above repeats from `CONNACK`, including retained
-  link and temperature `offline`, retained application reset, retained
-  discovery publication, UART drain/parser reset, and a new post-boundary
-  frame before link `online`.
-
-No telemetry captured before the latest successful MQTT connection may be
-published after it. This is stricter than merely setting MQTT retained
-false. Freshly generated availability, bridge/link status, and the static
-discovery document are not telemetry replay and may be published during
-connection setup. The explicit retained application-unavailable reset is
-also connection state, not a restored observation.
-
-The complete retained discovery document is republished on every successful
-connection, including every reconnect, and its `PUBACK` is required before
-UART synchronization. Therefore a broker restart that loses retained state
-is repaired by the reconnect path without an HA birth-topic subscription.
+The UART is not drained, closed, reopened, or resynchronized on MQTT
+reconnect. The cutoff separates current publication eligibility while the
+reader remains synchronized and prevents a broker problem from masquerading
+as a UART problem.
 
 On clean shutdown:
 
-- publish temperature `offline`;
-- publish link `offline`;
-- publish retained application `quality:"unavailable"`;
-- publish bridge `offline`;
-- receive the required QoS-1 acknowledgements while the connection remains
+- publish retained temperature `offline`;
+- publish retained link `offline`;
+- publish a final non-retained bridge `stopping` status if the connection is
   usable;
+- publish retained bridge `offline`;
+- receive bounded QoS-1 acknowledgements while possible;
 - restore and close UART;
 - disconnect MQTT; and
 - send no subsystem command.
 
-On crash, the broker LWT makes bridge availability `offline`. Because HA
-temperature entities require bridge, link, and temperature availability, a
-stale retained link or temperature `online` cannot keep them available.
+## HA-Owned Read-Only Integration
+
+The Pod publishes no Discovery payload. A small tracked HA custom integration
+owns entity definitions and consumes this contract using the exported
+Home Assistant MQTT APIs:
+
+```text
+mqtt.async_subscribe
+mqtt.async_subscribe_connection_status
+mqtt.is_connected
+mqtt.ReceiveMessage
+```
+
+The integration uses ordinary `SensorEntity`, `BinarySensorEntity`, and
+`EventEntity` classes. It must not inherit `RestoreEntity`, `RestoreSensor`,
+or another state-restoring class.
+
+The integration:
+
+- subscribes once to each of the eight exact topics through one coordinator,
+  not once per entity;
+- publishes nothing;
+- registers no service or command/control entity;
+- performs no UART, Pod SSH, or network action other than receiving through
+  HA's existing MQTT client;
+- initializes every entity unavailable before first addition to HA; and
+- exposes no current numeric state restored from recorder or entity cache.
+
+### Synchronous Connection-Generation Coordinator
+
+One coordinator owns all MQTT callbacks, parsing, identity, sequence,
+deadlines, and entity updates.
+
+Setup order:
+
+1. construct the coordinator and entities in unavailable state;
+2. register a synchronous `@callback` connection-status handler;
+3. immediately and synchronously seed that handler with
+   `mqtt.is_connected(hass)`, with no `await` between registration and seed;
+4. register exactly one subscription callback for each exact topic;
+5. set `subscriptions_registered` only after all eight registrations
+   succeed; and
+6. add entities while they remain unavailable.
+
+Every disconnect, reconnect, integration reload, or initial connected seed
+increments an HA-local connection generation and synchronously clears:
+
+- current values and attributes;
+- active Pod session/connection identity;
+- bridge, link, temperature, and application readiness;
+- sequence trackers and deduplication state; and
+- all generation-tagged timers.
+
+The connection callback remains bounded and synchronous so the clear occurs
+before Core resubscribes and retained messages arrive. Subscription callbacks
+are also bounded and synchronous. If work is ever offloaded, it captures the
+generation and rechecks it before applying a result.
+
+Expose separate diagnostic states for:
+
+```text
+HA MQTT client connected
+all eight subscriptions registered
+current-generation delivery ready
+Pod bridge heartbeat/transport health
+UART/parser health
+temperature quality/freshness
+application identity freshness
+broker fault and dropped-event counters
+HA malformed/sequence diagnostic count
+```
+
+A plain broker connection never makes Pod telemetry available.
+
+### Retained Replay And Positive Recovery
+
+`ReceiveMessage.retain` is authoritative:
+
+- exact availability `offline`, whether retained or live, invalidates the
+  corresponding gate immediately;
+- retained `online` is ignored as positive evidence;
+- any retained JSON status, application identity, telemetry, or event is
+  ignored as positive evidence;
+- a valid non-retained bridge status adopts the active
+  `(session_id, mqtt_connection_seq)` and proves current-generation delivery;
+- a valid non-retained link status must match that active identity;
+- temperature and application status must be non-retained, match the active
+  identity, and arrive only after their prerequisite gates; and
+- a later negative indication always invalidates immediately.
+
+An accepted non-retained `running` bridge status clears the bridge-negative
+latch for that active tuple. An accepted non-retained `healthy` link status
+clears the link-negative latch. An accepted strictly newer valid temperature
+clears the temperature-negative latch. No other message clears those latches,
+and each clear is scoped to the current HA generation and active tuple.
+
+The bridge, link, and temperature retained topics are negative gates, not
+positive availability sources. Their stale retained `online` values cannot
+re-arm an entity after HA start or broker reconnect.
+
+### Cross-Topic Identity And Sequence State Machine
+
+Only a complete, non-retained bridge-status message may adopt an active
+`(session_id, mqtt_connection_seq)`.
+
+If a later valid bridge status announces a different session or connection
+tuple, clear all dependent state before adopting it. A malformed bridge
+status clears the active identity and all dependent state.
+
+For the active tuple:
+
+- link status must match both values;
+- application status must match both values;
+- temperature must match both values and arrive after fresh `running` bridge
+  status and fresh `healthy` link status;
+- a temperature `frame_seq` must be strictly greater than the last accepted
+  temperature sequence;
+- an equal temperature sequence is a QoS-1 duplicate and is ignored without
+  refreshing freshness;
+- a lower temperature sequence is invalid, clears current temperature, and
+  increments the HA diagnostic counter;
+- gaps are allowed;
+- event IDs are deduplicated within the active tuple; and
+- a mismatched identity invalidates the affected dependent gate rather than
+  being queued for later.
+
+Messages received before all subscription registrations complete may
+invalidate through exact negative availability, but cannot supply positive
+evidence. They are not buffered; bounded heartbeats provide recovery.
+
+### HA-Owned Freshness Timers
+
+All deadlines use HA monotonic time and capture both HA generation and active
+Pod identity. An old timer callback must recheck both before changing state.
+
+Initial deadlines:
+
+```text
+bridge status:      65 seconds after a valid live bridge heartbeat
+link status:        25 seconds after a valid live link heartbeat
+temperature:        35 seconds after a strictly newer valid temperature
+application status: 65 seconds after a valid live application heartbeat
+```
+
+Temperature is available only while all are true:
+
+1. HA MQTT is connected;
+2. all exact subscriptions are registered;
+3. a fresh non-retained bridge status established the active tuple and its
+   state is `running`;
+4. a fresh non-retained link status matches the tuple, reports `healthy`,
+   reports `temperature_quality:"valid"`, and remains inside its deadline;
+5. a fresh non-retained valid temperature matches the tuple and has a
+   strictly newer `frame_seq`; and
+6. no later retained/live negative gate or malformed affected payload has
+   invalidated it.
+
+Malformed bridge, link, or temperature payloads immediately invalidate the
+affected current state and increment a saturating HA-local diagnostic
+counter capped at `2^64-1`. Malformed application status invalidates
+application identity.
+Malformed events are dropped and counted without invalidating temperatures.
+
+### HA Load, Unload, And Upgrade Failure
+
+If the custom integration fails to import, set up, reload, or remain
+compatible after an HA upgrade, its entities must be absent or unavailable.
+They must never remain as live-looking restored values. Unload clears state
+and timers before unsubscribing.
+
+The focused integration suite must run against every proposed HA version
+before upgrade. Historical recorder rows may remain visible as history, but
+current entity state starts unavailable.
+
+## Shared Golden Fixtures And Compatibility
+
+The canonical cross-repository fixture set is:
+
+```text
+fixtures/mqtt/pod3-telemetry-v1-golden.json
+fixture format: pod3.telemetry.golden.v1
+wire schema: pod3.telemetry.v1
+```
+
+It contains valid and deliberately invalid raw payload strings so duplicate
+keys, malformed JSON, non-finite numbers, Boolean-as-integer values, identity
+errors, and retained/live treatment remain testable.
+
+The HA repository must carry an exact reviewed copy, record:
+
+- this repository's immutable source commit;
+- the fixture SHA-256; and
+- the exact `pod3.telemetry.v1` compatibility decision.
+
+Both repositories test their producer/consumer behavior against the same
+bytes. No Git submodule, floating URL, runtime GitHub fetch, or network
+dependency is allowed. A fixture change is a reviewed cross-repository
+contract change, not an incidental test update.
+
+Unknown additive scalar fields may be accepted under `pod3.telemetry.v1`.
+Required fields/types, enum meanings, units, topic meanings, retain behavior,
+identity/sequence rules, and availability semantics cannot change.
+
+Document revision and wire compatibility remain separate:
+
+```text
+document_contract_version: 0.1.0-draft.3
+accepted runtime schema: pod3.telemetry.v1
+topic generation: v1
+```
+
+`document_contract_version` is never emitted on MQTT. A breaking wire change
+requires a new exact schema string and topic generation such as `/v2`, plus a
+reviewed migration. Neither repository consumes a floating branch as
+authority.
+
+## Required HA State-Machine Tests
+
+The HA integration must test at least:
+
+| Sequence | Required result |
+| --- | --- |
+| HA startup with populated restore cache | entities initialize unavailable; cache is not adopted |
+| retained positive replay | retained online/status/identity never re-arms |
+| retained offline replay | affected gate invalidates immediately |
+| new valid bridge → link → temperature | numeric temperatures become available |
+| valid → identical values with newer sequence | freshness advances without requiring value variance |
+| valid → settling/unavailable link quality | pending temperature slot is superseded; entities unavailable |
+| valid → no temperature for 35 seconds | temperature unavailable |
+| duplicate temperature sequence | ignored; deadline not refreshed |
+| gap in temperature sequence | accepted |
+| regressed temperature sequence | temperature invalidated and diagnostic incremented |
+| new Pod session or MQTT connection sequence | all dependent state clears before new tuple adoption |
+| HA-first broker restart, retained state preserved | unavailable until fresh non-retained current-generation evidence |
+| bridge-first broker restart, retained state preserved | same result |
+| HA-first and bridge-first restart, retained state lost | same result |
+| MQTT integration reload | generation reset; unavailable until fresh |
+| custom-integration reload | generation reset; unavailable until fresh |
+| Pod bridge restart | new tuple clears old state |
+| malformed JSON/type/enum/identity matrices | affected state invalidated; never guessed |
+| old timer fires after new generation | no effect |
+| integration import/setup failure | entities absent or unavailable |
+| Pod/UART disconnect | negative gate or timer makes entities unavailable |
+
+Static tests must prove no MQTT publish call, command entity, service
+registration, or control callback exists in the HA component.
+
+## Independent Wire-Truth Verification
+
+Before persistent deployment, a separately reviewed read-only diagnostic
+procedure must use a third MQTT identity authorized only to read the eight
+exact topics. It may use `mosquitto_sub` or an equivalently bounded client.
+
+The procedure must:
+
+- use deployment secrets outside Git and avoid printing them;
+- capture only the sanitized MQTT payloads defined here;
+- compare payload bytes, topic, retain flag, identity, sequence, and timing
+  against the canonical fixtures and HA entity state;
+- prove the HA integration's displayed values and units match wire truth;
+- leave no persistent subscription, credential, or unprotected capture; and
+- never use the Pod credential, which is publish-only.
+
+This distinguishes a Pod producer defect from an HA parser/display defect.
 
 ## UART Ownership And Diagnostic Operations
 
 The telemetry bridge is the first persistent process in this project to hold
-`/dev/ttymxc2`. The reviewed UART helpers intentionally require exclusive
-ownership and fail closed while the bridge owns the descriptor. The bridge
-and a diagnostic helper must never run concurrently or share the descriptor.
+`/dev/ttymxc2`. The reviewed UART helpers require exclusive ownership and
+fail closed while the bridge owns the descriptor. The bridge and a
+diagnostic helper must never run concurrently or share the descriptor.
 
 Before persistent installation, a separately reviewed operator procedure
-must prove this exact lifecycle:
+must prove:
 
-1. stop the bridge service and prevent automatic restart for the diagnostic
-   window;
-2. confirm the bridge process exited, its UART descriptor closed, and the
-   existing forbidden-owner scan reports no owner;
-3. confirm Home Assistant bridge/link availability becomes `offline`; this
-   is expected fail-closed behavior, not evidence that the Pod rebooted or
-   that the MCU failed;
-4. run exactly one separately reviewed diagnostic helper under that helper's
-   existing physical-report and authorization rules;
-5. review and custody the helper result before any next action;
-6. start the bridge as a new process, using the complete bounded privileged
-   startup and connection order in this contract; and
-7. require link `offline` until fresh post-restart synchronization succeeds.
+1. stop the bridge service and suppress automatic restart;
+2. confirm the process exited, UART closed, and owner scan is clear;
+3. confirm HA entities become unavailable as expected;
+4. run exactly one separately reviewed diagnostic helper;
+5. review and custody that result;
+6. start the bridge as a new process using complete bounded initialization;
+   and
+7. require fresh current-generation status/telemetry before HA availability.
 
 Stopping this telemetry-only bridge sends no MCU command and is not an
-actuator emergency stop. It only removes HA telemetry and releases the UART.
-The exact systemd unit name and exact stop/start commands remain installer
-artifacts, but they must be documented, hash-pinned where applicable, and
-tested before the unit is enabled. No incident may be the first rehearsal of
-this procedure.
+actuator emergency stop. It removes HA telemetry and releases the UART. No
+incident may be the first rehearsal of this procedure.
 
 ## Transport And Network Security
 
@@ -1113,8 +1046,7 @@ Verified HA-side facts:
 broker: Home Assistant official Mosquitto add-on
 advertised ports: 1883 plain, 8883 TLS
 MQTT v5: supported by broker
-MQTT Discovery: enabled
-current discovery prefix: homeassistant
+MQTT Discovery: enabled globally but unused by this integration
 dedicated login: supported, not created
 custom topic ACL: supported, not active
 broker fixed-address reservation: not yet confirmed
@@ -1130,216 +1062,179 @@ proven. Do not claim TLS until the target demonstrates:
 - no insecure/skip-verification mode.
 
 Initial attended telemetry commissioning may use port 1883 only after the
-owner explicitly accepts that credentials and telemetry are unencrypted on
-the local segment and all of these are proven:
+owner explicitly accepts local-segment plaintext and all of these are
+proven:
 
 - stable router reservation for the broker;
 - dedicated Pod credential;
 - exact publish-only ACL and denied SUBSCRIBE test;
 - Firewalla permits Pod-to-broker only on the selected port;
 - Pod WAN block remains active;
-- existing HA/Frigate/other MQTT clients remain functional; and
-- no broker listener is exposed outside the intended local networks.
+- existing HA, Frigate, and other MQTT clients remain functional; and
+- no broker listener is exposed outside intended local networks.
 
 Port 8883 is preferred for final unattended operation if target capability
-and local certificate naming/time prerequisites pass. The 1883-versus-8883
-choice remains an explicit deployment decision, not a silent fallback.
+and local certificate naming/time prerequisites pass. There is no silent
+fallback.
 
-The separately planned Pod-local outbound firewall must eventually allow
-only the selected broker endpoint/port, local NTP, and required local
-administration responses. It remains a later reviewed persistence step.
+The planned Pod-local outbound firewall must eventually allow only the
+selected broker endpoint/port, local NTP, and required local administration
+responses. It remains a later reviewed persistence step after HA operation.
 
 ## Broker Authorization Contract
 
-The Home Assistant side creates a dedicated principal. Its effective policy
-must:
+The Home Assistant side creates a dedicated Pod principal whose effective
+policy must:
 
-- allow write only to the nine exact topics listed above after variable
-  substitution;
+- allow write only to the eight exact topics above;
 - deny every subscription/topic filter;
 - deny publish to all other topics;
-- preserve unrelated existing clients during ACL activation; and
-- prove denial with a client using the Pod credential before the bridge is
-  installed.
+- preserve unrelated clients during ACL activation; and
+- prove denial with the Pod credential before bridge installation.
 
-The ACL implementation belongs to the HA plan. This file owns only the
-resulting permitted topic set.
-
-Mosquitto's official ACL documentation distinguishes topic write/read and
-subscription authorization:
-
-- https://mosquitto.org/documentation/plugins/acl-file/
-- https://mosquitto.org/documentation/dynamic-security/
-
-Do not place the actual username or password in the ACL evidence committed
-to either repository.
+The HA custom integration uses HA Core's existing MQTT client permissions,
+which are broader. Its no-publish property is therefore enforced in source
+and tests, not assumed from broker ACLs.
 
 ## Failure And Freshness Behavior
 
 | Condition | Required result |
 | --- | --- |
-| MQTT connected, UART not yet synchronized | bridge online; link offline; no telemetry |
-| New valid frame received | link online; publish only newly observed applicable payload |
-| No valid frame for 30 seconds | link stale/offline; HA telemetry unavailable |
-| UART frames continue but no valid temperature frame for 35 seconds | link may remain healthy; bridge publishes retained temperature offline and HA expiration is a backstop |
-| `settling`, `unavailable`, null, nonnumeric, or wrong-schema temperature | retained temperature availability immediately offline; old numeric state is not presented as available |
-| UART owner conflict | fail before open; link offline |
-| CRC/shape failure after lock | link fault/offline; no resync that hides the error |
-| Broker disconnect | LWT bridge offline; no queued replay |
-| Broker reconnect | link/temperature offline and application unavailable first; republish discovery; bridge online; link waits for a new post-drain-boundary frame |
+| MQTT connected, no fresh bridge status | all Pod entities unavailable |
+| Retained positive replay | ignored as positive evidence |
+| Retained/live offline availability | corresponding gate invalid immediately |
+| Fresh bridge running, link not fresh | bridge diagnostic may be available; temperatures unavailable |
+| Fresh healthy link, no current-generation temperature | temperatures unavailable |
+| Strictly newer valid temperature | numeric temperature available |
+| No valid frame for 30 seconds | Pod link stale/offline; HA link/temperature unavailable |
+| UART frames continue but no valid temperature for 35 seconds | link may remain healthy; temperature unavailable |
+| Settling/unavailable temperature observation | pending valid slot cleared; retained temperature offline; no null telemetry publish |
+| Malformed affected MQTT payload | affected HA state invalidated; bounded counter increments |
+| CRC/shape failure after UART lock | link fault/offline; no hidden resync |
+| Slow/missing PUBACK | broker fault; UART reader continues; client recreated; no replay |
+| Broker reconnect | new cutoff and HA generation; retained positives ignored; wait for fresh live evidence |
 | Pod reboot | new session ID; no restored telemetry |
-| All-zero startup temperatures | quality settling; numeric values null |
+| All-zero startup temperatures | link quality settling; no numeric publish |
 | FDC1004 error absent | unknown/not observed; never “healthy” |
-| FDC1004 error observed | whitelisted event; never infer dry/safe |
-| Unknown diagnostic text | local bounded count only; do not publish raw |
-| Bridge stop/crash | no UART command; HA availability fails closed |
-| Bridge intentionally stopped for a diagnostic helper | HA unavailable as expected; verify sole ownership before helper and perform full fresh startup afterward |
-
-## Compatibility Policy
-
-The document revision and wire compatibility marker are deliberately
-separate:
-
-```text
-document_contract_version: 0.1.0-draft.2
-accepted runtime schema: pod3.telemetry.v1
-topic generation: v1
-```
-
-`document_contract_version` identifies this reviewed prose and is never
-emitted in MQTT payloads. A documentation-only correction can change it
-without making working payloads ambiguous. Every JSON state/event payload
-must carry the exact string `"schema":"pod3.telemetry.v1"`.
-
-This document uses semantic-version intent:
-
-- **major:** topic removal/rename, meaning change, unit change, incompatible
-  payload shape, identifier migration, or availability semantic change;
-- **minor:** additive topic, optional field, enum value, or discovery
-  component that old consumers can safely ignore; and
-- **patch:** clarification or test/evidence improvement with no wire change.
-
-Pre-`1.0.0` rules are stricter:
-
-- every revision is reviewed as potentially incompatible;
-- the HA plan records both the canonical GitHub URL and exact reviewed commit;
-- neither side consumes a floating branch as authority;
-- this draft accepts only the exact runtime schema
-  `pod3.telemetry.v1`; it does not parse a “major” out of a `0.x` document
-  version;
-- a missing or different runtime schema is unavailable/suppressed, not
-  guessed;
-- producers emit only one runtime schema per process session; and
-- ACL and discovery updates land in a coordinated, rollback-capable change.
-
-Within `pod3.telemetry.v1`, consumers ignore newly added unknown fields, but
-required field names/types, existing enum meanings, units, topic meanings,
-availability semantics, and discovery identifiers cannot change. A
-compatible field addition still requires a reviewed document revision. Any
-breaking wire change requires a new exact schema string and a new topic
-generation such as `/v2`, with a separately reviewed migration. A future
-stable document `1.0.0` may retain `/v1` and `pod3.telemetry.v1` if the wire
-contract is unchanged.
+| FDC1004 error observed | allowlisted event; never infer dry/safe |
+| Unknown diagnostic text | dropped and counted; never publish raw |
+| Event cannot publish promptly | drop and expose counter; never queue/replay |
+| HA integration fails to load | entities absent or unavailable |
+| Bridge stop/crash | no UART command; HA fails closed |
 
 ## Build And Acceptance Evidence Required
 
-Before any live bridge run, the implementation must provide:
+Before any live bridge or HA integration run:
 
-1. source and AST/static evidence of zero UART write, generic ioctl,
-   tcsendbreak, I2C, GPIO, service-control, subprocess, command opcode,
-   MQTT subscribe, and command-topic paths;
-2. a literal or generated exact publish-topic allowlist matching this file;
-3. tests that reject every topic outside the allowlist;
-4. golden fixtures for every JSON payload and the retained device-discovery
-   document;
-5. a PTY/fake-stream test for synchronization, CRC failure, all-zero startup,
-   stale timeout, and identical-but-fresh readings;
-6. HA-version fixtures for every state transition in the discovery section,
-   including valid-to-nonvalid quality and all restart/disconnect cases;
-7. a fake-broker/integration test proving no telemetry replay after
-   reconnect and discovery republication on every connection;
-8. broker evidence that the dedicated principal cannot SUBSCRIBE and cannot
-   publish outside the exact topics;
-9. target import/library inventory before choosing an MQTT dependency;
-10. live kernel counter evidence that UART TX does not increment;
-11. exact `O_RDONLY` descriptor evidence and termios restoration;
-12. bounded logs with no credential, raw identity, raw frame, or unknown
-    diagnostic text;
-13. process crash/restart and broker-restart acceptance;
-14. attended proof of the bridge-stop/diagnostic-helper/bridge-restart
-    ownership procedure;
-15. attended Wi-Fi/reachability soak;
-16. exact A/B installation and rollback artifacts before persistence; and
-17. independent source/result review before enabling the systemd unit.
+1. Pod source and AST/static evidence must show zero UART write, generic
+   ioctl, tcsendbreak, I2C, GPIO, service control, subprocess, command opcode,
+   MQTT subscribe, and command-topic paths.
+2. HA source/static evidence must show zero MQTT publish, command entity,
+   service registration, and control callback.
+3. Both implementations must enforce the same exact eight topics and reject
+   every topic outside their role.
+4. Both repositories must pass the exact shared golden fixtures.
+5. The Pod must pass PTY/fake-stream tests for synchronization, CRC failure,
+   startup settling, stale timeout, identical values, slot supersession,
+   cutoff enforcement, and continuous UART reading during broker stalls.
+6. The HA integration must pass every state-machine test above on the target
+   HA version.
+7. Fake-broker tests must prove bounded connect/PUBACK waits, fresh client
+   construction, no in-flight replay, bounded event loss, and visible drop
+   counters.
+8. Broker evidence must prove the Pod principal cannot SUBSCRIBE or publish
+   outside the eight topics.
+9. Target import/library inventory must precede MQTT dependency selection.
+10. Live kernel counters must prove UART TX does not increment.
+11. Exact `O_RDONLY` descriptor and termios restoration evidence is required.
+12. Logs must be bounded and contain no credential, raw identity/frame, or
+    unknown diagnostic text.
+13. Process, HA, MQTT integration, custom integration, and broker restart
+    cases must pass.
+14. The bridge-stop/helper/bridge-start ownership procedure must pass
+    attended.
+15. The independent read-only wire-truth comparison must match HA.
+16. A Wi-Fi/reachability soak must pass.
+17. Exact A/B installation and rollback artifacts must exist before
+    persistence.
+18. Independent source/result review is required before enabling either
+    persistent component.
 
-No Home Assistant actuation entity or command ACL may be present during
-these tests.
+No Home Assistant actuation entity or command ACL may be present.
 
 ## Rollback Boundary
 
-No bridge is installed yet, so a tested rollback does not yet exist.
-Persistent deployment is blocked until a reviewed installer:
+No bridge or HA custom integration is installed yet, so a tested rollback
+does not yet exist.
+
+Persistent Pod deployment is blocked until a reviewed installer:
 
 - writes symmetric owner-controlled files to both A/B slots;
 - preserves preimages and exact hashes;
 - installs the bridge disabled before separate enable authorization;
-- can disable/remove the bridge without unmasking vendor cloud/thermal
-  services;
-- restores prior NetworkManager and systemd state;
-- removes the retained discovery document only under a separate explicit
-  cleanup authorization; and
+- can disable/remove it without unmasking vendor cloud/thermal services;
+- restores prior NetworkManager and systemd state; and
 - leaves the Pod safe if either slot boots.
 
-For a telemetry-only runtime failure, stopping the bridge changes no actuator
-state because the bridge has no transmit capability.
+Persistent HA deployment is blocked until a reviewed installation:
+
+- preserves the HA repository/config preimage;
+- installs the integration disabled or unloaded first;
+- can unload/remove it without altering broker credentials or unrelated
+  integrations;
+- proves old entities become absent/unavailable; and
+- documents the exact supported HA version and focused upgrade test.
+
+Stopping either telemetry-only component changes no actuator state because
+the Pod bridge has no transmit capability.
 
 ## Question Disposition
 
 | ID | Disposition |
 | --- | --- |
-| FW-01 | Answered: repository/path and this tracked owner are named above. |
+| FW-01 | Answered: repository, contract, and fixture paths are named above. |
 | FW-02 | Partial: Linux i.MX8M bridge and Frozen `/dev/ttymxc2`; MQTT library/version deferred pending target inventory. |
 | FW-03 | Deferred: TLS/CA/name/time validation must be proven; no insecure fallback. |
 | FW-04 | Proposed: operator-chosen `node_id`, derived fixed client/device IDs, random session ID. |
-| FW-05 | Answered for draft v0.1: nine exact publish topics listed above. |
-| FW-06 | Partial: exact current schemas defined; numeric temperature plausibility envelope and future telemetry families deferred. |
-| FW-07 | Answered: frame-driven ~10-second temperature cadence; bridge/application status no later than 30 seconds; link status no later than 10 seconds; immediate state changes; no temperature change suppression. |
-| FW-08 | Answered: QoS/retain table above. |
-| FW-09 | Answered: retained bridge/link/temperature availability, LWT, bounded backoff, no offline buffer/replay. |
-| FW-10 | Answered: exact bridge-owned retained device-discovery document above, republished on every connection; no HA birth subscription. |
+| FW-05 | Answered for draft v0.1: eight exact Pod publish topics. |
+| FW-06 | Partial: exact schemas defined; numeric temperature plausibility envelope and future telemetry families deferred. |
+| FW-07 | Answered: frame-driven temperature cadence, bounded status heartbeats, bounded events, and no replay queue. |
+| FW-08 | Answered: exact QoS/retain table above. |
+| FW-09 | Answered: retained negative gates, LWT, bounded deadlines/backoff, fresh clients, and no offline replay. |
+| FW-10 | Answered: HA owns a tracked custom integration; Pod publishes no Discovery and subscribes to no HA birth topic. |
 | FW-11 | Proposed: strict root-only config and credential JSON paths/modes above. |
-| FW-12 | Answered as a mandatory evidence checklist; implementation evidence does not yet exist. |
-| FW-13 | Answered: bridge version and currently observed application identity only; no hardware identity/raw diagnostics. |
-| FW-14 | Answered by startup/reconnect/failure tables and UART diagnostic-ownership procedure; persistent cold-start orchestration remains separate. |
-| FW-15 | Deferred and deployment-blocking: exact A/B installer/rollback must be implemented and tested. |
-| NET-01 | Answered outside the wire contract: Firewalla manages the current network policy. |
-| NET-02 | Deployment-only and intentionally absent from Git; owner/network side must confirm it. |
+| FW-12 | Answered as mandatory cross-repository evidence; implementation evidence does not yet exist. |
+| FW-13 | Answered: reviewed bridge version and currently observed application identity only. |
+| FW-14 | Answered by startup/reconnect/failure and diagnostic-ownership rules; persistent cold-start orchestration remains separate. |
+| FW-15 | Deferred and deployment-blocking: exact Pod and HA installation/rollback must be implemented and tested. |
+| NET-01 | Answered outside the wire contract: Firewalla manages current network policy. |
+| NET-02 | Deployment-only and intentionally absent from Git. |
 | NET-03 | Pending: router-side broker reservation must be confirmed. |
-| NET-04 | Pending owner decision after target TLS probe; 1883 is attended commissioning only, 8883 preferred if fully validated. |
+| NET-04 | Pending owner decision after target TLS probe; 1883 is attended commissioning only, 8883 preferred if validated. |
 
 ## Questions Returned To Home Assistant / Network Owner
 
 | ID | Question |
 | --- | --- |
 | HA-01 | Confirm the broker address has a router-side reservation and remains stable. |
-| HA-02 | Confirm whether the installed Mosquitto customization path can enforce exact write-only topics plus denied SUBSCRIBE without disrupting existing clients. |
-| HA-03 | Validate the normative retained device-discovery payload above on installed HA `2026.7.1` and confirm all component/unique IDs remain stable across reload. |
-| HA-04 | Run every required HA state-transition fixture, including the three retained temperature-entity availability inputs, `expire_after: 35`, identical fresh values, HA/broker restart, and Pod disconnect. |
-| HA-05 | Choose final non-secret `node_id` and `display_name`; do not send credentials. |
-| HA-06 | Choose the 1883 commissioning or validated-8883 path after the firmware-side capability probe. |
-| HA-07 | Confirm Firewalla permits the Pod to the exact broker endpoint/port while preserving the Pod WAN block. |
-| HA-08 | Define recorder retention and dashboard presentation for temperature and diagnostic entities. |
+| HA-02 | Confirm and test exact write-only Pod ACLs plus denied SUBSCRIBE without disrupting existing clients. |
+| HA-03 | Implement and review the HA-owned read-only custom integration against the exact contract and shared fixtures. |
+| HA-04 | Run the full HA generation, retained-replay, malformed-input, timer, reload, and restart matrix above. |
+| HA-05 | Choose final non-secret `node_id`, display name, area, and entity presentation. |
+| HA-06 | Choose attended 1883 or validated 8883 after the firmware-side capability probe. |
+| HA-07 | Confirm Firewalla permits only the required Pod-to-broker path while preserving the Pod WAN block. |
+| HA-08 | Define recorder retention, dashboard presentation, and diagnostic visibility. |
 
 ## Current Next Step
 
 This draft requires:
 
-1. independent first-principles review, including Claude;
-2. read-only HA-agent review against the installed broker/HA behavior;
-3. reconciliation of review findings in the draft PR; and
-4. merge only after the owner accepts the final contract.
+1. full-contract first-principles review by Claude;
+2. read-only HA-agent review against HA `2026.7.1` APIs and state behavior;
+3. reconciliation of any findings in this draft PR;
+4. owner acceptance and merge of the contract and fixtures; and
+5. separate implementation/review cycles in the Pod and HA repositories.
 
-Only after merge should the HA repository remove its ignored handoff and pin
-the canonical URL plus reviewed commit. Bridge implementation begins
-afterward and remains offline until its own source review and live
-authorization.
+Only after merge should the HA repository replace its ignored handoff with
+the reviewed integration plan and pin the canonical URL, commit, fixture
+hash, and wire schema. No implementation or deployment is authorized here.
