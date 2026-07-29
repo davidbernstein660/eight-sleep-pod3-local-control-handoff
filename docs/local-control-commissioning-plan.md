@@ -494,7 +494,10 @@ network interruption.
 Home Assistant calls this same rollout “Phase 1.” Its canonical mode name is
 `telemetry_only`. The proposed cross-repository wire contract is
 `docs/home-assistant-mqtt-contract.md`; it remains a reviewed draft and does
-not authorize implementation or deployment.
+not authorize implementation or deployment. Its current second draft uses
+separate bridge, UART-link, and temperature-freshness availability and an
+exact retained HA device-discovery payload; those details supersede broader
+examples in this commissioning-plan section.
 
 The first live component may publish only observed state:
 

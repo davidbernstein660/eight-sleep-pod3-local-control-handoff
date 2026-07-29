@@ -93,10 +93,12 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
   contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. It defines publish-only topics, dual availability,
-  freshness, discovery, identity, secret, reconnect, compatibility, and
-  rollback boundaries. It is unimplemented and non-authorizing; merge waits
-  for Claude and HA-box-agent review.
+  review branch. Its second draft defines nine publish-only topics,
+  independent bridge/link/temperature availability, an exact HA discovery
+  payload, freshness, identity, secret, reconnect, compatibility, UART
+  diagnostic ownership, and rollback boundaries. It is unimplemented and
+  non-authorizing; merge waits for Claude and HA-box-agent re-review of the
+  correction delta.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -636,5 +638,8 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
 - `docs/home-assistant-mqtt-contract.md` - proposed canonical
   `telemetry_only` MQTT topics, schemas, availability, discovery, security,
   compatibility, and deployment boundaries.
+- `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
+  second-round packet reconciling Claude's UART-ownership finding and the
+  HA `2026.7.1` blocking corrections.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.

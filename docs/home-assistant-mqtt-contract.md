@@ -3,8 +3,9 @@
 ## Status And Authority
 
 ```text
-contract_version: 0.1.0-draft.1
+document_contract_version: 0.1.0-draft.2
 wire_topic_generation: v1
+wire_schema: pod3.telemetry.v1
 mode: telemetry_only
 status: proposed; unimplemented; independent review required
 ```
@@ -158,18 +159,24 @@ The runtime must use bounded privileged startup:
 1. start with only the privilege required to validate the root-protected
    files and exact UART device;
 2. read the two strict JSON files without logging their values;
-3. open only the exact UART descriptor as `O_RDONLY`;
-4. clear supplementary groups and permanently set GID/UID to a dedicated
+3. validate the UART identity, machine mapping, and exclusive-ownership
+   gates;
+4. open only the exact UART descriptor as `O_RDONLY`, establish the reviewed
+   termios state, and verify the actual descriptor flags and identity;
+5. clear supplementary groups and permanently set GID/UID to a dedicated
    non-login service account;
-5. prove the privilege cannot be regained; and
-6. only then create a socket or connect to the broker.
+6. prove the privilege cannot be regained; and
+7. only then create an MQTT client, create a network socket, or connect to
+   the broker.
 
 A long-running network client must never retain UID/GID `0`. If the UART
 must be reopened after privilege drop, the process exits and the reviewed
 supervisor starts a new bounded initialization; it does not regain privilege
-in process. Exact service-account IDs and privilege-drop calls remain
-implementation-review details. Do not weaken UART or secret permissions
-globally to avoid this boundary.
+in process. A broker reconnect reuses the already-open read-only UART
+descriptor and never re-enters privileged initialization. Exact
+service-account IDs and privilege-drop calls remain implementation-review
+details. Do not weaken UART or secret permissions globally to avoid this
+boundary.
 
 ## Stable And Ephemeral Identifiers
 
@@ -198,6 +205,16 @@ discovery object ID:         eight_sleep_<node_id>
 
 Changing `display_name` must not change any identifier. Changing `node_id`
 is an explicit identity migration, not a routine configuration edit.
+
+`display_name` is a label only and must match:
+
+```text
+^[A-Za-z0-9][A-Za-z0-9 _-]{0,47}$
+```
+
+The implementation constructs a typed JSON object and lets the JSON
+serializer escape all configured strings. It must not perform textual
+replacement into serialized JSON.
 
 ### Ephemeral Session ID
 
@@ -235,21 +252,24 @@ only these exact topics after variable substitution:
 | --- | --- | ---: | --- |
 | `<base>/availability/bridge` | MQTT client/process availability | 1 | yes |
 | `<base>/availability/link` | current UART link-health gate | 1 | yes |
+| `<base>/availability/temperature` | current valid-temperature gate | 1 | yes |
 | `<base>/status/bridge` | bridge/session state | 1 | no |
 | `<base>/status/link` | UART/parser/freshness detail | 1 | no |
-| `<base>/status/application` | currently observed MCU application identity | 1 | no |
+| `<base>/status/application` | currently observed MCU application identity or explicit unavailable reset | 1 | yes |
 | `<base>/telemetry/temperatures` | decoded temperature observation | 1 | no |
 | `<base>/event/diagnostic` | whitelisted, non-identifying diagnostic event | 1 | no |
 | `<discovery_prefix>/device/eight_sleep_<node_id>/config` | one HA device-discovery document | 1 | yes |
 
-There are no other publish topics in contract `0.1.0-draft.1`. Pump, fan,
-solenoid, valve, cap-water, flow, occupancy, raw frames, and command topics
-are absent until their semantics and privacy boundaries are separately
-reviewed. Adding one requires a contract revision and matching ACL change.
+There are no other publish topics in document contract `0.1.0-draft.2`.
+Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
+command topics are absent until their semantics and privacy boundaries are
+separately reviewed. Adding one requires a contract revision and matching
+ACL change.
 
 ## Availability Semantics
 
-Bridge availability and telemetry health are deliberately separate.
+Bridge-process availability, UART-link health, and temperature freshness are
+deliberately separate.
 
 ### Bridge Availability
 
@@ -271,23 +291,49 @@ mean the Pod UART is healthy or telemetry is fresh.
 
 `<base>/availability/link` has the same exact text payloads.
 
-On every MQTT connection, the bridge must publish retained `offline` before
-opening or trusting the UART. It may publish retained `online` only after:
+On every MQTT connection, the bridge must publish retained `offline` and
+receive its QoS-1 `PUBACK` before trusting any UART bytes for that broker
+connection. The descriptor was already opened during bounded privileged
+initialization; it is not reopened here. Link availability may become
+retained `online` only after:
 
 1. exact `/dev/ttymxc2` identity and machine mapping pass;
 2. forbidden-owner scans pass;
 3. the descriptor is proven `O_RDONLY`;
 4. termios is set and restorable;
-5. synchronization finds the required consecutive CRC-valid frames; and
-6. a new CRC-valid application frame has been observed during the current
+5. pending UART input has been drained through `EAGAIN` after the link
+   `offline` acknowledgement;
+6. parser state and per-connection publication state have been reset;
+7. synchronization finds the required consecutive CRC-valid frames after
+   that drain boundary; and
+8. a new CRC-valid application frame has been observed during the current
    MQTT connection.
 
 Publish link `offline` on a parser fault, UART close, owner conflict, or
 freshness timeout.
 
-Temperature entities require both availability topics with Home Assistant
-`availability_mode: all`. A connected bridge cannot make stale telemetry
-appear available.
+### Temperature Availability
+
+`<base>/availability/temperature` uses the same exact `online` / `offline`
+text payloads at QoS 1 with retain enabled. It is a bridge-generated gate
+derived from newly observed temperature-frame quality, not a sensor value.
+
+The bridge must publish retained temperature `offline` and receive `PUBACK`:
+
+- on every broker connection, before bridge `online`;
+- whenever link availability becomes `offline`;
+- on `settling`, `unavailable`, null, nonnumeric, missing, or wrong-schema
+  temperature data; and
+- when no valid temperature frame has arrived for 35 seconds.
+
+For a valid temperature frame, publish the nonretained temperature state
+first and receive its QoS-1 `PUBACK`; only then publish retained temperature
+`online` and receive its `PUBACK`. This ordering prevents an old numeric
+state from becoming briefly available before its fresh replacement.
+
+Temperature entities require bridge, link, and temperature availability with
+Home Assistant `availability_mode: all`. A connected bridge cannot make stale
+or explicitly non-valid telemetry appear available.
 
 ## JSON Encoding Rules
 
@@ -295,7 +341,8 @@ All JSON payloads:
 
 - are UTF-8 objects with no duplicate keys;
 - use the exact field names below;
-- carry `contract_version`, `session_id`, and relevant sequence values;
+- carry the exact `schema` value `pod3.telemetry.v1`, `session_id`, and
+  relevant sequence values;
 - contain no NaN, Infinity, comments, wall-clock timestamp, or raw bytes;
 - use JSON `null`, never magic numeric sentinels, for unknown values; and
 - are serialized compactly with stable key ordering for fixtures, while
@@ -305,9 +352,10 @@ Pod wall-clock time is not a freshness source. Freshness is based on local
 monotonic time, frame receipt, `session_id`, and `frame_seq`. Home Assistant
 may record its own receipt time.
 
-Unknown fields from a later compatible minor version must be ignored.
-Unknown enum values or a different major schema make the affected payload
-unavailable and produce a local bounded diagnostic; they must not be guessed.
+Unknown additive fields within `pod3.telemetry.v1` must be ignored. A
+missing or different `schema`, an unknown enum value, or a known field with
+the wrong type makes the affected payload unavailable and produces a local
+bounded diagnostic; it must not be guessed.
 
 ## Bridge Status Schema
 
@@ -321,7 +369,7 @@ Schema:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
   "state": "running",
@@ -339,8 +387,11 @@ fault
 stopping
 ```
 
-Publish at connection, state change, and at most once every 30 seconds.
-`bridge_version` identifies reviewed bridge source, not MCU firmware.
+Publish immediately after connection setup, immediately on a state change,
+and as a heartbeat no later than 30 seconds after the preceding bridge-status
+publication while connected. Coalesce changes so this topic is not published
+more than once per second. `bridge_version` identifies reviewed bridge source,
+not MCU firmware.
 
 ## Link Status Schema
 
@@ -354,7 +405,7 @@ Schema:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "mqtt_connection_seq": 1,
   "state": "healthy",
@@ -379,10 +430,20 @@ Before the first accepted frame, `frame_seq` is `0` and
 `last_valid_frame_age_ms` is `null`. Before the first accepted temperature
 frame, `last_temperature_frame_age_ms` is `null`.
 
+Publish immediately when the broker connection enters `synchronizing`,
+immediately on every link-state transition, and as a heartbeat no later than
+10 seconds after the preceding link-status publication while connected.
+Coalesce changes so this topic is not published more than once per second.
+This bounded heartbeat lets an HA restart recover link state and keeps the
+`telemetry_age` diagnostic moving without requiring retained status.
+
 The two age fields intentionally distinguish UART-link health from
 temperature freshness. Diagnostic traffic can keep the link healthy while
 temperature frames are absent. Home Assistant's per-temperature
-`expire_after` remains the final temperature-freshness gate.
+`expire_after` is a backup temperature-freshness timer. The normative
+bridge-published temperature availability handles explicit non-valid samples
+and the same 35-second missing-frame deadline; HA's timer is an independent
+consumer-side backstop.
 
 The current evidence shows a nominal ten-second telemetry set. Initial
 contract thresholds are:
@@ -420,7 +481,7 @@ Valid example:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "frame_seq": 123,
   "quality": "valid",
@@ -434,7 +495,7 @@ Settling/unavailable example:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "frame_seq": 1,
   "quality": "settling",
@@ -478,24 +539,46 @@ Example:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "frame_seq": 17,
+  "quality": "observed",
   "version": "1.4.122",
   "build": "d5b41de"
 }
 ```
 
+Connection/reset example:
+
+```json
+{
+  "schema": "pod3.telemetry.v1",
+  "session_id": "0123456789abcdef0123456789abcdef",
+  "frame_seq": 0,
+  "quality": "unavailable",
+  "version": null,
+  "build": null
+}
+```
+
 Publish only after the bridge observes the application identity in the
 current UART session. Do not fill this from Git, an earlier capture, a
-cached file, bundled update payload, or expected configuration. If the
-bridge attaches after the startup banner, the topic remains unpublished and
-the HA entity remains unknown.
+cached file, bundled update payload, or expected configuration.
 
-After a current-session observation, republish this current state at most
-once every 30 seconds so an HA restart can recover it without a bridge
-subscription. Following a broker reconnect, wait for a new UART frame before
-republishing it; never restore it from disk or a previous process.
+This status topic is retained, but it is not telemetry and may contain only
+the non-identifying version/build fields above. On every MQTT connection,
+publish and acknowledge the retained `quality:"unavailable"` reset before
+bridge availability becomes `online`. If the bridge attaches after the
+startup banner, the reset remains authoritative and the HA entity stays
+unavailable.
+
+Publish application status—whether `observed` or `unavailable`—immediately
+on a state change and as a heartbeat no later than 30 seconds after the
+preceding application-status publication while connected. Coalesce changes
+so this topic is not published more than once per second. Following a broker
+reconnect, first publish the unavailable reset; only after a new UART frame
+may an identity already observed in the same process/UART session be
+republished. Never restore it from disk or a previous process.
 
 Never publish the hardware-information diagnostic.
 
@@ -511,7 +594,7 @@ Example:
 
 ```json
 {
-  "contract_version": "0.1.0-draft.1",
+  "schema": "pod3.telemetry.v1",
   "session_id": "0123456789abcdef0123456789abcdef",
   "frame_seq": 7,
   "event_id": "0123456789abcdef0123456789abcdef:7:fdc1004_config_write_failed",
@@ -563,45 +646,339 @@ recommends device discovery for a device with multiple components:
 - https://www.home-assistant.io/integrations/event.mqtt/
 
 The discovery document must include mandatory `device`, `origin`, and
-`components` maps and exactly these component IDs:
+`components` maps and exactly the payload below. This is the normative
+discovery template, not an illustrative sketch. Before serialization, the
+implementation constructs this exact object with only these typed string
+substitutions:
 
-| Component ID | Platform | State/event topic | Default |
-| --- | --- | --- | --- |
-| `left_temperature` | sensor | `<base>/telemetry/temperatures` | enabled |
-| `right_temperature` | sensor | `<base>/telemetry/temperatures` | enabled |
-| `heatsink_temperature` | sensor | `<base>/telemetry/temperatures` | enabled |
-| `bridge_state` | sensor, diagnostic | `<base>/status/bridge` | enabled |
-| `link_state` | sensor, diagnostic | `<base>/status/link` | enabled |
-| `telemetry_age` | sensor, diagnostic | `<base>/status/link` | enabled |
-| `application_version` | sensor, diagnostic | `<base>/status/application` | enabled |
-| `diagnostic_event` | event, diagnostic | `<base>/event/diagnostic` | enabled |
+| Token | Replacement |
+| --- | --- |
+| `<node_id>` | validated configured `node_id` |
+| `<display_name>` | configured display label after the regex validation above |
+| `<base>` | `eight_sleep/<node_id>/v1` |
+| `<bridge_version>` | reviewed bridge source version |
+
+No other key, component, topic, template, availability input, or event type
+may be generated. The result is compact JSON with stable key ordering and is
+the implementation's golden discovery fixture.
+
+```json
+{
+  "device": {
+    "identifiers": [
+      "eight_sleep_<node_id>"
+    ],
+    "name": "<display_name>",
+    "manufacturer": "Eight Sleep",
+    "model": "Pod 3 (owner-local telemetry)"
+  },
+  "origin": {
+    "name": "pod3-local-telemetry-bridge",
+    "sw_version": "<bridge_version>"
+  },
+  "components": {
+    "left_temperature": {
+      "platform": "sensor",
+      "name": "Left temperature",
+      "default_entity_id": "sensor.<node_id>_left_temperature",
+      "unique_id": "eight_sleep_<node_id>_left_temperature",
+      "state_topic": "<base>/telemetry/temperatures",
+      "value_template": "{{ value_json.left_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.left_c is number else none }}",
+      "device_class": "temperature",
+      "unit_of_measurement": "°C",
+      "state_class": "measurement",
+      "suggested_display_precision": 2,
+      "qos": 1,
+      "expire_after": 35,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/link",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/temperature",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        }
+      ]
+    },
+    "right_temperature": {
+      "platform": "sensor",
+      "name": "Right temperature",
+      "default_entity_id": "sensor.<node_id>_right_temperature",
+      "unique_id": "eight_sleep_<node_id>_right_temperature",
+      "state_topic": "<base>/telemetry/temperatures",
+      "value_template": "{{ value_json.right_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.right_c is number else none }}",
+      "device_class": "temperature",
+      "unit_of_measurement": "°C",
+      "state_class": "measurement",
+      "suggested_display_precision": 2,
+      "qos": 1,
+      "expire_after": 35,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/link",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/temperature",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        }
+      ]
+    },
+    "heatsink_temperature": {
+      "platform": "sensor",
+      "name": "Heatsink temperature",
+      "default_entity_id": "sensor.<node_id>_heatsink_temperature",
+      "unique_id": "eight_sleep_<node_id>_heatsink_temperature",
+      "state_topic": "<base>/telemetry/temperatures",
+      "value_template": "{{ value_json.heatsink_c if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'valid' and value_json.heatsink_c is number else none }}",
+      "device_class": "temperature",
+      "unit_of_measurement": "°C",
+      "state_class": "measurement",
+      "suggested_display_precision": 2,
+      "qos": 1,
+      "expire_after": 35,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/link",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/temperature",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        }
+      ]
+    },
+    "bridge_state": {
+      "platform": "sensor",
+      "name": "Bridge state",
+      "default_entity_id": "sensor.<node_id>_bridge_state",
+      "unique_id": "eight_sleep_<node_id>_bridge_state",
+      "device_class": "enum",
+      "options": [
+        "starting",
+        "running",
+        "fault",
+        "stopping"
+      ],
+      "entity_category": "diagnostic",
+      "state_topic": "<base>/status/bridge",
+      "value_template": "{{ value_json.state if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['starting', 'running', 'fault', 'stopping'] else none }}",
+      "qos": 1,
+      "expire_after": 65,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/status/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['starting', 'running', 'fault', 'stopping'] else 'offline' }}"
+        }
+      ]
+    },
+    "link_state": {
+      "platform": "sensor",
+      "name": "Link state",
+      "default_entity_id": "sensor.<node_id>_link_state",
+      "unique_id": "eight_sleep_<node_id>_link_state",
+      "device_class": "enum",
+      "options": [
+        "synchronizing",
+        "healthy",
+        "stale",
+        "fault"
+      ],
+      "entity_category": "diagnostic",
+      "state_topic": "<base>/status/link",
+      "value_template": "{{ value_json.state if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['synchronizing', 'healthy', 'stale', 'fault'] else none }}",
+      "qos": 1,
+      "expire_after": 25,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/status/link",
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.state in ['synchronizing', 'healthy', 'stale', 'fault'] else 'offline' }}"
+        }
+      ]
+    },
+    "telemetry_age": {
+      "platform": "sensor",
+      "name": "Temperature telemetry age",
+      "default_entity_id": "sensor.<node_id>_temperature_telemetry_age",
+      "unique_id": "eight_sleep_<node_id>_temperature_telemetry_age",
+      "device_class": "duration",
+      "unit_of_measurement": "s",
+      "state_class": "measurement",
+      "suggested_display_precision": 3,
+      "entity_category": "diagnostic",
+      "state_topic": "<base>/status/link",
+      "value_template": "{{ ((value_json.last_temperature_frame_age_ms / 1000) | round(3)) if value_json.schema == 'pod3.telemetry.v1' and value_json.last_temperature_frame_age_ms is number else none }}",
+      "qos": 1,
+      "expire_after": 25,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/status/link",
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.last_temperature_frame_age_ms is number else 'offline' }}"
+        }
+      ]
+    },
+    "application_version": {
+      "platform": "sensor",
+      "name": "Application version",
+      "default_entity_id": "sensor.<node_id>_application_version",
+      "unique_id": "eight_sleep_<node_id>_application_version",
+      "entity_category": "diagnostic",
+      "state_topic": "<base>/status/application",
+      "value_template": "{{ (value_json.version ~ ' / ' ~ value_json.build) if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'observed' and value_json.version is string and (value_json.version | length) > 0 and value_json.build is string and (value_json.build | length) > 0 else none }}",
+      "qos": 1,
+      "expire_after": 65,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/link",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/status/application",
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "value_template": "{{ 'online' if value_json.schema == 'pod3.telemetry.v1' and value_json.quality == 'observed' and value_json.version is string and (value_json.version | length) > 0 and value_json.build is string and (value_json.build | length) > 0 else 'offline' }}"
+        }
+      ]
+    },
+    "diagnostic_event": {
+      "platform": "event",
+      "name": "Diagnostic event",
+      "default_entity_id": "event.<node_id>_diagnostic_event",
+      "unique_id": "eight_sleep_<node_id>_diagnostic_event",
+      "entity_category": "diagnostic",
+      "state_topic": "<base>/event/diagnostic",
+      "value_template": "{{ value if value_json.schema == 'pod3.telemetry.v1' else none }}",
+      "event_types": [
+        "fdc1004_config_write_failed",
+        "capwater_unavailable",
+        "flowrate_unavailable",
+        "tec_right_locked_pump"
+      ],
+      "qos": 1,
+      "availability_mode": "all",
+      "availability": [
+        {
+          "topic": "<base>/availability/bridge",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        },
+        {
+          "topic": "<base>/availability/link",
+          "payload_available": "online",
+          "payload_not_available": "offline"
+        }
+      ]
+    }
+  }
+}
+```
 
 Discovery requirements:
 
-- identifiers and unique IDs use only `eight_sleep_<node_id>` plus the fixed
-  component suffix;
-- device name uses configured `display_name`;
-- manufacturer is `Eight Sleep`;
-- model is `Pod 3 (owner-local telemetry)`;
-- origin name is `pod3-local-telemetry-bridge`;
-- origin software version is the reviewed bridge version;
+- identifiers and unique IDs use only `eight_sleep_<node_id>` plus fixed
+  component suffixes;
 - no `connections`, MAC, serial number, configuration URL, hardware identity,
   command topic, or control component appears;
-- temperature sensors use `device_class: temperature`, unit `°C`,
-  `state_class: measurement`, QoS 1, and `expire_after: 35`;
-- temperature templates yield unavailable for JSON `null` or non-`valid`
-  quality;
-- temperature entities use both availability topics with
-  `availability_mode: all`;
-- diagnostic entities use bridge availability and their appropriate link
-  gate;
+- `force_update` is deliberately omitted/default-false; identical valid
+  temperature messages reset `expire_after` without forcing recorder churn;
+- `link_state` and `telemetry_age` deliberately remain gated by bridge and
+  schema health rather than link availability, so they can display
+  `stale`/`fault` while the bridge is still running;
+- temperature entities have three retained availability inputs: bridge,
+  link, and bridge-generated temperature validity/freshness;
+- a `settling`, `unavailable`, null, nonnumeric, missing, wrong-schema, or
+  35-second-missing temperature produces retained temperature `offline`;
 - event types exactly match the whitelist above; and
 - removing the bridge requires an explicit separately authorized retained
   empty payload to this one discovery topic.
 
-The exact serialized discovery JSON becomes a golden fixture in the bridge
-implementation and must be independently reviewed before broker
-provisioning.
+The separate temperature-availability input is required because HA `2026.7.1`
+resets an MQTT sensor's `expire_after` timer before evaluating its state
+template, and a template result of `None` sets `unknown`, not necessarily
+`unavailable`. Therefore `null` handling alone is not a safety or freshness
+boundary. A dedicated retained topic also avoids carrying an old in-memory
+quality result across a broker reconnect. This behavior is verified in the
+official source:
+
+- https://github.com/home-assistant/core/blob/2026.7.1/homeassistant/components/mqtt/sensor.py#L285-L317
+- https://github.com/home-assistant/core/blob/2026.7.1/homeassistant/components/mqtt/entity.py#L625-L726
+
+The rendered discovery document must validate on the installed HA version
+and become a byte-exact implementation fixture before broker provisioning.
+
+### Required HA State-Transition Fixtures
+
+The HA-side review must exercise these sequences against the rendered
+discovery document:
+
+| Sequence | Required result |
+| --- | --- |
+| discovery plus retained bridge/link/temperature availability, no telemetry yet | all temperatures unavailable |
+| valid temperature | corresponding numeric states available |
+| valid → identical valid before 35 s | states remain available; expiration is refreshed without `force_update` |
+| valid → `settling` | all temperature entities immediately unavailable |
+| valid → `unavailable` | all temperature entities immediately unavailable |
+| valid → no temperature message for 35 s | temperature entities expire unavailable |
+| HA restart | retained discovery/availability restore configuration; temperatures stay unavailable until a new nonretained valid message |
+| broker restart | reconnect republishes link and temperature offline, bridge online, and discovery; no cached telemetry; temperatures wait for a new valid message |
+| Pod/UART disconnect | retained link offline makes temperatures and application unavailable |
+| missing/wrong wire schema | affected entity unavailable or event suppressed; never guessed |
 
 ## Connect, Reconnect, And Buffering
 
@@ -618,21 +995,36 @@ not require MQTT 5.
 
 Connection order:
 
-1. validate local config/credential metadata without logging values;
-2. validate the UART identity/ownership gates;
-3. register retained bridge `offline` LWT;
-4. connect with the fixed client ID;
-5. publish link `offline` and receive its QoS-1 acknowledgement;
-6. publish bridge `online`;
-7. publish retained discovery;
-8. open and synchronize the UART receive-only path;
-9. wait for a newly observed CRC-valid application frame;
-10. publish link `online`; and
-11. publish only telemetry/events observed after that connection.
+1. complete the bounded privileged initialization above: validate local
+   config/credential metadata, validate UART identity/ownership, open and
+   configure the exact UART read-only descriptor, permanently drop
+   privilege, and prove privilege cannot be regained;
+2. create a fresh MQTT client object with the fixed client ID and register
+   the retained bridge `offline` LWT;
+3. connect and receive `CONNACK`;
+4. publish retained link `offline` and receive its QoS-1 `PUBACK`;
+5. publish retained temperature `offline` and receive its QoS-1 `PUBACK`;
+6. publish retained application `quality:"unavailable"` and receive its
+   QoS-1 `PUBACK`;
+7. publish the retained discovery document and receive its QoS-1 `PUBACK`;
+8. publish immediate bridge `starting` and link `synchronizing` status;
+9. publish retained bridge `online` and receive its QoS-1 `PUBACK`;
+10. drain pending UART input through nonblocking `EAGAIN`, without publishing
+   it, and reset parser/per-connection publication state at that boundary;
+11. synchronize on two consecutive CRC-valid application frames received
+    after the drain boundary;
+12. wait for a newly observed applicable frame;
+13. if application identity was observed during this same process/UART
+    session, republish that retained observed status and receive `PUBACK`;
+14. publish immediate bridge `running` and link `healthy` status;
+15. publish retained link `online` and receive its QoS-1 `PUBACK`; and
+16. publish only telemetry/events observed after the current connection's
+    drain boundary.
 
-Publishing link `offline` before bridge `online` prevents a reconnect window
-where HA could combine a fresh bridge-online value with a stale retained
-link-online value.
+Publishing link and temperature `offline` plus application `unavailable`
+before bridge `online` prevents a reconnect window where HA could combine a
+fresh bridge-online value with stale retained health, freshness, or
+application identity.
 
 On network or broker loss:
 
@@ -642,28 +1034,76 @@ On network or broker loss:
   retransmitted on the new connection;
 - the selected client library must either prove that clean reconnect drops
   its local in-flight/queued state or recreate the client object;
-- no prior sample is cached for reconnect publication;
+- no prior telemetry sample or event is cached for reconnect publication;
+  the only bounded status exception is current-process application identity,
+  which remains unavailable until a new post-boundary UART frame;
 - reconnect uses exponential backoff `1, 2, 4, 8, 16, 32, 60` seconds,
-  capped at 60 seconds with bounded jitter; and
-- after reconnect, link is forced `offline` until a new UART frame arrives.
+  capped at 60 seconds with bounded jitter;
+- after reconnect, the existing UART descriptor is not reopened and no
+  privilege is regained; and
+- the connection sequence above repeats from `CONNACK`, including retained
+  link and temperature `offline`, retained application reset, retained
+  discovery publication, UART drain/parser reset, and a new post-boundary
+  frame before link `online`.
 
 No telemetry captured before the latest successful MQTT connection may be
 published after it. This is stricter than merely setting MQTT retained
 false. Freshly generated availability, bridge/link status, and the static
 discovery document are not telemetry replay and may be published during
-connection setup.
+connection setup. The explicit retained application-unavailable reset is
+also connection state, not a restored observation.
+
+The complete retained discovery document is republished on every successful
+connection, including every reconnect, and its `PUBACK` is required before
+UART synchronization. Therefore a broker restart that loses retained state
+is repaired by the reconnect path without an HA birth-topic subscription.
 
 On clean shutdown:
 
+- publish temperature `offline`;
 - publish link `offline`;
+- publish retained application `quality:"unavailable"`;
 - publish bridge `offline`;
+- receive the required QoS-1 acknowledgements while the connection remains
+  usable;
 - restore and close UART;
 - disconnect MQTT; and
 - send no subsystem command.
 
 On crash, the broker LWT makes bridge availability `offline`. Because HA
-temperature entities require both availability topics, a stale retained
-link `online` cannot keep them available.
+temperature entities require bridge, link, and temperature availability, a
+stale retained link or temperature `online` cannot keep them available.
+
+## UART Ownership And Diagnostic Operations
+
+The telemetry bridge is the first persistent process in this project to hold
+`/dev/ttymxc2`. The reviewed UART helpers intentionally require exclusive
+ownership and fail closed while the bridge owns the descriptor. The bridge
+and a diagnostic helper must never run concurrently or share the descriptor.
+
+Before persistent installation, a separately reviewed operator procedure
+must prove this exact lifecycle:
+
+1. stop the bridge service and prevent automatic restart for the diagnostic
+   window;
+2. confirm the bridge process exited, its UART descriptor closed, and the
+   existing forbidden-owner scan reports no owner;
+3. confirm Home Assistant bridge/link availability becomes `offline`; this
+   is expected fail-closed behavior, not evidence that the Pod rebooted or
+   that the MCU failed;
+4. run exactly one separately reviewed diagnostic helper under that helper's
+   existing physical-report and authorization rules;
+5. review and custody the helper result before any next action;
+6. start the bridge as a new process, using the complete bounded privileged
+   startup and connection order in this contract; and
+7. require link `offline` until fresh post-restart synchronization succeeds.
+
+Stopping this telemetry-only bridge sends no MCU command and is not an
+actuator emergency stop. It only removes HA telemetry and releases the UART.
+The exact systemd unit name and exact stop/start commands remain installer
+artifacts, but they must be documented, hash-pinned where applicable, and
+tested before the unit is enabled. No incident may be the first rehearsal of
+this procedure.
 
 ## Transport And Network Security
 
@@ -714,7 +1154,7 @@ administration responses. It remains a later reviewed persistence step.
 The Home Assistant side creates a dedicated principal. Its effective policy
 must:
 
-- allow write only to the eight exact topics listed above after variable
+- allow write only to the nine exact topics listed above after variable
   substitution;
 - deny every subscription/topic filter;
 - deny publish to all other topics;
@@ -741,21 +1181,37 @@ to either repository.
 | MQTT connected, UART not yet synchronized | bridge online; link offline; no telemetry |
 | New valid frame received | link online; publish only newly observed applicable payload |
 | No valid frame for 30 seconds | link stale/offline; HA telemetry unavailable |
-| UART frames continue but no temperature frame for 35 seconds | link may remain healthy; temperature entities expire to unavailable |
+| UART frames continue but no valid temperature frame for 35 seconds | link may remain healthy; bridge publishes retained temperature offline and HA expiration is a backstop |
+| `settling`, `unavailable`, null, nonnumeric, or wrong-schema temperature | retained temperature availability immediately offline; old numeric state is not presented as available |
 | UART owner conflict | fail before open; link offline |
 | CRC/shape failure after lock | link fault/offline; no resync that hides the error |
 | Broker disconnect | LWT bridge offline; no queued replay |
-| Broker reconnect | bridge online, link forced offline until a new frame |
+| Broker reconnect | link/temperature offline and application unavailable first; republish discovery; bridge online; link waits for a new post-drain-boundary frame |
 | Pod reboot | new session ID; no restored telemetry |
 | All-zero startup temperatures | quality settling; numeric values null |
 | FDC1004 error absent | unknown/not observed; never “healthy” |
 | FDC1004 error observed | whitelisted event; never infer dry/safe |
 | Unknown diagnostic text | local bounded count only; do not publish raw |
 | Bridge stop/crash | no UART command; HA availability fails closed |
+| Bridge intentionally stopped for a diagnostic helper | HA unavailable as expected; verify sole ownership before helper and perform full fresh startup afterward |
 
 ## Compatibility Policy
 
-This contract uses semantic-version intent:
+The document revision and wire compatibility marker are deliberately
+separate:
+
+```text
+document_contract_version: 0.1.0-draft.2
+accepted runtime schema: pod3.telemetry.v1
+topic generation: v1
+```
+
+`document_contract_version` identifies this reviewed prose and is never
+emitted in MQTT payloads. A documentation-only correction can change it
+without making working payloads ambiguous. Every JSON state/event payload
+must carry the exact string `"schema":"pod3.telemetry.v1"`.
+
+This document uses semantic-version intent:
 
 - **major:** topic removal/rename, meaning change, unit change, incompatible
   payload shape, identifier migration, or availability semantic change;
@@ -768,12 +1224,22 @@ Pre-`1.0.0` rules are stricter:
 - every revision is reviewed as potentially incompatible;
 - the HA plan records both the canonical GitHub URL and exact reviewed commit;
 - neither side consumes a floating branch as authority;
-- a payload with an unsupported major version is unavailable, not guessed;
-- producers emit only one contract version per process session; and
+- this draft accepts only the exact runtime schema
+  `pod3.telemetry.v1`; it does not parse a “major” out of a `0.x` document
+  version;
+- a missing or different runtime schema is unavailable/suppressed, not
+  guessed;
+- producers emit only one runtime schema per process session; and
 - ACL and discovery updates land in a coordinated, rollback-capable change.
 
-The topic generation `/v1` changes only for a deliberate major wire
-migration. A future stable `1.0.0` may retain `/v1`.
+Within `pod3.telemetry.v1`, consumers ignore newly added unknown fields, but
+required field names/types, existing enum meanings, units, topic meanings,
+availability semantics, and discovery identifiers cannot change. A
+compatible field addition still requires a reviewed document revision. Any
+breaking wire change requires a new exact schema string and a new topic
+generation such as `/v2`, with a separately reviewed migration. A future
+stable document `1.0.0` may retain `/v1` and `pod3.telemetry.v1` if the wire
+contract is unchanged.
 
 ## Build And Acceptance Evidence Required
 
@@ -788,19 +1254,23 @@ Before any live bridge run, the implementation must provide:
    document;
 5. a PTY/fake-stream test for synchronization, CRC failure, all-zero startup,
    stale timeout, and identical-but-fresh readings;
-6. a fake-broker/integration test proving no telemetry replay after
-   reconnect;
-7. broker evidence that the dedicated principal cannot SUBSCRIBE and cannot
+6. HA-version fixtures for every state transition in the discovery section,
+   including valid-to-nonvalid quality and all restart/disconnect cases;
+7. a fake-broker/integration test proving no telemetry replay after
+   reconnect and discovery republication on every connection;
+8. broker evidence that the dedicated principal cannot SUBSCRIBE and cannot
    publish outside the exact topics;
-8. target import/library inventory before choosing an MQTT dependency;
-9. live kernel counter evidence that UART TX does not increment;
-10. exact `O_RDONLY` descriptor evidence and termios restoration;
-11. bounded logs with no credential, raw identity, raw frame, or unknown
+9. target import/library inventory before choosing an MQTT dependency;
+10. live kernel counter evidence that UART TX does not increment;
+11. exact `O_RDONLY` descriptor evidence and termios restoration;
+12. bounded logs with no credential, raw identity, raw frame, or unknown
     diagnostic text;
-12. process crash/restart and broker-restart acceptance;
-13. attended Wi-Fi/reachability soak;
-14. exact A/B installation and rollback artifacts before persistence; and
-15. independent source/result review before enabling the systemd unit.
+13. process crash/restart and broker-restart acceptance;
+14. attended proof of the bridge-stop/diagnostic-helper/bridge-restart
+    ownership procedure;
+15. attended Wi-Fi/reachability soak;
+16. exact A/B installation and rollback artifacts before persistence; and
+17. independent source/result review before enabling the systemd unit.
 
 No Home Assistant actuation entity or command ACL may be present during
 these tests.
@@ -831,16 +1301,16 @@ state because the bridge has no transmit capability.
 | FW-02 | Partial: Linux i.MX8M bridge and Frozen `/dev/ttymxc2`; MQTT library/version deferred pending target inventory. |
 | FW-03 | Deferred: TLS/CA/name/time validation must be proven; no insecure fallback. |
 | FW-04 | Proposed: operator-chosen `node_id`, derived fixed client/device IDs, random session ID. |
-| FW-05 | Answered for draft v0.1: eight exact publish topics listed above. |
+| FW-05 | Answered for draft v0.1: nine exact publish topics listed above. |
 | FW-06 | Partial: exact current schemas defined; numeric temperature plausibility envelope and future telemetry families deferred. |
-| FW-07 | Answered: frame-driven ~10-second temperature cadence, bounded status heartbeat, no change suppression. |
+| FW-07 | Answered: frame-driven ~10-second temperature cadence; bridge/application status no later than 30 seconds; link status no later than 10 seconds; immediate state changes; no temperature change suppression. |
 | FW-08 | Answered: QoS/retain table above. |
-| FW-09 | Answered: dual availability, LWT, bounded backoff, no offline buffer/replay. |
-| FW-10 | Answered: bridge-owned single retained device-discovery document; no HA birth subscription. |
+| FW-09 | Answered: retained bridge/link/temperature availability, LWT, bounded backoff, no offline buffer/replay. |
+| FW-10 | Answered: exact bridge-owned retained device-discovery document above, republished on every connection; no HA birth subscription. |
 | FW-11 | Proposed: strict root-only config and credential JSON paths/modes above. |
 | FW-12 | Answered as a mandatory evidence checklist; implementation evidence does not yet exist. |
 | FW-13 | Answered: bridge version and currently observed application identity only; no hardware identity/raw diagnostics. |
-| FW-14 | Answered by startup/reconnect/failure tables; persistent cold-start orchestration remains separate. |
+| FW-14 | Answered by startup/reconnect/failure tables and UART diagnostic-ownership procedure; persistent cold-start orchestration remains separate. |
 | FW-15 | Deferred and deployment-blocking: exact A/B installer/rollback must be implemented and tested. |
 | NET-01 | Answered outside the wire contract: Firewalla manages the current network policy. |
 | NET-02 | Deployment-only and intentionally absent from Git; owner/network side must confirm it. |
@@ -853,8 +1323,8 @@ state because the bridge has no transmit capability.
 | --- | --- |
 | HA-01 | Confirm the broker address has a router-side reservation and remains stable. |
 | HA-02 | Confirm whether the installed Mosquitto customization path can enforce exact write-only topics plus denied SUBSCRIBE without disrupting existing clients. |
-| HA-03 | Confirm the single retained device-discovery payload is accepted on the installed HA version and that all component IDs remain stable across reload. |
-| HA-04 | Confirm `expire_after: 35` plus dual `availability_mode: all` behaves as intended through HA restart, broker restart, and Pod disconnect. |
+| HA-03 | Validate the normative retained device-discovery payload above on installed HA `2026.7.1` and confirm all component/unique IDs remain stable across reload. |
+| HA-04 | Run every required HA state-transition fixture, including the three retained temperature-entity availability inputs, `expire_after: 35`, identical fresh values, HA/broker restart, and Pod disconnect. |
 | HA-05 | Choose final non-secret `node_id` and `display_name`; do not send credentials. |
 | HA-06 | Choose the 1883 commissioning or validated-8883 path after the firmware-side capability probe. |
 | HA-07 | Confirm Firewalla permits the Pod to the exact broker endpoint/port while preserving the Pod WAN block. |
