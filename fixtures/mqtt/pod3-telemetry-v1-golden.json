@@ -1,8 +1,8 @@
 {
-  "fixture_format": "pod3.telemetry.golden.v2",
+  "fixture_format": "pod3.telemetry.golden.v3",
   "wire_schema": "pod3.telemetry.v1",
   "topic_generation": "v1",
-  "source_contract_version": "0.1.0-draft.4",
+  "source_contract_version": "0.1.0-draft.5",
   "limits": {
     "max_payload_bytes": 2048,
     "max_object_keys": 32,
@@ -13,7 +13,8 @@
     "producer_publish_result": "optional retain/topic publication override; defaults to contract_result",
     "ha_effect": "required consumer action after envelope/schema and current-generation checks",
     "envelope_result": "optional strict wire-byte/UTF-8/JSON envelope result before topic schema checks; defaults to accept",
-    "wire_representation": "exactly one of payload_utf8, payload_hex, or payload_utf8_fill"
+    "wire_representation": "exactly one of payload_utf8, payload_hex, or payload_utf8_fill",
+    "ordered_scenario": "each scenario starts from its named initial state; every step is one exact case or lifecycle action followed by machine-readable expected values for every load-bearing field that step can affect"
   },
   "topic_suffixes": [
     "availability/bridge",
@@ -25,6 +26,46 @@
     "telemetry/temperatures",
     "event/diagnostic"
   ],
+  "session_aliases": {
+    "A": "0123456789abcdef0123456789abcdef",
+    "B": "fedcba9876543210fedcba9876543210"
+  },
+  "initial_states": {
+    "clean_running_generation": {
+      "active_tuple": null,
+      "bridge_ready": false,
+      "link_ready": false,
+      "application_ready": false,
+      "temperature_ready": false,
+      "session_change_arm": "none",
+      "current_tuple_terminal": false,
+      "retired_sessions": [],
+      "session_frame_high_water": null,
+      "session_cutoff_high_water": null,
+      "session_uptime_high_water": null,
+      "bridge_status_seq": null,
+      "link_status_seq": null,
+      "application_status_seq": null,
+      "bridge_refreshes": 0,
+      "link_refreshes": 0,
+      "application_refreshes": 0,
+      "application_identity": null,
+      "last_outcome": "initial"
+    },
+    "mqtt_c1_loaded_without_pod": {
+      "pod_lifecycle": "not_loaded",
+      "mqtt_entry_state": "loaded",
+      "mqtt_client_id": "C1",
+      "mqtt_state_listener_count": 0,
+      "mqtt_connection_listener_count": 0,
+      "current_client_subscription_count": 0,
+      "pod_subscriptions_to_restore_count": 0,
+      "orphan_callback_count": 0,
+      "coordinator_count": 0,
+      "entities_available": false,
+      "last_outcome": "initial"
+    }
+  },
   "cases": [
     {
       "id": "availability_bridge_retained_online",
@@ -548,56 +589,858 @@
       "json_parse": "accept",
       "contract_result": "reject",
       "ha_effect": "invalidate_temperature"
+    },
+    {
+      "id": "temperature_decimal_sensitive_exact_accept",
+      "topic_suffix": "telemetry/temperatures",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":125,\"quality\":\"valid\",\"left_c\":16.01,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "establish_temperature_gate"
+    },
+    {
+      "id": "bridge_status_seq_three_conflict",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":44,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_on_conflicting_duplicate"
+    },
+    {
+      "id": "link_status_seq_three_conflict",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"healthy\",\"frame_seq\":125,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":125,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_link_on_conflicting_duplicate"
+    },
+    {
+      "id": "application_status_seq_two_conflict",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":2,\"frame_seq\":125,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_application_on_conflicting_duplicate"
+    },
+    {
+      "id": "bridge_same_session_connection_two_regressed_high_water",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":1,\"mqtt_cutoff_frame_seq\":1,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_without_adopting_regressed_connection"
+    },
+    {
+      "id": "bridge_status_seq_six_after_offline",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":6,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":50,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_without_reviving_terminal_tuple"
+    },
+    {
+      "id": "bridge_status_seq_four_deadline_recovery",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":4,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":44,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "recover_current_tuple_and_disarm_deadline"
+    },
+    {
+      "id": "bridge_status_seq_five_recovery",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":5,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":45,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_bridge"
+    },
+    {
+      "id": "bridge_stopping_current_session",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":4,\"state\":\"stopping\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":44,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":0,\"last_broker_fault\":\"none\",\"diagnostic_event_drop_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "retire_entire_session_and_arm_stopping"
+    },
+    {
+      "id": "application_connection_two_same_identity",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":1,\"frame_seq\":131,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "establish_application_state"
+    },
+    {
+      "id": "application_connection_two_changed_identity",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":2,\"frame_seq\":132,\"quality\":\"observed\",\"version\":\"9.9.999\",\"build\":\"changed\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_application_on_session_identity_change"
+    },
+    {
+      "id": "bridge_status_seq_three_counters_high",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":43,\"mqtt_cutoff_frame_seq\":120,\"broker_fault_total\":2,\"last_broker_fault\":\"transport_lost\",\"diagnostic_event_drop_total\":3}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_bridge"
+    },
+    {
+      "id": "bridge_connection_two_regressed_counters",
+      "topic_suffix": "status/bridge",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":2,\"state\":\"running\",\"bridge_version\":\"reviewed-source-version\",\"uptime_s\":60,\"mqtt_cutoff_frame_seq\":130,\"broker_fault_total\":1,\"last_broker_fault\":\"transport_lost\",\"diagnostic_event_drop_total\":2}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_bridge_without_adopting_regressed_connection"
+    },
+    {
+      "id": "link_status_seq_three_errors_high",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"healthy\",\"frame_seq\":124,\"mqtt_cutoff_frame_seq\":120,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":124,\"crc_error_total\":2,\"shape_error_total\":3}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "refresh_link"
+    },
+    {
+      "id": "link_connection_two_regressed_errors",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":2,\"status_seq\":1,\"state\":\"healthy\",\"frame_seq\":131,\"mqtt_cutoff_frame_seq\":130,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":131,\"crc_error_total\":1,\"shape_error_total\":2}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_effect": "invalidate_link_on_session_counter_regression"
     }
   ],
   "scenarios": [
     {
       "id": "tuple_a_to_b_to_late_a",
-      "case_ids": [
-        "bridge_live_running_valid",
-        "availability_bridge_live_offline_arm",
-        "bridge_new_session_b",
-        "bridge_late_retired_session_a"
-      ],
-      "required_result": "session_b_remains_active_and_bridge_readiness_is_invalidated_until_newer_b"
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "availability_bridge_live_offline_arm",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_change_arm": "offline",
+            "current_tuple_terminal": true,
+            "retired_sessions": [],
+            "last_outcome": "bridge_offline_terminalized_tuple"
+          }
+        },
+        {
+          "case_id": "bridge_new_session_b",
+          "expect": {
+            "active_tuple": "B/1",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [
+              "A"
+            ],
+            "last_outcome": "adopt_new_session"
+          }
+        },
+        {
+          "case_id": "bridge_late_retired_session_a",
+          "expect": {
+            "active_tuple": "B/1",
+            "bridge_ready": false,
+            "session_change_arm": "none",
+            "retired_sessions": [
+              "A"
+            ],
+            "last_outcome": "reject_retired_session"
+          }
+        }
+      ]
     },
     {
-      "id": "same_session_connection_increases",
-      "case_ids": [
-        "bridge_live_running_valid",
-        "bridge_same_session_connection_two"
-      ],
-      "required_result": "connection_one_retired_and_connection_two_active"
+      "id": "same_session_high_water_survives_connection_advance",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "link_live_healthy_valid",
+          "expect": {
+            "link_ready": true,
+            "session_frame_high_water": 123,
+            "link_status_seq": 2,
+            "last_outcome": "accept_link"
+          }
+        },
+        {
+          "case_id": "application_live_observed_valid",
+          "expect": {
+            "application_ready": true,
+            "application_identity": "1.4.122/d5b41de",
+            "application_status_seq": 1,
+            "last_outcome": "accept_application"
+          }
+        },
+        {
+          "case_id": "bridge_same_session_connection_two_regressed_high_water",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_frame_high_water": 123,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "last_outcome": "reject_connection_high_water_regression"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_three",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "bridge_status_seq": 3,
+            "last_outcome": "accept_bridge"
+          }
+        },
+        {
+          "case_id": "bridge_same_session_connection_two",
+          "expect": {
+            "active_tuple": "A/2",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "session_frame_high_water": 123,
+            "session_cutoff_high_water": 130,
+            "session_uptime_high_water": 60,
+            "application_identity": "1.4.122/d5b41de",
+            "bridge_status_seq": 2,
+            "link_status_seq": null,
+            "application_status_seq": null,
+            "last_outcome": "advance_same_session_connection"
+          }
+        },
+        {
+          "case_id": "application_connection_two_same_identity",
+          "expect": {
+            "active_tuple": "A/2",
+            "application_ready": true,
+            "application_identity": "1.4.122/d5b41de",
+            "session_frame_high_water": 131,
+            "application_status_seq": 1,
+            "last_outcome": "accept_application"
+          }
+        },
+        {
+          "case_id": "application_connection_two_changed_identity",
+          "expect": {
+            "active_tuple": "A/2",
+            "application_ready": false,
+            "application_identity": "1.4.122/d5b41de",
+            "session_frame_high_water": 131,
+            "application_status_seq": 2,
+            "last_outcome": "reject_session_application_identity_change"
+          }
+        }
+      ]
     },
     {
-      "id": "bridge_status_duplicate_then_regression",
-      "case_ids": [
-        "bridge_live_running_valid",
-        "bridge_status_seq_three",
-        "bridge_status_seq_three_duplicate",
-        "bridge_status_seq_two_regression"
-      ],
-      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_bridge"
+      "id": "offline_terminalizes_tuple_then_higher_connection_recovers",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "availability_bridge_live_offline_arm",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_change_arm": "offline",
+            "current_tuple_terminal": true,
+            "last_outcome": "bridge_offline_terminalized_tuple"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_six_after_offline",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_change_arm": "offline",
+            "current_tuple_terminal": true,
+            "bridge_status_seq": 2,
+            "last_outcome": "reject_terminal_tuple"
+          }
+        },
+        {
+          "case_id": "bridge_same_session_connection_two",
+          "expect": {
+            "active_tuple": "A/2",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "last_outcome": "advance_same_session_connection"
+          }
+        }
+      ]
     },
     {
-      "id": "link_status_duplicate_then_regression",
-      "case_ids": [
-        "link_live_healthy_valid",
-        "link_status_seq_three",
-        "link_status_seq_three_duplicate",
-        "link_status_seq_two_regression"
-      ],
-      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_link"
+      "id": "deadline_recovery_disarms_delayed_session",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "action": "bridge_deadline_expired",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_change_arm": "deadline",
+            "current_tuple_terminal": false,
+            "last_outcome": "bridge_deadline_armed"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_four_deadline_recovery",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "bridge_status_seq": 4,
+            "last_outcome": "recover_deadline_current_tuple"
+          }
+        },
+        {
+          "case_id": "bridge_new_session_b",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "session_change_arm": "none",
+            "retired_sessions": [
+              "B"
+            ],
+            "last_outcome": "reject_and_retire_unarmed_foreign_session"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_five_recovery",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "retired_sessions": [
+              "B"
+            ],
+            "bridge_status_seq": 5,
+            "last_outcome": "accept_bridge"
+          }
+        }
+      ]
     },
     {
-      "id": "application_status_duplicate_then_regression",
-      "case_ids": [
-        "application_live_observed_valid",
-        "application_status_seq_two",
-        "application_status_seq_two_duplicate",
-        "application_status_seq_one_regression"
-      ],
-      "required_result": "duplicate_does_not_refresh_and_regression_invalidates_application"
+      "id": "stopping_retires_entire_session",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "bridge_stopping_current_session",
+          "expect": {
+            "active_tuple": null,
+            "bridge_ready": false,
+            "session_change_arm": "stopping",
+            "current_tuple_terminal": false,
+            "retired_sessions": [
+              "A"
+            ],
+            "last_outcome": "retire_stopping_session"
+          }
+        },
+        {
+          "case_id": "bridge_same_session_connection_two",
+          "expect": {
+            "active_tuple": null,
+            "bridge_ready": false,
+            "session_change_arm": "stopping",
+            "retired_sessions": [
+              "A"
+            ],
+            "last_outcome": "reject_retired_session"
+          }
+        },
+        {
+          "case_id": "bridge_new_session_b",
+          "expect": {
+            "active_tuple": "B/1",
+            "bridge_ready": true,
+            "session_change_arm": "none",
+            "retired_sessions": [
+              "A"
+            ],
+            "last_outcome": "adopt_new_session"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bridge_status_duplicate_conflict_and_regression",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "bridge_ready": true,
+            "bridge_status_seq": 2,
+            "bridge_refreshes": 1,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_three",
+          "expect": {
+            "bridge_ready": true,
+            "bridge_status_seq": 3,
+            "bridge_refreshes": 2,
+            "last_outcome": "accept_bridge"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_three_duplicate",
+          "expect": {
+            "bridge_ready": true,
+            "bridge_status_seq": 3,
+            "bridge_refreshes": 2,
+            "last_outcome": "ignore_bridge_duplicate"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_three_conflict",
+          "expect": {
+            "bridge_ready": false,
+            "bridge_status_seq": 3,
+            "bridge_refreshes": 2,
+            "last_outcome": "reject_bridge_conflicting_duplicate"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_two_regression",
+          "expect": {
+            "bridge_ready": false,
+            "bridge_status_seq": 3,
+            "bridge_refreshes": 2,
+            "last_outcome": "reject_bridge_status_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "link_status_duplicate_conflict_and_regression",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "link_live_healthy_valid",
+          "expect": {
+            "link_ready": true,
+            "link_status_seq": 2,
+            "link_refreshes": 1,
+            "last_outcome": "accept_link"
+          }
+        },
+        {
+          "case_id": "link_status_seq_three",
+          "expect": {
+            "link_ready": true,
+            "link_status_seq": 3,
+            "link_refreshes": 2,
+            "last_outcome": "accept_link"
+          }
+        },
+        {
+          "case_id": "link_status_seq_three_duplicate",
+          "expect": {
+            "link_ready": true,
+            "link_status_seq": 3,
+            "link_refreshes": 2,
+            "last_outcome": "ignore_link_duplicate"
+          }
+        },
+        {
+          "case_id": "link_status_seq_three_conflict",
+          "expect": {
+            "link_ready": false,
+            "link_status_seq": 3,
+            "link_refreshes": 2,
+            "last_outcome": "reject_link_conflicting_duplicate"
+          }
+        },
+        {
+          "case_id": "link_status_seq_two_regression",
+          "expect": {
+            "link_ready": false,
+            "link_status_seq": 3,
+            "link_refreshes": 2,
+            "last_outcome": "reject_link_status_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "application_status_duplicate_conflict_and_regression",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "application_live_observed_valid",
+          "expect": {
+            "application_ready": true,
+            "application_status_seq": 1,
+            "application_refreshes": 1,
+            "last_outcome": "accept_application"
+          }
+        },
+        {
+          "case_id": "application_status_seq_two",
+          "expect": {
+            "application_ready": true,
+            "application_status_seq": 2,
+            "application_refreshes": 2,
+            "last_outcome": "accept_application"
+          }
+        },
+        {
+          "case_id": "application_status_seq_two_duplicate",
+          "expect": {
+            "application_ready": true,
+            "application_status_seq": 2,
+            "application_refreshes": 2,
+            "last_outcome": "ignore_application_duplicate"
+          }
+        },
+        {
+          "case_id": "application_status_seq_two_conflict",
+          "expect": {
+            "application_ready": false,
+            "application_status_seq": 2,
+            "application_refreshes": 2,
+            "last_outcome": "reject_application_conflicting_duplicate"
+          }
+        },
+        {
+          "case_id": "application_status_seq_one_regression",
+          "expect": {
+            "application_ready": false,
+            "application_status_seq": 2,
+            "application_refreshes": 2,
+            "last_outcome": "reject_application_status_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bridge_counter_high_water_survives_connection_candidate",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "bridge_status_seq_three_counters_high",
+          "expect": {
+            "bridge_ready": true,
+            "bridge_status_seq": 3,
+            "broker_fault_high_water": 2,
+            "event_drop_high_water": 3,
+            "last_outcome": "accept_bridge"
+          }
+        },
+        {
+          "case_id": "bridge_connection_two_regressed_counters",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "broker_fault_high_water": 2,
+            "event_drop_high_water": 3,
+            "last_outcome": "reject_connection_high_water_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "link_counter_high_water_survives_connection_advance",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "link_status_seq_three_errors_high",
+          "expect": {
+            "link_ready": true,
+            "session_frame_high_water": 124,
+            "crc_error_high_water": 2,
+            "shape_error_high_water": 3,
+            "last_outcome": "accept_link"
+          }
+        },
+        {
+          "case_id": "bridge_same_session_connection_two",
+          "expect": {
+            "active_tuple": "A/2",
+            "bridge_ready": true,
+            "link_ready": false,
+            "crc_error_high_water": 2,
+            "shape_error_high_water": 3,
+            "last_outcome": "advance_same_session_connection"
+          }
+        },
+        {
+          "case_id": "link_connection_two_regressed_errors",
+          "expect": {
+            "active_tuple": "A/2",
+            "link_ready": false,
+            "crc_error_high_water": 2,
+            "shape_error_high_water": 3,
+            "last_outcome": "reject_link_session_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mqtt_reload_then_pod_unload_and_retry",
+      "model": "mqtt_lifecycle",
+      "initial_state": "mqtt_c1_loaded_without_pod",
+      "steps": [
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "last_outcome": "pod_setup_committed"
+          }
+        },
+        {
+          "action": "mqtt_unload_in_progress",
+          "expect": {
+            "pod_lifecycle": "waiting_mqtt",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "last_outcome": "detached_before_mqtt_snapshot"
+          }
+        },
+        {
+          "action": "mqtt_loaded",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "last_outcome": "mqtt_client_reacquired"
+          }
+        },
+        {
+          "action": "pod_unload",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "last_outcome": "pod_unloaded_without_residue"
+          }
+        },
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "last_outcome": "pod_setup_committed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mqtt_unload_failure_then_recovery",
+      "model": "mqtt_lifecycle",
+      "initial_state": "mqtt_c1_loaded_without_pod",
+      "steps": [
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "current_client_subscription_count": 8,
+            "coordinator_count": 1,
+            "last_outcome": "pod_setup_committed"
+          }
+        },
+        {
+          "action": "mqtt_unload_in_progress",
+          "expect": {
+            "pod_lifecycle": "waiting_mqtt",
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "entities_available": false,
+            "last_outcome": "detached_before_mqtt_snapshot"
+          }
+        },
+        {
+          "action": "mqtt_unload_failed",
+          "expect": {
+            "pod_lifecycle": "waiting_mqtt",
+            "mqtt_entry_state": "failed_unload",
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "mqtt_state_listener_count": 1,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "last_outcome": "mqtt_failed_unload_stays_detached"
+          }
+        },
+        {
+          "action": "mqtt_loaded",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "last_outcome": "mqtt_client_reacquired"
+          }
+        }
+      ]
     }
   ]
 }

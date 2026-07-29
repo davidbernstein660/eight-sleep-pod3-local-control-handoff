@@ -395,6 +395,551 @@ def _validate_case_contract(case, raw, limits):
         raise ValueError("unexpected topic")
 
 
+class _ReferenceCoordinator:
+    """Pure test oracle for the contract's identity/sequence state machine."""
+
+    def __init__(self, aliases):
+        self._alias_by_session = {
+            session_id: alias for alias, session_id in aliases.items()
+        }
+        self.active_session = None
+        self.active_connection = None
+        self.active_cutoff = None
+        self.bridge_ready = False
+        self.link_ready = False
+        self.application_ready = False
+        self.temperature_ready = False
+        self.session_change_arm = "none"
+        self.current_tuple_terminal = False
+        self.retired_sessions = set()
+        self.session_frame_high_water = None
+        self.session_cutoff_high_water = None
+        self.session_uptime_high_water = None
+        self._broker_fault_high_water = None
+        self._event_drop_high_water = None
+        self._crc_error_high_water = None
+        self._shape_error_high_water = None
+        self._temperature_frame_high_water = None
+        self._bridge_version = None
+        self.application_identity = None
+        self._status_seq = {
+            "bridge": None,
+            "link": None,
+            "application": None,
+        }
+        self._status_raw = {
+            "bridge": None,
+            "link": None,
+            "application": None,
+        }
+        self._refreshes = {
+            "bridge": 0,
+            "link": 0,
+            "application": 0,
+        }
+        self.last_outcome = "initial"
+
+    def _alias(self, session_id):
+        try:
+            return self._alias_by_session[session_id]
+        except KeyError as exc:
+            raise ValueError("scenario uses unknown session ID") from exc
+
+    def _invalidate_bridge(self):
+        self.bridge_ready = False
+        self.link_ready = False
+        self.application_ready = False
+        self.temperature_ready = False
+
+    def _invalidate_link(self):
+        self.link_ready = False
+        self.temperature_ready = False
+
+    def _clear_connection_state(self):
+        self.bridge_ready = False
+        self.link_ready = False
+        self.application_ready = False
+        self.temperature_ready = False
+        for topic in self._status_seq:
+            self._status_seq[topic] = None
+            self._status_raw[topic] = None
+            self._refreshes[topic] = 0
+
+    def _clear_session_state(self):
+        self.session_frame_high_water = None
+        self.session_cutoff_high_water = None
+        self.session_uptime_high_water = None
+        self._broker_fault_high_water = None
+        self._event_drop_high_water = None
+        self._crc_error_high_water = None
+        self._shape_error_high_water = None
+        self._temperature_frame_high_water = None
+        self._bridge_version = None
+        self.application_identity = None
+
+    @staticmethod
+    def _nondecreasing(value, high_water):
+        return high_water is None or value >= high_water
+
+    def _process_status_sequence(self, topic, value, raw):
+        sequence = value["status_seq"]
+        previous = self._status_seq[topic]
+        if previous is None or sequence > previous:
+            self._status_seq[topic] = sequence
+            self._status_raw[topic] = raw
+            return True
+        if sequence == previous:
+            if raw == self._status_raw[topic]:
+                self.last_outcome = "ignore_{}_duplicate".format(topic)
+            else:
+                if topic == "bridge":
+                    self._invalidate_bridge()
+                elif topic == "link":
+                    self._invalidate_link()
+                else:
+                    self.application_ready = False
+                self.last_outcome = "reject_{}_conflicting_duplicate".format(
+                    topic
+                )
+            return False
+        if topic == "bridge":
+            self._invalidate_bridge()
+        elif topic == "link":
+            self._invalidate_link()
+        else:
+            self.application_ready = False
+        self.last_outcome = "reject_{}_status_regression".format(topic)
+        return False
+
+    def _bridge_payload_preserves_session_fields(self, value):
+        return all(
+            (
+                self._nondecreasing(
+                    value["mqtt_cutoff_frame_seq"],
+                    self.session_cutoff_high_water,
+                ),
+                self._nondecreasing(
+                    value["uptime_s"],
+                    self.session_uptime_high_water,
+                ),
+                self._nondecreasing(
+                    value["broker_fault_total"],
+                    self._broker_fault_high_water,
+                ),
+                self._nondecreasing(
+                    value["diagnostic_event_drop_total"],
+                    self._event_drop_high_water,
+                ),
+                self._bridge_version is None
+                or value["bridge_version"] == self._bridge_version,
+            )
+        )
+
+    def _bridge_candidate_preserves_session(self, value):
+        return (
+            self._bridge_payload_preserves_session_fields(value)
+            and (
+                self.session_frame_high_water is None
+                or value["mqtt_cutoff_frame_seq"]
+                >= self.session_frame_high_water
+            )
+        )
+
+    def _update_bridge_high_water(self, value):
+        cutoff = value["mqtt_cutoff_frame_seq"]
+        self.session_cutoff_high_water = (
+            cutoff
+            if self.session_cutoff_high_water is None
+            else max(self.session_cutoff_high_water, cutoff)
+        )
+        self.session_uptime_high_water = (
+            value["uptime_s"]
+            if self.session_uptime_high_water is None
+            else max(self.session_uptime_high_water, value["uptime_s"])
+        )
+        self._broker_fault_high_water = (
+            value["broker_fault_total"]
+            if self._broker_fault_high_water is None
+            else max(
+                self._broker_fault_high_water,
+                value["broker_fault_total"],
+            )
+        )
+        self._event_drop_high_water = (
+            value["diagnostic_event_drop_total"]
+            if self._event_drop_high_water is None
+            else max(
+                self._event_drop_high_water,
+                value["diagnostic_event_drop_total"],
+            )
+        )
+        if self._bridge_version is None:
+            self._bridge_version = value["bridge_version"]
+
+    def _accept_bridge(self, value, raw, new_connection):
+        if not self._process_status_sequence("bridge", value, raw):
+            return
+        if not new_connection:
+            if (
+                value["mqtt_cutoff_frame_seq"] != self.active_cutoff
+                or not self._bridge_payload_preserves_session_fields(value)
+            ):
+                self._invalidate_bridge()
+                self.last_outcome = "reject_bridge_session_regression"
+                return
+
+        self.active_cutoff = value["mqtt_cutoff_frame_seq"]
+        self._update_bridge_high_water(value)
+        self._refreshes["bridge"] += 1
+
+        if value["state"] == "stopping":
+            self.retired_sessions.add(self._alias(self.active_session))
+            self._invalidate_bridge()
+            self.active_session = None
+            self.active_connection = None
+            self.active_cutoff = None
+            self.current_tuple_terminal = False
+            self.session_change_arm = "stopping"
+            self.last_outcome = "retire_stopping_session"
+            return
+
+        if value["state"] != "running":
+            self._invalidate_bridge()
+            self.last_outcome = "accept_bridge_nonrunning"
+            return
+
+        recovered_deadline = self.session_change_arm == "deadline"
+        self.bridge_ready = True
+        self.session_change_arm = "none"
+        self.current_tuple_terminal = False
+        self.last_outcome = (
+            "recover_deadline_current_tuple"
+            if recovered_deadline
+            else "accept_bridge"
+        )
+
+    def _adopt_new_session(self, value, raw, initial):
+        if self.active_session is not None:
+            self.retired_sessions.add(self._alias(self.active_session))
+        self._clear_connection_state()
+        self._clear_session_state()
+        self.active_session = value["session_id"]
+        self.active_connection = value["mqtt_connection_seq"]
+        self.active_cutoff = value["mqtt_cutoff_frame_seq"]
+        self.session_change_arm = "none"
+        self.current_tuple_terminal = False
+        self._accept_bridge(value, raw, new_connection=True)
+        self.last_outcome = (
+            "adopt_initial_session" if initial else "adopt_new_session"
+        )
+
+    def _apply_bridge(self, value, raw):
+        alias = self._alias(value["session_id"])
+        if alias in self.retired_sessions:
+            self._invalidate_bridge()
+            self.last_outcome = "reject_retired_session"
+            return
+
+        if self.active_session is None:
+            self._adopt_new_session(
+                value,
+                raw,
+                initial=not self.retired_sessions
+                and self.session_change_arm == "none",
+            )
+            return
+
+        if value["session_id"] != self.active_session:
+            if self.session_change_arm != "none":
+                self._adopt_new_session(value, raw, initial=False)
+            else:
+                self.retired_sessions.add(alias)
+                self._invalidate_bridge()
+                self.last_outcome = (
+                    "reject_and_retire_unarmed_foreign_session"
+                )
+            return
+
+        connection = value["mqtt_connection_seq"]
+        if connection < self.active_connection:
+            self._invalidate_bridge()
+            self.last_outcome = "reject_connection_regression"
+            return
+        if connection == self.active_connection:
+            if self.current_tuple_terminal:
+                self._invalidate_bridge()
+                self.last_outcome = "reject_terminal_tuple"
+                return
+            self._accept_bridge(value, raw, new_connection=False)
+            return
+
+        if not self._bridge_candidate_preserves_session(value):
+            self._invalidate_bridge()
+            self.last_outcome = "reject_connection_high_water_regression"
+            return
+
+        self._clear_connection_state()
+        self.active_connection = connection
+        self.active_cutoff = value["mqtt_cutoff_frame_seq"]
+        self.session_change_arm = "none"
+        self.current_tuple_terminal = False
+        self._accept_bridge(value, raw, new_connection=True)
+        self.last_outcome = "advance_same_session_connection"
+
+    def _identity_matches_active(self, value):
+        return (
+            self.active_session is not None
+            and value["session_id"] == self.active_session
+            and value["mqtt_connection_seq"] == self.active_connection
+            and not self.current_tuple_terminal
+        )
+
+    def _apply_link(self, value, raw):
+        if not self._identity_matches_active(value) or not self.bridge_ready:
+            self._invalidate_link()
+            self.last_outcome = "reject_link_identity_or_bridge"
+            return
+        if not self._process_status_sequence("link", value, raw):
+            return
+        if (
+            value["mqtt_cutoff_frame_seq"] != self.active_cutoff
+            or not self._nondecreasing(
+                value["crc_error_total"],
+                self._crc_error_high_water,
+            )
+            or not self._nondecreasing(
+                value["shape_error_total"],
+                self._shape_error_high_water,
+            )
+            or (
+                value["temperature_frame_seq"] is not None
+                and not self._nondecreasing(
+                    value["temperature_frame_seq"],
+                    self._temperature_frame_high_water,
+                )
+            )
+        ):
+            self._invalidate_link()
+            self.last_outcome = "reject_link_session_regression"
+            return
+
+        self._crc_error_high_water = value["crc_error_total"]
+        self._shape_error_high_water = value["shape_error_total"]
+        if value["temperature_frame_seq"] is not None:
+            self._temperature_frame_high_water = value[
+                "temperature_frame_seq"
+            ]
+        self.session_frame_high_water = (
+            value["frame_seq"]
+            if self.session_frame_high_water is None
+            else max(self.session_frame_high_water, value["frame_seq"])
+        )
+        self._refreshes["link"] += 1
+        self.link_ready = value["state"] == "healthy"
+        if not self.link_ready:
+            self.temperature_ready = False
+        self.last_outcome = "accept_link"
+
+    def _apply_application(self, value, raw):
+        if not self._identity_matches_active(value) or not self.bridge_ready:
+            self.application_ready = False
+            self.last_outcome = "reject_application_identity_or_bridge"
+            return
+        if not self._process_status_sequence("application", value, raw):
+            return
+
+        identity = (value["version"], value["build"])
+        if (
+            self.application_identity is not None
+            and identity != self.application_identity
+        ):
+            self.application_ready = False
+            self.last_outcome = (
+                "reject_session_application_identity_change"
+            )
+            return
+
+        if value["frame_seq"] <= self.active_cutoff:
+            self.application_ready = False
+            self.last_outcome = "reject_application_before_cutoff"
+            return
+
+        if self.application_identity is None:
+            self.application_identity = identity
+        self.session_frame_high_water = (
+            value["frame_seq"]
+            if self.session_frame_high_water is None
+            else max(self.session_frame_high_water, value["frame_seq"])
+        )
+        self._refreshes["application"] += 1
+        self.application_ready = True
+        self.last_outcome = "accept_application"
+
+    def apply_case(self, case, raw, value):
+        topic = case["topic_suffix"]
+        if topic == "availability/bridge":
+            text = raw.decode("utf-8")
+            if text != "offline":
+                raise ValueError("scenario bridge availability must be offline")
+            self._invalidate_bridge()
+            if self.active_session is not None:
+                self.current_tuple_terminal = True
+                self.session_change_arm = "offline"
+            self.last_outcome = "bridge_offline_terminalized_tuple"
+            return
+        if topic == "status/bridge":
+            self._apply_bridge(value, raw)
+            return
+        if topic == "status/link":
+            self._apply_link(value, raw)
+            return
+        if topic == "status/application":
+            self._apply_application(value, raw)
+            return
+        raise ValueError("unsupported coordinator scenario topic")
+
+    def apply_action(self, action):
+        if action != "bridge_deadline_expired":
+            raise ValueError("unsupported coordinator action")
+        if self.active_session is None:
+            raise ValueError("cannot expire bridge without active tuple")
+        self._invalidate_bridge()
+        self.session_change_arm = "deadline"
+        self.current_tuple_terminal = False
+        self.last_outcome = "bridge_deadline_armed"
+
+    def snapshot(self):
+        active_tuple = (
+            None
+            if self.active_session is None
+            else "{}/{}".format(
+                self._alias(self.active_session),
+                self.active_connection,
+            )
+        )
+        return {
+            "active_tuple": active_tuple,
+            "bridge_ready": self.bridge_ready,
+            "link_ready": self.link_ready,
+            "application_ready": self.application_ready,
+            "temperature_ready": self.temperature_ready,
+            "session_change_arm": self.session_change_arm,
+            "current_tuple_terminal": self.current_tuple_terminal,
+            "retired_sessions": sorted(self.retired_sessions),
+            "session_frame_high_water": self.session_frame_high_water,
+            "session_cutoff_high_water": self.session_cutoff_high_water,
+            "session_uptime_high_water": self.session_uptime_high_water,
+            "broker_fault_high_water": self._broker_fault_high_water,
+            "event_drop_high_water": self._event_drop_high_water,
+            "crc_error_high_water": self._crc_error_high_water,
+            "shape_error_high_water": self._shape_error_high_water,
+            "bridge_status_seq": self._status_seq["bridge"],
+            "link_status_seq": self._status_seq["link"],
+            "application_status_seq": self._status_seq["application"],
+            "bridge_refreshes": self._refreshes["bridge"],
+            "link_refreshes": self._refreshes["link"],
+            "application_refreshes": self._refreshes["application"],
+            "application_identity": (
+                None
+                if self.application_identity is None
+                else "{}/{}".format(*self.application_identity)
+            ),
+            "last_outcome": self.last_outcome,
+        }
+
+
+class _ReferenceMqttLifecycle:
+    """Pure test oracle for MQTT-client subscription ownership."""
+
+    def __init__(self):
+        self.pod_lifecycle = "not_loaded"
+        self.mqtt_entry_state = "loaded"
+        self.mqtt_client_id = "C1"
+        self.mqtt_state_listener_count = 0
+        self.mqtt_connection_listener_count = 0
+        self.current_client_subscription_count = 0
+        self.pod_subscriptions_to_restore_count = 0
+        self.orphan_callback_count = 0
+        self.coordinator_count = 0
+        self.entities_available = False
+        self.last_outcome = "initial"
+
+    def apply_action(self, step):
+        action = step["action"]
+        if action == "pod_setup":
+            if self.coordinator_count or self.pod_lifecycle != "not_loaded":
+                raise ValueError("duplicate Pod coordinator")
+            if self.mqtt_entry_state != "loaded":
+                raise ValueError("Pod setup requires loaded MQTT")
+            self.pod_lifecycle = "running"
+            self.mqtt_state_listener_count = 1
+            self.mqtt_connection_listener_count = 1
+            self.current_client_subscription_count = 8
+            self.coordinator_count = 1
+            self.entities_available = False
+            self.last_outcome = "pod_setup_committed"
+            return
+        if action == "mqtt_unload_in_progress":
+            self.mqtt_entry_state = "unload_in_progress"
+            self.pod_lifecycle = "waiting_mqtt"
+            self.mqtt_connection_listener_count = 0
+            self.current_client_subscription_count = 0
+            self.pod_subscriptions_to_restore_count = 0
+            self.entities_available = False
+            self.last_outcome = "detached_before_mqtt_snapshot"
+            return
+        if action == "mqtt_unload_failed":
+            if self.current_client_subscription_count:
+                raise ValueError("failed unload retained Pod subscriptions")
+            self.mqtt_entry_state = "failed_unload"
+            self.pod_lifecycle = "waiting_mqtt"
+            self.entities_available = False
+            self.last_outcome = "mqtt_failed_unload_stays_detached"
+            return
+        if action == "mqtt_loaded":
+            if self.current_client_subscription_count:
+                raise ValueError("reacquire would duplicate subscriptions")
+            self.mqtt_entry_state = "loaded"
+            self.mqtt_client_id = step["mqtt_client_id"]
+            self.pod_lifecycle = "running"
+            self.mqtt_connection_listener_count = 1
+            self.current_client_subscription_count = 8
+            self.entities_available = False
+            self.last_outcome = "mqtt_client_reacquired"
+            return
+        if action == "pod_unload":
+            self.pod_lifecycle = "not_loaded"
+            self.mqtt_state_listener_count = 0
+            self.mqtt_connection_listener_count = 0
+            self.current_client_subscription_count = 0
+            self.coordinator_count = 0
+            self.entities_available = False
+            self.last_outcome = "pod_unloaded_without_residue"
+            return
+        raise ValueError("unsupported MQTT lifecycle action")
+
+    def snapshot(self):
+        return {
+            "pod_lifecycle": self.pod_lifecycle,
+            "mqtt_entry_state": self.mqtt_entry_state,
+            "mqtt_client_id": self.mqtt_client_id,
+            "mqtt_state_listener_count": self.mqtt_state_listener_count,
+            "mqtt_connection_listener_count": (
+                self.mqtt_connection_listener_count
+            ),
+            "current_client_subscription_count": (
+                self.current_client_subscription_count
+            ),
+            "pod_subscriptions_to_restore_count": (
+                self.pod_subscriptions_to_restore_count
+            ),
+            "orphan_callback_count": self.orphan_callback_count,
+            "coordinator_count": self.coordinator_count,
+            "entities_available": self.entities_available,
+            "last_outcome": self.last_outcome,
+        }
+
+
 class HomeAssistantMqttContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -408,15 +953,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.4",
+            "0.1.0-draft.5",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v2",
+            "pod3.telemetry.golden.v3",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.4",
+            "document_contract_version: 0.1.0-draft.5",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -481,7 +1026,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertGreaterEqual(len(ids), 45)
+        self.assertGreaterEqual(len(ids), 65)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -575,8 +1120,27 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "bridge_uint64_maximum",
             "bridge_uint64_overflow",
             "temperature_sub_centidegree_precision",
+            "temperature_decimal_sensitive_exact_accept",
         }
         self.assertTrue(required.issubset(self.cases_by_id))
+
+    def test_decimal_sensitive_accept_fixture_detects_float_regression(self):
+        case = self.cases_by_id[
+            "temperature_decimal_sensitive_exact_accept"
+        ]
+        raw = _materialize_case(case)
+        exact = _strict_wire_json(raw, self.fixtures["limits"])
+        self.assertEqual(exact["left_c"], Decimal("16.01"))
+        self.assertEqual(exact["left_c"] * 100, Decimal(1601))
+        _validate_temperature(exact)
+
+        binary_float = json.loads(raw)
+        self.assertEqual(binary_float["left_c"], 16.01)
+        self.assertEqual(
+            repr(binary_float["left_c"] * 100),
+            "1601.0000000000002",
+        )
+        self.assertFalse((binary_float["left_c"] * 100).is_integer())
 
     def test_status_payloads_require_status_sequence(self):
         limits = self.fixtures["limits"]
@@ -592,7 +1156,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 value = _strict_wire_json(_materialize_case(case), limits)
                 _require_uint(value["status_seq"], minimum=1)
 
-    def test_tuple_and_status_sequence_scenarios_are_pinned(self):
+    def test_ordered_scenarios_are_executed_by_reference_oracles(self):
         scenarios = self.fixtures["scenarios"]
         scenario_ids = [scenario["id"] for scenario in scenarios]
         self.assertEqual(len(scenario_ids), len(set(scenario_ids)))
@@ -600,16 +1164,77 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             set(scenario_ids),
             {
                 "tuple_a_to_b_to_late_a",
-                "same_session_connection_increases",
-                "bridge_status_duplicate_then_regression",
-                "link_status_duplicate_then_regression",
-                "application_status_duplicate_then_regression",
+                "same_session_high_water_survives_connection_advance",
+                "offline_terminalizes_tuple_then_higher_connection_recovers",
+                "deadline_recovery_disarms_delayed_session",
+                "stopping_retires_entire_session",
+                "bridge_status_duplicate_conflict_and_regression",
+                "link_status_duplicate_conflict_and_regression",
+                "application_status_duplicate_conflict_and_regression",
+                "bridge_counter_high_water_survives_connection_candidate",
+                "link_counter_high_water_survives_connection_advance",
+                "mqtt_reload_then_pod_unload_and_retry",
+                "mqtt_unload_failure_then_recovery",
             },
         )
+
         for scenario in scenarios:
-            self.assertTrue(scenario["required_result"])
-            for case_id in scenario["case_ids"]:
-                self.assertIn(case_id, self.cases_by_id)
+            with self.subTest(scenario=scenario["id"]):
+                self.assertIn(
+                    scenario["initial_state"],
+                    self.fixtures["initial_states"],
+                )
+                if scenario["model"] == "coordinator":
+                    oracle = _ReferenceCoordinator(
+                        self.fixtures["session_aliases"]
+                    )
+                elif scenario["model"] == "mqtt_lifecycle":
+                    oracle = _ReferenceMqttLifecycle()
+                else:
+                    self.fail("unknown scenario model")
+
+                initial = self.fixtures["initial_states"][
+                    scenario["initial_state"]
+                ]
+                self._assert_expected_snapshot(oracle.snapshot(), initial)
+
+                for index, step in enumerate(scenario["steps"]):
+                    with self.subTest(step=index):
+                        self.assertEqual(
+                            int("case_id" in step) + int("action" in step),
+                            1,
+                        )
+                        if "case_id" in step:
+                            case = self.cases_by_id[step["case_id"]]
+                            raw = _materialize_case(case)
+                            _validate_case_contract(
+                                case,
+                                raw,
+                                self.fixtures["limits"],
+                            )
+                            value = (
+                                None
+                                if case["topic_suffix"]
+                                in AVAILABILITY_TOPICS
+                                else _strict_wire_json(
+                                    raw,
+                                    self.fixtures["limits"],
+                                )
+                            )
+                            oracle.apply_case(case, raw, value)
+                        elif scenario["model"] == "coordinator":
+                            oracle.apply_action(step["action"])
+                        else:
+                            oracle.apply_action(step)
+                        self._assert_expected_snapshot(
+                            oracle.snapshot(),
+                            step["expect"],
+                        )
+
+    def _assert_expected_snapshot(self, actual, expected):
+        for field, value in expected.items():
+            self.assertIn(field, actual)
+            self.assertEqual(actual[field], value, field)
 
     def test_duplicate_status_fixtures_are_byte_identical(self):
         pairs = (
@@ -625,6 +1250,43 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 self.assertEqual(
                     _materialize_case(self.cases_by_id[original]),
                     _materialize_case(self.cases_by_id[duplicate]),
+                )
+
+    def test_conflicting_status_fixtures_share_sequence_but_not_bytes(self):
+        triples = (
+            (
+                "bridge_status_seq_three",
+                "bridge_status_seq_three_conflict",
+            ),
+            (
+                "link_status_seq_three",
+                "link_status_seq_three_conflict",
+            ),
+            (
+                "application_status_seq_two",
+                "application_status_seq_two_conflict",
+            ),
+        )
+        for original_id, conflict_id in triples:
+            with self.subTest(case=conflict_id):
+                original_raw = _materialize_case(
+                    self.cases_by_id[original_id]
+                )
+                conflict_raw = _materialize_case(
+                    self.cases_by_id[conflict_id]
+                )
+                self.assertNotEqual(original_raw, conflict_raw)
+                original = _strict_wire_json(
+                    original_raw,
+                    self.fixtures["limits"],
+                )
+                conflict = _strict_wire_json(
+                    conflict_raw,
+                    self.fixtures["limits"],
+                )
+                self.assertEqual(
+                    original["status_seq"],
+                    conflict["status_seq"],
                 )
 
     def test_retain_policy_overrides_are_only_negative_tests(self):
@@ -653,9 +1315,14 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         for phrase in (
             "Setup is transactional.",
             "cleanup stack",
-            "invoke every acquired unsubscribe/listener cleanup in reverse",
+            "invoke every acquired cleanup in reverse order",
             "Tests must inject a failure after",
             "every acquisition and forwarding boundary",
+            "async_on_state_change",
+            "UNLOAD_IN_PROGRESS",
+            "subscriptions_to_restore",
+            "FAILED_UNLOAD",
+            "detach before HA takes that snapshot",
         ):
             self.assertIn(phrase, self.contract_text)
 
