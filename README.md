@@ -91,6 +91,27 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
   kernel-read-only `POD3BACKUP`, including a post-unmount read-only reread.
   Transition result review and custody are closed.
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
+- Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
+  contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
+  review branch. Its tenth draft removes Pod-owned MQTT Discovery, restricts
+  the Pod to eight publish-only topics, and assigns raw-byte validation,
+  non-restoring entities, process-session high-water/terminal-state handling,
+  MQTT config-entry reload ownership (including non-recoverable
+  `FAILED_UNLOAD` and distinct connection-listener/topic-subscription orphan
+  handling), retained/live-positive filtering, load-bearing
+  temperature-quality gating, valid startup/fault-state handling,
+  exact `starting`/`synchronizing` reconnect ordering, sequence-error
+  accounting, negative-latch composition with nonempty retirement
+  preservation, fully primed offline/deadline new-process startup with
+  complete old-session clearing, canonical diagnostic-event
+  deduplication/counting, a bounded fail-closed retired-session set,
+  transactional setup, and freshness enforcement to a read-only HA-owned
+  custom integration. Strict executable golden wire/lifecycle fixtures now
+  drive malformed-input invalidation and declared HA effects;
+  bounded non-replay publishing, UART diagnostic ownership, and separate
+  Pod/HA rollback gates are defined.
+  It remains unimplemented and non-authorizing; merge waits for full-contract
+  Claude and HA-box-agent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
 - Internal Pod eMMC: its pre-change stock user area, cage, EXT_CSD, and
   boot0/boot1 evidence are preserved. Gate D has deliberately converged the
@@ -627,5 +648,46 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   write-window, mask, ordering, and forbidden-primitive invariants.
 - `tests/test_mmc_hardware_region_identity.sh` - positive and negative
   synthetic-sysfs fixtures for the boot0/boot1-to-parent identity gate.
+- `docs/home-assistant-mqtt-contract.md` - proposed canonical
+  `telemetry_only` MQTT topics, schemas, retained-negative availability,
+  HA-owned read-only integration, security, compatibility, and deployment
+  boundaries.
+- `fixtures/mqtt/pod3-telemetry-v1-golden.json` - canonical valid and
+  deliberately invalid cross-repository MQTT wire-byte and state-machine
+  fixtures.
+- `tests/test_home_assistant_mqtt_contract.py` - host-only contract/fixture
+  byte-envelope, schema, boundary, scenario, consistency, and secret checks.
+- `notes/home-assistant-mqtt-contract-review-delta-20260729.md` - bounded
+  second-round packet reconciling Claude's UART-ownership finding and the
+  HA `2026.7.1` blocking corrections.
+- `notes/home-assistant-mqtt-contract-consolidated-review-20260729.md` -
+  third-round full-contract packet for the HA-owned integration pivot.
+- `notes/home-assistant-mqtt-contract-fourth-draft-review-20260729.md` -
+  fourth-round packet for non-restoring diagnostic entities, raw-byte
+  validation, tuple/status anti-rollback, and transactional HA setup.
+- `notes/home-assistant-mqtt-contract-fifth-draft-review-20260729.md` -
+  fifth-round packet for MQTT-client reload ownership, process-session
+  high-water preservation, terminal/armed tuple recovery, and executable
+  coordinator/lifecycle scenario oracles.
+- `notes/home-assistant-mqtt-contract-sixth-draft-review-20260729.md` -
+  sixth-round packet for non-recoverable MQTT unload failure, link/application
+  frame regressions, temperature/event session high-water coverage, strict
+  scenario expectations, and lifecycle failure injection.
+- `notes/home-assistant-mqtt-contract-seventh-draft-review-20260729.md` -
+  seventh-round packet for executable retained-positive filtering, malformed
+  and negative HA effects, the independent temperature-quality gate, and the
+  distinct global connection-listener detach-failure continuation.
+- `notes/home-assistant-mqtt-contract-eighth-draft-review-20260729.md` -
+  eighth-round packet for diagnostic sequence accounting, valid non-running
+  state execution, retained/live edge coverage, and the 64-entry
+  retired-session fail-closed boundary.
+- `notes/home-assistant-mqtt-contract-ninth-draft-review-20260729.md` -
+  ninth-round packet for online-after-offline latch preservation,
+  offline/deadline new-process startup, primed fault clearing, and
+  diagnostic-event deduplication/rejection accounting.
+- `notes/home-assistant-mqtt-contract-tenth-draft-review-20260729.md` -
+  convergence packet for nonempty retired-set preservation, fully primed
+  old-session clearing, isolated event rejection/state preservation, and the
+  bounded final-review criterion.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.
