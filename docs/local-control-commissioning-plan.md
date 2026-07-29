@@ -494,7 +494,7 @@ network interruption.
 Home Assistant calls this same rollout “Phase 1.” Its canonical mode name is
 `telemetry_only`. The proposed cross-repository wire contract is
 `docs/home-assistant-mqtt-contract.md`; it remains a reviewed draft and does
-not authorize implementation or deployment. Its current ninth draft removes
+not authorize implementation or deployment. Its current tenth draft removes
 Pod-owned MQTT Discovery, limits the Pod to eight publish-only topics, and
 uses a tracked HA-owned read-only integration for current-generation
 freshness, strict raw-byte/schema validation, non-restoring entities,
@@ -504,9 +504,11 @@ ownership (including controlled-restart handling for non-recoverable
 failures), retained-positive filtering, a load-bearing temperature-quality
 gate, valid startup/fault-state handling with exact
 `starting`/`synchronizing` reconnect ordering, diagnostic sequence
-accounting, negative-latch composition, offline/deadline new-process
-startup, diagnostic-event deduplication/rejection counting, a bounded
-fail-closed retired-session set, and transactional setup. Shared strict
+accounting, negative-latch composition with nonempty retirement
+preservation, fully primed offline/deadline new-process startup with complete
+old-session clearing, diagnostic-event deduplication/rejection state
+preservation, a bounded fail-closed retired-session set, and transactional
+setup. Shared strict
 executable golden fixtures now exercise declared HA effects for retained,
 live-availability, malformed, negative, sequence-error, and diagnostic-event
 inputs;

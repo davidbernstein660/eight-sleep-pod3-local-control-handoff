@@ -1488,15 +1488,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.9",
+            "0.1.0-draft.10",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v7",
+            "pod3.telemetry.golden.v8",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.9",
+            "document_contract_version: 0.1.0-draft.10",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -2043,12 +2043,11 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                     )
 
     def test_online_after_offline_composition_is_explicit(self):
-        scenario = next(
-            scenario
+        scenarios = {
+            scenario["id"]: scenario
             for scenario in self.fixtures["scenarios"]
-            if scenario["id"]
-            == "bridge_online_after_offline_cannot_rearm"
-        )
+        }
+        scenario = scenarios["bridge_online_after_offline_cannot_rearm"]
         self.assertEqual(
             [step["case_id"] for step in scenario["steps"]],
             [
@@ -2068,6 +2067,35 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "reject_terminal_tuple",
         )
 
+        retired = scenarios[
+            "retired_session_survives_online_after_new_session"
+        ]
+        self.assertEqual(
+            [step["case_id"] for step in retired["steps"]],
+            [
+                "bridge_live_running_valid",
+                "availability_bridge_live_offline_arm",
+                "bridge_new_session_b",
+                "availability_bridge_live_offline_arm",
+                "availability_bridge_live_online",
+                "availability_bridge_retained_online",
+                "bridge_late_retired_session_a",
+            ],
+        )
+        for step in retired["steps"][3:]:
+            self.assertEqual(step["expect"]["active_tuple"], "B/1")
+            self.assertEqual(step["expect"]["retired_sessions"], ["A"])
+            self.assertEqual(
+                step["expect"]["session_change_arm"],
+                "offline",
+            )
+            self.assertTrue(step["expect"]["current_tuple_terminal"])
+            self.assertFalse(step["expect"]["bridge_ready"])
+        self.assertEqual(
+            retired["steps"][-1]["expect"]["last_outcome"],
+            "reject_retired_session",
+        )
+
     def test_new_process_startup_covers_offline_and_deadline_arms(self):
         scenarios = {
             scenario["id"]: scenario
@@ -2079,6 +2107,29 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         ):
             with self.subTest(scenario=scenario_id):
                 scenario = scenarios[scenario_id]
+                self.assertEqual(
+                    [
+                        step["case_id"]
+                        for step in scenario["steps"][:5]
+                    ],
+                    [
+                        "bridge_live_running_valid",
+                        "link_live_healthy_valid",
+                        "application_live_observed_valid",
+                        "temperature_live_valid",
+                        "event_live_valid",
+                    ],
+                )
+                primed = scenario["steps"][4]["expect"]
+                self.assertTrue(primed["bridge_ready"])
+                self.assertTrue(primed["link_ready"])
+                self.assertTrue(primed["application_ready"])
+                self.assertTrue(primed["temperature_ready"])
+                self.assertEqual(
+                    primed["application_identity"],
+                    "1.4.122/d5b41de",
+                )
+                self.assertEqual(primed["diagnostic_event_count"], 1)
                 start, sync, running = scenario["steps"][-3:]
                 self.assertEqual(
                     [
@@ -2095,6 +2146,31 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 self.assertEqual(start["expect"]["active_tuple"], "B/1")
                 self.assertEqual(start["expect"]["retired_sessions"], ["A"])
                 self.assertFalse(start["expect"]["bridge_ready"])
+                for field in (
+                    "session_frame_high_water",
+                    "crc_error_high_water",
+                    "shape_error_high_water",
+                    "temperature_frame_high_water",
+                    "link_frame_high_water",
+                    "application_frame_high_water",
+                    "temperature_payload_frame_high_water",
+                    "diagnostic_event_frame_high_water",
+                    "link_status_seq",
+                    "application_status_seq",
+                    "application_identity",
+                ):
+                    self.assertIsNone(start["expect"][field], field)
+                for field in (
+                    "link_refreshes",
+                    "application_refreshes",
+                    "temperature_refreshes",
+                    "diagnostic_event_count",
+                ):
+                    self.assertEqual(start["expect"][field], 0, field)
+                self.assertEqual(
+                    start["expect"]["diagnostic_event_ids"],
+                    [],
+                )
                 self.assertFalse(sync["expect"]["bridge_ready"])
                 self.assertTrue(running["expect"]["bridge_ready"])
 
@@ -2136,6 +2212,17 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             original_value["event_id"],
             conflict_value["event_id"],
         )
+        identity_mismatch = _strict_wire_json(
+            _materialize_case(
+                self.cases_by_id["event_identity_mismatch"]
+            ),
+            self.fixtures["limits"],
+        )
+        self.assertNotEqual(
+            identity_mismatch["session_id"],
+            original_value["session_id"],
+        )
+        self.assertGreater(identity_mismatch["frame_seq"], 120)
 
         scenarios = {
             scenario["id"]: scenario
@@ -2146,13 +2233,30 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         self.assertEqual(dedup[2]["expect"]["diagnostic_event_count"], 1)
         self.assertEqual(dedup[3]["expect"]["invalid_message_count"], 1)
         self.assertEqual(dedup[3]["expect"]["diagnostic_event_count"], 1)
+        self.assertEqual(dedup[4]["case_id"], "event_live_valid")
+        self.assertEqual(
+            dedup[4]["expect"]["last_outcome"],
+            "ignore_event_duplicate",
+        )
+        self.assertEqual(dedup[4]["expect"]["invalid_message_count"], 1)
+        self.assertEqual(dedup[4]["expect"]["diagnostic_event_count"], 1)
 
         rejected = scenarios[
             "diagnostic_event_rejections_are_counted"
         ]["steps"]
-        self.assertEqual(rejected[1]["expect"]["invalid_message_count"], 1)
-        self.assertEqual(rejected[2]["expect"]["invalid_message_count"], 2)
-        self.assertEqual(rejected[2]["expect"]["diagnostic_event_count"], 0)
+        self.assertEqual(rejected[1]["case_id"], "event_live_valid")
+        self.assertEqual(rejected[1]["expect"]["diagnostic_event_count"], 1)
+        self.assertEqual(rejected[2]["expect"]["invalid_message_count"], 1)
+        self.assertEqual(rejected[3]["expect"]["invalid_message_count"], 2)
+        for step in rejected[2:]:
+            self.assertEqual(step["expect"]["diagnostic_event_count"], 1)
+            self.assertEqual(
+                step["expect"]["diagnostic_event_ids"],
+                [
+                    "0123456789abcdef0123456789abcdef:"
+                    "123:fdc1004_config_write_failed"
+                ],
+            )
 
     def test_failed_unload_cannot_reacquire_without_process_restart(self):
         oracle = _ReferenceMqttLifecycle()
@@ -2336,6 +2440,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "malformed_and_negative_inputs_invalidate_current_state",
                 "connection_listener_detach_failure_requires_restart",
                 "bridge_online_after_offline_cannot_rearm",
+                "retired_session_survives_online_after_new_session",
                 "new_process_startup_after_offline",
                 "new_process_startup_after_deadline",
                 "same_session_reconnect_startup_sequence",
@@ -2555,7 +2660,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "The two detach-failure continuations are distinct",
             "`link state == \"healthy\"` and "
             "`temperature_quality == \"valid\"` are separate",
-            "The fixture currently contains `97` exact cases, `36` ordered "
+            "The fixture currently contains `97` exact cases, `37` ordered "
             "scenarios",
             "firmware-side verifier sends exact fixture bytes",
             "pre-validating only accepted cases",
