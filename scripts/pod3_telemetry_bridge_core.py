@@ -45,9 +45,12 @@ VERSION_DIAGNOSTIC_PATTERN = re.compile(
     rb"^FW: Firmware initialized v"
     rb"((?=[0-9.]{1,64}$)[0-9]+\.[0-9]+\.[0-9]+)$"
 )
-BUILD_DIAGNOSTIC_PATTERN = re.compile(rb"^FW: ([0-9a-f]{7,40})$")
+# The retained Frozen firmware evidence contains ``FW: d5b41de*``.  Preserve
+# the optional marker as opaque build identity; do not strip it or infer its
+# semantics.  No other suffix is accepted.
+BUILD_DIAGNOSTIC_PATTERN = re.compile(rb"^FW: ([0-9a-f]{7,40}\*?)$")
 APPLICATION_VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
-APPLICATION_BUILD_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
+APPLICATION_BUILD_PATTERN = re.compile(r"^[0-9a-f]{7,40}\*?$")
 
 DIAGNOSTIC_EVENT_TYPES = {
     b"FW: [fdc1004] failed to write config": (

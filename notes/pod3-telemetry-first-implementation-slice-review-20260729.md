@@ -103,7 +103,8 @@ override the source-level gate.
   `0x41=9`, `0x53=9`, `0x54=22`, `0x55=46`;
 - exact well-shaped printable `FW:` diagnostic framing;
 - an exact four-entry diagnostic allowlist;
-- narrow version/build extraction, exact 64-byte contract limits, and
+- narrow version/build extraction (including preservation of the exact
+  observed terminal `*` build marker), exact 64-byte contract limits, and
   immutable per-session identity fields whose conflicts raise without
   mutating the accepted pair or frame high-water, then permanently suppress
   application status for that producer session;
@@ -357,15 +358,15 @@ or executable entry point.
 Exact SHA-256:
 
 ```text
-cca7b88f4464cf5e0cf0349a7dce00ea9f0c0da32c8183bf4ae23f92b6dac5a5  scripts/pod3_telemetry_bridge_core.py
+736b12b9aaf429bc1ae8c2f0f0b20d553fb59483cd7a1f4d25f4eb12e8d1e172  scripts/pod3_telemetry_bridge_core.py
 2a6b4c093f2c1501a7e7623855960f781292d2724bb350e12d21f4338f36b829  scripts/pod3_mqtt5_publish_only.py
 be79c481f76cecea6fb4e4999d3733761da5861488e2239cccdf83ea948f67fa  scripts/pod3_mqtt5_transport.py
 9cc1a6ee1267574d13e17ee3e4149cf39db5182ea109cb2e811fdb46c5048565  scripts/pod3_telemetry_platform.py
-46aa6fbc9c32b29fafd6998d996e3c910827eb533d1d11fb97fab319eba932ab  tests/test_pod3_telemetry_bridge_core.py
+22eb23fefe13db75b20e199f98d6c9b06aff809baf845a47661deda5ec662e35  tests/test_pod3_telemetry_bridge_core.py
 ce04bdcc4878cce023a8418967819f144e302918caaff8aea149e2abe4bd8ffd  tests/test_pod3_mqtt5_publish_only.py
 9cf99f7d4fbb196c315e848a122c9182deb0ce2994a7b9e32e181522c11d9ec1  tests/test_pod3_mqtt5_transport.py
 f0344a792226bfd3a51589b13d5cd078a68095af230d0374697c735719525c8c  tests/test_pod3_telemetry_platform.py
-eed412fc56b2cb0f0c9ac2c87c0c8ea86b89ecc1d69adfbdf637bbd0f0fadbfd  docs/home-assistant-mqtt-contract.md
+2d03cbe15042e9c5c1a295b14893afb83810002f33335435159500a2ec6ada8d  docs/home-assistant-mqtt-contract.md
 1df9ee47abb4f01a9c6859a08e2333605ad85ff131717d1456a17ab61f9d9f00  fixtures/mqtt/pod3-telemetry-v1-golden.json
 ```
 

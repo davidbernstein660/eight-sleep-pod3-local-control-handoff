@@ -17,6 +17,13 @@ if SPEC is None or SPEC.loader is None:
 CORE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CORE)
 
+# Exact text bytes independently re-derived from the retained firmware
+# transition evidence.  Keep this byte fixture independent of text encoding
+# helpers so a future normalization cannot silently remove the marker.
+LIVE_BUILD_DIAGNOSTIC_TEXT = bytes.fromhex(
+    "46573a20643562343164652a"
+)
+
 
 def framed(payload: bytes) -> bytes:
     crc = binascii.crc_hqx(payload, 0x1D0F)
@@ -24,8 +31,13 @@ def framed(payload: bytes) -> bytes:
 
 
 def diagnostic(text: str) -> bytes:
-    encoded = text.encode("ascii")
-    return b"\x07" + bytes([len(encoded)]) + encoded
+    return diagnostic_bytes(text.encode("ascii"))
+
+
+def diagnostic_bytes(text: bytes) -> bytes:
+    if not isinstance(text, bytes):
+        raise TypeError("diagnostic text must be bytes")
+    return b"\x07" + bytes([len(text)]) + text
 
 
 def temperature(
@@ -222,21 +234,46 @@ class ApplicationDecodeTests(unittest.TestCase):
             self.frame(1, diagnostic("FW: Firmware initialized v1.4.122"))
         )
         build = CORE.decode_application_frame(
-            self.frame(2, diagnostic("FW: d5b41de"))
+            self.frame(
+                2,
+                diagnostic_bytes(LIVE_BUILD_DIAGNOSTIC_TEXT),
+            )
         )
         self.assertEqual(version.fields, {"version": "1.4.122"})
-        self.assertEqual(build.fields, {"build": "d5b41de"})
-
-        rejected_suffix = CORE.decode_application_frame(
-            self.frame(3, diagnostic("FW: d5b41de serial-secret"))
+        self.assertEqual(
+            LIVE_BUILD_DIAGNOSTIC_TEXT,
+            b"FW: d5b41de*",
         )
-        self.assertEqual(rejected_suffix.kind, "diagnostic_dropped")
+        self.assertEqual(build.fields, {"build": "d5b41de*"})
+
+        clean_build = CORE.decode_application_frame(
+            self.frame(3, diagnostic("FW: d5b41de"))
+        )
+        self.assertEqual(clean_build.fields, {"build": "d5b41de"})
+
+        for sequence, text in enumerate(
+            (
+                "FW: d5b41de**",
+                "FW: d5b41de* ",
+                "FW: D5B41DE*",
+                "FW: d5b41de serial-secret",
+            ),
+            start=4,
+        ):
+            with self.subTest(text=text):
+                rejected_suffix = CORE.decode_application_frame(
+                    self.frame(sequence, diagnostic(text))
+                )
+                self.assertEqual(
+                    rejected_suffix.kind,
+                    "diagnostic_dropped",
+                )
 
         maximum_version = "1." + ("1" * 60) + ".1"
         self.assertEqual(len(maximum_version), 64)
         accepted_maximum = CORE.decode_application_frame(
             self.frame(
-                4,
+                8,
                 diagnostic(
                     "FW: Firmware initialized v" + maximum_version
                 ),
@@ -251,7 +288,7 @@ class ApplicationDecodeTests(unittest.TestCase):
         self.assertEqual(len(overlong_version), 65)
         rejected_overlong = CORE.decode_application_frame(
             self.frame(
-                5,
+                9,
                 diagnostic(
                     "FW: Firmware initialized v" + overlong_version
                 ),
@@ -361,7 +398,7 @@ class TelemetryStateTests(unittest.TestCase):
         self.accept_payload(
             state,
             2,
-            diagnostic("FW: d5b41de"),
+            diagnostic_bytes(LIVE_BUILD_DIAGNOSTIC_TEXT),
             101.1,
         )
         state.begin_mqtt_connection(monotonic_now=102.0)
@@ -375,7 +412,7 @@ class TelemetryStateTests(unittest.TestCase):
         )
         payload = json_payload(state.application_status())
         self.assertEqual(payload["version"], "1.4.122")
-        self.assertEqual(payload["build"], "d5b41de")
+        self.assertEqual(payload["build"], "d5b41de*")
         self.assertEqual(payload["frame_seq"], 3)
 
     def test_application_identity_conflict_is_atomic_and_never_mixes(self):
@@ -389,7 +426,7 @@ class TelemetryStateTests(unittest.TestCase):
         self.accept_payload(
             state,
             2,
-            diagnostic("FW: d5b41de"),
+            diagnostic_bytes(LIVE_BUILD_DIAGNOSTIC_TEXT),
             102.0,
         )
         state.begin_mqtt_connection(monotonic_now=103.0)
@@ -425,7 +462,7 @@ class TelemetryStateTests(unittest.TestCase):
                     )
                 self.assertEqual(state.frame_seq, 3)
                 self.assertEqual(state.application_version, "1.4.122")
-                self.assertEqual(state.application_build, "d5b41de")
+                self.assertEqual(state.application_build, "d5b41de*")
                 self.assertTrue(state.application_identity_conflict)
 
         self.assertIsNone(state.application_status())

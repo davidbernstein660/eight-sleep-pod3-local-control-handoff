@@ -27,7 +27,7 @@ canonical mode name: telemetry_only
 
 “Firmware side” means the owner-controlled Linux userspace bridge on the
 Pod's i.MX8M system. It does not mean replacement STM32 firmware. Frozen
-application `1.4.122` / `d5b41de` remains the controller firmware.
+application `1.4.122` / `d5b41de*` remains the controller firmware.
 
 Contract ownership:
 
@@ -658,7 +658,7 @@ Topic: `<base>/status/application`
   "frame_seq": 123,
   "quality": "observed",
   "version": "1.4.122",
-  "build": "d5b41de"
+  "build": "d5b41de*"
 }
 ```
 
@@ -674,6 +674,12 @@ Required fields:
 | `quality` | exact string `observed` |
 | `version` | printable ASCII string, length `1..64` |
 | `build` | printable ASCII string, length `1..64` |
+
+The build value is opaque observed identity. The retained Frozen firmware
+evidence contains `d5b41de*`; the producer preserves the terminal `*` rather
+than normalizing it away. This contract does not infer what the marker means.
+Consumers compare the complete string for session stability. A build value
+without the marker remains schema-valid.
 
 The topic is non-retained. Publish only after the bridge observes application
 identity in the current UART process session and a new frame newer than the
