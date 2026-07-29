@@ -24,9 +24,14 @@ UINT64_MAX = (1 << 64) - 1
 
 MAX_INITIAL_FRAGMENT_BYTES = 258
 MAX_FRAME_BYTES = 259
-MAX_LOCK_BUFFER_BYTES = (
+MAX_LOCK_SEARCH_BYTES = (
     MAX_INITIAL_FRAGMENT_BYTES + (2 * MAX_FRAME_BYTES)
 )
+MAX_FEED_CHUNK_BYTES = 4096
+MAX_STREAM_BUFFER_BYTES = (
+    (MAX_LOCK_SEARCH_BYTES - 1) + MAX_FEED_CHUNK_BYTES
+)
+MAX_APPLICATION_IDENTITY_BYTES = 64
 
 APPLICATION_PAYLOAD_LENGTHS = {
     0x41: 9,
@@ -37,9 +42,12 @@ APPLICATION_PAYLOAD_LENGTHS = {
 
 NODE_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 VERSION_DIAGNOSTIC_PATTERN = re.compile(
-    rb"^FW: Firmware initialized v([0-9]+\.[0-9]+\.[0-9]+)$"
+    rb"^FW: Firmware initialized v"
+    rb"((?=[0-9.]{1,64}$)[0-9]+\.[0-9]+\.[0-9]+)$"
 )
 BUILD_DIAGNOSTIC_PATTERN = re.compile(rb"^FW: ([0-9a-f]{7,40})$")
+APPLICATION_VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+APPLICATION_BUILD_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 
 DIAGNOSTIC_EVENT_TYPES = {
     b"FW: [fdc1004] failed to write config": (
@@ -156,6 +164,30 @@ def _saturating_increment(value: int) -> int:
     return min(UINT64_MAX, value + 1)
 
 
+def _validate_application_identity(value, label: str) -> str:
+    if not isinstance(value, str):
+        raise FrameShapeError("application {} is not text".format(label))
+    try:
+        encoded = value.encode("ascii", errors="strict")
+    except UnicodeEncodeError as exc:
+        raise FrameShapeError(
+            "application {} is not printable ASCII".format(label)
+        ) from exc
+    if not 1 <= len(encoded) <= MAX_APPLICATION_IDENTITY_BYTES:
+        raise FrameShapeError(
+            "application {} length is outside contract".format(label)
+        )
+    pattern = {
+        "version": APPLICATION_VERSION_PATTERN,
+        "build": APPLICATION_BUILD_PATTERN,
+    }.get(label)
+    if pattern is None or pattern.fullmatch(value) is None:
+        raise FrameShapeError(
+            "application {} format is outside contract".format(label)
+        )
+    return value
+
+
 def _frame_candidate(raw: bytes, offset: int):
     """Return ``incomplete``, ``invalid``, or a valid payload/end tuple."""
     if offset >= len(raw):
@@ -212,6 +244,14 @@ class FrozenFrameStream:
             raise TypeError("Frozen stream chunks must be bytes")
         if not chunk:
             return []
+        if len(chunk) > MAX_FEED_CHUNK_BYTES:
+            raise FrameShapeError(
+                "Frozen stream chunk exceeds the reviewed read bound"
+            )
+        if len(self._buffer) + len(chunk) > MAX_STREAM_BUFFER_BYTES:
+            raise FrameShapeError(
+                "Frozen stream buffer exceeds the reviewed memory bound"
+            )
         self._buffer.extend(chunk)
         if not self._locked:
             self._try_lock()
@@ -233,7 +273,7 @@ class FrozenFrameStream:
                 self._locked = True
                 return
 
-        if len(self._buffer) >= MAX_LOCK_BUFFER_BYTES:
+        if len(self._buffer) >= MAX_LOCK_SEARCH_BYTES:
             raise SynchronizationError(
                 "no two-frame CRC-valid lock within opening boundary"
             )
@@ -362,6 +402,7 @@ class TelemetryState:
 
     __slots__ = (
         "application_build",
+        "application_identity_conflict",
         "application_version",
         "broker_fault_total",
         "connection_seq",
@@ -415,6 +456,7 @@ class TelemetryState:
         self.temperature_quality = "not_observed"
         self.application_version: Optional[str] = None
         self.application_build: Optional[str] = None
+        self.application_identity_conflict = False
         self.dropped_diagnostic_total = 0
         self.diagnostic_event_drop_total = 0
         self.broker_fault_total = 0
@@ -429,6 +471,32 @@ class TelemetryState:
             raise TypeError("observation must be decoded")
         if observation.frame_seq <= self.frame_seq:
             raise FrameShapeError("accepted frame sequence did not increase")
+        if observation.kind == "application_version":
+            value = _validate_application_identity(
+                observation.fields.get("version"),
+                "version",
+            )
+            if (
+                self.application_version is not None
+                and self.application_version != value
+            ):
+                self.application_identity_conflict = True
+                raise FrameShapeError(
+                    "application version changed within one session"
+                )
+        elif observation.kind == "application_build":
+            value = _validate_application_identity(
+                observation.fields.get("build"),
+                "build",
+            )
+            if (
+                self.application_build is not None
+                and self.application_build != value
+            ):
+                self.application_identity_conflict = True
+                raise FrameShapeError(
+                    "application build changed within one session"
+                )
         now = time.monotonic() if monotonic_now is None else monotonic_now
         self.frame_seq = observation.frame_seq
         self.last_frame_monotonic = now
@@ -449,10 +517,10 @@ class TelemetryState:
             return observation
 
         if observation.kind == "application_version":
-            self.application_version = observation.fields["version"]
+            self.application_version = value
             return observation
         if observation.kind == "application_build":
-            self.application_build = observation.fields["build"]
+            self.application_build = value
             return observation
         if observation.kind == "diagnostic_dropped":
             self.dropped_diagnostic_total = _saturating_increment(
@@ -643,6 +711,7 @@ class TelemetryState:
         if (
             self.application_version is None
             or self.application_build is None
+            or self.application_identity_conflict
             or self.frame_seq <= self.cutoff_frame_seq
         ):
             return None

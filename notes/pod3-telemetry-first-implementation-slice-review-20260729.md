@@ -81,14 +81,21 @@ These are not TODO comments around a usable live path. They prevent live
 completion until the review decisions and target inventory are incorporated
 in a later source delta.
 
+`TemperaturePolicy(approved=True)` remains available only for host tests of
+the proposed envelope. A static test parses every production `scripts/pod3_*`
+module and rejects any `TemperaturePolicy` call site carrying an `approved`
+keyword. The future coordinator must construct the default policy and cannot
+override the source-level gate.
+
 ## Frozen Receive And Sanitization Core
 
 `pod3_telemetry_bridge_core.py` implements:
 
 - incremental active-stream synchronization requiring two immediately
   consecutive CRC-valid frames;
-- an opening-fragment bound of 258 bytes and a total lock buffer bound of 776
-  bytes;
+- an opening-fragment bound of 258 bytes, a lock decision after at most 776
+  buffered bytes, a 4,096-byte per-feed bound matching the UART read boundary,
+  and a literal 4,871-byte transient-buffer ceiling;
 - strict post-lock framing with no resynchronization after a CRC or shape
   error;
 - one bridge-generated uint64 `frame_seq` increment per accepted frame;
@@ -96,7 +103,10 @@ in a later source delta.
   `0x41=9`, `0x53=9`, `0x54=22`, `0x55=46`;
 - exact well-shaped printable `FW:` diagnostic framing;
 - an exact four-entry diagnostic allowlist;
-- narrow version/build extraction;
+- narrow version/build extraction, exact 64-byte contract limits, and
+  immutable per-session identity fields whose conflicts raise without
+  mutating the accepted pair or frame high-water, then permanently suppress
+  application status for that producer session;
 - drop-and-count handling for every other diagnostic, including hardware
   identity text, without retaining the raw string;
 - post-CONNACK cutoff enforcement for temperature, application identity, and
@@ -172,13 +182,24 @@ zero properties. PUBACK accepts only success `0x00` and
 no-matching-subscribers `0x10`; negative or unsupported reasons fail the
 connection.
 
+Inbound property bytes are no longer opaque. Packet-specific parsers enforce
+allowed identifiers, singleton/repeatability rules, exact integer widths,
+strict MQTT UTF-8, and complete length reconciliation. CONNACK interpretation
+rejects nonzero session expiry, zero Receive Maximum, Maximum QoS 0, retained
+messages unavailable, and unusable Maximum Packet Size. It carries a valid
+server packet-size ceiling and Server Keep Alive into transport state.
+PUBACK accepts only Reason String and repeatable User Property with complete
+syntax validation. Unsupported enhanced authentication, assigned identity,
+unrequested response information, or redirection on a success CONNACK fails
+closed.
+
 `pod3_mqtt5_transport.py` adds:
 
 - one RFC1918 canonical numeric IPv4 endpoint, with no DNS path;
 - a complete 10-second TCP-through-CONNACK deadline;
 - a complete 5-second PUBLISH-through-PUBACK deadline;
 - at most one synchronous publish in flight in this object;
-- exact packet-size bounds;
+- local packet-size bounds plus the broker's negotiated outbound ceiling;
 - abort on any unexpected inbound application packet; and
 - generic failures that contain neither credentials nor the broker address.
 
@@ -189,9 +210,9 @@ Question M-1: Is the custom, deliberately tiny MQTT surface preferable here
 to adding an unproven target dependency, and are the encoded/accepted MQTT 5
 forms correct?
 
-Question M-2: Does accepting a bounded, length-reconciled but otherwise
-opaque CONNACK/PUBACK property suffix create a concrete protocol or security
-problem? The implementation consumes no property value.
+Question M-2: Do the packet-specific property allowlists, syntactic checks,
+and negotiated-limit enforcement correctly close the prior opaque-property
+finding without accepting an MQTT feature this client cannot implement?
 
 Question M-3: Is requiring canonical RFC1918 numeric IPv4 for the initial
 plain-1883 commissioning path an acceptable fail-closed restriction? It
@@ -209,8 +230,9 @@ hostnames remain absent until separately proven.
   BOM rejection, duplicate-key rejection, exact key sets, and scalar-only
   values;
 - redacted configuration representation and generic errors;
-- canonical RFC1918 numeric broker host, exact plain transport, valid node ID,
-  bounded nonempty credentials;
+- canonical RFC1918 numeric broker host, exact plain transport on port 1883
+  in both configuration and transport layers, valid node ID, and bounded
+  nonempty credentials;
 - the already exercised slot-A, mask, machine-hash, character-device,
   major/minor, sysfs-driver, vendor-process, and exclusive-owner gates;
 - `O_RDONLY|O_NOCTTY|O_NONBLOCK|O_CLOEXEC`, actual `F_GETFL` recheck, and
@@ -240,7 +262,8 @@ This review does not close:
    prompt-event expiry, reconnect cutoff, fresh-client recreation, and
    backoff;
 6. startup/shutdown ordering and signal behavior;
-7. bounded logs and evidence counters;
+7. bounded logs and evidence counters, including an attended commissioning
+   stop-and-review rule for recurring unknown-diagnostic drops;
 8. systemd hardening;
 9. symmetric disabled-first A/B install and rollback;
 10. HA integration implementation and fixture conformance;
@@ -298,19 +321,19 @@ python3 -m unittest -v \
 Focused implementation tests:
 
 ```text
-70 tests, 0 failures
+80 tests, 0 failures
 ```
 
 Canonical contract plus implementation slice:
 
 ```text
-106 tests, 0 failures
+116 tests, 0 failures
 ```
 
 Complete Python suite:
 
 ```text
-318 tests, 0 failures
+328 tests, 0 failures
 ```
 
 Shell gates:
@@ -334,17 +357,17 @@ or executable entry point.
 Exact SHA-256:
 
 ```text
-b278419e291e6fd32ef7a98236abe81fe9e431b9c7f52e3adf728703ba381d69  scripts/pod3_telemetry_bridge_core.py
-98bc0dc4169eac3a27f7170f7c64996600045dd5b302177339582c2cd2f1a02a  scripts/pod3_mqtt5_publish_only.py
-e235412ad44c08049c88ba1e11bbde2f5672b918d0c79f8030498baed43d3fcf  scripts/pod3_mqtt5_transport.py
-6975b5d81642d7ccf60244c93202b6699894c2c9fd542ef61d9e3dd05afd87ce  scripts/pod3_telemetry_platform.py
-0fa626000ae637334173c07f3dbc9b7f9e47121afa772335b62a79ea4db1bec6  tests/test_pod3_telemetry_bridge_core.py
-ad726032383cb0d93651841641d8a54242705ea19084675cd37dcd7401bfb928  tests/test_pod3_mqtt5_publish_only.py
-00b27221b073a0c61065b6e796ae8529767b1bf5441f1f98f4125442a49b7481  tests/test_pod3_mqtt5_transport.py
-d3e33cab4cfe00cb67cdb508bce1f21c7e77c8b1ae9386273501233b873136ba  tests/test_pod3_telemetry_platform.py
+cca7b88f4464cf5e0cf0349a7dce00ea9f0c0da32c8183bf4ae23f92b6dac5a5  scripts/pod3_telemetry_bridge_core.py
+2a6b4c093f2c1501a7e7623855960f781292d2724bb350e12d21f4338f36b829  scripts/pod3_mqtt5_publish_only.py
+be79c481f76cecea6fb4e4999d3733761da5861488e2239cccdf83ea948f67fa  scripts/pod3_mqtt5_transport.py
+9cc1a6ee1267574d13e17ee3e4149cf39db5182ea109cb2e811fdb46c5048565  scripts/pod3_telemetry_platform.py
+46aa6fbc9c32b29fafd6998d996e3c910827eb533d1d11fb97fab319eba932ab  tests/test_pod3_telemetry_bridge_core.py
+ce04bdcc4878cce023a8418967819f144e302918caaff8aea149e2abe4bd8ffd  tests/test_pod3_mqtt5_publish_only.py
+9cf99f7d4fbb196c315e848a122c9182deb0ce2994a7b9e32e181522c11d9ec1  tests/test_pod3_mqtt5_transport.py
+f0344a792226bfd3a51589b13d5cd078a68095af230d0374697c735719525c8c  tests/test_pod3_telemetry_platform.py
 eed412fc56b2cb0f0c9ac2c87c0c8ea86b89ecc1d69adfbdf637bbd0f0fadbfd  docs/home-assistant-mqtt-contract.md
 1df9ee47abb4f01a9c6859a08e2333605ad85ff131717d1456a17ab61f9d9f00  fixtures/mqtt/pod3-telemetry-v1-golden.json
 ```
 
-The finalized manifest contains 249 entries and verifies all tracked and
+The finalized manifest contains 250 entries and verifies all tracked and
 intended new files. The immutable commit hash is supplied after commit.

@@ -54,6 +54,7 @@ FORBIDDEN_HARDWARE_EXECUTABLES = frozenset(
 PRIVATE_DIRECTORY_MODE = 0o700
 PRIVATE_FILE_MODE = 0o600
 MAX_DEPLOYMENT_FILE_BYTES = 4096
+PLAIN_MQTT_PORT = 1883
 NODE_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 
 
@@ -343,8 +344,10 @@ def load_deployment_config_from_paths(
     except ValueError as exc:
         raise PlatformError("broker_host is invalid") from exc
     broker_port = config["broker_port"]
-    if type(broker_port) is not int or not 1 <= broker_port <= 65535:
-        raise PlatformError("broker_port is invalid")
+    if type(broker_port) is not int or broker_port != PLAIN_MQTT_PORT:
+        raise PlatformError(
+            "plain broker_port must be exact reviewed port 1883"
+        )
     node_id = config["node_id"]
     if (
         not isinstance(node_id, str)

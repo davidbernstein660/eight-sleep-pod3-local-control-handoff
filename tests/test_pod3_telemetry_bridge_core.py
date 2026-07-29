@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host-only tests for the dependency-free telemetry bridge core."""
 
+import ast
 import binascii
 import importlib.util
 import json
@@ -82,7 +83,22 @@ class FrozenStreamTests(unittest.TestCase):
     def test_lock_fails_after_bounded_opening_window(self):
         parser = CORE.FrozenFrameStream()
         with self.assertRaisesRegex(CORE.SynchronizationError, "opening"):
-            parser.feed(b"x" * CORE.MAX_LOCK_BUFFER_BYTES)
+            parser.feed(b"x" * CORE.MAX_LOCK_SEARCH_BYTES)
+
+    def test_feed_and_transient_buffer_are_literally_bounded(self):
+        parser = CORE.FrozenFrameStream()
+        with self.assertRaisesRegex(CORE.FrameShapeError, "read bound"):
+            parser.feed(b"x" * (CORE.MAX_FEED_CHUNK_BYTES + 1))
+        self.assertEqual(parser.pending_bytes, 0)
+
+        with self.assertRaises(CORE.SynchronizationError):
+            parser.feed(b"x" * CORE.MAX_LOCK_SEARCH_BYTES)
+        with self.assertRaisesRegex(CORE.FrameShapeError, "memory bound"):
+            parser.feed(b"x" * CORE.MAX_FEED_CHUNK_BYTES)
+        self.assertLessEqual(
+            parser.pending_bytes,
+            CORE.MAX_STREAM_BUFFER_BYTES,
+        )
 
     def test_crc_failure_after_lock_is_terminal(self):
         first = framed(b"\x53" + b"\x00" * 8)
@@ -216,6 +232,33 @@ class ApplicationDecodeTests(unittest.TestCase):
         )
         self.assertEqual(rejected_suffix.kind, "diagnostic_dropped")
 
+        maximum_version = "1." + ("1" * 60) + ".1"
+        self.assertEqual(len(maximum_version), 64)
+        accepted_maximum = CORE.decode_application_frame(
+            self.frame(
+                4,
+                diagnostic(
+                    "FW: Firmware initialized v" + maximum_version
+                ),
+            )
+        )
+        self.assertEqual(
+            accepted_maximum.fields,
+            {"version": maximum_version},
+        )
+
+        overlong_version = "1." + ("1" * 61) + ".1"
+        self.assertEqual(len(overlong_version), 65)
+        rejected_overlong = CORE.decode_application_frame(
+            self.frame(
+                5,
+                diagnostic(
+                    "FW: Firmware initialized v" + overlong_version
+                ),
+            )
+        )
+        self.assertEqual(rejected_overlong.kind, "diagnostic_dropped")
+
 
 class TelemetryStateTests(unittest.TestCase):
     SESSION = "0123456789abcdef0123456789abcdef"
@@ -334,6 +377,58 @@ class TelemetryStateTests(unittest.TestCase):
         self.assertEqual(payload["version"], "1.4.122")
         self.assertEqual(payload["build"], "d5b41de")
         self.assertEqual(payload["frame_seq"], 3)
+
+    def test_application_identity_conflict_is_atomic_and_never_mixes(self):
+        state = self.approved_state()
+        self.accept_payload(
+            state,
+            1,
+            diagnostic("FW: Firmware initialized v1.4.122"),
+            101.0,
+        )
+        self.accept_payload(
+            state,
+            2,
+            diagnostic("FW: d5b41de"),
+            102.0,
+        )
+        state.begin_mqtt_connection(monotonic_now=103.0)
+        self.accept_payload(
+            state,
+            3,
+            b"\x53" + b"\x00" * 8,
+            104.0,
+        )
+
+        for sequence, payload, expected in (
+            (
+                4,
+                diagnostic("FW: Firmware initialized v1.4.123"),
+                "version changed",
+            ),
+            (
+                4,
+                diagnostic("FW: deadbee"),
+                "build changed",
+            ),
+        ):
+            with self.subTest(expected=expected):
+                with self.assertRaisesRegex(
+                    CORE.FrameShapeError,
+                    expected,
+                ):
+                    self.accept_payload(
+                        state,
+                        sequence,
+                        payload,
+                        105.0,
+                    )
+                self.assertEqual(state.frame_seq, 3)
+                self.assertEqual(state.application_version, "1.4.122")
+                self.assertEqual(state.application_build, "d5b41de")
+                self.assertTrue(state.application_identity_conflict)
+
+        self.assertIsNone(state.application_status())
 
     def test_bridge_and_link_payloads_are_schema_bounded(self):
         state = self.approved_state()
@@ -545,6 +640,27 @@ class CapabilityAndTopicTests(unittest.TestCase):
         policy = CORE.TemperaturePolicy()
         self.assertFalse(policy.approved)
         self.assertEqual(policy.classify((2475, 2462, 2493)), "unavailable")
+
+    def test_no_production_call_site_overrides_temperature_approval(self):
+        for path in sorted((ROOT / "scripts").glob("pod3_*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                self.assertFalse(
+                    any(keyword.arg == "approved" for keyword in node.keywords),
+                    "{} contains a production approved= override".format(path),
+                )
+                function_name = getattr(node.func, "id", None)
+                if function_name is None:
+                    function_name = getattr(node.func, "attr", None)
+                if function_name == "TemperaturePolicy":
+                    self.assertFalse(
+                        node.args or node.keywords,
+                        "{} constructs a nondefault production policy".format(
+                            path
+                        ),
+                    )
 
 
 if __name__ == "__main__":

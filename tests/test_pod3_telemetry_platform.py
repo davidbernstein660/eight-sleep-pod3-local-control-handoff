@@ -198,6 +198,26 @@ class DeploymentFileTests(unittest.TestCase):
                     ):
                         self.load(config_path, credentials_path)
 
+    def test_plain_transport_requires_exact_port_1883(self):
+        for port in (1, 1884, 8883, 65535, True):
+            with self.subTest(port=port):
+                with tempfile.TemporaryDirectory() as temporary:
+                    directory = pathlib.Path(temporary) / "mqtt"
+                    config_path, credentials_path = self.make_files(
+                        directory,
+                        config={
+                            "broker_host": PRIVATE_TEST_IPV4,
+                            "broker_port": port,
+                            "node_id": "pod",
+                            "transport": "plain",
+                        },
+                    )
+                    with self.assertRaisesRegex(
+                        PLATFORM.PlatformError,
+                        "exact reviewed port 1883",
+                    ):
+                        self.load(config_path, credentials_path)
+
     def test_file_size_is_bounded_before_json_interpretation(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = pathlib.Path(temporary) / "mqtt"

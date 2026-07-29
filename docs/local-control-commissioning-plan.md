@@ -538,6 +538,14 @@ Acceptance requires:
   reported separately;
 - no vendor destination, DNS name, telemetry SDK, update checker, or release
   poll exists;
+- the initial plain transport accepts only canonical RFC1918 numeric IPv4 and
+  exact port `1883`; any later TLS/hostname path is a separate reviewed
+  implementation with no fallback;
+- no production call site overrides the source-level temperature-validity
+  gate;
+- the local unknown-diagnostic drop counter is sampled throughout the
+  attended soak; a recurring or increasing value is stop-and-review evidence,
+  not a reason to publish the raw diagnostic;
 - local logs are bounded and omit secrets/raw occupancy history by default;
 - process crash and restart cause no command replay;
 - the UART ownership and reconnect behavior are deterministic; and

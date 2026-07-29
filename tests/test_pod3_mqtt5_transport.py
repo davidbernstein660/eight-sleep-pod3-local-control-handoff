@@ -22,6 +22,19 @@ SPEC.loader.exec_module(TRANSPORT)
 PRIVATE_TEST_IPV4 = ".".join(("10", "23", "45", "67"))
 
 
+def connack(properties: bytes = b"") -> bytes:
+    body = (
+        b"\x00\x00"
+        + TRANSPORT.mqtt.encode_variable_byte_integer(len(properties))
+        + properties
+    )
+    return (
+        b"\x20"
+        + TRANSPORT.mqtt.encode_variable_byte_integer(len(body))
+        + body
+    )
+
+
 class FakeSocket:
     def __init__(self, responses=(), fail_send_number=None):
         self.responses = bytearray(b"".join(responses))
@@ -142,6 +155,58 @@ class PublishClientTests(unittest.TestCase):
         self.assertEqual(fake.sent[0][0], 0x10)
         self.assertEqual(fake.sent[1][0], 0x33)
         self.assertEqual(fake.sent[2][0], 0x32)
+
+    def test_connack_keepalive_and_packet_maximum_are_enforced(self):
+        properties = b"\x13\x00\x1e" + b"\x27\x00\x00\x00\x0a"
+        fake = FakeSocket((connack(properties),))
+        client = self.make_client(fake)
+        self.connect(client)
+        self.assertEqual(client.server_keep_alive_seconds, 30)
+
+        with self.assertRaisesRegex(
+            TRANSPORT.MqttTransportError,
+            "broker maximum",
+        ):
+            client.publish(
+                "eight_sleep/test/v1/status/link",
+                b"{}",
+                False,
+            )
+        self.assertEqual(len(fake.sent), 1)
+        self.assertFalse(client.connected)
+        self.assertIsNone(client.server_keep_alive_seconds)
+        self.assertTrue(fake.closed)
+
+    def test_incompatible_connack_aborts_before_connection_is_exposed(self):
+        fake = FakeSocket((connack(b"\x24\x00"),))
+        client = self.make_client(fake)
+        with self.assertRaisesRegex(
+            TRANSPORT.MqttTransportError,
+            "CONNACK failed",
+        ):
+            self.connect(client)
+        self.assertFalse(client.connected)
+        self.assertTrue(fake.closed)
+
+    def test_plain_transport_rejects_every_non_1883_port_before_socket(self):
+        for port in (1, 1884, 8883, 65535, True):
+            with self.subTest(port=port):
+                fake = FakeSocket()
+                factory = Factory(fake)
+                client = TRANSPORT.PublishOnlyMqttClient(
+                    socket_factory=factory,
+                    monotonic=lambda: 100.0,
+                )
+                with self.assertRaisesRegex(ValueError, "port 1883"):
+                    client.connect(
+                        PRIVATE_TEST_IPV4,
+                        port,
+                        "eight_sleep_test_telemetry",
+                        "telemetry-user",
+                        b"not-a-real-password",
+                        "eight_sleep/test/v1/availability/bridge",
+                    )
+                self.assertEqual(factory.calls, [])
 
     def test_unexpected_inbound_application_packet_aborts_connection(self):
         inbound_publish = b"\x30\x03\x00\x01x"

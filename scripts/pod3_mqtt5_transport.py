@@ -17,6 +17,8 @@ import pod3_mqtt5_publish_only as mqtt
 
 CONNECT_DEADLINE_SECONDS = 10.0
 PUBACK_DEADLINE_SECONDS = 5.0
+KEEP_ALIVE_SECONDS = 60
+PLAIN_MQTT_PORT = 1883
 MAX_INBOUND_PACKET_BYTES = mqtt.MAX_MQTT_PACKET_BYTES
 
 
@@ -116,6 +118,8 @@ class PublishOnlyMqttClient:
         "_connection",
         "_monotonic",
         "_next_packet_identifier",
+        "_server_keep_alive_seconds",
+        "_server_maximum_packet_bytes",
         "_socket_factory",
     )
 
@@ -128,10 +132,16 @@ class PublishOnlyMqttClient:
         self._monotonic = monotonic
         self._connection = None
         self._next_packet_identifier = 1
+        self._server_keep_alive_seconds = None
+        self._server_maximum_packet_bytes = None
 
     @property
     def connected(self) -> bool:
         return self._connection is not None
+
+    @property
+    def server_keep_alive_seconds(self):
+        return self._server_keep_alive_seconds
 
     def connect(
         self,
@@ -145,13 +155,16 @@ class PublishOnlyMqttClient:
         if self._connection is not None:
             raise MqttTransportError("MQTT client is already connected")
         address = validate_numeric_ipv4(broker_ipv4)
-        if type(broker_port) is not int or not 1 <= broker_port <= 65535:
-            raise ValueError("broker port is invalid")
+        if type(broker_port) is not int or broker_port != PLAIN_MQTT_PORT:
+            raise ValueError(
+                "plain broker port must be exact reviewed port 1883"
+            )
         connect_packet = mqtt.build_connect(
             client_id,
             username,
             password,
             will_topic,
+            keep_alive_seconds=KEEP_ALIVE_SECONDS,
         )
         deadline = self._monotonic() + CONNECT_DEADLINE_SECONDS
         connection = None
@@ -169,7 +182,7 @@ class PublishOnlyMqttClient:
                 deadline,
                 self._monotonic,
             )
-            mqtt.parse_connack(response)
+            settings = mqtt.parse_connack(response)
         except socket.timeout as exc:
             if connection is not None:
                 _close_quietly(connection)
@@ -184,6 +197,12 @@ class PublishOnlyMqttClient:
             ) from exc
         self._connection = connection
         self._next_packet_identifier = 1
+        self._server_keep_alive_seconds = (
+            KEEP_ALIVE_SECONDS
+            if settings.server_keep_alive_seconds is None
+            else settings.server_keep_alive_seconds
+        )
+        self._server_maximum_packet_bytes = settings.maximum_packet_size
 
     def publish(self, topic: str, payload: bytes, retain: bool) -> int:
         connection = self._require_connection()
@@ -194,6 +213,7 @@ class PublishOnlyMqttClient:
             packet_identifier,
             retain,
         )
+        self._require_server_packet_size(packet)
         deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
         try:
             connection.settimeout(_remaining(deadline, self._monotonic))
@@ -217,10 +237,12 @@ class PublishOnlyMqttClient:
 
     def ping(self) -> None:
         connection = self._require_connection()
+        packet = mqtt.build_pingreq()
+        self._require_server_packet_size(packet)
         deadline = self._monotonic() + PUBACK_DEADLINE_SECONDS
         try:
             connection.settimeout(_remaining(deadline, self._monotonic))
-            connection.sendall(mqtt.build_pingreq())
+            connection.sendall(packet)
             response = receive_one_packet(
                 connection,
                 deadline,
@@ -237,12 +259,22 @@ class PublishOnlyMqttClient:
     def graceful_disconnect(self) -> None:
         connection = self._connection
         self._connection = None
+        maximum_packet_bytes = self._server_maximum_packet_bytes
+        self._clear_negotiated_settings()
         if connection is None:
             return
         try:
+            packet = mqtt.build_disconnect()
+            if (
+                maximum_packet_bytes is not None
+                and len(packet) > maximum_packet_bytes
+            ):
+                raise MqttTransportError(
+                    "MQTT packet exceeds broker maximum"
+                )
             connection.settimeout(PUBACK_DEADLINE_SECONDS)
-            connection.sendall(mqtt.build_disconnect())
-        except (OSError, socket.timeout):
+            connection.sendall(packet)
+        except (OSError, socket.timeout, MqttTransportError):
             pass
         finally:
             _close_quietly(connection)
@@ -250,6 +282,7 @@ class PublishOnlyMqttClient:
     def abort(self) -> None:
         connection = self._connection
         self._connection = None
+        self._clear_negotiated_settings()
         if connection is not None:
             _close_quietly(connection)
 
@@ -257,6 +290,16 @@ class PublishOnlyMqttClient:
         if self._connection is None:
             raise MqttTransportError("MQTT client is not connected")
         return self._connection
+
+    def _require_server_packet_size(self, packet: bytes) -> None:
+        maximum = self._server_maximum_packet_bytes
+        if maximum is not None and len(packet) > maximum:
+            self.abort()
+            raise MqttTransportError("MQTT packet exceeds broker maximum")
+
+    def _clear_negotiated_settings(self) -> None:
+        self._server_keep_alive_seconds = None
+        self._server_maximum_packet_bytes = None
 
 
 def _close_quietly(connection) -> None:

@@ -15,6 +15,33 @@ MQTT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MQTT)
 
 
+def inbound_packet(first_byte: int, body: bytes) -> bytes:
+    return (
+        bytes([first_byte])
+        + MQTT.encode_variable_byte_integer(len(body))
+        + body
+    )
+
+
+def connack(properties: bytes = b"") -> bytes:
+    body = (
+        b"\x00\x00"
+        + MQTT.encode_variable_byte_integer(len(properties))
+        + properties
+    )
+    return inbound_packet(0x20, body)
+
+
+def puback(properties: bytes, reason: int = 0) -> bytes:
+    body = (
+        b"\x12\x34"
+        + bytes([reason])
+        + MQTT.encode_variable_byte_integer(len(properties))
+        + properties
+    )
+    return inbound_packet(0x40, body)
+
+
 class VariableIntegerTests(unittest.TestCase):
     def test_specification_boundary_encodings(self):
         examples = {
@@ -147,7 +174,10 @@ class OutboundPacketTests(unittest.TestCase):
 
 class InboundPacketTests(unittest.TestCase):
     def test_connack_requires_success_clean_session_and_exact_length(self):
-        MQTT.parse_connack(b"\x20\x03\x00\x00\x00")
+        settings = MQTT.parse_connack(b"\x20\x03\x00\x00\x00")
+        self.assertEqual(settings.receive_maximum, 65535)
+        self.assertIsNone(settings.maximum_packet_size)
+        self.assertIsNone(settings.server_keep_alive_seconds)
         for packet in (
             b"\x20\x03\x01\x00\x00",
             b"\x20\x03\x00\x87\x00",
@@ -157,6 +187,45 @@ class InboundPacketTests(unittest.TestCase):
             with self.subTest(packet=packet):
                 with self.assertRaises(MQTT.MqttCodecError):
                     MQTT.parse_connack(packet)
+
+    def test_connack_interprets_negotiated_publish_limits(self):
+        properties = (
+            b"\x21\x00\x01"
+            + b"\x24\x01"
+            + b"\x25\x01"
+            + b"\x27\x00\x00\x10\x00"
+            + b"\x13\x00\x2d"
+            + b"\x28\x00"
+            + b"\x29\x00"
+            + b"\x2a\x00"
+            + b"\x1f\x00\x02ok"
+            + b"\x26\x00\x01k\x00\x01v"
+            + b"\x26\x00\x01x\x00\x01y"
+        )
+        settings = MQTT.parse_connack(connack(properties))
+        self.assertEqual(settings.receive_maximum, 1)
+        self.assertEqual(settings.maximum_packet_size, 4096)
+        self.assertEqual(settings.server_keep_alive_seconds, 45)
+
+    def test_connack_rejects_incompatible_or_invalid_properties(self):
+        invalid_properties = (
+            b"\x24\x00",  # Maximum QoS 0.
+            b"\x25\x00",  # Retain unavailable.
+            b"\x11\x00\x00\x00\x01",  # Nonzero session expiry.
+            b"\x21\x00\x00",  # Receive Maximum 0.
+            b"\x27\x00\x00\x00\x00",  # Maximum Packet Size 0.
+            b"\x27\x00\x00\x00\x01",  # Cannot carry control packet.
+            b"\x28\x02",  # Invalid Boolean.
+            b"\x24\x01\x24\x01",  # Duplicate singleton.
+            b"\x12\x00\x01x",  # Unsupported Assigned Client Identifier.
+            b"\x1a\x00\x01x",  # Unrequested Response Information.
+            b"\x1c\x00\x01x",  # Redirection on a success response.
+            b"\x1f\x00\x01\xff",  # Invalid UTF-8.
+        )
+        for properties in invalid_properties:
+            with self.subTest(properties=properties):
+                with self.assertRaises(MQTT.MqttCodecError):
+                    MQTT.parse_connack(connack(properties))
 
     def test_puback_accepts_minimal_and_no_subscriber_success(self):
         self.assertEqual(
@@ -182,6 +251,26 @@ class InboundPacketTests(unittest.TestCase):
                 with self.assertRaises(MQTT.MqttCodecError):
                     MQTT.parse_puback(packet, 0x1234)
 
+    def test_puback_properties_are_packet_specific_and_syntactic(self):
+        valid = (
+            b"\x1f\x00\x02ok"
+            + b"\x26\x00\x01k\x00\x01v"
+            + b"\x26\x00\x01x\x00\x01y"
+        )
+        self.assertEqual(
+            MQTT.parse_puback(puback(valid), 0x1234),
+            MQTT.REASON_SUCCESS,
+        )
+        for properties in (
+            b"\x24\x01",  # CONNACK-only Maximum QoS.
+            b"\x1f\x00\x01\xff",  # Invalid UTF-8.
+            b"\x1f\x00\x01a\x1f\x00\x01b",  # Duplicate Reason String.
+            b"\x26\x00\x02x",  # Truncated UTF-8 pair.
+        ):
+            with self.subTest(properties=properties):
+                with self.assertRaises(MQTT.MqttCodecError):
+                    MQTT.parse_puback(puback(properties), 0x1234)
+
     def test_pingresp_and_server_disconnect_are_bounded(self):
         MQTT.parse_pingresp(b"\xd0\x00")
         self.assertEqual(
@@ -191,6 +280,13 @@ class InboundPacketTests(unittest.TestCase):
         self.assertEqual(MQTT.parse_server_disconnect(b"\xe0\x01\x8e"), 0x8E)
         with self.assertRaises(MQTT.MqttCodecError):
             MQTT.parse_pingresp(b"\xd0\x01\x00")
+        with self.assertRaises(MQTT.MqttCodecError):
+            MQTT.parse_server_disconnect(
+                inbound_packet(
+                    0xE0,
+                    b"\x00\x02\x24\x01",
+                )
+            )
 
 
 class CapabilityTests(unittest.TestCase):
