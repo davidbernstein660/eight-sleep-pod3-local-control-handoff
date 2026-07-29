@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.5
+document_contract_version: 0.1.0-draft.6
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -267,7 +267,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.5`.
+There are no other publish topics in document contract `0.1.0-draft.6`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -943,22 +943,39 @@ The MQTT-entry state listener is load-bearing and must behave as follows:
    tracked subscriptions, the old subscription set contributed by this
    integration must be empty and cannot be restored into the replacement
    client.
-3. `FAILED_UNLOAD`, `SETUP_ERROR`, `SETUP_RETRY`, `NOT_LOADED`, and every
-   state other than `LOADED` remain fail closed: zero current-client
+3. `SETUP_ERROR`, `SETUP_RETRY`, `NOT_LOADED`, and every state other than
+   `LOADED` remain fail closed: zero newly acquired current-client
    subscriptions, zero positive readiness, and unavailable entities. The
    integration does not attempt to repair or reuse a partly unloaded MQTT
    client.
-4. On a later `LOADED` state for the same recorded MQTT entry, schedule
-   exactly one lifecycle-token-tagged reacquisition transaction. It creates
-   a fresh MQTT connection-status listener, synchronously seeds it, and
-   registers all eight exact subscriptions against the replacement client.
-   Positive evidence stays blocked until all eight registrations commit.
-5. Any reacquisition failure reverses every resource acquired in that
-   attempt and remains unavailable. A later explicit MQTT recovery/reload or
-   Pod-integration reload may retry; no automatic loop accumulates callbacks.
-6. Every scheduled reacquisition captures and rechecks the Pod lifecycle
+4. `FAILED_UNLOAD` is a terminal in-process state in HA `2026.7.1`.
+   `ConfigEntryState.FAILED_UNLOAD` is non-recoverable, and the public
+   `async_reload()` path raises `OperationNotAllowed`. The Pod integration
+   remains detached and unavailable for the rest of that HA process, rejects
+   any attempted in-process reacquisition, and requires a controlled HA
+   restart.
+5. Only after a successful unload may a later `LOADED` state for the same
+   recorded MQTT entry schedule exactly one lifecycle-token-tagged
+   reacquisition transaction. It creates a fresh MQTT connection-status
+   listener, synchronously seeds it, and registers all eight exact
+   subscriptions against the replacement client. Positive evidence stays
+   blocked until all eight registrations commit.
+6. Any reacquisition failure reverses every resource acquired in that
+   attempt and remains unavailable. A later explicit successful MQTT reload
+   or Pod-integration reload may retry only from a recoverable HA config-entry
+   state; no automatic loop accumulates callbacks.
+7. Every scheduled reacquisition captures and rechecks the Pod lifecycle
    token, MQTT entry ID, and detach generation before and after any await.
    An obsolete task must leave no resource behind.
+
+Every detach callback is invoked independently even if another callback
+raises. A detach failure is recorded, positive callbacks remain generation
+and lifecycle gated, no current-process reacquisition is permitted, and a
+controlled HA restart is required. The design does not rely on an exception
+escaping the config-entry state callback: HA logs and suppresses exceptions
+from `async_on_state_change` listeners. If a failed unsubscribe is copied
+into a replacement MQTT client, that orphan callback must therefore remain
+inert until process restart destroys it.
 
 This entry-state listener is distinct from the MQTT connection-status
 listener. The former owns client replacement; the latter owns broker
@@ -976,11 +993,23 @@ MQTT C1 loaded with 8 subscriptions
 MQTT C1 loaded with 8 subscriptions
   -> UNLOAD_IN_PROGRESS removes all 8
   -> FAILED_UNLOAD leaves zero subscriptions and unavailable entities
-  -> later successful recovery to C2 LOADED acquires exactly 8
+  -> public in-process reload is rejected
+  -> controlled HA restart destroys the old listener/coordinator
+  -> clean C2 setup acquires exactly 8
 ```
 
-No old-client callback may fire after replacement, and neither sequence may
-leave a subscription eligible for HA's `subscriptions_to_restore` set.
+On the successful path, no old-client callback may fire after replacement,
+and no Pod subscription may remain eligible for HA's
+`subscriptions_to_restore` set. A callback whose unsubscribe operation
+itself fails is the explicitly exceptional path above: it remains
+lifecycle-gated and forces process restart rather than being treated as a
+successful reload.
+Failure-injection tests must also cover each detach callback, Pod unload while
+a reacquisition task is scheduled, MQTT unloading again during partial
+reacquisition, and failure after the connection listener and after each of
+subscriptions `1..8`. Every obsolete or partial path remains unavailable and
+must either roll back to zero resources or require the controlled restart
+boundary above.
 
 Every broker disconnect, reconnect, custom-integration reload, MQTT-client
 detach/reacquire, or initial connected seed increments an HA-local connection
@@ -1285,7 +1314,7 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v3
+fixture format: pod3.telemetry.golden.v4
 wire schema: pod3.telemetry.v1
 ```
 
@@ -1302,20 +1331,26 @@ The fixtures cover duplicate keys, malformed JSON, invalid UTF-8, BOM,
 `2048/2049` byte payloads, `32/33` object keys, non-finite constants,
 exponent overflow, Boolean-as-integer values, unsigned-integer boundaries,
 centidegree precision (including a Decimal-sensitive accepted value),
-identity rollback, process-session high-water preservation, terminal and
-armed recovery paths, per-status deduplication/conflict/regression, MQTT
-config-entry subscription ownership, and retained/live treatment. Reject
+identity rollback, process-session high-water preservation from link,
+temperature, application, and diagnostic-event frames, terminal and armed
+recovery paths, per-status deduplication/conflict/frame-regression, MQTT
+config-entry subscription ownership, `FAILED_UNLOAD` restart recovery, and
+retained/live treatment. Reject
 cases may intentionally exceed envelope limits; fixture validation must not
 discard the very bytes the consumer is required to reject.
 
 Ordered fixture scenarios are independently executable specifications, not
-case-ID inventories. Each scenario declares its model and initial state; each
-step names one exact wire case or lifecycle action and includes
-machine-readable expected post-step values for every load-bearing field
-affected by that step. The firmware-repository verifier executes a pure
-reference oracle against every step. The HA repository must execute its real
-coordinator/lifecycle implementation against the same steps and expected
-state rather than merely checking that referenced case IDs exist.
+case-ID inventories. Each scenario declares its model and a complete initial
+snapshot. Each step names one exact wire case or lifecycle action.
+`scenario_expectation_requirements` declares the load-bearing fields required
+for that topic/action, and `coordinator_outcome_invariants` independently
+declares readiness effects. Every changed field must be listed; every
+unlisted snapshot field is asserted unchanged from the preceding step. The
+firmware-repository verifier rejects missing required fields, executes a pure
+reference oracle, and applies those exact-change rules at every step. The HA
+repository must execute its real coordinator/lifecycle implementation
+against the same steps and expected state rather than merely checking that
+referenced case IDs exist.
 
 The HA repository must carry an exact reviewed copy, record:
 
@@ -1340,7 +1375,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.5
+document_contract_version: 0.1.0-draft.6
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```
@@ -1380,8 +1415,13 @@ The HA integration must test at least:
 | bridge-first broker restart, retained state preserved | same result |
 | HA-first and bridge-first restart, retained state lost | same result |
 | MQTT integration reload C1 → C2 | C1 subscriptions removed before snapshot; exactly eight C2 subscriptions; unavailable until fresh |
-| MQTT unload failure then recovery | zero subscriptions while failed; transactional reacquisition only after `LOADED` |
+| MQTT unload failure | zero positive readiness; in-process reload rejected; controlled HA restart destroys the old coordinator before clean setup |
 | MQTT reload → Pod unload → Pod retry | no restored/orphan callbacks; exactly one coordinator and eight current-client subscriptions |
+| link/application heartbeat with greater `status_seq` but lower `frame_seq` | affected gate invalidated; frame high-water unchanged |
+| accepted temperature/event frame 200 → same-session connection cutoff 130 | connection candidate rejected; session frame high-water remains 200 |
+| detach callback failure | remaining callbacks still run; orphan callback inert; no reacquisition before controlled HA restart |
+| Pod unload while reacquisition is scheduled | lifecycle token invalidates task; no acquired resource survives |
+| MQTT unload during partial reacquisition | partial resources roll back; no positive callback or copied Pod subscription survives |
 | custom-integration reload | generation reset; unavailable until fresh |
 | Pod bridge restart | new tuple clears old state |
 | invalid UTF-8 and UTF-8 BOM | callback receives bytes; affected state invalidated; diagnostic incremented |

@@ -420,6 +420,12 @@ class _ReferenceCoordinator:
         self._crc_error_high_water = None
         self._shape_error_high_water = None
         self._temperature_frame_high_water = None
+        self._link_frame_high_water = None
+        self._application_frame_high_water = None
+        self._temperature_payload_frame_high_water = None
+        self._temperature_payload_raw = None
+        self._diagnostic_event_frame_high_water = None
+        self._diagnostic_event_raw_by_id = {}
         self._bridge_version = None
         self.application_identity = None
         self._status_seq = {
@@ -436,6 +442,8 @@ class _ReferenceCoordinator:
             "bridge": 0,
             "link": 0,
             "application": 0,
+            "temperature": 0,
+            "diagnostic_event": 0,
         }
         self.last_outcome = "initial"
 
@@ -464,6 +472,9 @@ class _ReferenceCoordinator:
             self._status_seq[topic] = None
             self._status_raw[topic] = None
             self._refreshes[topic] = 0
+        self._refreshes["temperature"] = 0
+        self._refreshes["diagnostic_event"] = 0
+        self._diagnostic_event_raw_by_id.clear()
 
     def _clear_session_state(self):
         self.session_frame_high_water = None
@@ -474,6 +485,12 @@ class _ReferenceCoordinator:
         self._crc_error_high_water = None
         self._shape_error_high_water = None
         self._temperature_frame_high_water = None
+        self._link_frame_high_water = None
+        self._application_frame_high_water = None
+        self._temperature_payload_frame_high_water = None
+        self._temperature_payload_raw = None
+        self._diagnostic_event_frame_high_water = None
+        self._diagnostic_event_raw_by_id.clear()
         self._bridge_version = None
         self.application_identity = None
 
@@ -711,6 +728,10 @@ class _ReferenceCoordinator:
                 value["shape_error_total"],
                 self._shape_error_high_water,
             )
+            or not self._nondecreasing(
+                value["frame_seq"],
+                self._link_frame_high_water,
+            )
             or (
                 value["temperature_frame_seq"] is not None
                 and not self._nondecreasing(
@@ -725,6 +746,7 @@ class _ReferenceCoordinator:
 
         self._crc_error_high_water = value["crc_error_total"]
         self._shape_error_high_water = value["shape_error_total"]
+        self._link_frame_high_water = value["frame_seq"]
         if value["temperature_frame_seq"] is not None:
             self._temperature_frame_high_water = value[
                 "temperature_frame_seq"
@@ -763,9 +785,17 @@ class _ReferenceCoordinator:
             self.application_ready = False
             self.last_outcome = "reject_application_before_cutoff"
             return
+        if not self._nondecreasing(
+            value["frame_seq"],
+            self._application_frame_high_water,
+        ):
+            self.application_ready = False
+            self.last_outcome = "reject_application_frame_regression"
+            return
 
         if self.application_identity is None:
             self.application_identity = identity
+        self._application_frame_high_water = value["frame_seq"]
         self.session_frame_high_water = (
             value["frame_seq"]
             if self.session_frame_high_water is None
@@ -774,6 +804,82 @@ class _ReferenceCoordinator:
         self._refreshes["application"] += 1
         self.application_ready = True
         self.last_outcome = "accept_application"
+
+    def _apply_temperature(self, value, raw):
+        if (
+            not self._identity_matches_active(value)
+            or not self.bridge_ready
+            or not self.link_ready
+        ):
+            self.temperature_ready = False
+            self.last_outcome = "reject_temperature_identity_or_gate"
+            return
+
+        frame_seq = value["frame_seq"]
+        if frame_seq <= self.active_cutoff:
+            self.temperature_ready = False
+            self.last_outcome = "reject_temperature_before_cutoff"
+            return
+
+        previous = self._temperature_payload_frame_high_water
+        if previous is not None and frame_seq <= previous:
+            if (
+                frame_seq == previous
+                and raw == self._temperature_payload_raw
+            ):
+                self.last_outcome = "ignore_temperature_duplicate"
+                return
+            self.temperature_ready = False
+            if frame_seq == previous:
+                self.last_outcome = "reject_temperature_conflicting_duplicate"
+            else:
+                self.last_outcome = "reject_temperature_frame_regression"
+            return
+
+        self._temperature_payload_frame_high_water = frame_seq
+        self._temperature_payload_raw = raw
+        self.session_frame_high_water = (
+            frame_seq
+            if self.session_frame_high_water is None
+            else max(self.session_frame_high_water, frame_seq)
+        )
+        self._refreshes["temperature"] += 1
+        self.temperature_ready = True
+        self.last_outcome = "accept_temperature"
+
+    def _apply_diagnostic_event(self, value, raw):
+        if not self._identity_matches_active(value) or not self.bridge_ready:
+            self.last_outcome = "reject_event_identity_or_bridge"
+            return
+
+        frame_seq = value["frame_seq"]
+        if frame_seq <= self.active_cutoff:
+            self.last_outcome = "reject_event_before_cutoff"
+            return
+
+        event_id = value["event_id"]
+        previous = self._diagnostic_event_raw_by_id.get(event_id)
+        if previous is not None:
+            self.last_outcome = (
+                "ignore_event_duplicate"
+                if previous == raw
+                else "reject_event_conflicting_duplicate"
+            )
+            return
+
+        self._diagnostic_event_raw_by_id[event_id] = raw
+        self._diagnostic_event_frame_high_water = (
+            frame_seq
+            if self._diagnostic_event_frame_high_water is None
+            else max(self._diagnostic_event_frame_high_water, frame_seq)
+        )
+        self.session_frame_high_water = (
+            frame_seq
+            if self.session_frame_high_water is None
+            else max(self.session_frame_high_water, frame_seq)
+        )
+        self._refreshes["diagnostic_event"] += 1
+        self.last_outcome = "accept_diagnostic_event"
 
     def apply_case(self, case, raw, value):
         topic = case["topic_suffix"]
@@ -795,6 +901,12 @@ class _ReferenceCoordinator:
             return
         if topic == "status/application":
             self._apply_application(value, raw)
+            return
+        if topic == "telemetry/temperatures":
+            self._apply_temperature(value, raw)
+            return
+        if topic == "event/diagnostic":
+            self._apply_diagnostic_event(value, raw)
             return
         raise ValueError("unsupported coordinator scenario topic")
 
@@ -833,12 +945,33 @@ class _ReferenceCoordinator:
             "event_drop_high_water": self._event_drop_high_water,
             "crc_error_high_water": self._crc_error_high_water,
             "shape_error_high_water": self._shape_error_high_water,
+            "temperature_frame_high_water": (
+                self._temperature_frame_high_water
+            ),
+            "link_frame_high_water": self._link_frame_high_water,
+            "application_frame_high_water": (
+                self._application_frame_high_water
+            ),
+            "temperature_payload_frame_high_water": (
+                self._temperature_payload_frame_high_water
+            ),
+            "diagnostic_event_frame_high_water": (
+                self._diagnostic_event_frame_high_water
+            ),
+            "bridge_version": self._bridge_version,
             "bridge_status_seq": self._status_seq["bridge"],
             "link_status_seq": self._status_seq["link"],
             "application_status_seq": self._status_seq["application"],
             "bridge_refreshes": self._refreshes["bridge"],
             "link_refreshes": self._refreshes["link"],
             "application_refreshes": self._refreshes["application"],
+            "temperature_refreshes": self._refreshes["temperature"],
+            "diagnostic_event_count": self._refreshes[
+                "diagnostic_event"
+            ],
+            "diagnostic_event_ids": sorted(
+                self._diagnostic_event_raw_by_id
+            ),
             "application_identity": (
                 None
                 if self.application_identity is None
@@ -862,6 +995,10 @@ class _ReferenceMqttLifecycle:
         self.orphan_callback_count = 0
         self.coordinator_count = 0
         self.entities_available = False
+        self.restart_required = False
+        self.process_generation = 1
+        self.reacquire_scheduled = False
+        self.detach_cleanup_error_count = 0
         self.last_outcome = "initial"
 
     def apply_action(self, step):
@@ -871,6 +1008,8 @@ class _ReferenceMqttLifecycle:
                 raise ValueError("duplicate Pod coordinator")
             if self.mqtt_entry_state != "loaded":
                 raise ValueError("Pod setup requires loaded MQTT")
+            if self.restart_required:
+                raise ValueError("Pod setup requires a fresh HA process")
             self.pod_lifecycle = "running"
             self.mqtt_state_listener_count = 1
             self.mqtt_connection_listener_count = 1
@@ -882,26 +1021,145 @@ class _ReferenceMqttLifecycle:
         if action == "mqtt_unload_in_progress":
             self.mqtt_entry_state = "unload_in_progress"
             self.pod_lifecycle = "waiting_mqtt"
+            self.reacquire_scheduled = False
             self.mqtt_connection_listener_count = 0
             self.current_client_subscription_count = 0
             self.pod_subscriptions_to_restore_count = 0
             self.entities_available = False
             self.last_outcome = "detached_before_mqtt_snapshot"
             return
+        if action == "mqtt_unload_in_progress_cleanup_failure":
+            failed_resource = step["failed_resource"]
+            if failed_resource == "mqtt_connection_listener":
+                failed_subscription_count = 0
+                failed_connection_listener_count = 1
+            elif failed_resource.startswith("subscription_"):
+                failed_subscription_count = 1
+                failed_connection_listener_count = 0
+            else:
+                raise ValueError("invalid failed cleanup resource")
+            self.mqtt_entry_state = "unload_in_progress"
+            self.pod_lifecycle = "restart_required"
+            self.reacquire_scheduled = False
+            self.mqtt_connection_listener_count = (
+                failed_connection_listener_count
+            )
+            self.current_client_subscription_count = (
+                failed_subscription_count
+            )
+            self.pod_subscriptions_to_restore_count = (
+                failed_subscription_count
+            )
+            self.orphan_callback_count = 1
+            self.entities_available = False
+            self.restart_required = True
+            self.detach_cleanup_error_count += 1
+            self.last_outcome = "detach_cleanup_failed_requires_restart"
+            return
         if action == "mqtt_unload_failed":
             if self.current_client_subscription_count:
                 raise ValueError("failed unload retained Pod subscriptions")
             self.mqtt_entry_state = "failed_unload"
-            self.pod_lifecycle = "waiting_mqtt"
+            self.pod_lifecycle = "restart_required"
+            self.restart_required = True
             self.entities_available = False
-            self.last_outcome = "mqtt_failed_unload_stays_detached"
+            self.last_outcome = "mqtt_failed_unload_requires_ha_restart"
+            return
+        if action == "mqtt_reload_rejected":
+            if (
+                self.mqtt_entry_state != "failed_unload"
+                or not self.restart_required
+            ):
+                raise ValueError("reload rejection requires FAILED_UNLOAD")
+            self.last_outcome = "mqtt_reload_rejected_nonrecoverable"
+            return
+        if action == "mqtt_loaded_after_detach_failure":
+            if not self.restart_required or not self.orphan_callback_count:
+                raise ValueError("detach-failure load requires inert orphan")
+            self.mqtt_entry_state = "loaded"
+            self.mqtt_client_id = step["mqtt_client_id"]
+            self.pod_subscriptions_to_restore_count = 0
+            self.current_client_subscription_count = (
+                self.orphan_callback_count
+            )
+            self.pod_lifecycle = "restart_required"
+            self.entities_available = False
+            self.last_outcome = "copied_orphan_remains_inert_until_restart"
+            return
+        if action == "ha_process_restart":
+            if not self.restart_required:
+                raise ValueError("HA restart fixture requires restart_required")
+            self.pod_lifecycle = "not_loaded"
+            self.mqtt_entry_state = "loaded"
+            self.mqtt_client_id = step["mqtt_client_id"]
+            self.mqtt_state_listener_count = 0
+            self.mqtt_connection_listener_count = 0
+            self.current_client_subscription_count = 0
+            self.pod_subscriptions_to_restore_count = 0
+            self.orphan_callback_count = 0
+            self.coordinator_count = 0
+            self.entities_available = False
+            self.restart_required = False
+            self.reacquire_scheduled = False
+            self.detach_cleanup_error_count = 0
+            self.process_generation += 1
+            self.last_outcome = "ha_restart_destroyed_old_coordinator"
+            return
+        if action == "mqtt_loaded_reacquire_scheduled":
+            if self.restart_required:
+                raise ValueError("restart-required process cannot reacquire")
+            if self.mqtt_entry_state != "unload_in_progress":
+                raise ValueError("scheduled reacquire requires prior detach")
+            self.mqtt_entry_state = "loaded"
+            self.mqtt_client_id = step["mqtt_client_id"]
+            self.pod_lifecycle = "waiting_mqtt"
+            self.reacquire_scheduled = True
+            self.last_outcome = "mqtt_reacquire_scheduled"
+            return
+        if action == "mqtt_reacquire_partial":
+            if self.restart_required:
+                raise ValueError("restart-required process cannot reacquire")
+            if self.mqtt_entry_state == "unload_in_progress":
+                self.mqtt_entry_state = "loaded"
+                self.mqtt_client_id = step["mqtt_client_id"]
+            elif self.mqtt_entry_state != "loaded":
+                raise ValueError("partial reacquire requires loaded MQTT")
+            acquired = step["subscriptions_acquired"]
+            if not 0 <= acquired <= 8:
+                raise ValueError("invalid partial subscription count")
+            self.pod_lifecycle = "reacquiring"
+            self.reacquire_scheduled = False
+            self.mqtt_connection_listener_count = 1
+            self.current_client_subscription_count = acquired
+            self.entities_available = False
+            self.last_outcome = "mqtt_reacquire_partial"
+            return
+        if action == "mqtt_reacquire_failed":
+            if self.pod_lifecycle != "reacquiring":
+                raise ValueError("reacquire failure requires partial state")
+            self.pod_lifecycle = "waiting_mqtt"
+            self.mqtt_connection_listener_count = 0
+            self.current_client_subscription_count = 0
+            self.reacquire_scheduled = False
+            self.entities_available = False
+            self.last_outcome = "mqtt_reacquire_failure_rolled_back"
+            return
+        if action == "run_obsolete_reacquire":
+            if self.pod_lifecycle != "not_loaded":
+                raise ValueError("obsolete task must run after Pod unload")
+            self.last_outcome = "obsolete_reacquire_rejected_by_token"
             return
         if action == "mqtt_loaded":
             if self.current_client_subscription_count:
                 raise ValueError("reacquire would duplicate subscriptions")
+            if self.restart_required:
+                raise ValueError("FAILED_UNLOAD cannot recover in-process")
+            if self.mqtt_entry_state != "unload_in_progress":
+                raise ValueError("replacement load requires prior detach")
             self.mqtt_entry_state = "loaded"
             self.mqtt_client_id = step["mqtt_client_id"]
             self.pod_lifecycle = "running"
+            self.reacquire_scheduled = False
             self.mqtt_connection_listener_count = 1
             self.current_client_subscription_count = 8
             self.entities_available = False
@@ -909,6 +1167,7 @@ class _ReferenceMqttLifecycle:
             return
         if action == "pod_unload":
             self.pod_lifecycle = "not_loaded"
+            self.reacquire_scheduled = False
             self.mqtt_state_listener_count = 0
             self.mqtt_connection_listener_count = 0
             self.current_client_subscription_count = 0
@@ -936,6 +1195,10 @@ class _ReferenceMqttLifecycle:
             "orphan_callback_count": self.orphan_callback_count,
             "coordinator_count": self.coordinator_count,
             "entities_available": self.entities_available,
+            "restart_required": self.restart_required,
+            "process_generation": self.process_generation,
+            "reacquire_scheduled": self.reacquire_scheduled,
+            "detach_cleanup_error_count": self.detach_cleanup_error_count,
             "last_outcome": self.last_outcome,
         }
 
@@ -953,15 +1216,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.5",
+            "0.1.0-draft.6",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v3",
+            "pod3.telemetry.golden.v4",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.5",
+            "document_contract_version: 0.1.0-draft.6",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -1026,7 +1289,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertGreaterEqual(len(ids), 65)
+        self.assertEqual(len(ids), 71)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -1121,6 +1384,12 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "bridge_uint64_overflow",
             "temperature_sub_centidegree_precision",
             "temperature_decimal_sensitive_exact_accept",
+            "link_frame_150",
+            "link_frame_140_regression",
+            "application_frame_150",
+            "application_frame_140_regression",
+            "temperature_frame_200",
+            "event_frame_200",
         }
         self.assertTrue(required.issubset(self.cases_by_id))
 
@@ -1156,6 +1425,116 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 value = _strict_wire_json(_materialize_case(case), limits)
                 _require_uint(value["status_seq"], minimum=1)
 
+    def test_lifecycle_failure_injection_boundaries_are_fail_closed(self):
+        requirements = self.fixtures["scenario_expectation_requirements"]
+        expected_boundaries = [
+            "mqtt_connection_listener",
+            *["subscription_{}".format(index) for index in range(1, 9)],
+        ]
+        self.assertEqual(
+            requirements["detach_failure_injection_boundaries"],
+            expected_boundaries,
+        )
+        self.assertEqual(
+            requirements["reacquisition_failure_injection_boundaries"],
+            expected_boundaries,
+        )
+
+        for boundary in expected_boundaries:
+            with self.subTest(detach_boundary=boundary):
+                oracle = _ReferenceMqttLifecycle()
+                oracle.apply_action({"action": "pod_setup"})
+                oracle.apply_action(
+                    {
+                        "action": "mqtt_unload_in_progress_cleanup_failure",
+                        "failed_resource": boundary,
+                    }
+                )
+                snapshot = oracle.snapshot()
+                self.assertEqual(snapshot["pod_lifecycle"], "restart_required")
+                self.assertTrue(snapshot["restart_required"])
+                self.assertFalse(snapshot["entities_available"])
+                self.assertEqual(snapshot["orphan_callback_count"], 1)
+                self.assertEqual(snapshot["detach_cleanup_error_count"], 1)
+
+        for boundary in expected_boundaries:
+            with self.subTest(reacquire_boundary=boundary):
+                oracle = _ReferenceMqttLifecycle()
+                oracle.apply_action({"action": "pod_setup"})
+                oracle.apply_action({"action": "mqtt_unload_in_progress"})
+                acquired = (
+                    0
+                    if boundary == "mqtt_connection_listener"
+                    else int(boundary.rsplit("_", 1)[1])
+                )
+                oracle.apply_action(
+                    {
+                        "action": "mqtt_reacquire_partial",
+                        "mqtt_client_id": "C2",
+                        "subscriptions_acquired": acquired,
+                    }
+                )
+                oracle.apply_action({"action": "mqtt_reacquire_failed"})
+                snapshot = oracle.snapshot()
+                self.assertEqual(snapshot["pod_lifecycle"], "waiting_mqtt")
+                self.assertEqual(
+                    snapshot["mqtt_connection_listener_count"],
+                    0,
+                )
+                self.assertEqual(
+                    snapshot["current_client_subscription_count"],
+                    0,
+                )
+                self.assertFalse(snapshot["entities_available"])
+                self.assertFalse(snapshot["restart_required"])
+
+    def test_failed_unload_cannot_reacquire_without_process_restart(self):
+        oracle = _ReferenceMqttLifecycle()
+        oracle.apply_action({"action": "pod_setup"})
+        oracle.apply_action({"action": "mqtt_unload_in_progress"})
+        oracle.apply_action({"action": "mqtt_unload_failed"})
+        with self.assertRaisesRegex(
+            ValueError,
+            "FAILED_UNLOAD cannot recover in-process",
+        ):
+            oracle.apply_action(
+                {
+                    "action": "mqtt_loaded",
+                    "mqtt_client_id": "C2",
+                }
+            )
+
+    def test_omitted_changed_scenario_field_is_rejected(self):
+        before = _ReferenceCoordinator(
+            self.fixtures["session_aliases"]
+        ).snapshot()
+        actual = dict(before)
+        actual["session_frame_high_water"] = 200
+        actual["last_outcome"] = "bridge_deadline_armed"
+        expected = {
+            "active_tuple": None,
+            "bridge_ready": False,
+            "link_ready": False,
+            "application_ready": False,
+            "temperature_ready": False,
+            "session_change_arm": "none",
+            "current_tuple_terminal": False,
+            "retired_sessions": [],
+            "last_outcome": "bridge_deadline_armed",
+        }
+        with self.assertRaisesRegex(
+            AssertionError,
+            "changed field omitted",
+        ):
+            self._assert_expected_transition(
+                "coordinator",
+                None,
+                "bridge_deadline_expired",
+                before,
+                actual,
+                expected,
+            )
+
     def test_ordered_scenarios_are_executed_by_reference_oracles(self):
         scenarios = self.fixtures["scenarios"]
         scenario_ids = [scenario["id"] for scenario in scenarios]
@@ -1173,8 +1552,16 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "application_status_duplicate_conflict_and_regression",
                 "bridge_counter_high_water_survives_connection_candidate",
                 "link_counter_high_water_survives_connection_advance",
+                "link_frame_regression_invalidates",
+                "application_frame_regression_invalidates",
+                "temperature_frame_high_water_blocks_connection_rollback",
+                "event_frame_high_water_blocks_connection_rollback",
                 "mqtt_reload_then_pod_unload_and_retry",
-                "mqtt_unload_failure_then_recovery",
+                "mqtt_unload_failure_requires_process_restart",
+                "detach_cleanup_failure_requires_restart",
+                "pod_unload_cancels_scheduled_reacquisition",
+                "mqtt_unload_during_partial_reacquisition",
+                "reacquisition_failure_rolls_back",
             },
         )
 
@@ -1196,16 +1583,19 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 initial = self.fixtures["initial_states"][
                     scenario["initial_state"]
                 ]
-                self._assert_expected_snapshot(oracle.snapshot(), initial)
+                self.assertEqual(oracle.snapshot(), initial)
 
                 for index, step in enumerate(scenario["steps"]):
                     with self.subTest(step=index):
+                        before = oracle.snapshot()
+                        case_topic = None
                         self.assertEqual(
                             int("case_id" in step) + int("action" in step),
                             1,
                         )
                         if "case_id" in step:
                             case = self.cases_by_id[step["case_id"]]
+                            case_topic = case["topic_suffix"]
                             raw = _materialize_case(case)
                             _validate_case_contract(
                                 case,
@@ -1226,15 +1616,63 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                             oracle.apply_action(step["action"])
                         else:
                             oracle.apply_action(step)
-                        self._assert_expected_snapshot(
+                        self._assert_expected_transition(
+                            scenario["model"],
+                            case_topic,
+                            step.get("action"),
+                            before,
                             oracle.snapshot(),
                             step["expect"],
                         )
 
-    def _assert_expected_snapshot(self, actual, expected):
-        for field, value in expected.items():
+    def _assert_expected_transition(
+        self,
+        model,
+        case_topic,
+        action,
+        before,
+        actual,
+        expected,
+    ):
+        requirements = self.fixtures["scenario_expectation_requirements"]
+        if model == "mqtt_lifecycle":
+            required = set(requirements["mqtt_lifecycle"])
+        else:
+            required = set(requirements["coordinator_common"])
+            if case_topic is not None:
+                required.update(
+                    requirements["coordinator_case_topic"][case_topic]
+                )
+            else:
+                required.update(requirements["coordinator_action"][action])
+        self.assertTrue(
+            required.issubset(expected),
+            "scenario expectation omits required fields: {}".format(
+                sorted(required - set(expected))
+            ),
+        )
+        declared = dict(expected)
+        if model == "coordinator":
+            outcome = expected["last_outcome"]
+            invariant = self.fixtures[
+                "coordinator_outcome_invariants"
+            ].get(outcome, {})
+            for field, value in invariant.items():
+                if field in declared:
+                    self.assertEqual(declared[field], value, field)
+                else:
+                    declared[field] = value
+        for field, value in declared.items():
             self.assertIn(field, actual)
             self.assertEqual(actual[field], value, field)
+        for field in actual.keys() - declared.keys():
+            self.assertEqual(
+                actual[field],
+                before[field],
+                "changed field omitted from scenario expectation: {}".format(
+                    field
+                ),
+            )
 
     def test_duplicate_status_fixtures_are_byte_identical(self):
         pairs = (

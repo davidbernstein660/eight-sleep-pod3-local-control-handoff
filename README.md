@@ -93,13 +93,14 @@ This repository is private. A fresh machine must authenticate to GitHub with `gh
 - Original Eight Sleep SD card: backed up earlier and physically stored away.
 - Home Assistant MQTT handoff: a proposed canonical `telemetry_only`
   contract now exists at `docs/home-assistant-mqtt-contract.md` on its draft
-  review branch. Its fifth draft removes Pod-owned MQTT Discovery, restricts
+  review branch. Its sixth draft removes Pod-owned MQTT Discovery, restricts
   the Pod to eight publish-only topics, and assigns raw-byte validation,
   non-restoring entities, process-session high-water/terminal-state handling,
-  MQTT config-entry reload ownership, transactional setup, and freshness
-  enforcement to a read-only HA-owned custom integration. Independently
-  executable golden wire/lifecycle fixtures, bounded non-replay publishing,
-  UART diagnostic ownership, and separate Pod/HA rollback gates are defined.
+  MQTT config-entry reload ownership (including non-recoverable
+  `FAILED_UNLOAD`), transactional setup, and freshness enforcement to a
+  read-only HA-owned custom integration. Strict executable golden
+  wire/lifecycle fixtures, bounded non-replay publishing, UART diagnostic
+  ownership, and separate Pod/HA rollback gates are defined.
   It remains unimplemented and non-authorizing; merge waits for full-contract
   Claude and HA-box-agent review.
 - Working 64 GB clone: sentinel written and recovery partition A prepared.
@@ -659,5 +660,9 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   fifth-round packet for MQTT-client reload ownership, process-session
   high-water preservation, terminal/armed tuple recovery, and executable
   coordinator/lifecycle scenario oracles.
+- `notes/home-assistant-mqtt-contract-sixth-draft-review-20260729.md` -
+  sixth-round packet for non-recoverable MQTT unload failure, link/application
+  frame regressions, temperature/event session high-water coverage, strict
+  scenario expectations, and lifecycle failure injection.
 - `NEXT_PHYSICAL_STEPS.md` - physical prep and first boot checklist.
 - `MANIFEST.sha256` - hashes of included handoff files.
