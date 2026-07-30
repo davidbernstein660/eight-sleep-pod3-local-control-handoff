@@ -3,7 +3,7 @@
 ## Status And Authority
 
 ```text
-document_contract_version: 0.1.0-draft.10
+document_contract_version: 0.1.0-draft.11
 wire_topic_generation: v1
 wire_schema: pod3.telemetry.v1
 mode: telemetry_only
@@ -268,7 +268,7 @@ these eight exact topics after substitution:
 There is no MQTT Discovery publication. The Pod credential cannot create or
 redefine Home Assistant entities. The HA repository owns entity definitions.
 
-There are no other publish topics in document contract `0.1.0-draft.10`.
+There are no other publish topics in document contract `0.1.0-draft.11`.
 Pump, fan, solenoid, valve, cap-water, flow, occupancy, raw frames, and
 command topics are absent until their semantics and privacy boundaries are
 separately reviewed. Adding one requires a contract revision and matching
@@ -1081,6 +1081,14 @@ controlled HA restart is required. The design does not rely on an exception
 escaping the config-entry state callback: HA logs and suppresses exceptions
 from `async_on_state_change` listeners.
 
+That terminal condition belongs to the HA process, not to one Pod config-entry
+load. A later Pod-integration unload must remove every resource it still owns
+but must not clear `restart_required`, the detach-error count, the orphan
+record, or any still-live failed callback/subscription. Pod setup, MQTT
+replacement-client load, and partial reacquisition all remain rejected until
+a process restart destroys the orphan. Only that process-restart boundary may
+clear the terminal latch and permit a clean setup.
+
 The two detach-failure continuations are distinct and must not be conflated:
 
 - a failed topic unsubscribe leaves one old-client topic subscription eligible
@@ -1496,7 +1504,7 @@ The canonical cross-repository fixture set is:
 
 ```text
 fixtures/mqtt/pod3-telemetry-v1-golden.json
-fixture format: pod3.telemetry.golden.v8
+fixture format: pod3.telemetry.golden.v9
 wire schema: pod3.telemetry.v1
 ```
 
@@ -1509,7 +1517,7 @@ exactly one of:
 - `payload_utf8_fill` for a deterministic prefix/repeated-ASCII-byte/suffix
   construction used at exact byte boundaries.
 
-The fixture currently contains `97` exact cases, `37` ordered scenarios, and
+The fixture currently contains `100` exact cases, `44` ordered scenarios, and
 the same `8` exact topic suffixes. It covers duplicate keys, malformed JSON,
 invalid UTF-8, BOM,
 `2048/2049` byte payloads, `32/33` object keys, non-finite constants,
@@ -1524,7 +1532,12 @@ negative latch with both an empty and a nonempty retired-session set,
 fully primed new-process startup under both offline and deadline arms,
 primed dependent-state clearing on bridge fault, and diagnostic-event
 duplicate/conflict/rejection accounting that preserves the accepted
-canonical event bytes and state. Reject cases may intentionally
+canonical event bytes and state. It also proves that terminal tuples cannot
+advance delayed link trackers, a healthy link received while bridge is
+non-running remains classified non-ready, active-cutoff violations on link,
+application, and temperature increment diagnostics exactly once with their
+specific cause, and Pod unload cannot erase either kind of detach-failure
+restart latch. Reject cases may intentionally
 exceed envelope limits; fixture validation must not discard the very bytes
 the consumer is required to reject.
 
@@ -1596,7 +1609,7 @@ identity/sequence rules, and availability semantics cannot change.
 Document revision and wire compatibility remain separate:
 
 ```text
-document_contract_version: 0.1.0-draft.10
+document_contract_version: 0.1.0-draft.11
 accepted runtime schema: pod3.telemetry.v1
 topic generation: v1
 ```

@@ -1077,6 +1077,9 @@ class _ReferenceCoordinator:
             "reject_application_frame_regression": (
                 "invalidate_application_on_frame_regression"
             ),
+            "reject_application_before_cutoff": (
+                "invalidate_application"
+            ),
             "reject_session_application_identity_change": (
                 "invalidate_application_on_session_identity_change"
             ),
@@ -1267,6 +1270,17 @@ class _ReferenceMqttLifecycle:
 
     def apply_action(self, step):
         action = step["action"]
+        if action in {
+            "pod_setup_rejected_restart_required",
+            "mqtt_loaded_rejected_restart_required",
+            "mqtt_reacquire_partial_rejected_restart_required",
+        }:
+            if not self.restart_required:
+                raise ValueError("rejected action requires restart_required")
+            if self.pod_lifecycle != "not_loaded":
+                raise ValueError("rejected action requires Pod unloaded")
+            self.last_outcome = action
+            return
         if action == "pod_setup":
             if self.coordinator_count or self.pod_lifecycle != "not_loaded":
                 raise ValueError("duplicate Pod coordinator")
@@ -1438,14 +1452,20 @@ class _ReferenceMqttLifecycle:
             self.last_outcome = "mqtt_client_reacquired"
             return
         if action == "pod_unload":
+            restart_latched = self.restart_required
             self.pod_lifecycle = "not_loaded"
             self.reacquire_scheduled = False
             self.mqtt_state_listener_count = 0
-            self.mqtt_connection_listener_count = 0
-            self.current_client_subscription_count = 0
+            if not restart_latched:
+                self.mqtt_connection_listener_count = 0
+                self.current_client_subscription_count = 0
             self.coordinator_count = 0
             self.entities_available = False
-            self.last_outcome = "pod_unloaded_without_residue"
+            self.last_outcome = (
+                "pod_unloaded_restart_latch_preserved"
+                if restart_latched
+                else "pod_unloaded_without_residue"
+            )
             return
         raise ValueError("unsupported MQTT lifecycle action")
 
@@ -1488,15 +1508,15 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
     def test_contract_and_fixture_versions_match(self):
         self.assertEqual(
             self.fixtures["source_contract_version"],
-            "0.1.0-draft.10",
+            "0.1.0-draft.11",
         )
         self.assertEqual(self.fixtures["wire_schema"], WIRE_SCHEMA)
         self.assertEqual(
             self.fixtures["fixture_format"],
-            "pod3.telemetry.golden.v8",
+            "pod3.telemetry.golden.v9",
         )
         self.assertIn(
-            "document_contract_version: 0.1.0-draft.10",
+            "document_contract_version: 0.1.0-draft.11",
             self.contract_text,
         )
         self.assertIn("wire_schema: {}".format(WIRE_SCHEMA), self.contract_text)
@@ -1561,7 +1581,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
         cases = self.fixtures["cases"]
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 97)
+        self.assertEqual(len(ids), 100)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertIn(case["topic_suffix"], EXPECTED_TOPIC_SUFFIXES)
@@ -1685,6 +1705,9 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "event_before_cutoff",
             "temperature_frame_123_conflict",
             "temperature_frame_122_regression",
+            "link_active_cutoff_mismatch",
+            "application_frame_at_active_cutoff",
+            "temperature_frame_at_active_cutoff",
         }
         self.assertTrue(required.issubset(self.cases_by_id))
 
@@ -1812,6 +1835,73 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 )
                 self.assertFalse(snapshot["entities_available"])
                 self.assertFalse(snapshot["restart_required"])
+
+    def test_pod_unload_cannot_clear_any_detach_failure_latch(self):
+        boundaries = self.fixtures["scenario_expectation_requirements"][
+            "detach_failure_injection_boundaries"
+        ]
+        for boundary in boundaries:
+            with self.subTest(boundary=boundary):
+                oracle = _ReferenceMqttLifecycle()
+                oracle.apply_action({"action": "pod_setup"})
+                oracle.apply_action(
+                    {
+                        "action": "mqtt_unload_in_progress_cleanup_failure",
+                        "failed_resource": boundary,
+                    }
+                )
+                oracle.apply_action({"action": "pod_unload"})
+                snapshot = oracle.snapshot()
+                self.assertEqual(snapshot["pod_lifecycle"], "not_loaded")
+                self.assertTrue(snapshot["restart_required"])
+                self.assertEqual(snapshot["orphan_callback_count"], 1)
+                self.assertEqual(snapshot["detach_cleanup_error_count"], 1)
+                self.assertEqual(snapshot["coordinator_count"], 0)
+                self.assertEqual(
+                    snapshot["last_outcome"],
+                    "pod_unloaded_restart_latch_preserved",
+                )
+                if boundary == "mqtt_connection_listener":
+                    self.assertEqual(
+                        snapshot["mqtt_connection_listener_count"],
+                        1,
+                    )
+                    self.assertEqual(
+                        snapshot["current_client_subscription_count"],
+                        0,
+                    )
+                else:
+                    self.assertEqual(
+                        snapshot["mqtt_connection_listener_count"],
+                        0,
+                    )
+                    self.assertEqual(
+                        snapshot["current_client_subscription_count"],
+                        1,
+                    )
+
+                for rejected_action in (
+                    "pod_setup_rejected_restart_required",
+                    "mqtt_loaded_rejected_restart_required",
+                    "mqtt_reacquire_partial_rejected_restart_required",
+                ):
+                    before = oracle.snapshot()
+                    oracle.apply_action({"action": rejected_action})
+                    after = oracle.snapshot()
+                    self.assertTrue(after["restart_required"])
+                    self.assertEqual(after["orphan_callback_count"], 1)
+                    self.assertEqual(
+                        {
+                            key: value
+                            for key, value in after.items()
+                            if key != "last_outcome"
+                        },
+                        {
+                            key: value
+                            for key, value in before.items()
+                            if key != "last_outcome"
+                        },
+                    )
 
     def test_all_retained_positive_cases_cannot_arm_clean_coordinator(self):
         retained_positive = [
@@ -2451,7 +2541,14 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
                 "retained_malformed_validates_before_suppression",
                 "diagnostic_event_duplicate_conflict",
                 "diagnostic_event_rejections_are_counted",
+                "terminal_tuple_rejects_delayed_link_without_advancing_trackers",
+                "link_active_cutoff_mismatch_is_counted_and_classified",
+                "application_frame_at_cutoff_is_counted",
+                "temperature_frame_at_cutoff_is_counted",
+                "healthy_link_before_running_remains_nonready",
                 "retired_session_cap_fails_closed",
+                "pod_unload_preserves_subscription_orphan_restart_latch",
+                "pod_unload_preserves_connection_listener_orphan_restart_latch",
             },
         )
 
@@ -2692,7 +2789,7 @@ class HomeAssistantMqttContractTests(unittest.TestCase):
             "The two detach-failure continuations are distinct",
             "`link state == \"healthy\"` and "
             "`temperature_quality == \"valid\"` are separate",
-            "The fixture currently contains `97` exact cases, `37` ordered "
+            "The fixture currently contains `100` exact cases, `44` ordered "
             "scenarios",
             "firmware-side verifier sends exact fixture bytes",
             "pre-validating only accepted cases",

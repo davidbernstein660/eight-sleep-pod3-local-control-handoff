@@ -1,8 +1,8 @@
 {
-  "fixture_format": "pod3.telemetry.golden.v8",
+  "fixture_format": "pod3.telemetry.golden.v9",
   "wire_schema": "pod3.telemetry.v1",
   "topic_generation": "v1",
-  "source_contract_version": "0.1.0-draft.10",
+  "source_contract_version": "0.1.0-draft.11",
   "limits": {
     "max_payload_bytes": 2048,
     "max_object_keys": 32,
@@ -163,6 +163,9 @@
       "application_ready": false
     },
     "reject_application_frame_regression": {
+      "application_ready": false
+    },
+    "reject_application_before_cutoff": {
       "application_ready": false
     },
     "reject_session_application_identity_change": {
@@ -647,6 +650,17 @@
       "ha_effect": "invalidate_link"
     },
     {
+      "id": "link_active_cutoff_mismatch",
+      "topic_suffix": "status/link",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":3,\"state\":\"healthy\",\"frame_seq\":124,\"mqtt_cutoff_frame_seq\":121,\"last_valid_frame_age_ms\":100,\"last_temperature_frame_age_ms\":100,\"temperature_quality\":\"valid\",\"temperature_frame_seq\":124,\"crc_error_total\":0,\"shape_error_total\":0}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_context": "active_identity_cutoff_120_from_bridge_live_running_valid",
+      "ha_effect": "invalidate_link_on_session_counter_regression"
+    },
+    {
       "id": "temperature_live_valid",
       "topic_suffix": "telemetry/temperatures",
       "retain": false,
@@ -655,6 +669,17 @@
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "establish_temperature_gate"
+    },
+    {
+      "id": "temperature_frame_at_active_cutoff",
+      "topic_suffix": "telemetry/temperatures",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"frame_seq\":120,\"quality\":\"valid\",\"left_c\":24.75,\"right_c\":24.62,\"heatsink_c\":24.93}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_context": "active_identity_cutoff_120_with_fresh_bridge_and_link",
+      "ha_effect": "invalidate_temperature"
     },
     {
       "id": "temperature_frame_123_conflict",
@@ -738,6 +763,17 @@
       "json_parse": "accept",
       "contract_result": "accept",
       "ha_effect": "establish_application_state"
+    },
+    {
+      "id": "application_frame_at_active_cutoff",
+      "topic_suffix": "status/application",
+      "retain": false,
+      "encoding": "json",
+      "payload_utf8": "{\"schema\":\"pod3.telemetry.v1\",\"session_id\":\"0123456789abcdef0123456789abcdef\",\"mqtt_connection_seq\":1,\"status_seq\":1,\"frame_seq\":120,\"quality\":\"observed\",\"version\":\"1.4.122\",\"build\":\"d5b41de\"}",
+      "json_parse": "accept",
+      "contract_result": "accept",
+      "ha_context": "active_identity_cutoff_120_from_bridge_live_running_valid",
+      "ha_effect": "invalidate_application"
     },
     {
       "id": "application_retained_observed_ignored",
@@ -5184,6 +5220,277 @@
       ]
     },
     {
+      "id": "terminal_tuple_rejects_delayed_link_without_advancing_trackers",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "session_frame_high_water": null,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "broker_fault_high_water": 0,
+            "event_drop_high_water": 0,
+            "bridge_version": "reviewed-source-version",
+            "bridge_status_seq": 2,
+            "bridge_refreshes": 1,
+            "application_identity": null,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "availability_bridge_live_offline_arm",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "offline",
+            "current_tuple_terminal": true,
+            "retired_sessions": [],
+            "last_outcome": "bridge_offline_terminalized_tuple"
+          }
+        },
+        {
+          "case_id": "link_status_seq_three",
+          "ha_effect": "invalidate_link",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": null,
+            "crc_error_high_water": null,
+            "shape_error_high_water": null,
+            "temperature_frame_high_water": null,
+            "link_frame_high_water": null,
+            "link_status_seq": null,
+            "link_refreshes": 0,
+            "last_outcome": "reject_link_identity_or_bridge"
+          }
+        }
+      ]
+    },
+    {
+      "id": "link_active_cutoff_mismatch_is_counted_and_classified",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "session_frame_high_water": null,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "broker_fault_high_water": 0,
+            "event_drop_high_water": 0,
+            "bridge_version": "reviewed-source-version",
+            "bridge_status_seq": 2,
+            "bridge_refreshes": 1,
+            "application_identity": null,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "link_active_cutoff_mismatch",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": null,
+            "crc_error_high_water": null,
+            "shape_error_high_water": null,
+            "temperature_frame_high_water": null,
+            "link_frame_high_water": null,
+            "link_status_seq": 3,
+            "link_refreshes": 0,
+            "invalid_message_count": 1,
+            "last_outcome": "reject_link_session_regression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "application_frame_at_cutoff_is_counted",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "session_frame_high_water": null,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "broker_fault_high_water": 0,
+            "event_drop_high_water": 0,
+            "bridge_version": "reviewed-source-version",
+            "bridge_status_seq": 2,
+            "bridge_refreshes": 1,
+            "application_identity": null,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "application_frame_at_active_cutoff",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": null,
+            "application_frame_high_water": null,
+            "application_status_seq": 1,
+            "application_refreshes": 0,
+            "invalid_message_count": 1,
+            "application_identity": null,
+            "last_outcome": "reject_application_before_cutoff"
+          }
+        }
+      ]
+    },
+    {
+      "id": "temperature_frame_at_cutoff_is_counted",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_running_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "session_frame_high_water": null,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 42,
+            "broker_fault_high_water": 0,
+            "event_drop_high_water": 0,
+            "bridge_version": "reviewed-source-version",
+            "bridge_status_seq": 2,
+            "bridge_refreshes": 1,
+            "application_identity": null,
+            "last_outcome": "adopt_initial_session"
+          }
+        },
+        {
+          "case_id": "link_live_healthy_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": true,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": 123,
+            "crc_error_high_water": 0,
+            "shape_error_high_water": 0,
+            "temperature_frame_high_water": 123,
+            "link_frame_high_water": 123,
+            "link_status_seq": 2,
+            "link_refreshes": 1,
+            "last_outcome": "accept_link"
+          }
+        },
+        {
+          "case_id": "temperature_frame_at_active_cutoff",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": true,
+            "link_ready": true,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": 123,
+            "temperature_payload_frame_high_water": null,
+            "temperature_refreshes": 0,
+            "invalid_message_count": 1,
+            "last_outcome": "reject_temperature_before_cutoff"
+          }
+        }
+      ]
+    },
+    {
+      "id": "healthy_link_before_running_remains_nonready",
+      "model": "coordinator",
+      "initial_state": "clean_running_generation",
+      "steps": [
+        {
+          "case_id": "bridge_live_starting_valid",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_change_arm": "none",
+            "current_tuple_terminal": false,
+            "retired_sessions": [],
+            "session_frame_high_water": null,
+            "session_cutoff_high_water": 120,
+            "session_uptime_high_water": 41,
+            "broker_fault_high_water": 0,
+            "event_drop_high_water": 0,
+            "bridge_version": "reviewed-source-version",
+            "bridge_status_seq": 1,
+            "bridge_refreshes": 1,
+            "application_identity": null,
+            "last_outcome": "accept_bridge_nonrunning"
+          }
+        },
+        {
+          "case_id": "link_live_healthy_valid",
+          "ha_effect": "keep_link_unavailable",
+          "expect": {
+            "active_tuple": "A/1",
+            "bridge_ready": false,
+            "link_ready": false,
+            "application_ready": false,
+            "temperature_ready": false,
+            "session_frame_high_water": 123,
+            "crc_error_high_water": 0,
+            "shape_error_high_water": 0,
+            "temperature_frame_high_water": 123,
+            "link_frame_high_water": 123,
+            "link_status_seq": 2,
+            "link_refreshes": 1,
+            "last_outcome": "accept_link_nonhealthy"
+          }
+        }
+      ]
+    },
+    {
       "id": "retired_session_cap_fails_closed",
       "model": "coordinator_retirement_cap",
       "initial_state": "clean_running_generation",
@@ -5406,6 +5713,288 @@
             "reacquire_scheduled": false,
             "detach_cleanup_error_count": 0,
             "last_outcome": "pod_setup_committed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pod_unload_preserves_subscription_orphan_restart_latch",
+      "model": "mqtt_lifecycle",
+      "initial_state": "mqtt_c1_loaded_without_pod",
+      "steps": [
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "restart_required": false,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 0,
+            "last_outcome": "pod_setup_committed"
+          }
+        },
+        {
+          "action": "mqtt_unload_in_progress_cleanup_failure",
+          "failed_resource": "subscription_3",
+          "expect": {
+            "pod_lifecycle": "restart_required",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 1,
+            "pod_subscriptions_to_restore_count": 1,
+            "orphan_callback_count": 1,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "detach_cleanup_failed_requires_restart"
+          }
+        },
+        {
+          "action": "pod_unload",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 1,
+            "pod_subscriptions_to_restore_count": 1,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "pod_unloaded_restart_latch_preserved"
+          }
+        },
+        {
+          "action": "pod_setup_rejected_restart_required",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 1,
+            "pod_subscriptions_to_restore_count": 1,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "pod_setup_rejected_restart_required"
+          }
+        },
+        {
+          "action": "mqtt_loaded_rejected_restart_required",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 1,
+            "pod_subscriptions_to_restore_count": 1,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "mqtt_loaded_rejected_restart_required"
+          }
+        },
+        {
+          "action": "mqtt_reacquire_partial_rejected_restart_required",
+          "mqtt_client_id": "C2",
+          "subscriptions_acquired": 0,
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 1,
+            "pod_subscriptions_to_restore_count": 1,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "mqtt_reacquire_partial_rejected_restart_required"
+          }
+        },
+        {
+          "action": "ha_process_restart",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": false,
+            "process_generation": 2,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 0,
+            "last_outcome": "ha_restart_destroyed_old_coordinator"
+          }
+        },
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "restart_required": false,
+            "process_generation": 2,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 0,
+            "last_outcome": "pod_setup_committed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pod_unload_preserves_connection_listener_orphan_restart_latch",
+      "model": "mqtt_lifecycle",
+      "initial_state": "mqtt_c1_loaded_without_pod",
+      "steps": [
+        {
+          "action": "pod_setup",
+          "expect": {
+            "pod_lifecycle": "running",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 8,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "restart_required": false,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 0,
+            "last_outcome": "pod_setup_committed"
+          }
+        },
+        {
+          "action": "mqtt_unload_in_progress_cleanup_failure",
+          "failed_resource": "mqtt_connection_listener",
+          "expect": {
+            "pod_lifecycle": "restart_required",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 1,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 1,
+            "coordinator_count": 1,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "detach_cleanup_failed_requires_restart"
+          }
+        },
+        {
+          "action": "pod_unload",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "pod_unloaded_restart_latch_preserved"
+          }
+        },
+        {
+          "action": "mqtt_loaded_rejected_restart_required",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "unload_in_progress",
+            "mqtt_client_id": "C1",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 1,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 1,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": true,
+            "process_generation": 1,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 1,
+            "last_outcome": "mqtt_loaded_rejected_restart_required"
+          }
+        },
+        {
+          "action": "ha_process_restart",
+          "mqtt_client_id": "C2",
+          "expect": {
+            "pod_lifecycle": "not_loaded",
+            "mqtt_entry_state": "loaded",
+            "mqtt_client_id": "C2",
+            "mqtt_state_listener_count": 0,
+            "mqtt_connection_listener_count": 0,
+            "current_client_subscription_count": 0,
+            "pod_subscriptions_to_restore_count": 0,
+            "orphan_callback_count": 0,
+            "coordinator_count": 0,
+            "entities_available": false,
+            "restart_required": false,
+            "process_generation": 2,
+            "reacquire_scheduled": false,
+            "detach_cleanup_error_count": 0,
+            "last_outcome": "ha_restart_destroyed_old_coordinator"
           }
         }
       ]
