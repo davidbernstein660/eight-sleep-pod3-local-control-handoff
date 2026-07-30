@@ -685,6 +685,10 @@ For extra resilience, keep an offline copy of this sanitized handoff repo on a U
   `telemetry_only` MQTT topics, schemas, retained-negative availability,
   HA-owned read-only integration, security, compatibility, and deployment
   boundaries.
+- `docs/full-owner-home-assistant-experience-vision.md` - durable owner
+  product direction for a polished dedicated bed UI, complete validated
+  observability, advanced local control, and guided maintenance without
+  weakening the current telemetry-only or safety boundaries.
 - `fixtures/mqtt/pod3-telemetry-v1-golden.json` - canonical valid and
   deliberately invalid cross-repository MQTT wire-byte and state-machine
   fixtures.

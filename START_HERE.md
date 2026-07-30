@@ -102,7 +102,13 @@ The canonical Home Assistant `telemetry_only` contract and strict shared
 fixture received final PASS dispositions from both independent reviewers and
 were owner-authorized/merged at `4745783`. The independently accepted first
 producer foundation was then owner-authorized/merged at `32e75d8`. The
-current offline review branch adds a bounded runtime coordinator and inert
+durable long-term owner experience is recorded separately in
+`docs/full-owner-home-assistant-experience-vision.md`: a polished dedicated
+bed page, complete validated observability, an advanced owner console, and
+eventual individually reviewed temperature, actuator, and maintenance
+control. That product direction does not expand the current telemetry-only
+authority or authorize live action. The current offline review branch adds a
+bounded runtime coordinator and inert
 service-unit candidate, but runtime, temperature-validity, and numeric
 service-identity source gates remain closed. Nothing is installed or enabled;
 there is no marker, credential, broker change, HA integration, or deployment
