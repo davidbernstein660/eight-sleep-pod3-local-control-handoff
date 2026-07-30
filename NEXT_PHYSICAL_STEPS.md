@@ -1,5 +1,33 @@
 # Next Physical Steps
 
+## Superseding Checkpoint — 2026-07-30
+
+The chronology below predates hydraulic reconnection and three attended
+prime attempts. Do not use its statements that the Pod is powered, the loop
+is unprimed, or prime source is absent as current instructions.
+
+Current state: the Pod is powered off; two bounded primes stopped cleanly;
+one later 600-second-source run was manually stopped by smart-plug power at
+roughly four minutes after shared timing context was lost; the owner found
+no leak or post-power-off abnormality; and apparent both-side circulation is
+not yet resolved. No live action is authorized.
+
+Read, in order:
+
+```text
+START_HERE.md
+docs/local-control-architecture-realignment-20260730.md
+notes/pod3-d1-bounded-prime-offline-review-20260730.md
+```
+
+The offline D-1 candidate imports the retained bounded-prime source and
+composes the already-proven cold PCAL/P0_1/Ping/Jump/application sequence.
+Its operator-visible handoff requires continuous reservoir observation:
+remove Pod power immediately if the level approaches the pump inlet, and
+top up before any further prime.
+It must pass focused review and receive separate owner authorization before
+any Pod power, SSH, UART, I2C, or prime action.
+
 The Pod is powered in the accepted hardened normal eMMC slot-A boot, using
 the corrected modified clone as its normal-boot carrier. Strict owner SSH is
 available. The Pod is open on the bench with the complete hydraulic path

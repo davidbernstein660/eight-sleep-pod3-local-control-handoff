@@ -95,10 +95,14 @@ Merged direct-path work includes:
 - the direct-UART telemetry runtime.
 
 Exact prime-start/cancel semantics and literals are independently reviewed
-and have been exercised live, but the latest bounded-prime helper remains in
-retained working storage rather than merged main. Bringing its corrected
-source and tests into a bounded review packet is part of D-1; the document
-does not pretend that artifact is already durable.
+and have been exercised live. The retained ten-minute helper, read-only UART
+guard, success/failure checkers, and host tests are now imported into the
+offline D-1 candidate. The contained hardening adds an operator-visible
+pre-start timing handoff, a causal deadline-bound laptop ACK, and one fixed
+cold-start-to-prime wrapper; it does not change the start/cancel literals.
+See
+`notes/pod3-d1-bounded-prime-offline-review-20260730.md`. This remains
+uncommitted, unreviewed live code and grants no execution authority.
 
 The direct runtime is intentionally nondeployable today: its service
 identity and deployment approval are unset, temperature validity remains
@@ -171,6 +175,12 @@ It must:
 - state the exact authorized duration and expected cancel time to the owner
   before transmission, with the owner's independent stopwatch as a
   cross-check;
+- require continuous reservoir observation and an explicit instruction to
+  remove Pod power immediately if the level approaches the pump inlet, then
+  top up before any further prime;
+- require the laptop to acknowledge that exact displayed deadline before
+  transmission, then re-prove signal, ownership, mode, inactive state, and
+  UART writability;
 - arm cancellation before the start write;
 - require fresh CRC-valid application-mode evidence;
 - send the exact raw MCU cancel once on normal completion, handled signal,
@@ -195,6 +205,16 @@ prime cancel:
 
 The owner may then perform the planned drain/refill flush manually, with
 each fill followed by a bounded prime and inspection.
+
+The offline D-1 candidate implements this as one source-pinned, globally
+bounded operator action. It reuses the prior PCAL read/P0_1 enable,
+bootloader Ping, literal Jump-to-Firmware, application-identity, and bounded
+prime helpers without adding a generic command surface. The production
+prime path cannot write start unless its complete timing handoff is
+incrementally written to the evidence file and owner's terminal, then
+causally acknowledged with the exact offered deadline. It refreshes the full
+privacy/ownership snapshot after Jump and before consuming prime authority.
+Raw UART evidence remains separate from operator text.
 
 ### D-2 — First bounded temperature setpoint
 

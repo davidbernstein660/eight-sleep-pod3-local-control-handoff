@@ -1,5 +1,27 @@
 # Session Pause Status - Updated 2026-07-29
 
+## Superseding Checkpoint — 2026-07-30
+
+The 2026-07-29 checkpoint below is retained as chronology and is no longer
+the current physical state. The Pod is powered off after attended hydraulic
+work. Two bounded primes stopped cleanly. A later source-frozen ten-minute
+prime was manually stopped at roughly four minutes after the assistant and
+owner lost shared timing context; no leak or post-power-off abnormality was
+found. Apparent both-side circulation remains unresolved, so no temperature
+actuation may follow.
+
+Direct Frozen UART remains the active architecture; Frank is deferred.
+Offline D-1 source is now contained for review, but no live action is
+authorized. Its operator-visible handoff requires continuous reservoir
+watch and immediate Pod power removal if the level approaches the pump
+inlet, followed by a top-up before any further prime. Resume from:
+
+```text
+START_HERE.md
+docs/local-control-architecture-realignment-20260730.md
+notes/pod3-d1-bounded-prime-offline-review-20260730.md
+```
+
 This repository preserves the sanitized state after the first powered J10
 characterization. For a fresh agent or Linux session, read `START_HERE.md`
 first.

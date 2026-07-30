@@ -31,6 +31,24 @@ The canonical review-only proposal is:
 docs/local-control-architecture-realignment-20260730.md
 ```
 
+Offline D-1 preparation is now contained in:
+
+```text
+notes/pod3-d1-bounded-prime-offline-review-20260730.md
+scripts/run_pod3_frozen_d1_bounded_prime_once.py
+scripts/prime_pod3_frozen_bounded_once.py
+```
+
+It imports the retained 600-second prime source, preserves the exact
+start/cancel frames, requires a causal deadline-bound laptop ACK after the
+timing handoff is displayed, displays a mandatory continuous-reservoir
+abort rule, refreshes privacy/ownership state immediately before prime, and
+composes the already-proven cold
+PCAL/P0_1/Ping/Jump/application gates into one globally bounded sequence. It
+is an offline candidate only: no Pod power, SSH, UART, I2C, or prime
+authority exists until review converges and the owner separately authorizes
+the exact live packet.
+
 The two bounded reviewer packets are:
 
 ```text
