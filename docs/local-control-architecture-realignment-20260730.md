@@ -241,14 +241,17 @@ After hydraulic commissioning is stable:
 7. install the enable marker;
 8. run attended producer commissioning;
 9. complete review and merge of HA PR #2;
-10. add and review an explicit provisioning slice: PR #2's current config
+10. freeze the final non-secret `node_id` before first provisioning; changing
+    it later changes the MQTT base, device identifier, and entity unique IDs
+    and would create replacement registry objects;
+11. add and review an explicit provisioning slice: PR #2's current config
     flow only registers the domain, exposes no user step, and its manifest
     does not advertise `config_flow`, so the current code cannot create its
     own deployment config entry;
-11. synchronize the HA box, install the component, create its config entry
+12. synchronize the HA box, install the component, create its config entry
     through that reviewed path, and reload/restart only under separate
     authorization; and
-12. verify all current entities become unavailable on every specified loss
+13. verify all current entities become unavailable on every specified loss
     and recover only from fresh current-generation data.
 
 This keeps the accepted telemetry contract and current HA work relevant.
@@ -294,13 +297,22 @@ credentials and capabilities. The telemetry process does not subscribe and
 cannot actuate. Commands are non-retained, bounded, idempotency/lease tagged,
 and expose requested, acknowledged, and observed states separately.
 
+Until a Frozen-MCU-enforced target timeout/duration is proven or an
+independent automatic external-power watchdog exists, every thermal command
+lease on this path is host-enforced only. It cannot protect against a host
+or kernel failure after `enabled=1` reaches the MCU. Unattended thermal
+operation is therefore unavailable; the smart plug remains the only
+sub-host failsafe during attended use.
+
 The permanent-control addition preserves the existing `node_id`, telemetry
 topic base, and `pod3.telemetry.v1` meanings. A UART-owner handoff forces a
 fresh producer session rather than carrying readiness across processes.
 Command entities and unique IDs stay distinct from telemetry entities, as do
 their broker credentials. If both HA integrations should appear under one
-device, they deliberately reuse the existing device identifier rather than
-creating a coincidentally similar second device.
+device, they deliberately reuse the exact existing device-registry
+identifier tuple—not merely the same identifier string—and test that either
+integration can unload independently without removing or corrupting the
+other's device or entities.
 
 ## Home Assistant Product Path
 
