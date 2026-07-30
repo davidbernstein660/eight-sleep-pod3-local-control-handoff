@@ -1,6 +1,49 @@
 # Start Here
 
-## Latest Checkpoint — 2026-07-29
+## Architecture Realignment — 2026-07-30
+
+The Pod is powered off. Two attended direct-UART primes completed and stopped
+cleanly. A later source-frozen ten-minute prime was manually stopped at
+roughly four minutes with the smart plug after the assistant and operator
+lost shared timing context; it had not exceeded its ten-minute deadline.
+This was a supervision/coordination failure, not evidence of a missed helper
+deadline. The owner reported immediate stop, no leaks, and a clean
+post-power-off inspection. No further live action is currently authorized.
+
+The temporary proposal to make Frank the ordinary thermal driver is
+deferred. Its stock `dac.sock` path sits under `/persistent`, but accepted
+hardening deliberately leaves eMMC p3 unmounted and kernel read-only. Making
+Frank safe would also require a new no-flash UART proxy, p3 substitute,
+Sensor/expander isolation, and telemetry backend rewrite. That is more new
+security-critical work than finishing the direct-UART path already merged
+and proven.
+
+The immediate architecture therefore remains direct Frozen UART. Frank,
+DAC, Capybara, NATS, vendor cloud/update services, Sensor, and p3 remain
+masked or inaccessible. The next separately reviewed live work is bounded
+hydraulic completion followed by one fixed near-ambient setpoint helper.
+Permanent HA control later uses one direct-UART hardware owner with separate
+read-only telemetry and command capabilities.
+
+The canonical review-only proposal is:
+
+```text
+docs/local-control-architecture-realignment-20260730.md
+```
+
+The two bounded reviewer packets are:
+
+```text
+notes/direct-uart-realignment-claude-review-packet-20260730.md
+notes/direct-uart-realignment-ha-review-packet-20260730.md
+```
+
+The accepted eight-topic telemetry contract, direct producer, HA work, and
+full-owner UI vision remain applicable. HA PR #2 remains telemetry-only,
+draft, and uninstalled. No service, Pod, MQTT, broker, Home Assistant,
+merge, installation, or live change is authorized by these documents.
+
+## Prior Checkpoint — 2026-07-29
 
 The Pod is powered on hardened normal eMMC slot A with private owner SSH and
 WAN isolation. Hydraulics are reconnected and the reservoir is filled; the
