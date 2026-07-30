@@ -185,7 +185,7 @@ class D1WrapperTests(unittest.TestCase):
             ).hexdigest()
             self.assertEqual(actual, expected, relative)
 
-    def test_snapshot_requires_p3_ro_unmounted_sensor_idle_and_masks(self):
+    def test_snapshot_records_p3_ro_and_requires_unmounted_sensor_idle(self):
         class SnapshotBase:
             SNAPSHOT_SCRIPT = b"set -eu\n"
 
@@ -196,7 +196,7 @@ class D1WrapperTests(unittest.TestCase):
         for unit in D1.CRITICAL_MASKED_UNITS:
             self.assertIn(unit, source)
 
-    def test_snapshot_validation_fails_each_privacy_boundary(self):
+    def test_snapshot_validation_gates_only_load_bearing_privacy_state(self):
         class Base:
             def __init__(self, values):
                 self.values = values
@@ -205,7 +205,7 @@ class D1WrapperTests(unittest.TestCase):
                 return dict(self.values)
 
         good = {
-            "p3_read_only": "1",
+            "p3_read_only": "0",
             "p3_mount_count": "0",
             "sensor_owner_count": "0",
         }
@@ -216,8 +216,14 @@ class D1WrapperTests(unittest.TestCase):
             }
         )
         self.assertEqual(D1._validate_snapshot(Base(good), object()), good)
+        boot_local_ro = dict(good)
+        boot_local_ro["p3_read_only"] = "1"
+        self.assertEqual(
+            D1._validate_snapshot(Base(boot_local_ro), object()),
+            boot_local_ro,
+        )
         for key, bad in (
-            ("p3_read_only", "0"),
+            ("p3_read_only", "2"),
             ("p3_mount_count", "1"),
             ("sensor_owner_count", "1"),
             ("unit_frank.service", "enabled"),

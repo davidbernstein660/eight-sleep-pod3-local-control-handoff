@@ -14,6 +14,12 @@ Canonical decision:
 docs/local-control-architecture-realignment-20260730.md
 ```
 
+Superseding live-preflight finding: p3's kernel read-only flag is
+boot-volatile and was observed as `0` while p3 remained unmounted. For fixed
+UART-only D-1, the load-bearing gate is that p3 remains unmounted; `RO` is
+recorded as evidence but is not an operation gate. Any older wording below
+that requires kernel `RO=1` for D-1 is superseded.
+
 Review the immutable published artifact only. The commit and SHA-256 will be
 supplied after owner authorization to publish this documentation.
 
@@ -34,7 +40,7 @@ service.
 Confirm that the decision correctly preserves:
 
 - masked `persistent-manager.service` and `persistent.mount`;
-- unmounted, kernel-read-only p3;
+- unmounted p3, with its boot-local kernel read-only value recorded;
 - masked Frank/DAC/Capybara/NATS/cloud/update services;
 - Sensor isolation; and
 - symmetric hardened A/B slots.

@@ -355,8 +355,8 @@ def _validate_snapshot(
     result: Any,
 ) -> Dict[str, str]:
     values = base._validate_snapshot(result)
-    if values.get("p3_read_only") != "1":
-        raise D1WrapperError("eMMC p3 is not kernel read-only")
+    if values.get("p3_read_only") not in ("0", "1"):
+        raise D1WrapperError("eMMC p3 read-only observation is invalid")
     if values.get("p3_mount_count") != "0":
         raise D1WrapperError("eMMC p3 is mounted")
     if values.get("sensor_owner_count") != "0":

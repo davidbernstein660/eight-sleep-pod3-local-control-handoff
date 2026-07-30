@@ -8,7 +8,10 @@ work. Two bounded primes stopped cleanly. A later source-frozen ten-minute
 prime was manually stopped at roughly four minutes after the assistant and
 owner lost shared timing context; no leak or post-power-off abnormality was
 found. Apparent both-side circulation remains unresolved, so no temperature
-actuation may follow.
+actuation may follow. Later D-1 preflight attempts reached no prime action.
+They confirmed p3 unmounted and exposed that its kernel read-only flag is
+boot-volatile; the contained correction records that value without gating
+the UART-only operation.
 
 Direct Frozen UART remains the active architecture; Frank is deferred.
 Offline D-1 source is now contained for review, but no live action is

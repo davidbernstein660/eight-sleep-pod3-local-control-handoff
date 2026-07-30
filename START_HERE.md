@@ -12,7 +12,8 @@ post-power-off inspection. No further live action is currently authorized.
 
 The temporary proposal to make Frank the ordinary thermal driver is
 deferred. Its stock `dac.sock` path sits under `/persistent`, but accepted
-hardening deliberately leaves eMMC p3 unmounted and kernel read-only. Making
+hardening deliberately leaves eMMC p3 unmounted. Its kernel read-only flag
+is boot-volatile evidence, not a gate for UART-only work. Making
 Frank safe would also require a new no-flash UART proxy, p3 substitute,
 Sensor/expander isolation, and telemetry backend rewrite. That is more new
 security-critical work than finishing the direct-UART path already merged

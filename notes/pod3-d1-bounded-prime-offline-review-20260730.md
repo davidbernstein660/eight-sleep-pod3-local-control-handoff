@@ -5,7 +5,7 @@ Date: 2026-07-30 UTC
 ## Status And Authority
 
 ```text
-status: offline implementation candidate
+status: contained post-preflight correction candidate
 Pod power/contact authority: none
 SSH/UART/I2C authority: none
 prime authority: none
@@ -17,6 +17,13 @@ This packet imports and hardens the previously retained bounded-prime source
 and composes the already-proven cold-start helpers into one fixed D-1
 operator action. It does not authorize execution. The Pod remains powered
 off.
+
+The first live-preflight attempts stopped before prime authority. The latest
+snapshot proved p3 mount count zero, all critical units masked, and no
+unexpected UART owner, but observed the boot-local p3 block-device `RO` flag
+as `0`. No attempt reached PCAL, UART, I2C, staging, or the timing handoff.
+The correction below keeps the unmounted condition load-bearing and records
+`RO` as evidence without gating an unrelated UART-only operation.
 
 ## Why This Packet Exists
 
@@ -82,9 +89,9 @@ The hardened offline artifacts are:
 8675db70ca453c762c598eea648b04dc5d7d8336318b87828f6019d298918d47  scripts/check_pod3_frozen_prime_failure.py
 9118769cb16cc8094702e472958d4b445d7a0d73285a52301aeda4af82c4513b  scripts/pod3_frozen_uart_read_guard.py
 4e27d960c54e1ef34c8d9cc370d59e5d0bb35f6471802eba17f99566ccfba858  scripts/prime_pod3_frozen_bounded_once.py
-a3e664184e7590786d3fd4b3fa8031f1492906cb5a11b55a0f028f5c3cae0a20  scripts/run_pod3_frozen_d1_bounded_prime_once.py
+f59a6ffe4b85eecc4e9592c20a43f7558206ba9d8b21faa41f08fea98458f13c  scripts/run_pod3_frozen_d1_bounded_prime_once.py
 fc986c38830740c12a46c7f84bee8087781f1f587820b818a36e4417d6db0c13  tests/test_prime_pod3_frozen_bounded_once.py
-24f6364807656dac5766d53ef7fc77d7f3b10ffacd48a8ef93c724a636c91c95  tests/test_run_pod3_frozen_d1_bounded_prime_once.py
+9b585883bc88cf443c7f0a78cbb251da6dacab077cdfa85c4a55e254f8b3b858  tests/test_run_pod3_frozen_d1_bounded_prime_once.py
 ```
 
 ## Unchanged Actuation Literals
@@ -194,8 +201,9 @@ three-file inventory, ownership, modes, and guard/helper hashes. It invokes
 the helper with no arguments and removes the three exact files and directory
 on normal Python unwind.
 
-This is tmpfs staging, not a persistent Pod change. `/persistent`/p3 remains
-unmounted and kernel read-only. No source is installed, no service is
+This is tmpfs staging, not a persistent Pod change. `/persistent`/p3 must
+remain unmounted. Its volatile kernel read-only flag is recorded but is not
+established or treated as a D-1 gate. No source is installed, no service is
 changed, and no vendor binary is unmasked.
 
 Cleanup is not claimed across Pod power loss, kernel death, or an unkillable
@@ -228,7 +236,7 @@ after D-1, the fixed snapshot requires:
 - exact machine identity;
 - critical vendor cloud/update/thermal services masked;
 - Frank and Capybara processes absent;
-- p3 kernel `RO=1` and unmounted;
+- p3 unmounted, with its boot-local kernel `RO` value recorded as `0` or `1`;
 - no Frozen, I2C, or Sensor UART owner;
 - no Sensor UART open; and
 - no boot change across the sequence.

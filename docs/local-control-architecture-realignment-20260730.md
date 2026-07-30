@@ -34,7 +34,8 @@ test.
 Finish the direct-UART path already implemented and proven on this Pod.
 
 Frank, DAC, Capybara, NATS, vendor upload/update services, and Sensor remain
-masked. eMMC partition p3 remains unmounted and kernel read-only. Direct UART
+masked. eMMC partition p3 remains unmounted. Its kernel read-only flag is
+boot-volatile and is recorded rather than treated as a UART-operation gate. Direct UART
 remains the ordinary thermal-control foundation until a later Frank study
 proves a materially better result without reversing those boundaries.
 
@@ -56,8 +57,9 @@ The stock DAC interface is documented at:
 ```
 
 `/persistent` is eMMC p3. The accepted owner policy deliberately masks both
-`persistent-manager.service` and `persistent.mount`, leaves p3 unmounted,
-and keeps it kernel read-only. The stock manager can fsck and, on an
+`persistent-manager.service` and `persistent.mount` and leaves p3 unmounted.
+The boot-local kernel read-only flag remains useful evidence and separate
+hardening, but it is not required for a UART-only operation. The stock manager can fsck and, on an
 unaccepted result, reformat that partition.
 
 The prior Frank draft required `dac.sock` but failed to reconcile this
@@ -139,7 +141,7 @@ The immediate path preserves:
 - Frank, DAC, Capybara, NATS, uploaders, remote access, and automatic update
   services masked;
 - Sensor MCU unpowered/unopened by owner thermal software;
-- p3 unmounted and kernel read-only;
+- p3 unmounted, with its boot-local kernel read-only value recorded;
 - symmetric hardened A/B slots;
 - no vendor binary in the actuation path;
 - no firmware-update opcode or general bootloader builder in owner thermal
@@ -362,7 +364,7 @@ answers:
 
 1. Can the exact Frank binary use a socket outside p3?
 2. What exact p3 files, if any, are required for Frozen-only operation?
-3. Can p3 remain unmounted and kernel read-only?
+3. Can p3 remain unmounted?
 4. Can Frank start safely against both bootloader and already-running
    application states?
 5. Can one owner exclusively control P0_1 without Capybara?

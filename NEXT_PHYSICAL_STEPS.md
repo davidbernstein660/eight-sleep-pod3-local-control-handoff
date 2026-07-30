@@ -10,7 +10,10 @@ Current state: the Pod is powered off; two bounded primes stopped cleanly;
 one later 600-second-source run was manually stopped by smart-plug power at
 roughly four minutes after shared timing context was lost; the owner found
 no leak or post-power-off abnormality; and apparent both-side circulation is
-not yet resolved. No live action is authorized.
+not yet resolved. Later D-1 preflight attempts reached no prime action. They
+showed that p3 was unmounted while its boot-volatile kernel read-only flag
+was `0`; D-1 now records that flag but gates only on p3 remaining unmounted.
+No live action is authorized.
 
 Read, in order:
 
