@@ -2,9 +2,10 @@
 """Verify preserved evidence from a failed bounded Frozen prime run.
 
 This laptop-side checker never contacts the Pod. It verifies the exact failed
-metadata schema, raw-stream hash, write attribution, and (when claimed) fresh
-post-cancel acknowledgement/inactive evidence. A verified failure remains a
-failure; this program has no success-acceptance outcome.
+metadata schema, raw-stream hash, write attribution, and either claimed
+post-cancel inactive evidence or exact independent reset-hold evidence. A
+verified failure remains a failure; this program has no success-acceptance
+outcome.
 """
 
 import hashlib
@@ -34,11 +35,17 @@ SUCCESS_CHECKER = _load_success_checker()
 
 HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 KEY_NAME = re.compile(r"^P0B_[A-Z0-9_]+$")
+RESET_PRE_STATE = bytes.fromhex("fd7ffd77")
+RESET_LATCH_STATE = bytes.fromhex("fc7ffd77")
+RESET_FINAL_STATE = bytes.fromhex("fc7ffc77")
+RESET_EVIDENCE = (
+    RESET_PRE_STATE + RESET_LATCH_STATE + RESET_FINAL_STATE
+)
 FIXED_METADATA = {
     "P0B_STATUS": "failed",
-    "P0B_FAILURE_EVIDENCE_VERSION": "1",
+    "P0B_FAILURE_EVIDENCE_VERSION": "2",
     "P0B_DEVICE": "/dev/ttymxc2",
-    "P0B_PRIME_INTERVAL_MS": "600000",
+    "P0B_PRIME_INTERVAL_MS": "120000",
     "P0B_START_FRAME_SHA256": (
         SUCCESS_CHECKER.PRIME_START_FRAME_SHA256
     ),
@@ -55,6 +62,12 @@ DYNAMIC_METADATA = {
     "P0B_CANCEL_CONFIRMED",
     "P0B_ACTIVE_OBSERVED",
     "P0B_INACTIVE_AFTER_CANCEL_OBSERVED",
+    "P0B_RESET_REQUIRED",
+    "P0B_RESET_FALLBACK_CALLS",
+    "P0B_RESET_CONFIRMED",
+    "P0B_RESET_EVIDENCE_HEX",
+    "P0B_RESET_EVIDENCE_SHA256",
+    "P0B_STOP_CONFIRMED",
     "P0B_INTERRUPTED_SIGNAL",
     "P0B_ELAPSED_MS",
     "P0B_RAW_BYTES",
@@ -237,6 +250,50 @@ def verify_failure(metadata: Dict[str, str], raw: bytes) -> Dict[str, str]:
             "confirmed cancel lacks one complete cancel write"
         )
 
+    reset_required = _yes_no(metadata, "P0B_RESET_REQUIRED")
+    reset_calls = _decimal(metadata, "P0B_RESET_FALLBACK_CALLS")
+    reset_confirmed = _yes_no(metadata, "P0B_RESET_CONFIRMED")
+    stop_confirmed = _yes_no(metadata, "P0B_STOP_CONFIRMED")
+    expected_reset_required = cancel_required and not cancel_confirmed
+    if reset_required != expected_reset_required:
+        raise FailureEvidenceError(
+            "reset obligation does not match unconfirmed UART cancel"
+        )
+    if reset_calls != (1 if reset_required else 0):
+        raise FailureEvidenceError(
+            "reset fallback call count does not match its obligation"
+        )
+    if reset_confirmed and not reset_required:
+        raise FailureEvidenceError(
+            "reset confirmation exists without a reset obligation"
+        )
+    evidence_hex = metadata["P0B_RESET_EVIDENCE_HEX"]
+    evidence_sha256 = metadata["P0B_RESET_EVIDENCE_SHA256"]
+    if reset_confirmed:
+        if evidence_hex != RESET_EVIDENCE.hex():
+            raise FailureEvidenceError(
+                "reset evidence is not the exact held-reset sequence"
+            )
+        if (
+            evidence_sha256 != _sha256(RESET_EVIDENCE)
+            or not HEX_SHA256.fullmatch(evidence_sha256)
+        ):
+            raise FailureEvidenceError("reset evidence SHA-256 mismatch")
+    elif evidence_hex or evidence_sha256:
+        raise FailureEvidenceError(
+            "unconfirmed reset carries positive reset evidence"
+        )
+    if stop_confirmed != (cancel_confirmed or reset_confirmed):
+        raise FailureEvidenceError(
+            "stop confirmation does not match cancel/reset evidence"
+        )
+    if reset_required:
+        remove_power = "REMOVE POD POWER" in metadata["P0B_ERROR"]
+        if stop_confirmed == remove_power:
+            raise FailureEvidenceError(
+                "physical-stop instruction conflicts with stop evidence"
+            )
+
     start = _decimal(metadata, "P0B_START_BOUNDARY_OFFSET")
     cancel = _decimal(metadata, "P0B_CANCEL_BOUNDARY_OFFSET")
     if start_calls == 0:
@@ -273,6 +330,12 @@ def verify_failure(metadata: Dict[str, str], raw: bytes) -> Dict[str, str]:
         "P0B_FAILURE_EVIDENCE_STATUS": "verified",
         "P0B_FAILURE_CANCEL_CONFIRMED": (
             "yes" if cancel_confirmed else "no"
+        ),
+        "P0B_FAILURE_RESET_CONFIRMED": (
+            "yes" if reset_confirmed else "no"
+        ),
+        "P0B_FAILURE_STOP_CONFIRMED": (
+            "yes" if stop_confirmed else "no"
         ),
         "P0B_FAILURE_RAW_BYTES": str(len(raw)),
         "P0B_FAILURE_RAW_SHA256": _sha256(raw),

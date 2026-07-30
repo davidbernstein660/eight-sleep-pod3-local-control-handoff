@@ -45,7 +45,8 @@ def framed(payload: bytes) -> bytes:
 
 
 def diagnostic(text: str) -> bytes:
-    return framed(text.encode("ascii"))
+    encoded = text.encode("ascii")
+    return framed(b"\x07" + bytes((len(encoded),)) + encoded)
 
 
 def prestart_offer_script() -> str:
@@ -154,8 +155,16 @@ class D1WrapperTests(unittest.TestCase):
             text,
         )
         self.assertIn("GLOBAL_DEADLINE_SECONDS = 900.0", text)
-        self.assertIn("PRIME_PROCESS_DEADLINE_SECONDS = 660.0", text)
+        self.assertIn("PRIME_PROCESS_DEADLINE_SECONDS = 210.0", text)
         self.assertIn("EXPECTED_UART_TX_DELTA = 5 + 5 + 5 + 6", text)
+        # Activated tripwire: this equality must remain exact; do not remove
+        # or weaken the independent reset-helper interlock.
+        self.assertEqual(
+            D1.RESET_FALLBACK_PRIME_HELPER_SHA256,
+            D1.D1_PINNED_FILES[
+                "scripts/prime_pod3_frozen_bounded_once.py"
+            ],
+        )
         self.assertIn(
             'PRIME_STAGE_ROOT = "/run/pod3-d1-prime-reviewed"',
             text,
@@ -184,6 +193,41 @@ class D1WrapperTests(unittest.TestCase):
                 (REPO_ROOT / relative).read_bytes()
             ).hexdigest()
             self.assertEqual(actual, expected, relative)
+
+    def test_reset_fallback_interlock_rejects_misset_reviewed_hash(self):
+        with (
+            mock.patch.object(
+                D1,
+                "RESET_FALLBACK_PRIME_HELPER_SHA256",
+                "0" * 64,
+            ),
+            self.assertRaisesRegex(
+                D1.D1WrapperError,
+                "not the exact D-1 pinned hash",
+            ),
+        ):
+            D1._require_reviewed_reset_fallback(REPO_ROOT)
+
+    def test_reset_fallback_interlock_rejects_on_disk_hash_mismatch(self):
+        relative = "scripts/prime_pod3_frozen_bounded_once.py"
+        reviewed = D1.D1_PINNED_FILES[relative]
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            path = root / relative
+            path.parent.mkdir()
+            path.write_bytes(b"not the reviewed helper\n")
+            with (
+                mock.patch.object(
+                    D1,
+                    "RESET_FALLBACK_PRIME_HELPER_SHA256",
+                    reviewed,
+                ),
+                self.assertRaisesRegex(
+                    D1.D1WrapperError,
+                    "does not match its reviewed hash",
+                ),
+            ):
+                D1._require_reviewed_reset_fallback(root)
 
     def test_snapshot_records_p3_ro_and_requires_unmounted_sensor_idle(self):
         class SnapshotBase:
@@ -241,14 +285,21 @@ class D1WrapperTests(unittest.TestCase):
             scripts.mkdir()
             runtime = root / "pod3-d1-prime-reviewed"
             guard = b"VALUE = 1\n"
+            reset_hold = b"VALUE = 2\n"
             prime = b"raise SystemExit(0)\n"
             (scripts / "pod3_frozen_uart_read_guard.py").write_bytes(guard)
+            (scripts / "hold_pod3_frozen_reset_once.py").write_bytes(
+                reset_hold
+            )
             (scripts / "prime_pod3_frozen_bounded_once.py").write_bytes(
                 prime
             )
             pins = {
                 "scripts/pod3_frozen_uart_read_guard.py": (
                     hashlib.sha256(guard).hexdigest()
+                ),
+                "scripts/hold_pod3_frozen_reset_once.py": (
+                    hashlib.sha256(reset_hold).hexdigest()
                 ),
                 "scripts/prime_pod3_frozen_bounded_once.py": (
                     hashlib.sha256(prime).hexdigest()
@@ -287,6 +338,7 @@ class D1WrapperTests(unittest.TestCase):
                 {path.name for path in runtime.iterdir()},
                 {
                     D1.PRIME_STAGE_GUARD,
+                    D1.PRIME_STAGE_RESET_HOLD,
                     D1.PRIME_STAGE_HELPER,
                     D1.PRIME_STAGE_SUPERVISOR,
                 },
@@ -390,6 +442,61 @@ class D1WrapperTests(unittest.TestCase):
                 (evidence / "11-prime.operator-ack").read_bytes(),
                 b"P0B_OPERATOR_VISIBLE_ACK=123456789000\n",
             )
+
+    def test_verified_reset_failure_maps_to_confirmed_stop(self):
+        class ValidationBase:
+            @staticmethod
+            def _read_bytes(path):
+                return path.read_bytes()
+
+            @staticmethod
+            def _parse_key_values(data):
+                return dict(
+                    line.split("=", 1)
+                    for line in data.decode("ascii").splitlines()
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            evidence = pathlib.Path(directory)
+            remote_stdout = evidence / "remote.stdout"
+            remote_stderr = evidence / "remote.stderr"
+            checker_stdout = evidence / "checker.stdout"
+            remote_stdout.write_bytes(b"raw")
+            remote_stderr.write_bytes(b"metadata")
+            checker_stdout.write_text(
+                "P0B_FAILURE_EVIDENCE_STATUS=verified\n"
+                "P0B_FAILURE_RESET_CONFIRMED=yes\n"
+                "P0B_FAILURE_STOP_CONFIRMED=yes\n",
+                encoding="ascii",
+            )
+            result = mock.Mock(
+                outcome="exited",
+                returncode=1,
+                stdout=remote_stdout,
+                stderr=remote_stderr,
+            )
+            checker = mock.Mock(
+                outcome="exited",
+                returncode=0,
+                stdout=checker_stdout,
+            )
+            with (
+                mock.patch.object(
+                    D1,
+                    "_run_local_checker",
+                    return_value=checker,
+                ),
+                self.assertRaises(D1.D1PrimeFailure) as caught,
+            ):
+                D1._validate_prime(
+                    REPO_ROOT,
+                    ValidationBase(),
+                    evidence,
+                    result,
+                    time.monotonic() + 10.0,
+                )
+        self.assertTrue(caught.exception.stop_confirmed)
+        self.assertTrue(caught.exception.reset_confirmed)
 
     def test_streaming_remote_has_a_real_outer_timeout(self):
         base = D1._load_hash_pinned_base(REPO_ROOT)
@@ -498,11 +605,27 @@ class D1WrapperTests(unittest.TestCase):
             def _write_text(path, text):
                 path.write_text(text, encoding="utf-8")
 
+        live_version_payload = bytes.fromhex(
+            "072146573a204669726d7761726520696e697469616c697a656420"
+            "76312e342e313232"
+        )
+        live_build_payload = bytes.fromhex(
+            "070c46573a20643562343164652a"
+        )
+        self.assertEqual(
+            diagnostic("FW: Firmware initialized v1.4.122"),
+            framed(live_version_payload),
+        )
+        self.assertEqual(
+            diagnostic("FW: d5b41de*"),
+            framed(live_build_payload),
+        )
         expected = b"".join(
             (
                 framed(b"\x90\x00"),
-                diagnostic("FW: Firmware initialized v1.4.122"),
-                diagnostic("FW: d5b41de*"),
+                diagnostic("BL: Jumping to FW"),
+                framed(live_version_payload),
+                framed(live_build_payload),
             )
         )
         conflicting = expected + diagnostic("FW: deadbee*")
@@ -517,15 +640,46 @@ class D1WrapperTests(unittest.TestCase):
             self.assertTrue(
                 (evidence / "08-jump-exact-identity").is_file()
             )
+            rejected = {
+                "conflicting build": conflicting,
+                "bare version": b"".join(
+                    (
+                        framed(b"FW: Firmware initialized v1.4.122"),
+                        framed(live_build_payload),
+                    )
+                ),
+                "conflicting version": (
+                    expected
+                    + diagnostic("FW: Firmware initialized v1.4.121")
+                ),
+                "duplicate version": (
+                    expected
+                    + diagnostic("FW: Firmware initialized v1.4.122")
+                ),
+            }
+            for label, raw in rejected.items():
+                with (
+                    self.subTest(label=label),
+                    self.assertRaisesRegex(
+                        D1.D1WrapperError,
+                        "absent, duplicated, or conflicting",
+                    ),
+                ):
+                    D1._validate_exact_application_identity(
+                        REPO_ROOT,
+                        IdentityBase(),
+                        evidence,
+                        raw,
+                    )
             with self.assertRaisesRegex(
                 D1.D1WrapperError,
-                "identity",
+                "diagnostic envelope",
             ):
                 D1._validate_exact_application_identity(
                     REPO_ROOT,
                     IdentityBase(),
                     evidence,
-                    conflicting,
+                    expected + framed(b"\x07\x01FW"),
                 )
 
     def _execute_with_fakes(
@@ -534,6 +688,7 @@ class D1WrapperTests(unittest.TestCase):
         fail_remote_label=None,
         transition_failure=False,
         prime_failure=False,
+        prime_reset_confirmed_failure=False,
         insufficient_prime_budget=False,
         preprime_boot_mismatch=False,
     ):
@@ -566,6 +721,12 @@ class D1WrapperTests(unittest.TestCase):
                     raise D1.D1WrapperError("transition rejected")
 
             def validate_prime(*_args, **_kwargs):
+                if prime_reset_confirmed_failure:
+                    raise D1.D1PrimeFailure(
+                        "prime failed; reset held",
+                        stop_confirmed=True,
+                        reset_confirmed=True,
+                    )
                 if prime_failure:
                     raise D1.D1WrapperError("prime rejected")
 
@@ -583,6 +744,12 @@ class D1WrapperTests(unittest.TestCase):
                         D1,
                         "_make_evidence_dir",
                         return_value=evidence,
+                    )
+                )
+                stack.enter_context(
+                    mock.patch.object(
+                        D1,
+                        "_require_reviewed_reset_fallback",
                     )
                 )
                 stack.enter_context(
@@ -748,6 +915,18 @@ class D1WrapperTests(unittest.TestCase):
         self.assertEqual(finalized[1]["physical_stop_required"], "yes")
         self.assertEqual(finalized[1]["physical_stop_announced"], "yes")
 
+    def test_confirmed_reset_failure_does_not_require_power_removal(self):
+        code, _remote, streamed, finalized = self._execute_with_fakes(
+            prime_reset_confirmed_failure=True
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(streamed, ["11-prime"])
+        self.assertEqual(finalized[1]["prime_attempted"], "yes")
+        self.assertEqual(finalized[1]["prime_confirmed_stopped"], "yes")
+        self.assertEqual(finalized[1]["reset_hold_confirmed"], "yes")
+        self.assertEqual(finalized[1]["physical_stop_required"], "no")
+        self.assertEqual(finalized[1]["physical_stop_announced"], "no")
+
     def test_post_prime_bracket_failure_still_requires_power_removal(self):
         code, _remote, streamed, finalized = self._execute_with_fakes(
             fail_remote_label="12-c0-post"
@@ -770,6 +949,10 @@ class D1WrapperTests(unittest.TestCase):
                 ),
                 mock.patch.object(
                     D1,
+                    "_require_reviewed_reset_fallback",
+                ),
+                mock.patch.object(
+                    D1,
                     "_load_hash_pinned_base",
                     return_value=fake_base,
                 ),
@@ -785,6 +968,34 @@ class D1WrapperTests(unittest.TestCase):
             ):
                 self.assertEqual(D1.main(), 1)
             announce.assert_called_once_with()
+
+    def test_main_active_interlock_allows_only_exact_mocked_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            evidence = pathlib.Path(directory)
+            fake_base = object()
+            with (
+                mock.patch.object(
+                    D1.sys,
+                    "argv",
+                    ["d1-wrapper", D1.EXECUTE_TOKEN],
+                ),
+                mock.patch.object(
+                    D1,
+                    "_load_hash_pinned_base",
+                    return_value=fake_base,
+                ) as load_base,
+                mock.patch.object(
+                    D1,
+                    "execute_once",
+                    return_value=(0, evidence, False),
+                ) as execute,
+            ):
+                self.assertEqual(D1.main(), 0)
+            load_base.assert_called_once_with(REPO_ROOT)
+            execute.assert_called_once_with(REPO_ROOT, fake_base)
+
+    def test_active_interlock_accepts_exact_local_reset_helper(self):
+        self.assertIsNone(D1._require_reviewed_reset_fallback(REPO_ROOT))
 
 
 if __name__ == "__main__":

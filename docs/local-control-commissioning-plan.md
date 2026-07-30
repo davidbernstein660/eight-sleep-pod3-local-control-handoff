@@ -1,5 +1,9 @@
 # Local-Control Commissioning Plan
 
+> **Superseded commissioning plan.** Its evidence remains useful, but its
+> architecture and next steps are not current. Resume from `START_HERE.md`
+> and `docs/frank-local-control-plan.md`.
+
 ## Status
 
 Gate F proved private owner SSH and root access on normal eMMC slot A. The Pod

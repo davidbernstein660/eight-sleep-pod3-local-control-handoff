@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+from decimal import Decimal
+import importlib.util
+import pathlib
+import socket
+import sys
+import threading
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MODULE_PATH = ROOT / "scripts" / "pod3_frank_local_control.py"
+SPEC = importlib.util.spec_from_file_location("pod3_frank_local_control", MODULE_PATH)
+assert SPEC is not None and SPEC.loader is not None
+control = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = control
+SPEC.loader.exec_module(control)
+
+
+STATUS_TEXT = (
+    "tgHeatLevelR = 20\n"
+    "tgHeatLevelL = -40\n"
+    "heatTimeL = 1200\n"
+    "heatLevelL = -38\n"
+    "heatTimeR = 0\n"
+    "heatLevelR = 17\n"
+    "sensorLabel = private-device-label\n"
+    "waterLevel = true\n"
+    "priming = false\n"
+    'settings = "BF61760162676C190190626772190190626C6200FF"'
+).encode("ascii")
+
+
+def replace_status_line(payload: bytes, key: str, value: str) -> bytes:
+    lines = payload.decode("ascii").splitlines()
+    prefix = f"{key} = "
+    return "\n".join(
+        f"{prefix}{value}" if line.startswith(prefix) else line for line in lines
+    ).encode("ascii")
+
+
+class FakeFrank:
+    def __init__(self, responses: list[bytes]) -> None:
+        self.client, self.server = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.responses = list(responses)
+        self.requests: list[bytes] = []
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        buffer = bytearray()
+        try:
+            while self.responses:
+                chunk = self.server.recv(1024)
+                if not chunk:
+                    return
+                buffer.extend(chunk)
+                while control.MESSAGE_SEPARATOR in buffer and self.responses:
+                    end = buffer.index(control.MESSAGE_SEPARATOR)
+                    request = bytes(buffer[: end + 2])
+                    del buffer[: end + 2]
+                    self.requests.append(request)
+                    response = self.responses.pop(0)
+                    self.server.sendall(response + control.MESSAGE_SEPARATOR)
+        finally:
+            self.server.close()
+
+    def close(self) -> None:
+        self.client.close()
+        self.thread.join(timeout=1)
+
+
+class CloseAfterRequestFrank:
+    """Receive one complete request, then lose the response/socket."""
+
+    def __init__(self) -> None:
+        self.client, self.server = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.request: bytes | None = None
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        buffer = bytearray()
+        try:
+            while control.MESSAGE_SEPARATOR not in buffer:
+                chunk = self.server.recv(1024)
+                if not chunk:
+                    return
+                buffer.extend(chunk)
+            end = buffer.index(control.MESSAGE_SEPARATOR)
+            self.request = bytes(buffer[: end + 2])
+        finally:
+            self.server.close()
+
+    def close(self) -> None:
+        self.client.close()
+        self.thread.join(timeout=1)
+
+
+class RequestEncodingTests(unittest.TestCase):
+    def test_exact_documented_request_bytes(self) -> None:
+        self.assertEqual(control.status_request(), b"14\n\n")
+        self.assertEqual(
+            control.duration_request(control.Side.LEFT, 7200),
+            b"9\n7200\n\n",
+        )
+        self.assertEqual(
+            control.duration_request(control.Side.RIGHT, 0),
+            b"10\n0\n\n",
+        )
+        self.assertEqual(
+            control.level_request(control.Side.LEFT, -40),
+            b"11\n-40\n\n",
+        )
+        self.assertEqual(
+            control.level_request(control.Side.RIGHT, 100),
+            b"12\n100\n\n",
+        )
+        self.assertEqual(control.prime_start_request(), b"13\n\n")
+        self.assertEqual(control.prime_stop_request(), b"18\n\n")
+
+    def test_bool_and_out_of_range_arguments_are_rejected(self) -> None:
+        for value in (True, -1, 7201):
+            with self.subTest(duration=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.duration_request(control.Side.LEFT, value)
+        for value in (True, -101, 101):
+            with self.subTest(level=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.level_request(control.Side.RIGHT, value)
+
+    def test_no_generic_public_command_builder_exists(self) -> None:
+        public_names = {name for name in vars(control) if not name.startswith("_")}
+        self.assertNotIn("encode_command", public_names)
+        self.assertNotIn("request", public_names)
+        self.assertNotIn("set_temp_request", public_names)
+
+
+class TemperatureMappingTests(unittest.TestCase):
+    def test_scale_endpoints_and_midpoint(self) -> None:
+        self.assertEqual(control.fahrenheit_to_level(55), -100)
+        self.assertEqual(control.fahrenheit_to_level(110), 100)
+        self.assertEqual(control.fahrenheit_to_level(Decimal("82.5")), 0)
+        self.assertEqual(control.celsius_to_level(Decimal("12.7777777777778")), -100)
+        self.assertEqual(control.celsius_to_level(Decimal("43.3333333333333")), 100)
+
+    def test_integer_user_temperatures_map_without_float(self) -> None:
+        self.assertEqual(control.fahrenheit_to_level(68), -53)
+        self.assertEqual(control.celsius_to_level(20), -53)
+        self.assertEqual(control.level_to_fahrenheit(-100), Decimal("55.0"))
+        self.assertEqual(
+            control.level_to_celsius(100),
+            Decimal("43.33333333333333333333333333"),
+        )
+
+    def test_nonfinite_float_bool_and_out_of_range_are_rejected(self) -> None:
+        for value in (True, 54, 111, 68.0, Decimal("NaN")):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.fahrenheit_to_level(value)
+
+
+class PlanTests(unittest.TestCase):
+    def test_side_plan_fails_toward_off_and_uses_finite_lease(self) -> None:
+        plan = control.side_temperature_plan(
+            control.Side.LEFT,
+            68,
+            control.TemperatureUnit.FAHRENHEIT,
+            1800,
+        )
+        self.assertEqual(
+            plan.requests,
+            (b"9\n0\n\n", b"11\n-53\n\n", b"9\n1800\n\n"),
+        )
+        self.assertEqual(plan.deadline_seconds, 1800)
+
+    def test_all_stop_plan_has_only_three_exact_negative_commands(self) -> None:
+        self.assertEqual(
+            control.all_stop_plan().requests,
+            (b"18\n\n", b"9\n0\n\n", b"10\n0\n\n"),
+        )
+
+    def test_prime_plan_is_bounded(self) -> None:
+        plan = control.bounded_prime_plan(30)
+        self.assertEqual(plan.requests, (b"13\n\n", b"18\n\n"))
+        self.assertEqual(plan.deadline_seconds, 30)
+        for value in (True, 0, 121):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.bounded_prime_plan(value)
+
+
+class StatusParserTests(unittest.TestCase):
+    def test_valid_state_is_parsed_without_retaining_label(self) -> None:
+        status = control.parse_status_response(STATUS_TEXT)
+        self.assertEqual(status.target_level_left, -40)
+        self.assertEqual(status.current_level_right, 17)
+        self.assertEqual(status.seconds_remaining_left, 1200)
+        self.assertTrue(status.water_level_ok)
+        self.assertFalse(status.priming)
+        self.assertTrue(status.sensor_label_present)
+        self.assertNotIn("private-device-label", repr(status))
+
+    def test_quoted_settings_are_normalized_to_upper_hex(self) -> None:
+        payload = replace_status_line(STATUS_TEXT, "settings", '"a1626c6200"')
+        self.assertEqual(
+            control.parse_status_response(payload).settings_hex,
+            "A1626C6200",
+        )
+
+    def test_malformed_states_fail_closed(self) -> None:
+        mutations = {
+            "duplicate": STATUS_TEXT + b"\nwaterLevel = false",
+            "unknown": STATUS_TEXT + b"\nserialNumber = private",
+            "bad_bool": replace_status_line(STATUS_TEXT, "priming", "1"),
+            "level_range": replace_status_line(STATUS_TEXT, "heatLevelL", "-101"),
+            "leading_zero": replace_status_line(STATUS_TEXT, "heatTimeL", "012"),
+            "bad_settings": replace_status_line(STATUS_TEXT, "settings", '"xyz"'),
+            "bom": b"\xef\xbb\xbf" + STATUS_TEXT,
+            "nul": STATUS_TEXT + b"\x00",
+            "invalid_utf8": STATUS_TEXT + b"\xff",
+            "oversized": b"x" * (control.MAX_RESPONSE_BYTES + 1),
+        }
+        for name, payload in mutations.items():
+            with self.subTest(name=name):
+                with self.assertRaises(control.FrankProtocolError):
+                    control.parse_status_response(payload)
+
+
+class SessionTests(unittest.TestCase):
+    def test_unix_session_discards_control_ack_and_parses_status(self) -> None:
+        fake = FakeFrank([b"opaque-control-ack", STATUS_TEXT])
+        try:
+            session = control.FrankSession(fake.client)
+            self.assertIsNone(
+                session.send_control(control.level_request(control.Side.LEFT, -40))
+            )
+            status = session.get_status()
+            self.assertEqual(status.target_level_left, -40)
+            self.assertEqual(fake.requests, [b"11\n-40\n\n", b"14\n\n"])
+        finally:
+            fake.close()
+
+    def test_public_session_api_cannot_return_raw_status_identity(self) -> None:
+        private_status = replace_status_line(
+            STATUS_TEXT,
+            "sensorLabel",
+            "PRIVATE-SERIAL",
+        )
+        fake = FakeFrank([private_status])
+        try:
+            session = control.FrankSession(fake.client)
+            self.assertFalse(hasattr(session, "exchange"))
+            status = session.get_status()
+            self.assertTrue(status.sensor_label_present)
+            self.assertNotIn("PRIVATE-SERIAL", repr(status))
+        finally:
+            fake.close()
+
+    def test_non_unix_socket_is_rejected(self) -> None:
+        connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            with self.assertRaises(ValueError):
+                control.FrankSession(connection)
+        finally:
+            connection.close()
+
+    def test_oversized_response_closes_session(self) -> None:
+        fake = FakeFrank([b"x" * (control.MAX_RESPONSE_BYTES + 1)])
+        try:
+            session = control.FrankSession(fake.client)
+            with self.assertRaises(control.FrankProtocolError):
+                session.send_control(control.level_request(control.Side.LEFT, 0))
+            self.assertTrue(session.closed)
+        finally:
+            fake.close()
+
+    def test_session_rejects_arbitrary_or_noncanonical_commands(self) -> None:
+        fake = FakeFrank([])
+        try:
+            session = control.FrankSession(fake.client)
+            invalid_requests = (
+                b"1\n68\n\n",
+                b"3\n\n",
+                b"4\n\n",
+                b"8\nA0\n\n",
+                b"9\n7201\n\n",
+                b"9\n00\n\n",
+                b"11\n101\n\n",
+                b"13\nunexpected\n\n",
+                b"14\n\n14\n\n",
+                b"\xff\n\n",
+            )
+            for request in invalid_requests:
+                with self.subTest(request=request):
+                    with self.assertRaises((TypeError, ValueError)):
+                        session.send_control(request)
+            self.assertFalse(session.closed)
+        finally:
+            fake.close()
+
+
+class ControllerTests(unittest.TestCase):
+    def test_set_temperature_sends_off_level_lease_then_verifies(self) -> None:
+        confirming = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "-53")
+        confirming = replace_status_line(confirming, "heatTimeL", "1799")
+        fake = FakeFrank([b"ok", b"ok", b"ok", confirming])
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            status = controller.set_side_temperature(
+                control.Side.LEFT,
+                68,
+                control.TemperatureUnit.FAHRENHEIT,
+                1800,
+            )
+            self.assertEqual(status.target_level_left, -53)
+            self.assertEqual(
+                fake.requests,
+                [
+                    b"9\n0\n\n",
+                    b"11\n-53\n\n",
+                    b"9\n1800\n\n",
+                    b"14\n\n",
+                ],
+            )
+        finally:
+            fake.close()
+
+    def test_bounded_prime_always_sends_stop(self) -> None:
+        fake = FakeFrank([b"ok", b"ok", STATUS_TEXT])
+        calls: list[float] = []
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            status = controller.run_bounded_prime(30, wait=calls.append)
+            self.assertFalse(status.priming)
+            self.assertEqual(calls, [30.0])
+            self.assertEqual(fake.requests, [b"13\n\n", b"18\n\n", b"14\n\n"])
+        finally:
+            fake.close()
+
+    def test_bounded_prime_sends_stop_when_wait_raises(self) -> None:
+        fake = FakeFrank([b"ok", b"ok"])
+
+        def fail_wait(_seconds: float) -> None:
+            raise RuntimeError("operator interruption")
+
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            with self.assertRaisesRegex(RuntimeError, "operator interruption"):
+                controller.run_bounded_prime(20, wait=fail_wait)
+            self.assertEqual(fake.requests, [b"13\n\n", b"18\n\n"])
+        finally:
+            fake.close()
+
+    def test_lost_prime_start_ack_cancels_on_replacement_connection(self) -> None:
+        first = CloseAfterRequestFrank()
+        replacement = FakeFrank([b"cancel-accepted"])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        try:
+            controller = control.FrankController(provide_session)
+            with self.assertRaises(control.FrankTransportError):
+                controller.run_bounded_prime(20, wait=lambda _seconds: None)
+            self.assertEqual(first.request, b"13\n\n")
+            self.assertEqual(replacement.requests, [b"18\n\n"])
+        finally:
+            first.close()
+            replacement.close()
+
+
+class CapabilityBoundaryTests(unittest.TestCase):
+    def test_module_has_no_live_or_firmware_authority(self) -> None:
+        text = MODULE_PATH.read_text(encoding="utf-8")
+        forbidden = (
+            "async_publish",
+            "async_subscribe",
+            "mqtt.",
+            "/dev/tty",
+            "termios",
+            "os.write",
+            "subprocess",
+            "systemctl",
+            "firmware-frozen",
+            "firmware-sensor",
+            "frankenfirmware",
+            "AF_INET",
+            "SOCK_DGRAM",
+            "http://",
+            "https://",
+        )
+        for needle in forbidden:
+            with self.subTest(needle=needle):
+                self.assertNotIn(needle, text)
+
+    def test_only_reviewed_command_numbers_appear_as_command_constants(self) -> None:
+        constants = {
+            name: value
+            for name, value in vars(control).items()
+            if name.startswith("_COMMAND_")
+        }
+        self.assertEqual(set(constants.values()), {9, 10, 11, 12, 13, 14, 18})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,10 @@
 # Full-Owner Home Assistant Experience Vision
 
+> **Long-term product ideas only.** The former claim that this file or the
+> telemetry-only boundary is canonical is superseded. First-release scope
+> and architecture are owned by `START_HERE.md` and
+> `docs/frank-local-control-plan.md`.
+
 ## Status And Purpose
 
 ```text

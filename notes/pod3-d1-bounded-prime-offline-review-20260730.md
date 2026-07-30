@@ -5,7 +5,8 @@ Date: 2026-07-30 UTC
 ## Status And Authority
 
 ```text
-status: contained post-preflight correction candidate
+status: historical pre-reset packet; superseded by the 120-second
+        reset-fallback candidate; do not execute
 Pod power/contact authority: none
 SSH/UART/I2C authority: none
 prime authority: none
@@ -16,29 +17,51 @@ Home Assistant authority: none
 This packet imports and hardens the previously retained bounded-prime source
 and composes the already-proven cold-start helpers into one fixed D-1
 operator action. It does not authorize execution. The Pod remains powered
-off.
+off. `START_HERE.md` is the current source of truth.
 
-The first live-preflight attempts stopped before prime authority. The latest
+The identity-parser correction described below remains valid. The later
+reset-capable candidate is documented separately in
+`notes/pod3-prime-reset-fallback-offline-review-20260730.md`; this historical
+packet neither reviews nor authorizes it.
+
+The first live-preflight attempts stopped before prime authority. One
 snapshot proved p3 mount count zero, all critical units masked, and no
 unexpected UART owner, but observed the boot-local p3 block-device `RO` flag
-as `0`. No attempt reached PCAL, UART, I2C, staging, or the timing handoff.
-The correction below keeps the unmounted condition load-bearing and records
-`RO` as evidence without gating an unrelated UART-only operation.
+as `0`. The correction below keeps the unmounted condition load-bearing and
+records `RO` as evidence without gating an unrelated UART-only operation.
+
+A later retry passed the corrected privacy gate and the exact
+PCAL/P0_1/Ping/Jump sequence, then stopped before staging, authorization, or
+prime. The exact-identity audit had compared the complete diagnostic payload
+directly to ASCII even though real Frozen diagnostics use the reviewed
+`0x07 | text-length | text` envelope. Captured CRC-valid payloads were:
+
+```text
+07 21 46 57 3a 20 46 69 72 6d 77 61 72 65 20 69 6e 69 74 69 61 6c 69 7a 65 64 20 76 31 2e 34 2e 31 32 32
+07 0c 46 57 3a 20 64 35 62 34 31 64 65 2a
+```
+
+The contained correction validates the diagnostic envelope first, compares
+only its text field, preserves exact uniqueness/conflict checks, and rejects
+a malformed internal text length. Host tests replay the two captured live
+diagnostic payloads inside newly generated CRC-valid frames; the original raw
+capture is not retained in this repository. No prime frame was sent.
 
 ## Why This Packet Exists
 
 The physical goal is narrow: complete hydraulic circulation and stop cleanly
 before any TEC/setpoint test. The prior ten-minute attempt was stopped by
-smart-plug power at roughly four minutes even though its source-frozen
-deadline had not expired. The assistant and owner had lost shared timing
-context. The owner reported immediate stop, no leak, and a clean inspection.
-That was an operator-coordination failure, not evidence that the helper
-missed its internal cancel deadline.
+smart-plug power after the helper sent one start, lost application framing,
+and sent zero cancel frames. Its cancellation call was reached, but the
+write was gated on recovering healthy UART/application evidence. That
+precondition failed. This was a software fail-safe defect; the fact that the
+source-frozen deadline had not expired is not mitigating because the helper
+had already exited with no software stop armed.
 
-The owner also reported apparent circulation through only one hydraulic
-side. D-1 therefore ends after bounded prime/stop evidence and a physical
-inspection. No temperature actuation follows unless both-side flow is
-resolved.
+The owner now considers the apparent one-side circulation observation likely
+to have been a supply/return interpretation while the cover was empty.
+Refill/flush still ends with return-flow, reservoir, leak, and confirmed-stop
+inspection. No temperature actuation follows the hydraulic operation.
 
 ## Retained-Source Provenance
 
@@ -79,20 +102,13 @@ attended prime work described above. That association is not represented as
 a cryptographic live-run evidence tree: no such tree was durably committed.
 This packet makes no stronger provenance claim.
 The `/tmp` paths are historical lineage references and may disappear after a
-reboot. They are not execution dependencies: the repository copy below is
-the durable reviewed authority and is independently pinned by the manifest.
+reboot. They are not execution dependencies: the repository working-tree
+copies are the current review candidates and are pinned by the manifest.
 
-The hardened offline artifacts are:
-
-```text
-1689f41bac976e985dee0c35978cac12887d3ee754a8f4b2380865ae8b7ccb01  scripts/check_pod3_frozen_bounded_prime.py
-8675db70ca453c762c598eea648b04dc5d7d8336318b87828f6019d298918d47  scripts/check_pod3_frozen_prime_failure.py
-9118769cb16cc8094702e472958d4b445d7a0d73285a52301aeda4af82c4513b  scripts/pod3_frozen_uart_read_guard.py
-4e27d960c54e1ef34c8d9cc370d59e5d0bb35f6471802eba17f99566ccfba858  scripts/prime_pod3_frozen_bounded_once.py
-f59a6ffe4b85eecc4e9592c20a43f7558206ba9d8b21faa41f08fea98458f13c  scripts/run_pod3_frozen_d1_bounded_prime_once.py
-fc986c38830740c12a46c7f84bee8087781f1f587820b818a36e4417d6db0c13  tests/test_prime_pod3_frozen_bounded_once.py
-9b585883bc88cf443c7f0a78cbb251da6dacab077cdfa85c4a55e254f8b3b858  tests/test_run_pod3_frozen_d1_bounded_prime_once.py
-```
+The current artifact hash authority is `MANIFEST.sha256`. This packet does
+not duplicate hashes for the evolving wrapper and tests; doing so previously
+left a stale record after the fail-closed interlock was added. Validate the
+entire current working-tree packet with `sha256sum --check MANIFEST.sha256`.
 
 ## Unchanged Actuation Literals
 

@@ -5,31 +5,37 @@ Date: 2026-07-30 UTC
 ## Status And Authority
 
 ```text
-status: review candidate
-immediate architecture: direct Frozen UART
-Frank architecture: deferred research, not the active implementation path
+status: superseded historical analysis
+current source of truth: START_HERE.md
 live Pod authority: none
 Home Assistant authority: none
 merge/deployment authority: none
 ```
 
-This document corrects the temporary proposal to make vendor Frank the
-ordinary thermal driver. It does not authorize Pod power-up, SSH, UART or
-I2C access, priming, setpoints, filesystem changes, service changes, MQTT,
-Home Assistant changes, installation, merge, or deployment.
+The owner has since selected stock Frank plus one minimal MQTT bridge and
+Home Assistant built-in MQTT discovery as the permanent product path.
+Independent retained-artifact inspection resolved the former Frank socket,
+firmware-update, and Capybara questions; the current technical result is in
+`docs/frank-local-control-plan.md`. The direct-UART bounded-prime work
+remains the immediate refill/flush path only after an automatic PCAL P0_0
+reset fallback is added. The direct permanent architecture argued below is
+no longer the active decision.
+
+This document does not authorize Pod power-up, SSH, UART or I2C access,
+priming, setpoints, filesystem changes, service changes, MQTT, Home
+Assistant changes, installation, merge, or deployment.
 
 The Pod is powered off. Two attended direct-UART primes completed and stopped
-cleanly. A later source-frozen ten-minute prime was manually interrupted at
-about four minutes with the smart plug after the assistant and operator lost
-shared timing context; it had not exceeded its ten-minute deadline. This was
-a supervision/coordination failure, not evidence that the helper missed its
-cancel deadline. Power removal stopped the Pod immediately, and the owner
-reported no leak or post-power-off abnormality. The owner also observed that
-only one apparent hydraulic side was moving during that run. Both-side
-circulation must therefore be resolved before any TEC or temperature-target
-test.
+cleanly. In a later 600-second-source run, the helper sent one start frame,
+lost application framing, and sent zero cancel frames. The owner removed Pod
+power after the helper reported that cancel was not positively confirmed.
+That was a software fail-safe defect; the unexpired nominal deadline did not
+protect the running pump. The owner's apparent one-side-flow observation is
+now considered consistent with interpreting supply/return behavior while
+the cover was empty, subject to ordinary refill, return-flow, and leak
+observation.
 
-## Decision
+## Superseded Decision
 
 Finish the direct-UART path already implemented and proven on this Pod.
 

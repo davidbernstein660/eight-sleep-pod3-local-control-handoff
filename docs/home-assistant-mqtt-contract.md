@@ -1,5 +1,10 @@
 # Pod 3 Telemetry-Only MQTT Contract
 
+> **Parked historical contract.** It is not the first-release interface.
+> The current design uses stock Frank, one minimal bridge, and Home
+> Assistant native MQTT discovery; see `START_HERE.md` and
+> `docs/frank-local-control-plan.md`.
+
 ## Status And Authority
 
 ```text

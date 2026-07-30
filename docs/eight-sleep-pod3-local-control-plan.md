@@ -1,5 +1,9 @@
 # Eight Sleep Pod 3 Local Control Plan
 
+> **Superseded planning history.** Do not resume from this document. The
+> current source of truth is `START_HERE.md`, and the selected implementation
+> is specified in `docs/frank-local-control-plan.md`.
+
 This is the coding guide for taking over an Eight Sleep Pod 3 SD-card variant with a privacy-first, 100% local-control target. It incorporates the original transcript, the Claude review, and an independent public-source review performed on 2026-07-01. It is not an execution log and does not authorize writes by itself.
 
 ## Evidence Rules

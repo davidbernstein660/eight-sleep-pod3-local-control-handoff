@@ -11,15 +11,17 @@ write. A handled signal shortens the interval to cancellation.
 Once the start write call is entered, cancellation is armed even if that
 write returns short or raises with an ambiguous outcome. Start is never
 retried and cancel is never retried. Cancel is sent only while the same
-application stream remains fresh; loss of application-mode evidence is
-reported as requiring physical power removal rather than sending an opcode
-into an unknown mode.
+application stream remains fresh. If cancel cannot be sent or positively
+confirmed, the separately reviewed PCAL P0_0 helper is invoked exactly once
+and must prove the exact held-reset readback without using UART. Reset stays
+held. Physical power removal is required only if neither stop path is
+positively confirmed.
 
 This file contains no frame builder, target, thermal opcode, side selector,
-duration argument, service control, reset, or generic serial endpoint.
-It must be delivered with pod3_frozen_uart_read_guard.py, whose
-read/validation-only gates it reuses. This source does not itself
-authorize a live run.
+duration argument, service control, generic I2C write surface, or generic
+serial endpoint. It must be delivered with pod3_frozen_uart_read_guard.py
+and hold_pod3_frozen_reset_once.py. This source does not itself authorize a
+live run.
 """
 
 import errno
@@ -53,7 +55,23 @@ def _load_guard_module():
     return module
 
 
+def _load_reset_hold_module():
+    path = pathlib.Path(__file__).with_name(
+        "hold_pod3_frozen_reset_once.py"
+    )
+    spec = importlib.util.spec_from_file_location(
+        "pod3_frozen_reset_hold",
+        path,
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("could not load reviewed Frozen reset helper")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 GUARD = _load_guard_module()
+RESET_HOLD = _load_reset_hold_module()
 
 PRIME_START_FRAME = b"\x7e\x01\x52\xb6\x2b"
 PRIME_CANCEL_FRAME = b"\x7e\x02\x52\x01\xfc\x3c"
@@ -65,7 +83,7 @@ PRIME_CANCEL_FRAME_SHA256 = (
 )
 
 # Frozen in source: the first run cannot be lengthened from the command line.
-PRIME_INTERVAL_SECONDS = 600.0
+PRIME_INTERVAL_SECONDS = 120.0
 PRECONDITION_SECONDS = 15.0
 POST_CANCEL_SECONDS = 15.0
 APPLICATION_FRESHNESS_SECONDS = 12.0
@@ -139,6 +157,10 @@ class PrimeRunError(PrimeError):
         elapsed_ms: int = 0,
         termios_before_sha256: str = "",
         termios_after_sha256: str = "",
+        reset_required: bool = False,
+        reset_fallback_calls: int = 0,
+        reset_confirmed: bool = False,
+        reset_evidence: bytes = b"",
     ):
         super().__init__(message)
         self.start_write_calls = start_write_calls
@@ -155,6 +177,10 @@ class PrimeRunError(PrimeError):
         self.elapsed_ms = elapsed_ms
         self.termios_before_sha256 = termios_before_sha256
         self.termios_after_sha256 = termios_after_sha256
+        self.reset_required = reset_required
+        self.reset_fallback_calls = reset_fallback_calls
+        self.reset_confirmed = reset_confirmed
+        self.reset_evidence = reset_evidence
 
 
 def _prestart_handoff_metadata(
@@ -196,7 +222,7 @@ def _prestart_handoff_metadata(
         ("P0B_PRESTART_OPERATOR_ACK_REQUIRED", "yes"),
         (
             "P0B_PRESTART_OWNER_STOPWATCH",
-            "START_NOW_FOR_600_SECONDS_AND_EXPECT_AUTOMATIC_CANCEL",
+            "START_NOW_FOR_120_SECONDS_AND_EXPECT_AUTOMATIC_CANCEL",
         ),
         (
             "P0B_PRESTART_RESERVOIR_ABORT_ACTION",
@@ -329,6 +355,34 @@ def _validate_literals() -> None:
         raise PrimeError("reviewed prime-start frame hash mismatch")
     if _sha256_bytes(PRIME_CANCEL_FRAME) != PRIME_CANCEL_FRAME_SHA256:
         raise PrimeError("reviewed prime-cancel frame hash mismatch")
+
+
+def _assert_frozen_reset_hold() -> bytes:
+    """Invoke fixed R-0 and require its exact independent readback."""
+
+    result, metadata = RESET_HOLD._hold_fixed_frozen_reset()
+    evidence = bytes(result.raw)
+    expected = (
+        RESET_HOLD.EXPECTED_PRE_STATE
+        + RESET_HOLD.EXPECTED_LATCH_STATE
+        + RESET_HOLD.EXPECTED_FINAL_STATE
+    )
+    if evidence != expected:
+        raise PrimeError("automatic reset evidence is not the exact R-0 state")
+    required_metadata = {
+        "R0_STATUS": "success",
+        "R0_DATA_WRITE_TRANSACTIONS": "2",
+        "R0_PORT1_REGISTER_DATA_WRITE_BYTES": "0",
+        "R0_RESET_FINAL": "output-low-held",
+        "R0_COMM_FINAL": "output-low-enabled",
+        "R0_FINAL_STATE": RESET_HOLD.EXPECTED_FINAL_STATE.hex(),
+    }
+    for key, expected_value in required_metadata.items():
+        if metadata.get(key) != expected_value:
+            raise PrimeError(
+                "automatic reset metadata mismatch: {}".format(key)
+            )
+    return evidence
 
 
 def _validate_application_payload(payload: bytes) -> None:
@@ -594,6 +648,10 @@ def _prime_run_error(
     elapsed_ms: int = 0,
     termios_before_sha256: str = "",
     termios_after_sha256: str = "",
+    reset_required: bool = False,
+    reset_fallback_calls: int = 0,
+    reset_confirmed: bool = False,
+    reset_evidence: bytes = b"",
 ) -> PrimeRunError:
     return PrimeRunError(
         message,
@@ -611,6 +669,10 @@ def _prime_run_error(
         elapsed_ms=elapsed_ms,
         termios_before_sha256=termios_before_sha256,
         termios_after_sha256=termios_after_sha256,
+        reset_required=reset_required,
+        reset_fallback_calls=reset_fallback_calls,
+        reset_confirmed=reset_confirmed,
+        reset_evidence=reset_evidence,
     )
 
 
@@ -642,6 +704,10 @@ def _prime_once_on_fd(
     cancel_write_bytes = 0
     cancel_required = False
     cancel_confirmed = False
+    reset_required = False
+    reset_fallback_calls = 0
+    reset_confirmed = False
+    reset_evidence = b""
     observed_active = False
     interrupted_signum: Optional[int] = None
     primary_error: Optional[BaseException] = None
@@ -1120,6 +1186,25 @@ def _prime_once_on_fd(
         if primary_error is None:
             primary_error = exc
     finally:
+        # Stop takes priority over UART cleanup. The fallback is not placed
+        # behind termios restoration or any further UART-dependent gate.
+        reset_required = cancel_required and not cancel_confirmed
+        if reset_required:
+            if primary_error is None:
+                primary_error = PrimeError(
+                    "UART cancellation ended without positive stop "
+                    "confirmation"
+                )
+            reset_fallback_calls = 1
+            try:
+                reset_evidence = _assert_frozen_reset_hold()
+                reset_confirmed = True
+            except BaseException as exc:
+                primary_error = PrimeError(
+                    "{}; automatic PCAL P0_0 reset fallback failed: "
+                    "{}".format(primary_error, exc)
+                )
+
         restore_error: Optional[BaseException] = None
         try:
             termios.tcsetattr(descriptor, termios.TCSANOW, original)
@@ -1140,8 +1225,16 @@ def _prime_once_on_fd(
         sample_signal()
 
     if primary_error is not None:
-        if cancel_required and not cancel_confirmed:
-            suffix = "; CANCEL NOT POSITIVELY CONFIRMED--REMOVE POD POWER"
+        if reset_required and reset_confirmed:
+            suffix = (
+                "; UART CANCEL NOT POSITIVELY CONFIRMED; "
+                "AUTOMATIC PCAL P0_0 RESET HOLD CONFIRMED"
+            )
+        elif reset_required:
+            suffix = (
+                "; UART CANCEL AND AUTOMATIC RESET HOLD NOT POSITIVELY "
+                "CONFIRMED--REMOVE POD POWER"
+            )
         else:
             suffix = ""
         after_digest = (
@@ -1165,6 +1258,10 @@ def _prime_once_on_fd(
             ),
             termios_before_sha256=before_digest,
             termios_after_sha256=after_digest,
+            reset_required=reset_required,
+            reset_fallback_calls=reset_fallback_calls,
+            reset_confirmed=reset_confirmed,
+            reset_evidence=reset_evidence,
         ) from primary_error
 
     after_digest = GUARD._termios_digest(restored)
@@ -1286,6 +1383,12 @@ def _open_and_prime_fixed_frozen() -> PrimeResult:
                 termios_after_sha256=(
                     primary_error.termios_after_sha256
                 ),
+                reset_required=primary_error.reset_required,
+                reset_fallback_calls=(
+                    primary_error.reset_fallback_calls
+                ),
+                reset_confirmed=primary_error.reset_confirmed,
+                reset_evidence=primary_error.reset_evidence,
             ) from close_error
         if result is not None:
             raise _prime_run_error(
@@ -1387,7 +1490,7 @@ def _ascii_metadata_value(value: object) -> str:
 def _print_failure(exc: PrimeRunError) -> None:
     metadata = {
         "P0B_STATUS": "failed",
-        "P0B_FAILURE_EVIDENCE_VERSION": "1",
+        "P0B_FAILURE_EVIDENCE_VERSION": "2",
         "P0B_DEVICE": GUARD.FROZEN_DEVICE,
         "P0B_PRIME_INTERVAL_MS": str(
             int(PRIME_INTERVAL_SECONDS * 1000)
@@ -1409,6 +1512,26 @@ def _print_failure(exc: PrimeRunError) -> None:
         ),
         "P0B_INACTIVE_AFTER_CANCEL_OBSERVED": (
             "yes" if exc.cancel_confirmed else "no"
+        ),
+        "P0B_RESET_REQUIRED": (
+            "yes" if exc.reset_required else "no"
+        ),
+        "P0B_RESET_FALLBACK_CALLS": str(
+            exc.reset_fallback_calls
+        ),
+        "P0B_RESET_CONFIRMED": (
+            "yes" if exc.reset_confirmed else "no"
+        ),
+        "P0B_RESET_EVIDENCE_HEX": exc.reset_evidence.hex(),
+        "P0B_RESET_EVIDENCE_SHA256": (
+            _sha256_bytes(exc.reset_evidence)
+            if exc.reset_evidence
+            else ""
+        ),
+        "P0B_STOP_CONFIRMED": (
+            "yes"
+            if exc.cancel_confirmed or exc.reset_confirmed
+            else "no"
         ),
         "P0B_INTERRUPTED_SIGNAL": str(exc.signum or 0),
         "P0B_ELAPSED_MS": str(exc.elapsed_ms),
@@ -1518,6 +1641,12 @@ def main() -> int:
             "P0B_INACTIVE_AFTER_CANCEL_OBSERVED": (
                 "yes" if result.observed_inactive_after_cancel else "no"
             ),
+            "P0B_RESET_REQUIRED": "no",
+            "P0B_RESET_FALLBACK_CALLS": "0",
+            "P0B_RESET_CONFIRMED": "no",
+            "P0B_RESET_EVIDENCE_HEX": "",
+            "P0B_RESET_EVIDENCE_SHA256": "",
+            "P0B_STOP_CONFIRMED": "yes",
             "P0B_INTERRUPTED_SIGNAL": str(
                 signal_snapshot or 0
             ),

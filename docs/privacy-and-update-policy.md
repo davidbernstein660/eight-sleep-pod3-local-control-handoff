@@ -1,5 +1,9 @@
 # Privacy and Update Policy
 
+> **Durable policy, historical status section.** The privacy requirements
+> below still apply. For current device state, architecture, and work order,
+> use `START_HERE.md` and `docs/frank-local-control-plan.md`.
+
 ## Status
 
 This document is a project requirement and acceptance gate. Reviewed

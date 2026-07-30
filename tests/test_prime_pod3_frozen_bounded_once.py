@@ -44,6 +44,12 @@ FAILURE_CHECKER = load(
     "pod3_bounded_prime_failure_checker",
     "scripts/check_pod3_frozen_prime_failure.py",
 )
+REAL_RESET_FALLBACK = PRIME._assert_frozen_reset_hold
+RESET_EVIDENCE = (
+    PRIME.RESET_HOLD.EXPECTED_PRE_STATE
+    + PRIME.RESET_HOLD.EXPECTED_LATCH_STATE
+    + PRIME.RESET_HOLD.EXPECTED_FINAL_STATE
+)
 
 
 def framed(payload: bytes) -> bytes:
@@ -89,7 +95,7 @@ def success_evidence():
                 "2026-07-30T00:10:00Z"
             ),
             "P0B_INTERRUPTED_SIGNAL": "0",
-            "P0B_ELAPSED_MS": "600100",
+            "P0B_ELAPSED_MS": "120100",
             "P0B_RAW_BYTES": str(len(raw)),
             "P0B_RAW_SHA256": hashlib.sha256(raw).hexdigest(),
             "P0B_START_BOUNDARY_OFFSET": str(start),
@@ -112,6 +118,15 @@ def emit_acknowledged_handoff(deadline: float) -> None:
 class BoundedPrimeTests(unittest.TestCase):
     def setUp(self):
         PRIME._pending_signal = None
+        reset_patcher = mock.patch.object(
+            PRIME,
+            "_assert_frozen_reset_hold",
+            side_effect=PRIME.PrimeError(
+                "synthetic reset fallback unavailable"
+            ),
+        )
+        self.reset_fallback = reset_patcher.start()
+        self.addCleanup(reset_patcher.stop)
 
     def _run_corrupt_sequence(
         self,
@@ -190,6 +205,7 @@ class BoundedPrimeTests(unittest.TestCase):
             os.close(master)
 
     def test_literals_and_hashes_are_exact(self):
+        self.assertEqual(PRIME.PRIME_INTERVAL_SECONDS, 120.0)
         self.assertEqual(PRIME.PRIME_START_FRAME, bytes.fromhex("7e0152b62b"))
         self.assertEqual(
             PRIME.PRIME_CANCEL_FRAME,
@@ -231,7 +247,7 @@ class BoundedPrimeTests(unittest.TestCase):
                 mock.patch.object(
                     PRIME,
                     "PRIME_INTERVAL_SECONDS",
-                    600.0,
+                    120.0,
                 ),
             ):
                 emit_acknowledged_handoff(deadline)
@@ -343,7 +359,7 @@ class BoundedPrimeTests(unittest.TestCase):
             def fileno():
                 return read_descriptor
 
-        deadline = time.monotonic() + 600.0
+        deadline = time.monotonic() + 120.0
         try:
             os.write(write_descriptor, PRIME._operator_ack_bytes(deadline))
             os.close(write_descriptor)
@@ -363,7 +379,7 @@ class BoundedPrimeTests(unittest.TestCase):
             def fileno():
                 return read_descriptor
 
-        deadline = time.monotonic() + 600.0
+        deadline = time.monotonic() + 120.0
         wrong = b"P0B_OPERATOR_VISIBLE_ACK=1\n"
         try:
             os.write(write_descriptor, wrong)
@@ -475,12 +491,12 @@ class BoundedPrimeTests(unittest.TestCase):
             PRIME._prestart_handoff_metadata(
                 1000.0,
                 wall_time=100.0,
-                monotonic_now=400.0,
+                monotonic_now=880.0,
             )
         )
         self.assertEqual(
             metadata["P0B_PRESTART_EXPECTED_CANCEL_UTC"],
-            "1970-01-01T00:11:40Z",
+            "1970-01-01T00:03:40Z",
         )
         self.assertEqual(
             metadata["P0B_PRESTART_MONOTONIC_DEADLINE_NS"],
@@ -539,6 +555,10 @@ class BoundedPrimeTests(unittest.TestCase):
         self.assertIn("len(sys.argv) != 1", text)
         self.assertIn(
             "timing_handoff=_emit_prestart_handoff",
+            text,
+        )
+        self.assertIn(
+            '"hold_pod3_frozen_reset_once.py"',
             text,
         )
         guard_text = (
@@ -641,7 +661,7 @@ class BoundedPrimeTests(unittest.TestCase):
         stderr = io.StringIO()
 
         def fail_after_handoff():
-            emit_acknowledged_handoff(time.monotonic() + 600.0)
+            emit_acknowledged_handoff(time.monotonic() + 120.0)
             raise failure
 
         with (
@@ -684,6 +704,88 @@ class BoundedPrimeTests(unittest.TestCase):
             "SHA-256 mismatch",
         ):
             FAILURE_CHECKER.verify_failure(metadata, altered)
+
+    def test_reset_adapter_requires_exact_r0_readback_and_metadata(self):
+        metadata = {
+            "R0_STATUS": "success",
+            "R0_DATA_WRITE_TRANSACTIONS": "2",
+            "R0_PORT1_REGISTER_DATA_WRITE_BYTES": "0",
+            "R0_RESET_FINAL": "output-low-held",
+            "R0_COMM_FINAL": "output-low-enabled",
+            "R0_FINAL_STATE": (
+                PRIME.RESET_HOLD.EXPECTED_FINAL_STATE.hex()
+            ),
+        }
+        result = mock.Mock(raw=RESET_EVIDENCE)
+        with mock.patch.object(
+            PRIME.RESET_HOLD,
+            "_hold_fixed_frozen_reset",
+            return_value=(result, metadata),
+        ) as hold:
+            self.assertEqual(REAL_RESET_FALLBACK(), RESET_EVIDENCE)
+        hold.assert_called_once_with()
+
+        bad_result = mock.Mock(raw=RESET_EVIDENCE[:-1] + b"\x00")
+        with (
+            mock.patch.object(
+                PRIME.RESET_HOLD,
+                "_hold_fixed_frozen_reset",
+                return_value=(bad_result, metadata),
+            ),
+            self.assertRaisesRegex(
+                PRIME.PrimeError,
+                "not the exact R-0 state",
+            ),
+        ):
+            REAL_RESET_FALLBACK()
+
+    def test_reset_confirmed_failure_evidence_verifies_independently(self):
+        pre = inactive_stream()
+        raw = pre + acknowledged_active_stream() + b"\x00"
+        failure = PRIME.PrimeRunError(
+            "framing lost; AUTOMATIC PCAL P0_0 RESET HOLD CONFIRMED",
+            start_write_calls=1,
+            start_write_bytes=5,
+            cancel_write_calls=0,
+            cancel_write_bytes=0,
+            cancel_required=True,
+            cancel_confirmed=False,
+            data=raw,
+            start_boundary_offset=len(pre),
+            cancel_boundary_offset=0,
+            observed_active=True,
+            elapsed_ms=1000,
+            termios_before_sha256="1" * 64,
+            termios_after_sha256="1" * 64,
+            reset_required=True,
+            reset_fallback_calls=1,
+            reset_confirmed=True,
+            reset_evidence=RESET_EVIDENCE,
+        )
+        stderr = io.StringIO()
+        with mock.patch.object(PRIME.sys, "stderr", stderr):
+            emit_acknowledged_handoff(time.monotonic() + 120.0)
+            PRIME._print_failure(failure)
+        metadata = FAILURE_CHECKER.parse_metadata(
+            stderr.getvalue().encode("ascii")
+        )
+        report = FAILURE_CHECKER.verify_failure(metadata, raw)
+        self.assertEqual(report["P0B_FAILURE_RESET_CONFIRMED"], "yes")
+        self.assertEqual(report["P0B_FAILURE_STOP_CONFIRMED"], "yes")
+        self.assertNotIn("REMOVE POD POWER", metadata["P0B_ERROR"])
+
+        altered = dict(metadata)
+        altered["P0B_RESET_EVIDENCE_HEX"] = (
+            RESET_EVIDENCE[:-1] + b"\x00"
+        ).hex()
+        altered["P0B_RESET_EVIDENCE_SHA256"] = hashlib.sha256(
+            RESET_EVIDENCE[:-1] + b"\x00"
+        ).hexdigest()
+        with self.assertRaisesRegex(
+            FAILURE_CHECKER.FailureEvidenceError,
+            "exact held-reset sequence",
+        ):
+            FAILURE_CHECKER.verify_failure(altered, raw)
 
     def test_started_failure_without_timing_handoff_is_rejected(self):
         raw = inactive_stream() + acknowledged_active_stream()
@@ -732,7 +834,7 @@ class BoundedPrimeTests(unittest.TestCase):
             termios_after_sha256="1" * 64,
         )
         stderr = io.StringIO()
-        deadline = time.monotonic() + 600.0
+        deadline = time.monotonic() + 120.0
         for key, value in PRIME._prestart_handoff_metadata(deadline):
             stderr.write("{}={}\n".format(key, value))
         with mock.patch.object(PRIME.sys, "stderr", stderr):
@@ -852,7 +954,7 @@ class BoundedPrimeTests(unittest.TestCase):
             cancel_write_calls=1,
             cancel_write_bytes=6,
             interrupted_signum=None,
-            elapsed_ms=600100,
+            elapsed_ms=120100,
             termios_before_sha256="1" * 64,
             termios_after_sha256="1" * 64,
         )
@@ -870,7 +972,7 @@ class BoundedPrimeTests(unittest.TestCase):
         stderr = io.StringIO()
 
         def succeed_after_handoff():
-            emit_acknowledged_handoff(time.monotonic() + 600.0)
+            emit_acknowledged_handoff(time.monotonic() + 120.0)
             return result
 
         with (
@@ -957,9 +1059,9 @@ class BoundedPrimeTests(unittest.TestCase):
                 ),
             ):
                 result = PRIME._prime_once_on_fd(
-                        slave,
-                        timing_handoff=lambda _deadline: None,
-                    )
+                    slave,
+                    timing_handoff=lambda _deadline: None,
+                )
             thread.join(timeout=1.0)
             self.assertFalse(thread.is_alive())
             self.assertEqual(
@@ -973,6 +1075,7 @@ class BoundedPrimeTests(unittest.TestCase):
             self.assertEqual(result.cancel_write_calls, 1)
             self.assertEqual(result.cancel_write_bytes, 6)
             self.assertEqual(termios.tcgetattr(slave), before)
+            self.reset_fallback.assert_not_called()
         finally:
             os.close(slave)
             os.close(master)
@@ -1216,6 +1319,57 @@ class BoundedPrimeTests(unittest.TestCase):
             feeder.join(timeout=1.0)
             os.close(slave)
             os.close(master)
+
+    def test_framing_loss_zero_cancel_asserts_reset_once(self):
+        events = []
+        real_tcsetattr = termios.tcsetattr
+
+        def tracked_tcsetattr(descriptor, when, attributes):
+            events.append("termios")
+            return real_tcsetattr(descriptor, when, attributes)
+
+        def confirm_reset():
+            events.append("reset")
+            return RESET_EVIDENCE
+
+        self.reset_fallback.side_effect = confirm_reset
+        with mock.patch.object(
+            PRIME.termios,
+            "tcsetattr",
+            side_effect=tracked_tcsetattr,
+        ):
+            failure, observed = self._run_corrupt_sequence(
+                b"\x00",
+                b"",
+                recovery_seconds=0.08,
+            )
+        self.assertEqual(observed, [PRIME.PRIME_START_FRAME])
+        self.assertEqual(failure.start_write_calls, 1)
+        self.assertEqual(failure.cancel_write_calls, 0)
+        self.assertFalse(failure.cancel_confirmed)
+        self.assertTrue(failure.reset_required)
+        self.assertEqual(failure.reset_fallback_calls, 1)
+        self.assertTrue(failure.reset_confirmed)
+        self.assertEqual(failure.reset_evidence, RESET_EVIDENCE)
+        self.reset_fallback.assert_called_once_with()
+        self.assertEqual(events, ["termios", "reset", "termios"])
+        self.assertIn("RESET HOLD CONFIRMED", str(failure))
+        self.assertNotIn("REMOVE POD POWER", str(failure))
+
+    def test_framing_loss_and_reset_failure_requires_power_removal(self):
+        failure, observed = self._run_corrupt_sequence(
+            b"\x00",
+            b"",
+            recovery_seconds=0.08,
+        )
+        self.assertEqual(observed, [PRIME.PRIME_START_FRAME])
+        self.assertEqual(failure.cancel_write_calls, 0)
+        self.assertTrue(failure.reset_required)
+        self.assertEqual(failure.reset_fallback_calls, 1)
+        self.assertFalse(failure.reset_confirmed)
+        self.assertEqual(failure.reset_evidence, b"")
+        self.reset_fallback.assert_called_once_with()
+        self.assertIn("REMOVE POD POWER", str(failure))
 
     def test_signal_request_during_interval_shortens_to_cancel(self):
         master, slave = pty.openpty()
@@ -1857,9 +2011,11 @@ class BoundedPrimeTests(unittest.TestCase):
         # Even forged positive metadata cannot make the independent failure
         # checker accept an inactive-then-active post-cancel sequence.
         failure.cancel_confirmed = True
+        failure.reset_required = False
+        failure.reset_fallback_calls = 0
         stderr = io.StringIO()
         with mock.patch.object(PRIME.sys, "stderr", stderr):
-            emit_acknowledged_handoff(time.monotonic() + 600.0)
+            emit_acknowledged_handoff(time.monotonic() + 120.0)
             PRIME._print_failure(failure)
         metadata = FAILURE_CHECKER.parse_metadata(
             stderr.getvalue().encode("ascii")
@@ -2078,6 +2234,8 @@ class BoundedPrimeTests(unittest.TestCase):
             self.assertEqual(caught.exception.start_write_calls, 1)
             self.assertEqual(caught.exception.cancel_write_calls, 1)
             self.assertFalse(caught.exception.cancel_confirmed)
+            self.reset_fallback.assert_called_once_with()
+            self.assertIn("REMOVE POD POWER", str(caught.exception))
         finally:
             thread.join(timeout=1.0)
             os.close(slave)
@@ -2133,6 +2291,7 @@ class BoundedPrimeTests(unittest.TestCase):
             )
             self.assertEqual(caught.exception.cancel_write_calls, 1)
             self.assertEqual(caught.exception.cancel_write_bytes, 0)
+            self.reset_fallback.assert_called_once_with()
             self.assertIn("REMOVE POD POWER", str(caught.exception))
         finally:
             thread.join(timeout=1.0)

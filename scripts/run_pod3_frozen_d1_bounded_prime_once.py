@@ -10,7 +10,7 @@ This laptop-side wrapper composes already-reviewed, purpose-built helpers:
     -> one literal bootloader Ping
     -> one literal Jump-to-Firmware
     -> prove expected application version/build
-    -> one 600-second bounded prime with mandatory exact cancel
+    -> one 120-second bounded prime with exact cancel plus reset fallback
     -> prove the PCAL/privacy bracket remained intact
 
 The wrapper accepts one exact execution token, exposes no caller-selected
@@ -19,10 +19,10 @@ deadline. Prime stderr is teed live so the owner sees the source-frozen
 duration, monotonic deadline, expected UTC cancel time, exact frame hashes,
 and independent-stopwatch instruction before the start write.
 
-The prime helper and its read-only UART guard are staged only in a fresh
-root-owned directory under /run, hash-verified there, and deleted after use.
-No persistent Pod filesystem is mounted or written. This source does not
-authorize execution.
+The prime helper, read-only UART guard, and fixed reset-hold helper are
+staged only in a fresh root-owned directory under /run, hash-verified there,
+and deleted after use. No persistent Pod filesystem is mounted or written.
+This source does not authorize execution.
 """
 
 import base64
@@ -51,8 +51,8 @@ BASE_WRAPPER_SHA256 = (
     "7e7f04644c31d119089cacefee997daf"
 )
 
-# Final values are populated only after all D-1 source changes and tests are
-# frozen. A placeholder makes accidental execution fail closed meanwhile.
+# Exact hashes for the current offline D-1 candidate. Focused review and
+# separate owner authorization remain mandatory before any live execution.
 D1_PINNED_FILES: Dict[str, str] = {
     "scripts/read_pod3_pcal6416a_state_once.py": (
         "0525d892012787c26d9f444c3fc9ee05"
@@ -90,23 +90,34 @@ D1_PINNED_FILES: Dict[str, str] = {
         "9118769cb16cc8094702e472958d4b445"
         "d7a0d73285a52301aeda4af82c4513b"
     ),
+    "scripts/hold_pod3_frozen_reset_once.py": (
+        "41a07294ccb2114ff09a77d94b7843ba6"
+        "a469d42db118007d3f78e3a65c4a7dd"
+    ),
     "scripts/prime_pod3_frozen_bounded_once.py": (
-        "4e27d960c54e1ef34c8d9cc370d59e5d"
-        "0bb35f6471802eba17f99566ccfba858"
+        "b67c62d671bd309536c82afc78e7e79c"
+        "59ff7870f0f955aa41bea1b92f79c173"
     ),
     "scripts/check_pod3_frozen_bounded_prime.py": (
-        "1689f41bac976e985dee0c35978cac128"
-        "87d3ee754a8f4b2380865ae8b7ccb01"
+        "e95d1266e22d465268050a1a5c203218"
+        "35f7dd98aa149194379534fe0108c1b2"
     ),
     "scripts/check_pod3_frozen_prime_failure.py": (
-        "8675db70ca453c762c598eea648b04dc"
-        "5d7d8336318b87828f6019d298918d47"
+        "0869e867166aeaf664a782ef970a6b511"
+        "59c9a21729dc0eb9f72a76930e562dd"
     ),
     "tests/test_prime_pod3_frozen_bounded_once.py": (
-        "fc986c38830740c12a46c7f84bee8087"
-        "781f1f587820b818a36e4417d6db0c13"
+        "d2d406545c3cc8700998c34df4e6e287"
+        "62f72235d609dd8c69a635af06c8469c"
     ),
 }
+
+# The exact reset-capable helper must remain identical to the ordinary D-1
+# source pin. Removing or bypassing this independent interlock is forbidden.
+RESET_FALLBACK_PRIME_HELPER_SHA256: str = (
+    "b67c62d671bd309536c82afc78e7e79c"
+    "59ff7870f0f955aa41bea1b92f79c173"
+)
 
 COLD_PCAL_STATE = bytes.fromhex("ff7fff77")
 ENABLED_PCAL_STATE = bytes.fromhex("fd7ffd77")
@@ -114,7 +125,7 @@ EXPECTED_PING_OUTCOME = "positive-bootloader-pong"
 EXPECTED_TRANSITION_OUTCOME = "positive-expected-application-startup"
 
 GLOBAL_DEADLINE_SECONDS = 900.0
-PRIME_PROCESS_DEADLINE_SECONDS = 660.0
+PRIME_PROCESS_DEADLINE_SECONDS = 210.0
 # Covers the bounded terminal alert plus TERM, KILL, and the final defensive
 # wait even if the local SSH process resists both earlier waits.
 PRIME_PROCESS_TEARDOWN_SECONDS = 12.0
@@ -124,6 +135,7 @@ OPERATOR_WRITE_DEADLINE_SECONDS = 2.0
 EXPECTED_UART_TX_DELTA = 5 + 5 + 5 + 6
 PRIME_STAGE_ROOT = "/run/pod3-d1-prime-reviewed"
 PRIME_STAGE_GUARD = "pod3_frozen_uart_read_guard.py"
+PRIME_STAGE_RESET_HOLD = "hold_pod3_frozen_reset_once.py"
 PRIME_STAGE_HELPER = "prime_pod3_frozen_bounded_once.py"
 PRIME_STAGE_SUPERVISOR = "supervisor.py"
 PRIME_STAGE_EXPECTED_UID = 0
@@ -136,7 +148,7 @@ PRIME_REMOTE_COMMAND = (
 )
 PRESTART_OFFER_FIXED: Dict[str, str] = {
     "P0B_PRESTART_EVIDENCE_VERSION": "1",
-    "P0B_PRESTART_AUTHORIZED_DURATION_SECONDS": "600",
+    "P0B_PRESTART_AUTHORIZED_DURATION_SECONDS": "120",
     "P0B_PRESTART_START_FRAME_SHA256": (
         "8e3dddd9ef1b43cb78007ebe1f9da7f23a07dffbe53a02966b7fa166184e4019"
     ),
@@ -146,7 +158,7 @@ PRESTART_OFFER_FIXED: Dict[str, str] = {
     "P0B_PRESTART_CANCEL_ARMED": "yes",
     "P0B_PRESTART_OPERATOR_ACK_REQUIRED": "yes",
     "P0B_PRESTART_OWNER_STOPWATCH": (
-        "START_NOW_FOR_600_SECONDS_AND_EXPECT_AUTOMATIC_CANCEL"
+        "START_NOW_FOR_120_SECONDS_AND_EXPECT_AUTOMATIC_CANCEL"
     ),
     "P0B_PRESTART_RESERVOIR_ABORT_ACTION": (
         "WATCH_CONTINUOUSLY_REMOVE_POD_POWER_NOW_IF_LEVEL_APPROACHES_"
@@ -200,6 +212,21 @@ class D1WrapperError(RuntimeError):
     """The D-1 sequence cannot preserve its fixed reviewed boundary."""
 
 
+class D1PrimeFailure(D1WrapperError):
+    """A verified failed prime with explicit independent stop evidence."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        stop_confirmed: bool,
+        reset_confirmed: bool,
+    ):
+        super().__init__(message)
+        self.stop_confirmed = stop_confirmed
+        self.reset_confirmed = reset_confirmed
+
+
 def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -213,6 +240,28 @@ def _sha256_file(path: pathlib.Path) -> str:
                 break
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _require_reviewed_reset_fallback(repo_root: pathlib.Path) -> None:
+    """Block all live setup/contact until the reset-capable helper is pinned."""
+
+    relative = "scripts/prime_pod3_frozen_bounded_once.py"
+    reviewed = RESET_FALLBACK_PRIME_HELPER_SHA256
+    if reviewed is None:
+        raise D1WrapperError(
+            "D-1 live execution is disabled until the automatic PCAL P0_0 "
+            "reset fallback is implemented, tested, reviewed, and hash-pinned"
+        )
+    expected = D1_PINNED_FILES.get(relative)
+    if expected != reviewed:
+        raise D1WrapperError(
+            "reset-fallback helper hash is not the exact D-1 pinned hash"
+        )
+    path = repo_root / relative
+    if not path.is_file() or _sha256_file(path) != reviewed:
+        raise D1WrapperError(
+            "reset-fallback helper file does not match its reviewed hash"
+        )
 
 
 def _load_hash_pinned_base(repo_root: pathlib.Path) -> Any:
@@ -559,16 +608,28 @@ def _validate_exact_application_identity(
 
     expected_version = b"FW: Firmware initialized v1.4.122"
     expected_build = b"FW: d5b41de*"
+    diagnostics = []
+    for payload in frames:
+        if not payload or payload[0] != 0x07:
+            continue
+        if (
+            len(payload) < 3
+            or payload[1] != len(payload) - 2
+        ):
+            raise D1WrapperError(
+                "Frozen application diagnostic envelope is malformed"
+            )
+        diagnostics.append(payload[2:])
     version_candidates = [
-        payload
-        for payload in frames
-        if payload.startswith(b"FW: Firmware initialized v")
+        diagnostic
+        for diagnostic in diagnostics
+        if diagnostic.startswith(b"FW: Firmware initialized v")
     ]
     build_pattern = re.compile(rb"FW: [0-9a-f]{7,40}\*?")
     build_candidates = [
-        payload
-        for payload in frames
-        if build_pattern.fullmatch(payload)
+        diagnostic
+        for diagnostic in diagnostics
+        if build_pattern.fullmatch(diagnostic)
     ]
     exact_version_count = version_candidates.count(expected_version)
     exact_build_count = build_candidates.count(expected_build)
@@ -604,6 +665,9 @@ def _build_prime_supervisor() -> bytes:
     expected = {
         PRIME_STAGE_GUARD: D1_PINNED_FILES[
             "scripts/pod3_frozen_uart_read_guard.py"
+        ],
+        PRIME_STAGE_RESET_HOLD: D1_PINNED_FILES[
+            "scripts/hold_pod3_frozen_reset_once.py"
         ],
         PRIME_STAGE_HELPER: D1_PINNED_FILES[
             "scripts/prime_pod3_frozen_bounded_once.py"
@@ -690,6 +754,10 @@ def _build_prime_stage_source(repo_root: pathlib.Path) -> bytes:
             "scripts/pod3_frozen_uart_read_guard.py",
         ),
         (
+            PRIME_STAGE_RESET_HOLD,
+            "scripts/hold_pod3_frozen_reset_once.py",
+        ),
+        (
             PRIME_STAGE_HELPER,
             "scripts/prime_pod3_frozen_bounded_once.py",
         ),
@@ -721,6 +789,7 @@ EXPECTED_GID = {expected_gid!r}
 SOURCES = json.loads({literal!r})
 EXPECTED_NAMES = {{
     {guard!r},
+    {reset_hold!r},
     {helper!r},
     {supervisor!r},
 }}
@@ -784,6 +853,7 @@ except BaseException:
         expected_gid=PRIME_STAGE_EXPECTED_GID,
         literal=literal,
         guard=PRIME_STAGE_GUARD,
+        reset_hold=PRIME_STAGE_RESET_HOLD,
         helper=PRIME_STAGE_HELPER,
         supervisor=PRIME_STAGE_SUPERVISOR,
     )
@@ -1175,9 +1245,34 @@ def _validate_prime(
             failure_checker.outcome == "exited"
             and failure_checker.returncode == 0
         ):
-            raise D1WrapperError(
+            report = base._parse_key_values(
+                base._read_bytes(failure_checker.stdout)
+            )
+            stop_value = report.get("P0B_FAILURE_STOP_CONFIRMED")
+            reset_value = report.get("P0B_FAILURE_RESET_CONFIRMED")
+            if stop_value not in ("yes", "no") or reset_value not in (
+                "yes",
+                "no",
+            ):
+                raise D1WrapperError(
+                    "verified prime failure checker omitted stop state"
+                )
+            stop_confirmed = stop_value == "yes"
+            reset_confirmed = reset_value == "yes"
+            if reset_confirmed and not stop_confirmed:
+                raise D1WrapperError(
+                    "reset confirmation conflicts with failure stop state"
+                )
+            detail = (
+                "automatic reset hold confirmed"
+                if reset_confirmed
+                else "physical stop remains required"
+            )
+            raise D1PrimeFailure(
                 "bounded prime failed with verified failure evidence; "
-                "follow its physical-stop instruction"
+                + detail,
+                stop_confirmed=stop_confirmed,
+                reset_confirmed=reset_confirmed,
             )
         raise D1WrapperError(
             "bounded prime failed without complete verified evidence; "
@@ -1209,6 +1304,9 @@ def execute_once(
     repo_root: pathlib.Path,
     base: Any,
 ) -> Tuple[int, pathlib.Path, bool]:
+    # Protect direct import/call use as well as the command-line entry point.
+    # This must precede evidence creation and every possible device contact.
+    _require_reviewed_reset_fallback(repo_root)
     evidence_dir = _make_evidence_dir()
     started = time.monotonic()
     global_deadline = started + GLOBAL_DEADLINE_SECONDS
@@ -1216,12 +1314,14 @@ def execute_once(
     authorization_consumed = False
     prime_attempted = False
     prime_confirmed_stopped = False
+    reset_hold_confirmed = False
     physical_stop_announced = False
     status: Dict[str, str] = {
         "authorization_consumed": "no",
         "physical_stop_required": "no",
         "prime_attempted": "no",
         "prime_confirmed_stopped": "no",
+        "reset_hold_confirmed": "no",
         "started_utc": base._utc_now(),
         "status": "failed",
     }
@@ -1404,7 +1504,7 @@ def execute_once(
             evidence_dir / "D1_PRIME_INVOCATION_STARTED",
             (
                 "authorization=one-reviewed-d1-bounded-prime\n"
-                "duration_seconds=600\n"
+                "duration_seconds=120\n"
                 "smart_plug_required=yes\n"
                 "started_utc={}\n"
             ).format(base._utc_now()),
@@ -1417,13 +1517,18 @@ def execute_once(
             "11-prime",
             global_deadline,
         )
-        _validate_prime(
-            repo_root,
-            base,
-            evidence_dir,
-            prime_result,
-            global_deadline,
-        )
+        try:
+            _validate_prime(
+                repo_root,
+                base,
+                evidence_dir,
+                prime_result,
+                global_deadline,
+            )
+        except D1PrimeFailure as exc:
+            prime_confirmed_stopped = exc.stop_confirmed
+            reset_hold_confirmed = exc.reset_confirmed
+            raise
         prime_confirmed_stopped = True
 
         post_pcal_result = _run_remote(
@@ -1500,7 +1605,8 @@ def execute_once(
         )
 
     physical_stop_required = prime_attempted and (
-        bool(errors) or not prime_confirmed_stopped
+        not prime_confirmed_stopped
+        or (bool(errors) and not reset_hold_confirmed)
     )
     if physical_stop_required:
         try:
@@ -1517,6 +1623,9 @@ def execute_once(
     status["prime_attempted"] = "yes" if prime_attempted else "no"
     status["prime_confirmed_stopped"] = (
         "yes" if prime_confirmed_stopped else "no"
+    )
+    status["reset_hold_confirmed"] = (
+        "yes" if reset_hold_confirmed else "no"
     )
     status["physical_stop_required"] = (
         "yes" if physical_stop_required else "no"
@@ -1556,6 +1665,7 @@ def main() -> int:
     os.umask(0o077)
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     try:
+        _require_reviewed_reset_fallback(repo_root)
         base = _load_hash_pinned_base(repo_root)
         returncode, evidence_dir, physical_stop_required = execute_once(
             repo_root,
