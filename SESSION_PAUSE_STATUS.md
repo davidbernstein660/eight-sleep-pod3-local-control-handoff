@@ -30,10 +30,7 @@ the preceding `aa0bf275…` core rather than candidate `ad16e33b…`. Those are
 historical target facts, not claims reverified from this live Linux session.
 
 `START_HERE.md` owns the current repository verification state and exact
-offline action. It records the confirmed intermittent passive-capture test
-failure, the missing stock-root systemd fixture, and the subsequent
-commissioning hardening scope. `NEXT_PHYSICAL_STEPS.md` owns the complete exit
-gate.
+offline action. `NEXT_PHYSICAL_STEPS.md` owns the complete exit gate.
 
 ## Review Disposition
 

@@ -48,15 +48,15 @@ that measurement.
 ## Single Next Action — Offline Code Only
 
 First make repository validation reproducible. In both
-`capture_pod3_frozen_passive.py` and
-`capture_pod3_frozen_application_passive.py`, apply raw termios settings,
-immediately flush input with `TCIFLUSH`, and begin the capture clock and hash
-boundary only after that flush. Metadata must disclose the post-raw input
-flush without claiming how many bytes were discarded. Add deterministic
+`scripts/capture_pod3_frozen_passive.py` and
+`scripts/capture_pod3_frozen_application_passive.py`, apply raw termios
+settings, immediately flush input with `TCIFLUSH`, and begin the capture clock
+and hash boundary only after that flush. Metadata must disclose the post-raw
+input flush without claiming how many bytes were discarded. Add deterministic
 tests that preload CRLF-bearing input before configuration, prove it is
 excluded, prove synchronized post-flush bytes remain exact, and exercise
-termios restoration when the flush fails. Then require 50 consecutive
-combined focused-module passes and five consecutive full-suite passes.
+termios restoration when the flush fails. Then meet the exact repeated-run
+gate in `NEXT_PHYSICAL_STEPS.md`.
 
 Do not modify or revive the retired direct-UART prime helper in that repair.
 Its historical framing failure has no retained raw stream and may have
