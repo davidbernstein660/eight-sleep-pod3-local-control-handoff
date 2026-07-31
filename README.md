@@ -36,10 +36,14 @@ entities.
 The direct-UART prime path is retired after it lost application framing. Its
 root cause is unresolved: the retained helper had both incomplete HDLC
 handling and a now-proven pre-raw termios window, and no raw failure stream
-was retained. Earlier accepted captures nevertheless proved normal cancel and
-inactive prime state. Future actuation uses Frank only. A physically
-receive-only J10 tap remains a release-2 measured-telemetry candidate and
-does not share UART ownership.
+was retained. The same window can let the kernel line discipline echo received
+bytes even through an `O_RDONLY` descriptor; an input flush fixes the capture
+boundary but cannot retract an echo already transmitted. Earlier accepted
+captures nevertheless proved normal cancel and inactive prime state, and the
+bracketed A-0 run's unchanged driver TX counter proves that run transmitted
+zero bytes. It does not prove the source lacked the echo hazard. Future
+actuation uses Frank only. A physically receive-only J10 tap remains a
+release-2 measured-telemetry candidate and does not share UART ownership.
 
 The exact target identity files are privately preserved outside Git. The
 Frank hardware initializer, matching one-write reset helpers, AF_UNIX
@@ -64,9 +68,8 @@ independent review found blocking cleanup, evidence, freshness, process, I2C
 proof, and test defects. It must be hardened and re-reviewed offline before
 any live authority is considered. No MQTT or actuator control is installed.
 
-The current verification state, including the confirmed intermittent
-passive-capture test failure and missing systemd fixture, is maintained only
-in `START_HERE.md`.
+The current verification state, including the passive-capture repair gate and
+missing systemd fixture, is maintained only in `START_HERE.md`.
 
 Command 14 exposes current/effective and target *levels*, not measured side
 temperatures. Release 1 will expose the documented level-derived value in

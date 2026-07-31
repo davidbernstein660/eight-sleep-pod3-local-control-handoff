@@ -22,16 +22,19 @@ that measurement.
   Commit `be40028` removed that dependency and `decimal`; its historical
   checkpoint was 558 tests and a 306-entry manifest. A later no-change target
   probe proved `enum` and `threading` import.
-- The repository discovers 567 named tests and the manifest covers 309
-  entries, but the suite is not reproducibly green. Repeated execution
-  confirmed an intermittent failure in
+- The merged `6731b9c` baseline discovered 567 named tests and its manifest
+  covered 309 entries, but its suite was not reproducibly green. Repeated
+  execution confirmed an intermittent failure in
   `tests.test_capture_pod3_frozen_passive` caused by bytes entering the tty
-  before raw mode is applied. Do not claim a passing suite until the
-  deterministic fix and repeated-run gate below pass. Only 74 named tests
-  cover the active Frank path, and the nine tests for the new commissioning
-  runner are static source assertions. The systemd graph verifier currently
-  exits zero with `SKIP` because its retained stock-root fixture was lost with
-  the prior live session; do not count that as a pass.
+  before raw mode was applied. The same window could let inherited `ECHO`
+  transmit received bytes from the kernel despite an `O_RDONLY` descriptor.
+  The gate-1 candidate repairs the capture boundary and removes the long
+  post-open cooked-mode owner scan, but it is not accepted until the exact
+  repeated-run gate and independent review pass. Only 74 baseline tests cover
+  the active Frank path, and the nine tests for the new commissioning runner
+  are static source assertions. The systemd graph verifier currently exits
+  zero with `SKIP` because its retained stock-root fixture was lost with the
+  prior live session; do not count that as a pass.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
 - Independent review found the committed command-14 runner unsafe to execute
@@ -45,26 +48,53 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Offline Code Only
+## Single Next Action — Offline Verification And Review Only
 
-First make repository validation reproducible. In both
+Complete gate-1 validation and review. In both
 `scripts/capture_pod3_frozen_passive.py` and
-`scripts/capture_pod3_frozen_application_passive.py`, apply raw termios
-settings, immediately flush input with `TCIFLUSH`, and begin the capture clock
-and hash boundary only after that flush. Metadata must disclose the post-raw
-input flush without claiming how many bytes were discarded. Add deterministic
-tests that preload CRLF-bearing input before configuration, prove it is
-excluded, prove synchronized post-flush bytes remain exact, and exercise
-termios restoration when the flush fails. Replace all six current
-`time.sleep(0.05)` writer synchronizers in the two focused test modules with
-test-controlled post-flush synchronization; do not retain exact-payload tests
-that depend on scheduling luck. Then meet the exact repeated-run gate in
-`NEXT_PHYSICAL_STEPS.md`.
+`scripts/capture_pod3_frozen_application_passive.py`, the candidate must
+verify descriptor identity/access first, then apply raw termios and immediately
+flush input with `TCIFLUSH` before the expensive post-open ownership scan, and
+begin the capture clock and hash boundary only after that flush. This order is
+a deliberate trade: the pre-open ownership scan has passed, while a process
+that races the open is detected only after the short raw-setting operation;
+the benefit is removing the much longer interval in which the inherited line
+discipline could echo to Frozen. Metadata must disclose the post-raw input
+flush without claiming how many bytes were discarded and must describe only
+the absence of a userspace write primitive, not a physically receive-only
+path.
+
+Deterministic tests must prove the post-open owner scan sees raw mode with
+`ECHO` disabled, preload CRLF-bearing input and prove it is excluded, prove
+synchronized post-flush CRLF bytes remain exact without echo, prove the
+capture clock begins after the flush, and exercise termios restoration when
+the flush fails. All six former `time.sleep(0.05)` writer synchronizers in the
+two focused test modules must use test-controlled post-flush synchronization.
+The A-0 checker must enforce the exact new flush metadata. B-0 has no retained
+external checker; that asymmetry is accepted only because neither helper has
+live reuse authority and its focused outer-path test enforces the metadata.
+Then meet the exact repeated-run gate in `NEXT_PHYSICAL_STEPS.md`.
+
+The historical A-0 bracket calculation `rx_delta - A0_BYTES` is not a
+discarded-byte oracle after this repair. Any future nonzero value could
+combine bytes outside the helper's open interval with bytes intentionally
+removed at `TCIFLUSH`; it must remain an ambiguous bracket excess and must not
+be reported as a flush discard count.
 
 Do not modify or revive the retired direct-UART prime helper in that repair.
 Its historical framing failure has no retained raw stream and may have
 involved either its own pre-raw termios window, incomplete HDLC handling, or
 both; its cause is unresolved.
+
+Six other manual-termios paths share the pre-raw exposure. They are
+quarantined from the active Frank architecture and must not be executed or
+integrated without a separate path-specific repair and review. The repository
+test `tests.test_direct_uart_termios_quarantine` enforces their existing
+source-level live refusals or source-disabled gates, their absence from active
+Frank artifacts, and their presence in the canonical boundary documents. It
+does not pretend to prevent a root user from manually running retained source.
+The exact paths and dispositions are in
+`docs/frank-local-control-plan.md`.
 
 After that validation repair passes, harden the command-14 commissioning path
 and its tests. The reviewed change must:

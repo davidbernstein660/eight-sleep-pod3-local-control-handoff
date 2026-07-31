@@ -38,6 +38,7 @@ EXPECTED_KEYS = {
     "A0_TERMIOS_BEFORE_SHA256",
     "A0_TERMIOS_AFTER_SHA256",
     "A0_TERMIOS_RESTORED",
+    "A0_INPUT_FLUSH",
     "A0_OWNER_GATES",
     "A0_VENDOR_HARDWARE_PROCESS_GATES",
     "A0_DURING_OWNER_CHECKS",
@@ -123,6 +124,11 @@ def validate_mechanical(metadata: Dict[str, str], raw: bytes) -> None:
     require_exact(metadata, "A0_TERMIOS_RESTORED", "yes")
     require_exact(
         metadata,
+        "A0_INPUT_FLUSH",
+        "post-raw-TCIFLUSH-before-capture",
+    )
+    require_exact(
+        metadata,
         "A0_OWNER_GATES",
         "pre-open,post-open,during-each-poll,post-close",
     )
@@ -138,7 +144,11 @@ def validate_mechanical(metadata: Dict[str, str], raw: bytes) -> None:
         "A0_UART_OPEN_MODE",
         "O_RDONLY|O_NOCTTY|O_NONBLOCK|O_CLOEXEC",
     )
-    require_exact(metadata, "A0_UART_TRANSMIT_PATH", "absent")
+    require_exact(
+        metadata,
+        "A0_UART_TRANSMIT_PATH",
+        "no-userspace-write-primitive",
+    )
 
     stop_reason = metadata["A0_STOP_REASON"]
     if stop_reason not in ("timeout", "byte_limit"):

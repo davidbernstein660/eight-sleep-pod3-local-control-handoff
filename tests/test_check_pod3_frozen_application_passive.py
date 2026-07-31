@@ -87,6 +87,7 @@ def metadata_for(raw: bytes) -> bytes:
         "A0_TERMIOS_BEFORE_SHA256": "1" * 64,
         "A0_TERMIOS_AFTER_SHA256": "1" * 64,
         "A0_TERMIOS_RESTORED": "yes",
+        "A0_INPUT_FLUSH": "post-raw-TCIFLUSH-before-capture",
         "A0_OWNER_GATES": (
             "pre-open,post-open,during-each-poll,post-close"
         ),
@@ -99,7 +100,7 @@ def metadata_for(raw: bytes) -> bytes:
         "A0_UART_OPEN_MODE": (
             "O_RDONLY|O_NOCTTY|O_NONBLOCK|O_CLOEXEC"
         ),
-        "A0_UART_TRANSMIT_PATH": "absent",
+        "A0_UART_TRANSMIT_PATH": "no-userspace-write-primitive",
     }
     return "".join(
         "{}={}\n".format(key, values[key]) for key in sorted(values)
@@ -261,6 +262,14 @@ class ApplicationAcceptanceTests(unittest.TestCase):
 
         metadata = MODULE.parse_metadata(metadata_for(raw))
         metadata["A0_UART_TRANSMIT_PATH"] = "present"
+        with self.assertRaisesRegex(
+            MODULE.AcceptanceError,
+            "does not match reviewed value",
+        ):
+            MODULE.validate_mechanical(metadata, raw)
+
+        metadata = MODULE.parse_metadata(metadata_for(raw))
+        metadata["A0_INPUT_FLUSH"] = "not-performed"
         with self.assertRaisesRegex(
             MODULE.AcceptanceError,
             "does not match reviewed value",

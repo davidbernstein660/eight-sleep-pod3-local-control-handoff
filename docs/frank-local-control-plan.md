@@ -40,17 +40,43 @@ tty before applying raw settings, do work during that interval, use
 `TCSANOW`, and omit an input flush. Bytes queued in that window can therefore
 be transformed before the capture and its SHA-256 boundary.
 
-Before another passing-suite claim, both tools must set raw mode, immediately
-call `tcflush(..., TCIFLUSH)`, and begin timing and hashing only after the
-flush. Metadata must disclose the post-raw flush without claiming a
-discarded-byte count. Deterministic tests must preload CRLF-bearing input,
-exclude it at the flush boundary, synchronize exact post-flush input, and
-exercise restoration on flush failure. They must also replace all six current
-`time.sleep(0.05)` writer synchronizers in the two focused modules with
-test-controlled post-flush synchronization. Retaining those exact-payload
-tests would merely change the race from cooked bytes to flushed/missing bytes.
+Independent PTY reproduction also proved that inherited `ECHO` can transmit
+those received bytes from the kernel even though the descriptor is
+`O_RDONLY` and the source contains no write primitive. A later input flush
+cannot retract that output. This is a source capability defect, not evidence
+that a historical run transmitted: the bracketed A-0 capture recorded
+`tx:+0`, which proves zero transmission in that run. Its sparse average input
+and the single clean run do not disprove the window.
+
+Before another passing-suite claim, both tools must verify the opened
+descriptor, set raw mode, immediately call `tcflush(..., TCIFLUSH)`, and begin
+timing and hashing only after the flush, all before the expensive post-open
+`/proc` ownership scan. That order deliberately accepts that a process racing
+the already-passed pre-open owner gate is detected after the short raw-setting
+operation; retaining the slow scan first leaves the tty in an inherited
+echoing line discipline for the scan's full duration. Restoration remains
+mandatory if the post-open scan detects a race.
+
+Metadata must disclose the post-raw flush without claiming a discarded-byte
+count and must distinguish absence of a userspace write primitive from a
+physically receive-only path. Deterministic tests must prove the post-open
+scan observes raw mode with `ECHO` disabled, preload CRLF-bearing input,
+exclude it at the flush boundary, synchronize exact post-flush CRLF input
+without echo, prove clock ordering, and exercise restoration on flush
+failure. They must also replace all six former `time.sleep(0.05)` writer
+synchronizers in the two focused modules with test-controlled post-flush
+synchronization. The A-0 outer payload must remain CR-bearing so it cannot
+become blind to canonical translation.
+
+The A-0 acceptance checker uses an exact metadata key set and must enforce the
+new flush field. No B-0 external checker was retained; focused outer-path
+metadata enforcement is accepted only because the tool has no live reuse
+authority. A future bracket's `rx_delta - A0_BYTES` is ambiguous after a
+flush: it can include bytes outside the helper interval and flushed input, so
+it is neither a fault by itself nor a defensible discarded-byte count.
 Require 50 consecutive combined focused-module passes and five consecutive
-full-suite passes after the fix.
+full-suite passes after the fix. The repeated runs are stability evidence;
+the deterministic boundary tests are what distinguish the repaired code.
 
 The review confirmed the previously identified marker, signal, journal,
 atomic-install, stock-hash, staging-chain, and descriptor-identity issues. It
@@ -127,6 +153,33 @@ only a bounded bootloader/application recovery tool when Frank cannot yet own
 the MCU; it is not a refill or permanent actuation path. A future physically
 receive-only external J10 tap is not UART ownership and remains eligible for
 release-2 measured display telemetry.
+
+## Manual-Termios Path Quarantine
+
+A repository sweep found the same open-before-raw exposure in six additional
+paths:
+
+- `scripts/ping_pod3_frozen_mode_once.py` — retained bounded recovery helper;
+- `scripts/jump_pod3_frozen_to_firmware_once.py` — retained bounded recovery
+  helper;
+- `scripts/disable_pod3_thermal_both_once.py` — historical direct-UART
+  disable helper;
+- `scripts/query_pod3_frozen_temperatures_once.py` — historical direct-UART
+  query helper;
+- `scripts/prime_pod3_frozen_bounded_once.py` — retired direct-UART prime
+  helper; and
+- `scripts/pod3_telemetry_platform.py` — source-disabled platform for the
+  superseded direct-UART telemetry design, not part of the active Frank path.
+
+They are outside gate 1 and must not be executed or integrated into the
+active Frank architecture until each selected path receives its own repair
+and review. Gate 1 must not modify the retired prime helper. The executable
+repository policy in `tests/test_direct_uart_termios_quarantine.py` pins the
+five direct helpers' source-level live refusals, the telemetry runtime's
+disabled deployment/identity gates, exclusion of all six from active Frank
+artifacts, and this canonical inventory. This is repository enforcement of
+the selected architecture, not containment against a root user deliberately
+invoking retained historical source.
 
 ## Independently Authenticated Inputs
 

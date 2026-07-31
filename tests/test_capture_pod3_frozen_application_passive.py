@@ -7,11 +7,12 @@ import importlib.util
 import os
 import pathlib
 import pty
+import select
 import subprocess
 import sys
 import termios
 import threading
-import time
+import types
 import unittest
 from unittest import mock
 
@@ -44,6 +45,34 @@ class PtyFixture:
     def close(self):
         os.close(self.reader)
         os.close(self.master)
+
+
+class EventWriter:
+    def __init__(self, descriptor, payload):
+        self.descriptor = descriptor
+        self.payload = payload
+        self.release = threading.Event()
+        self.errors = []
+        self.thread = threading.Thread(target=self._run)
+
+    def _run(self):
+        if not self.release.wait(timeout=1):
+            self.errors.append(AssertionError("writer was not released"))
+            return
+        try:
+            os.write(self.descriptor, self.payload)
+        except BaseException as exc:
+            self.errors.append(exc)
+
+    def start(self):
+        self.thread.start()
+
+    def finish(self, testcase):
+        self.release.set()
+        self.thread.join(timeout=1)
+        testcase.assertFalse(self.thread.is_alive())
+        if self.errors:
+            raise self.errors[0]
 
 
 class ApplicationPassiveCaptureTests(unittest.TestCase):
@@ -186,14 +215,20 @@ class ApplicationPassiveCaptureTests(unittest.TestCase):
         slave_path = os.ttyname(initial_slave)
         device_stat = os.fstat(initial_slave)
         os.close(initial_slave)
-        payload = b"\x7e\x02\xc0\x00\x00\x00"
+        payload = b"\x7e\x08FW: A0\r\n\x00\x00"
+        writer = EventWriter(master, payload)
+        saw_configured_post_open_gate = []
 
-        def writer():
-            time.sleep(0.05)
-            os.write(master, payload)
+        def inspect_owner_gate(_target_rdev, allowed_self_descriptors=()):
+            if allowed_self_descriptors:
+                attributes = termios.tcgetattr(allowed_self_descriptors[0])
+                self.assertEqual(attributes[0], 0)
+                self.assertEqual(attributes[1], 0)
+                self.assertEqual(attributes[3], 0)
+                saw_configured_post_open_gate.append(True)
+                writer.release.set()
 
-        thread = threading.Thread(target=writer)
-        thread.start()
+        writer.start()
         try:
             with (
                 mock.patch.object(
@@ -204,44 +239,80 @@ class ApplicationPassiveCaptureTests(unittest.TestCase):
                 mock.patch.object(MODULE, "FROZEN_DEVICE", slave_path),
                 mock.patch.object(MODULE, "CAPTURE_SECONDS", 0.20),
                 mock.patch.object(MODULE, "CAPTURE_MAX_BYTES", 4096),
+                mock.patch.object(
+                    MODULE,
+                    "_require_exclusive_owner",
+                    side_effect=inspect_owner_gate,
+                ),
             ):
                 result, metadata = MODULE._open_and_capture_fixed_frozen()
-            thread.join(timeout=1)
-            self.assertFalse(thread.is_alive())
+            writer.finish(self)
             self.assertEqual(result.data, payload)
+            self.assertTrue(saw_configured_post_open_gate)
             self.assertEqual(metadata["A0_STATUS"], "success")
             self.assertEqual(metadata["A0_DEVICE"], slave_path)
             self.assertEqual(metadata["A0_BAUD"], "38400")
             self.assertEqual(metadata["A0_BYTES"], str(len(payload)))
+            self.assertEqual(
+                metadata["A0_INPUT_FLUSH"],
+                "post-raw-TCIFLUSH-before-capture",
+            )
             self.assertEqual(metadata["A0_UNEXPECTED_OWNER_OBSERVED"], "no")
-            self.assertEqual(metadata["A0_UART_TRANSMIT_PATH"], "absent")
+            self.assertEqual(
+                metadata["A0_UART_TRANSMIT_PATH"],
+                "no-userspace-write-primitive",
+            )
             self.assertGreater(int(metadata["A0_DURING_OWNER_CHECKS"]), 1)
             self.assertEqual(
                 metadata["A0_TERMIOS_BEFORE_SHA256"],
                 metadata["A0_TERMIOS_AFTER_SHA256"],
             )
+
+            fcntl.fcntl(
+                master,
+                fcntl.F_SETFL,
+                fcntl.fcntl(master, fcntl.F_GETFL) | os.O_NONBLOCK,
+            )
+            try:
+                echoed = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno not in (
+                    errno.EAGAIN,
+                    errno.EWOULDBLOCK,
+                    errno.EIO,
+                ):
+                    raise
+                echoed = b""
+            self.assertEqual(echoed, b"")
         finally:
+            if writer.thread.is_alive():
+                writer.finish(self)
             os.close(master)
 
     def test_captures_input_and_restores_termios_without_echo(self):
         fixture = PtyFixture()
-        payload = b"FW: passive telemetry"
+        payload = b"FW: passive telemetry\r\n"
         before = termios.tcgetattr(fixture.reader)
+        writer = EventWriter(fixture.master, payload)
+        real_tcflush = termios.tcflush
 
-        def writer():
-            time.sleep(0.05)
-            os.write(fixture.master, payload)
+        def flush_then_release(descriptor, queue):
+            real_tcflush(descriptor, queue)
+            writer.release.set()
 
-        thread = threading.Thread(target=writer)
-        thread.start()
+        writer.start()
         try:
-            result = MODULE._capture_from_read_only_fd(
-                fixture.reader,
-                0.25,
-                4096,
-            )
-            thread.join(timeout=1)
-            self.assertFalse(thread.is_alive())
+            with mock.patch.object(
+                MODULE.termios,
+                "tcflush",
+                side_effect=flush_then_release,
+            ):
+                result = MODULE._capture_from_read_only_fd(
+                    fixture.reader,
+                    0.25,
+                    4096,
+                )
+            writer.finish(self)
             self.assertEqual(result.data, payload)
             self.assertEqual(result.stop_reason, "timeout")
             self.assertEqual(
@@ -263,29 +334,142 @@ class ApplicationPassiveCaptureTests(unittest.TestCase):
                 echoed = b""
             self.assertEqual(echoed, b"")
         finally:
+            if writer.thread.is_alive():
+                writer.finish(self)
+            fixture.close()
+
+    def test_pre_raw_crlf_is_flushed_and_post_flush_bytes_remain_exact(self):
+        fixture = PtyFixture()
+        before = termios.tcgetattr(fixture.reader)
+        discarded = b"discard this\r\n"
+        payload = b"keep this\r\n\x00\xff"
+        os.write(fixture.master, discarded)
+        readable, _, _ = select.select([fixture.reader], [], [], 1)
+        self.assertTrue(readable)
+        writer = EventWriter(fixture.master, payload)
+        real_tcflush = termios.tcflush
+
+        def flush_then_release(descriptor, queue):
+            self.assertEqual(queue, termios.TCIFLUSH)
+            real_tcflush(descriptor, queue)
+            writer.release.set()
+
+        writer.start()
+        try:
+            with mock.patch.object(
+                MODULE.termios,
+                "tcflush",
+                side_effect=flush_then_release,
+            ):
+                result = MODULE._capture_from_read_only_fd(
+                    fixture.reader,
+                    0.10,
+                    4096,
+                )
+            writer.finish(self)
+            self.assertEqual(result.data, payload)
+            self.assertNotIn(discarded, result.data)
+            self.assertEqual(termios.tcgetattr(fixture.reader), before)
+        finally:
+            if writer.thread.is_alive():
+                writer.finish(self)
+            fixture.close()
+
+    def test_capture_clock_starts_only_after_input_flush(self):
+        fixture = PtyFixture()
+        events = []
+        real_tcflush = termios.tcflush
+        real_monotonic = MODULE.time.monotonic
+
+        def tracked_flush(descriptor, queue):
+            real_tcflush(descriptor, queue)
+            events.append("flush")
+
+        def tracked_monotonic():
+            events.append("clock")
+            return real_monotonic()
+
+        try:
+            with (
+                mock.patch.object(
+                    MODULE.termios,
+                    "tcflush",
+                    side_effect=tracked_flush,
+                ),
+                mock.patch.object(
+                    MODULE,
+                    "time",
+                    types.SimpleNamespace(monotonic=tracked_monotonic),
+                ),
+            ):
+                MODULE._capture_from_read_only_fd(
+                    fixture.reader,
+                    0.01,
+                    128,
+                )
+            self.assertIn("flush", events)
+            self.assertIn("clock", events)
+            self.assertLess(events.index("flush"), events.index("clock"))
+        finally:
+            fixture.close()
+
+    def test_flush_failure_restores_termios(self):
+        fixture = PtyFixture()
+        before = termios.tcgetattr(fixture.reader)
+
+        def fail_flush(descriptor, queue):
+            self.assertEqual(queue, termios.TCIFLUSH)
+            configured = termios.tcgetattr(descriptor)
+            self.assertEqual(configured[0], 0)
+            self.assertEqual(configured[1], 0)
+            self.assertEqual(configured[3], 0)
+            raise termios.error(errno.EIO, "simulated input flush failure")
+
+        try:
+            with mock.patch.object(
+                MODULE.termios,
+                "tcflush",
+                side_effect=fail_flush,
+            ):
+                with self.assertRaises(termios.error):
+                    MODULE._capture_from_read_only_fd(
+                        fixture.reader,
+                        0.25,
+                        128,
+                    )
+            self.assertEqual(termios.tcgetattr(fixture.reader), before)
+        finally:
             fixture.close()
 
     def test_byte_limit_is_exact_and_termios_restores(self):
         fixture = PtyFixture()
         before = termios.tcgetattr(fixture.reader)
+        writer = EventWriter(fixture.master, b"A" * 256)
+        real_tcflush = termios.tcflush
 
-        def writer():
-            time.sleep(0.05)
-            os.write(fixture.master, b"A" * 256)
+        def flush_then_release(descriptor, queue):
+            real_tcflush(descriptor, queue)
+            writer.release.set()
 
-        thread = threading.Thread(target=writer)
-        thread.start()
+        writer.start()
         try:
-            result = MODULE._capture_from_read_only_fd(
-                fixture.reader,
-                1.0,
-                31,
-            )
-            thread.join(timeout=1)
+            with mock.patch.object(
+                MODULE.termios,
+                "tcflush",
+                side_effect=flush_then_release,
+            ):
+                result = MODULE._capture_from_read_only_fd(
+                    fixture.reader,
+                    1.0,
+                    31,
+                )
+            writer.finish(self)
             self.assertEqual(result.data, b"A" * 31)
             self.assertEqual(result.stop_reason, "byte_limit")
             self.assertEqual(termios.tcgetattr(fixture.reader), before)
         finally:
+            if writer.thread.is_alive():
+                writer.finish(self)
             fixture.close()
 
     def test_empty_timeout_is_valid_and_restores_termios(self):

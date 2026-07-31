@@ -2,10 +2,12 @@
 """Bounded passive capture from this Pod's Frozen UART.
 
 Production execution has no arguments and opens exactly /dev/ttymxc2 with a
-read-only, non-controlling descriptor. It never transmits a UART byte. Raw
-bytes are retained in memory while the UART is open and emitted on stdout only
-after termios restoration and descriptor close. Metadata is emitted on
-stderr.
+read-only, non-controlling descriptor. It contains no userspace UART write
+primitive. A read-only tty can nevertheless emit kernel line-discipline echo
+before raw mode is applied, so this source does not establish a physically
+receive-only path. Raw bytes are retained in memory while the UART is open and
+emitted on stdout only after termios restoration and descriptor close.
+Metadata is emitted on stderr.
 
 This source does not authorize a live run.
 """
@@ -265,12 +267,14 @@ def _capture_from_read_only_fd(
     before_digest = _termios_digest(original)
     configured = _configured_read_attributes(original)
     captured = bytearray()
-    started = time.monotonic()
+    started: Optional[float] = None
     stop_reason = "timeout"
     primary_error: Optional[BaseException] = None
 
     try:
         termios.tcsetattr(descriptor, termios.TCSANOW, configured)
+        termios.tcflush(descriptor, termios.TCIFLUSH)
+        started = time.monotonic()
         while True:
             if owner_check is not None:
                 owner_check()
@@ -320,6 +324,8 @@ def _capture_from_read_only_fd(
         if primary_error is not None:
             raise primary_error
 
+    if started is None:
+        raise CaptureError("capture clock did not start")
     elapsed_ms = int(round((time.monotonic() - started) * 1000))
     after_digest = _termios_digest(restored)
     if before_digest != after_digest:
@@ -376,7 +382,13 @@ def _open_and_capture_fixed_frozen() -> Tuple[CaptureResult, Dict[str, str]]:
             fcntl.fcntl(descriptor, fcntl.F_GETFD) & fcntl.FD_CLOEXEC
         ):
             raise CaptureError("opened Frozen descriptor lacks FD_CLOEXEC")
-        require_only_capture_descriptor()
+        # Deliberate ownership trade: the pre-open scan has already passed,
+        # and descriptor identity/access/CLOEXEC are verified above.  The
+        # capture core must apply raw mode and TCIFLUSH before its first
+        # post-open /proc owner scan so that the expensive scan does not leave
+        # the tty in an inherited echoing line discipline.  A process that
+        # races the pre-open gate is detected by that first callback before
+        # any read; the finally path restores the exact termios preimage.
         result = _capture_from_read_only_fd(
             descriptor,
             CAPTURE_SECONDS,
@@ -417,6 +429,7 @@ def _open_and_capture_fixed_frozen() -> Tuple[CaptureResult, Dict[str, str]]:
         "B0_TERMIOS_BEFORE_SHA256": result.termios_before_sha256,
         "B0_TERMIOS_AFTER_SHA256": result.termios_after_sha256,
         "B0_TERMIOS_RESTORED": "yes",
+        "B0_INPUT_FLUSH": "post-raw-TCIFLUSH-before-capture",
         "B0_OWNER_GATES": (
             "pre-open,post-open,during-each-poll,post-close"
         ),
@@ -424,7 +437,7 @@ def _open_and_capture_fixed_frozen() -> Tuple[CaptureResult, Dict[str, str]]:
         "B0_OWNER_SCAN_MAX_INTERVAL_MS": str(int(POLL_SECONDS * 1000)),
         "B0_UNEXPECTED_OWNER_OBSERVED": "no",
         "B0_UART_OPEN_MODE": "O_RDONLY|O_NOCTTY|O_NONBLOCK|O_CLOEXEC",
-        "B0_UART_TRANSMIT_PATH": "absent",
+        "B0_UART_TRANSMIT_PATH": "no-userspace-write-primitive",
     }
     return result, metadata
 

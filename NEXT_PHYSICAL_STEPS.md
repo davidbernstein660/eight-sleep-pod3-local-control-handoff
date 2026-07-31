@@ -17,13 +17,17 @@ current runner.
 
 Physical work remains blocked until all of these are true:
 
-1. both passive Frozen capture tools set raw mode, flush input, and start
-   timing and hashing only after that flush; deterministic tests prove
-   pre-raw CRLF input is excluded, post-flush bytes remain exact, and a flush
-   failure restores termios; all six current `time.sleep(0.05)` writer
-   synchronizers in the two focused test modules have been replaced with
-   test-controlled post-flush synchronization rather than retained as
-   probabilistic exact-payload tests;
+1. both passive Frozen capture tools verify descriptor identity/access, set
+   raw mode, and flush input before the expensive post-open ownership scan,
+   then start timing and hashing only after that flush; deterministic tests
+   prove that scan sees raw mode with `ECHO` disabled, pre-raw CRLF input is
+   excluded, post-flush CRLF bytes remain exact without echo, the clock starts
+   after the flush, and a flush failure restores termios; all six former
+   `time.sleep(0.05)` writer synchronizers in the two focused test modules
+   have been replaced with test-controlled post-flush synchronization rather
+   than retained as probabilistic exact-payload tests; metadata discloses
+   post-raw `TCIFLUSH` without a discard count, the A-0 checker enforces it,
+   and the accepted lack of a B-0 external checker is documented;
    `tests.test_capture_pod3_frozen_passive` and
    `tests.test_capture_pod3_frozen_application_passive` then pass together 50
    consecutive times, followed by five consecutive full-suite passes using
@@ -52,6 +56,13 @@ Physical work remains blocked until all of these are true:
     absent;
 12. the systemd verifier reports `PASS`, not `SKIP`; and
 13. the exact code and procedure receive independent review PASS.
+
+Gate 1 repairs offline capture correctness and removes the long known
+kernel-echo window; it does not certify either helper as physically
+receive-only or authorize its live reuse. The other six manual-termios paths
+listed in `docs/frank-local-control-plan.md` remain quarantined by the
+repository policy test and require separate repair and review before any
+future execution or integration.
 
 ## Future Command-14 Commissioning Sequence
 
