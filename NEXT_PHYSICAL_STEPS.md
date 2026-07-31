@@ -20,7 +20,10 @@ Physical work remains blocked until all of these are true:
 1. both passive Frozen capture tools set raw mode, flush input, and start
    timing and hashing only after that flush; deterministic tests prove
    pre-raw CRLF input is excluded, post-flush bytes remain exact, and a flush
-   failure restores termios;
+   failure restores termios; all six current `time.sleep(0.05)` writer
+   synchronizers in the two focused test modules have been replaced with
+   test-controlled post-flush synchronization rather than retained as
+   probabilistic exact-payload tests;
    `tests.test_capture_pod3_frozen_passive` and
    `tests.test_capture_pod3_frozen_application_passive` then pass together 50
    consecutive times, followed by five consecutive full-suite passes using

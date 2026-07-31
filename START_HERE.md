@@ -55,8 +55,11 @@ and hash boundary only after that flush. Metadata must disclose the post-raw
 input flush without claiming how many bytes were discarded. Add deterministic
 tests that preload CRLF-bearing input before configuration, prove it is
 excluded, prove synchronized post-flush bytes remain exact, and exercise
-termios restoration when the flush fails. Then meet the exact repeated-run
-gate in `NEXT_PHYSICAL_STEPS.md`.
+termios restoration when the flush fails. Replace all six current
+`time.sleep(0.05)` writer synchronizers in the two focused test modules with
+test-controlled post-flush synchronization; do not retain exact-payload tests
+that depend on scheduling luck. Then meet the exact repeated-run gate in
+`NEXT_PHYSICAL_STEPS.md`.
 
 Do not modify or revive the retired direct-UART prime helper in that repair.
 Its historical framing failure has no retained raw stream and may have

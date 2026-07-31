@@ -45,8 +45,12 @@ call `tcflush(..., TCIFLUSH)`, and begin timing and hashing only after the
 flush. Metadata must disclose the post-raw flush without claiming a
 discarded-byte count. Deterministic tests must preload CRLF-bearing input,
 exclude it at the flush boundary, synchronize exact post-flush input, and
-exercise restoration on flush failure. Require 50 consecutive combined
-focused-module passes and five consecutive full-suite passes after the fix.
+exercise restoration on flush failure. They must also replace all six current
+`time.sleep(0.05)` writer synchronizers in the two focused modules with
+test-controlled post-flush synchronization. Retaining those exact-payload
+tests would merely change the race from cooked bytes to flushed/missing bytes.
+Require 50 consecutive combined focused-module passes and five consecutive
+full-suite passes after the fix.
 
 The review confirmed the previously identified marker, signal, journal,
 atomic-install, stock-hash, staging-chain, and descriptor-identity issues. It
@@ -782,8 +786,11 @@ strong candidate, but earlier captures did not test the electrical load of a
 parallel receiver while Frank depended on the line. Any future procedure must
 attach with power off, establish an untapped command-14 baseline first, and
 prove Frank remains ready before capture. The J10 capture tool used pyserial,
-not the affected direct-termios implementation, so this race does not
-invalidate that retained corpus.
+not the affected direct-termios implementation. Current pyserial 3.5's POSIX
+`Serial.open()` configures the tty and then resets its input buffer with
+`tcflush(..., TCIFLUSH)`, independently corroborating the required sequence;
+`capture_uart_rx.py` also records the pyserial version in its metadata. This
+race therefore does not invalidate the retained J10 corpus.
 
 A second candidate is a local sink for Frank's raw upload. Current ninesleep
 source at commit `f0348cfd02669da0dd8bf871f67879ce61f1b6f0` implements a
