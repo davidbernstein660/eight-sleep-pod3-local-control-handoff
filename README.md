@@ -16,6 +16,12 @@ under `docs/` and `notes/` are retained evidence or superseded design
 history unless one of the current files links to them. Do not infer the
 current plan from an old review packet.
 
+Document ownership is deliberate: `START_HERE.md` owns volatile repository
+state and the single next action; `NEXT_PHYSICAL_STEPS.md` owns offline and
+live gates; `docs/frank-local-control-plan.md` owns evidence and design; this
+README owns navigation; and `SESSION_PAUSE_STATUS.md` owns compact resume
+context. A volatile fact should appear only in its owner.
+
 ## Current Direction
 
 The permanent hybrid runtime keeps stock Frank as the only MCU/UART owner.
@@ -24,11 +30,13 @@ it, and a separate unprivileged process carries confirmed state and bounded
 commands over the existing Mosquitto broker to Home Assistant's native MQTT
 entities.
 
-The direct-UART prime path is retired after its parser rejected valid HDLC
-byte stuffing. The raw capture nevertheless proved normal cancel and inactive
-prime state. Future actuation uses Frank only. A physically receive-only J10
-tap remains a release-2 measured-telemetry candidate and does not share UART
-ownership.
+The direct-UART prime path is retired after it lost application framing. Its
+root cause is unresolved: the retained helper had both incomplete HDLC
+handling and a now-proven pre-raw termios window, and no raw failure stream
+was retained. Earlier accepted captures nevertheless proved normal cancel and
+inactive prime state. Future actuation uses Frank only. A physically
+receive-only J10 tap remains a release-2 measured-telemetry candidate and
+does not share UART ownership.
 
 The exact target identity files are privately preserved outside Git. The
 Frank hardware initializer, matching one-write reset helpers, AF_UNIX
@@ -53,11 +61,9 @@ independent review found blocking cleanup, evidence, freshness, process, I2C
 proof, and test defects. It must be hardened and re-reviewed offline before
 any live authority is considered. No MQTT or actuator control is installed.
 
-At current HEAD `c2a250d`, 567 named tests pass and `MANIFEST.sha256` covers
-308 entries. Only 74 tests cover the active Frank path; the runner's nine are
-static assertions. `tests/verify_pod3_frank_systemd.sh` currently exits zero
-with `SKIP` because its retained stock-root fixture is absent, so it is not a
-passing unit-graph result.
+The current verification state, including the confirmed intermittent
+passive-capture test failure and missing systemd fixture, is maintained only
+in `START_HERE.md`.
 
 Command 14 exposes current/effective and target *levels*, not measured side
 temperatures. Release 1 will expose the documented level-derived value in
@@ -66,14 +72,11 @@ will substitute measured display-only temperatures after a separately
 reviewed telemetry path is proven.
 
 No further target action or deployment is authorized by these documents.
-The Pod is powered on but must be power-cycled before commissioning to
-restore the fixed hardware initializer's cold PCAL preimage. The earlier
-roughly 40-second prime was incomplete, so do not infer that the water loop
-is fully drained or fully primed.
-
-The current live Linux root is a non-persistent `/cow` overlay. Preserve new
-work in small reviewed commits and push promptly, or move the working tree to
-persistent storage before a larger change.
+This session does not verify the Pod's power state. A cold power cycle remains
+mandatory before any later authorized commissioning transaction to restore
+the fixed hardware initializer's PCAL preimage. The earlier roughly 40-second
+prime was incomplete, so do not infer that the water loop is fully drained or
+fully primed.
 
 ## Repository Integrity
 

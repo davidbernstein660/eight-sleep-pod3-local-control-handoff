@@ -29,11 +29,11 @@ The four units were left stopped with no enable marker, and the target retained
 the preceding `aa0bf275…` core rather than candidate `ad16e33b…`. Those are
 historical target facts, not claims reverified from this live Linux session.
 
-At repository HEAD `c2a250d`, the manifest covers 308 entries and all 567 named
-tests pass. Only 74 cover the active Frank path. The nine tests for
-`scripts/run_pod3_frank_installed_command14_once.sh` are static assertions,
-and the stock-root systemd verifier currently exits zero with `SKIP` because
-its temporary fixture is absent.
+`START_HERE.md` owns the current repository verification state and exact
+offline action. It records the confirmed intermittent passive-capture test
+failure, the missing stock-root systemd fixture, and the subsequent
+commissioning hardening scope. `NEXT_PHYSICAL_STEPS.md` owns the complete exit
+gate.
 
 ## Review Disposition
 
@@ -43,14 +43,9 @@ freshness, success-teardown, and executable-test gaps. It also found that the
 `/proc/$pid/fd/*` glob can report zero I2C descriptors when the process or
 directory is absent, vacuously passing a primary acceptance criterion.
 
-The exact next action is offline code work only:
-
-1. harden the runner and protected evidence path;
-2. add bounded bridge error reporting and sequenced/fresh status;
-3. replace static runner assertions with executable failure-path tests;
-4. rebuild the disposable stock-systemd fixture from a retained stock rootfs;
-5. run focused and full verification; and
-6. obtain independent review of the exact diff.
+The exact next action is offline code work only: first restore reproducible
+repository validation, then complete the commissioning hardening and review
+defined by the two owner documents above.
 
 Only after that review may the owner consider Firewalla/smart-plug
 reconfirmation, a cold power cycle, fresh live authority, and one attended
@@ -70,6 +65,3 @@ raw-stream sink also remains a research candidate: current ninesleep source
 accepts plain TCP on port 1337 and parses `frzTemp` and `bedTemp`, contrary to
 the review claim that TLS interception is necessarily required. Neither path
 is selected or authorized yet, and neither blocks release 1.
-
-The current live Linux root is non-persistent. Preserve subsequent reviewed
-work in small pushed commits or relocate the working tree before larger work.

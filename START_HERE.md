@@ -15,19 +15,23 @@ that measurement.
   process and native Home Assistant discovery. Stock Frank remains the sole
   long-running UART owner.
 - The target namespace probe passed. Historical target evidence says the four
-  custom units and six helpers are installed but stopped, the enable marker is
-  absent, and the preceding protocol core remains installed. Reconfirm this
-  only as part of a separately reviewed live transaction.
+  custom units, five helpers, and preceding protocol core are installed; the
+  units are stopped and the enable marker is absent. Reconfirm this only as
+  part of a separately reviewed live transaction.
 - The bridge-only diagnostic proved target Python lacks `dataclasses`.
   Commit `be40028` removed that dependency and `decimal`; its historical
   checkpoint was 558 tests and a 306-entry manifest. A later no-change target
   probe proved `enum` and `threading` import.
-- At current HEAD `c2a250d`, the local suite passes 567 tests and the manifest
-  covers 308 entries. Only 74 named tests cover the active Frank path, and the
-  nine tests for the new commissioning runner are static source assertions.
-  The systemd graph verifier currently exits zero with `SKIP` because its
-  retained stock-root fixture was lost with the prior live session; do not
-  count that as a pass.
+- The repository discovers 567 named tests and the manifest covers 308
+  entries, but the suite is not reproducibly green. Repeated execution
+  confirmed an intermittent failure in
+  `tests.test_capture_pod3_frozen_passive` caused by bytes entering the tty
+  before raw mode is applied. Do not claim a passing suite until the
+  deterministic fix and repeated-run gate below pass. Only 74 named tests
+  cover the active Frank path, and the nine tests for the new commissioning
+  runner are static source assertions. The systemd graph verifier currently
+  exits zero with `SKIP` because its retained stock-root fixture was lost with
+  the prior live session; do not count that as a pass.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
 - Independent review found the committed command-14 runner unsafe to execute
@@ -35,17 +39,32 @@ that measurement.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
   small reviewed commits and push promptly, or move the working tree to
   persistent storage before larger implementation work.
-- `POD3BACKUP` is present as unmounted `/dev/sdb1`, but this session reports
-  `/sys/block/sdb/ro=0` and `/sys/class/block/sdb1/ro=0`. Contrary to the
-  reviewer addendum, it is not currently kernel-locked read-only. No mount or
-  block setting was changed during this sweep. Before any later authorized
-  inspection, re-resolve the drive by its recorded identity and restore
-  whole-disk kernel read-only protection before a read-only mount.
+- Before any later authorized backup inspection, re-resolve the drive by its
+  recorded identity, check the whole-disk and partition read-only state at
+  time of use, restore whole-disk kernel read-only protection, and follow a
+  separately reviewed read-only mount procedure. Never rely on a prior
+  session's `/dev/sdX` name or read-only setting.
 
 ## Single Next Action — Offline Code Only
 
-Harden the command-14 commissioning path and its tests. The reviewed change
-must:
+First make repository validation reproducible. In both
+`capture_pod3_frozen_passive.py` and
+`capture_pod3_frozen_application_passive.py`, apply raw termios settings,
+immediately flush input with `TCIFLUSH`, and begin the capture clock and hash
+boundary only after that flush. Metadata must disclose the post-raw input
+flush without claiming how many bytes were discarded. Add deterministic
+tests that preload CRLF-bearing input before configuration, prove it is
+excluded, prove synchronized post-flush bytes remain exact, and exercise
+termios restoration when the flush fails. Then require 50 consecutive
+combined focused-module passes and five consecutive full-suite passes.
+
+Do not modify or revive the retired direct-UART prime helper in that repair.
+Its historical framing failure has no retained raw stream and may have
+involved either its own pre-raw termios window, incomplete HDLC handling, or
+both; its cause is unresolved.
+
+After that validation repair passes, harden the command-14 commissioning path
+and its tests. The reviewed change must:
 
 1. make cleanup precede evidence output and bound service stop and journal
    collection;

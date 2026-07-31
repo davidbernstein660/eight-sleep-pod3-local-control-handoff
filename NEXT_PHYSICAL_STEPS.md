@@ -17,28 +17,33 @@ current runner.
 
 Physical work remains blocked until all of these are true:
 
-1. the runner cleans up before evidence output and bounds stop/journal work;
-2. signal and marker handling fail closed;
-3. the core is installed by verified atomic rename and all stock/custom/staged
+1. both passive Frozen capture tools set raw mode, flush input, and start
+   timing and hashing only after that flush; deterministic tests prove
+   pre-raw CRLF input is excluded, post-flush bytes remain exact, and a flush
+   failure restores termios; the two focused modules then pass together 50
+   consecutive times and the full suite passes five consecutive times;
+2. the runner cleans up before evidence output and bounds stop/journal work;
+3. signal and marker handling fail closed;
+4. the core is installed by verified atomic rename and all stock/custom/staged
    artifacts are pinned;
-4. Frank is proved alive immediately before and after a non-vacuous
+5. Frank is proved alive immediately before and after a non-vacuous
    character-device descriptor scan;
-5. the first status is fresh, sequenced, fully inactive, and produced while
+6. the first status is fresh, sequenced, fully inactive, and produced while
    the correct unit substates remain ready;
-6. bridge failures produce bounded identity-free reasons;
-7. raw journals are retained only as protected bounded evidence and terminal
+7. bridge failures produce bounded identity-free reasons;
+8. raw journals are retained only as protected bounded evidence and terminal
    output is allowlisted/redacted;
-8. success and failure both have tested cleanup and teardown;
-9. executable tests cover success, each failure stage, signals, missing/dead
+9. success and failure both have tested cleanup and teardown;
+10. executable tests cover success, each failure stage, signals, missing/dead
    processes, stale status, blocked evidence output, and cleanup failure,
    replacing the current
    `test_success_is_explicit_and_leaves_services_active` assertion;
-10. the stock-root systemd fixture has been rebuilt outside the repository,
+11. the stock-root systemd fixture has been rebuilt outside the repository,
     never committed under the exclusions in `PUSH_SCOPE.md`, and the verifier
     has been changed to return nonzero rather than silently succeeding when
     that fixture is absent;
-11. the systemd verifier reports `PASS`, not `SKIP`; and
-12. the exact code and procedure receive independent review PASS.
+12. the systemd verifier reports `PASS`, not `SKIP`; and
+13. the exact code and procedure receive independent review PASS.
 
 ## Future Command-14 Commissioning Sequence
 
