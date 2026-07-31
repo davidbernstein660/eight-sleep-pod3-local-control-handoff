@@ -10,8 +10,6 @@ reviewed separately.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from decimal import Decimal, ROUND_FLOOR
 from enum import Enum
 import socket
 import threading
@@ -67,29 +65,92 @@ class Side(str, Enum):
     RIGHT = "right"
 
 
-class TemperatureUnit(str, Enum):
-    CELSIUS = "C"
-    FAHRENHEIT = "F"
+class _ImmutableSlotsRecord:
+    """Dependency-free value semantics for the two small protocol records."""
+
+    __slots__ = ()
+
+    def __setattr__(self, _name: str, _value: object) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __delattr__(self, _name: str) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __repr__(self) -> str:
+        fields = ", ".join(
+            f"{name}={getattr(self, name)!r}" for name in type(self).__slots__
+        )
+        return f"{type(self).__name__}({fields})"
+
+    def __eq__(self, other: object) -> bool:
+        if type(self) is not type(other):
+            return NotImplemented
+        return all(
+            getattr(self, name) == getattr(other, name)
+            for name in type(self).__slots__
+        )
+
+    def __hash__(self) -> int:
+        return hash(
+            tuple(getattr(self, name) for name in type(self).__slots__)
+        )
 
 
-@dataclass(frozen=True)
-class FrankStatus:
+class FrankStatus(_ImmutableSlotsRecord):
     """Privacy-filtered state returned by command 14.
 
     ``sensorLabel`` is validated but intentionally not retained. It may carry
     hardware identity, which is not needed for local thermal control.
     """
 
-    target_level_left: int
-    target_level_right: int
-    seconds_remaining_left: int
-    seconds_remaining_right: int
-    current_level_left: int
-    current_level_right: int
-    water_level_ok: bool
-    priming: bool
-    settings_hex: str
-    sensor_label_present: bool
+    __slots__ = (
+        "target_level_left",
+        "target_level_right",
+        "seconds_remaining_left",
+        "seconds_remaining_right",
+        "current_level_left",
+        "current_level_right",
+        "water_level_ok",
+        "priming",
+        "settings_hex",
+        "sensor_label_present",
+    )
+
+    def __init__(
+        self,
+        target_level_left: int,
+        target_level_right: int,
+        seconds_remaining_left: int,
+        seconds_remaining_right: int,
+        current_level_left: int,
+        current_level_right: int,
+        water_level_ok: bool,
+        priming: bool,
+        settings_hex: str,
+        sensor_label_present: bool,
+    ) -> None:
+        object.__setattr__(self, "target_level_left", target_level_left)
+        object.__setattr__(self, "target_level_right", target_level_right)
+        object.__setattr__(
+            self,
+            "seconds_remaining_left",
+            seconds_remaining_left,
+        )
+        object.__setattr__(
+            self,
+            "seconds_remaining_right",
+            seconds_remaining_right,
+        )
+        object.__setattr__(self, "current_level_left", current_level_left)
+        object.__setattr__(self, "current_level_right", current_level_right)
+        object.__setattr__(self, "water_level_ok", water_level_ok)
+        object.__setattr__(self, "priming", priming)
+        object.__setattr__(self, "settings_hex", settings_hex)
+        object.__setattr__(
+            self,
+            "sensor_label_present",
+            sensor_label_present,
+        )
 
     def seconds_remaining(self, side: Side) -> int:
         _require_side(side)
@@ -104,13 +165,20 @@ class FrankStatus:
         return self.target_level_right
 
 
-@dataclass(frozen=True)
-class ControlPlan:
+class ControlPlan(_ImmutableSlotsRecord):
     """An exact ordered group of documented Frank requests."""
 
-    name: str
-    requests: tuple[bytes, ...]
-    deadline_seconds: int | None = None
+    __slots__ = ("name", "requests", "deadline_seconds")
+
+    def __init__(
+        self,
+        name: str,
+        requests: tuple[bytes, ...],
+        deadline_seconds: int | None = None,
+    ) -> None:
+        object.__setattr__(self, "name", name)
+        object.__setattr__(self, "requests", requests)
+        object.__setattr__(self, "deadline_seconds", deadline_seconds)
 
 
 def _require_side(side: Side) -> None:
@@ -213,64 +281,12 @@ def prime_stop_request() -> bytes:
     return _encode_no_argument(_COMMAND_PRIME_STOP)
 
 
-def _to_decimal(value: int | Decimal, name: str) -> Decimal:
-    if type(value) is int:
-        return Decimal(value)
-    if type(value) is Decimal and value.is_finite():
-        return value
-    raise TypeError(f"{name} must be an integer or finite Decimal")
-
-
-def fahrenheit_to_level(temperature_f: int | Decimal) -> int:
-    """Map 55-110 F onto Frank's documented -100 to 100 level scale."""
-
-    value = _to_decimal(temperature_f, "temperature_f")
-    if not Decimal(55) <= value <= Decimal(110):
-        raise ValueError("temperature_f must be between 55 and 110")
-    raw = (value - Decimal("82.5")) * Decimal(100) / Decimal("27.5")
-    # Match JavaScript Math.round used by the reviewed local implementation:
-    # floor(x + 0.5), including for negative ties.
-    return int((raw + Decimal("0.5")).to_integral_value(rounding=ROUND_FLOOR))
-
-
-def celsius_to_level(temperature_c: int | Decimal) -> int:
-    """Map an exact Celsius temperature through the documented F scale."""
-
-    value = _to_decimal(temperature_c, "temperature_c")
-    fahrenheit = value * Decimal(9) / Decimal(5) + Decimal(32)
-    return fahrenheit_to_level(fahrenheit)
-
-
-def level_to_fahrenheit(level: int) -> Decimal:
-    level = _require_plain_int(level, "level")
-    if not -100 <= level <= 100:
-        raise ValueError("level must be between -100 and 100")
-    return Decimal("82.5") + Decimal(level) * Decimal("27.5") / Decimal(100)
-
-
-def level_to_celsius(level: int) -> Decimal:
-    fahrenheit = level_to_fahrenheit(level)
-    return (fahrenheit - Decimal(32)) * Decimal(5) / Decimal(9)
-
-
-def temperature_level(
-    temperature: int | Decimal,
-    unit: TemperatureUnit,
-) -> int:
-    if type(unit) is not TemperatureUnit:
-        raise TypeError("unit must be a TemperatureUnit")
-    if unit is TemperatureUnit.FAHRENHEIT:
-        return fahrenheit_to_level(temperature)
-    return celsius_to_level(temperature)
-
-
-def side_temperature_plan(
+def side_level_plan(
     side: Side,
-    temperature: int | Decimal,
-    unit: TemperatureUnit,
+    level: int,
     lease_seconds: int,
 ) -> ControlPlan:
-    """Build a finite side-control sequence.
+    """Build a finite side-control sequence from Frank's native level.
 
     The side is first placed at duration zero, then its target level is
     changed, then a finite lease is armed. A partial sequence therefore fails
@@ -278,14 +294,16 @@ def side_temperature_plan(
     """
 
     _require_side(side)
+    level = _require_plain_int(level, "level")
+    if not -100 <= level <= 100:
+        raise ValueError("level must be between -100 and 100")
     lease_seconds = _require_plain_int(lease_seconds, "lease_seconds")
     if not 1 <= lease_seconds <= MAX_CONTROL_LEASE_SECONDS:
         raise ValueError(
             f"lease_seconds must be between 1 and {MAX_CONTROL_LEASE_SECONDS}"
         )
-    level = temperature_level(temperature, unit)
     return ControlPlan(
-        name=f"{side.value}_temperature",
+        name=f"{side.value}_level",
         requests=(
             duration_request(side, 0),
             level_request(side, level),
@@ -590,15 +608,13 @@ class FrankController:
             raise FrankControlError("Pod did not report fully stopped")
         return status
 
-    def set_side_temperature(
+    def set_side_level(
         self,
         side: Side,
-        temperature: int | Decimal,
-        unit: TemperatureUnit,
+        level: int,
         lease_seconds: int,
     ) -> FrankStatus:
-        plan = side_temperature_plan(side, temperature, unit, lease_seconds)
-        expected_level = temperature_level(temperature, unit)
+        plan = side_level_plan(side, level, lease_seconds)
         try:
             for request in plan.requests:
                 self._send_control(request)
@@ -613,7 +629,7 @@ class FrankController:
             raise operation_error.with_traceback(operation_error.__traceback__)
         remaining = status.seconds_remaining(side)
         confirmed = (
-            status.target_level(side) == expected_level
+            status.target_level(side) == level
             and 0 < remaining <= lease_seconds
         )
         if not confirmed:

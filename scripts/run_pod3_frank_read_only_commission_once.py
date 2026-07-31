@@ -80,7 +80,7 @@ PINNED_ARTIFACTS: Final[
         0o755,
     ),
     "scripts/pod3_frank_local_control.py": (
-        "aa0bf275a9ed64015fafadcde108f331e3fdc55d40bae4dd6f7d49c103839194",
+        "ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7",
         0o755,
     ),
     "scripts/pod3_frank_unix_runtime.py": (

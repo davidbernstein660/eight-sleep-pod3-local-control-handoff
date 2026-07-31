@@ -81,6 +81,52 @@ class FrankReadOnlyCommissionRunnerTests(unittest.TestCase):
                 expected_hash,
             )
 
+    def test_deployed_modules_avoid_unavailable_numeric_and_record_imports(
+        self,
+    ) -> None:
+        forbidden = {"dataclasses", "decimal"}
+        deployed_python = {
+            relative
+            for relative in runner.PINNED_ARTIFACTS
+            if relative.startswith("scripts/") and relative.endswith(".py")
+        }
+        self.assertEqual(len(deployed_python), 6)
+        for relative in sorted(deployed_python):
+            path = ROOT / relative
+            tree = ast.parse(
+                path.read_text(encoding="utf-8"),
+                filename=str(path),
+                feature_version=(3, 9),
+            )
+            imported = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported.update(
+                        alias.name.partition(".")[0] for alias in node.names
+                    )
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imported.add(node.module.partition(".")[0])
+            with self.subTest(relative=relative):
+                self.assertTrue(
+                    forbidden.isdisjoint(imported),
+                    f"{relative} imports {sorted(forbidden & imported)}",
+                )
+
+        core_tree = ast.parse(
+            (
+                ROOT / "scripts" / "pod3_frank_local_control.py"
+            ).read_text(encoding="utf-8"),
+            feature_version=(3, 9),
+        )
+        future_names = {
+            alias.name
+            for node in ast.walk(core_tree)
+            if isinstance(node, ast.ImportFrom)
+            and node.module == "__future__"
+            for alias in node.names
+        }
+        self.assertIn("annotations", future_names)
+
     def test_archive_inventory_ownership_modes_and_contents_are_exact(
         self,
     ) -> None:

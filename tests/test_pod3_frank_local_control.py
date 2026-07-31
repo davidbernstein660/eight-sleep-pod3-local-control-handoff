@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 import importlib.util
 import pathlib
 import socket
@@ -139,36 +138,13 @@ class RequestEncodingTests(unittest.TestCase):
         self.assertNotIn("set_temp_request", public_names)
 
 
-class TemperatureMappingTests(unittest.TestCase):
-    def test_scale_endpoints_and_midpoint(self) -> None:
-        self.assertEqual(control.fahrenheit_to_level(55), -100)
-        self.assertEqual(control.fahrenheit_to_level(110), 100)
-        self.assertEqual(control.fahrenheit_to_level(Decimal("82.5")), 0)
-        self.assertEqual(control.celsius_to_level(Decimal("12.7777777777778")), -100)
-        self.assertEqual(control.celsius_to_level(Decimal("43.3333333333333")), 100)
-
-    def test_integer_user_temperatures_map_without_float(self) -> None:
-        self.assertEqual(control.fahrenheit_to_level(68), -53)
-        self.assertEqual(control.celsius_to_level(20), -53)
-        self.assertEqual(control.level_to_fahrenheit(-100), Decimal("55.0"))
-        self.assertEqual(
-            control.level_to_celsius(100),
-            Decimal("43.33333333333333333333333333"),
-        )
-
-    def test_nonfinite_float_bool_and_out_of_range_are_rejected(self) -> None:
-        for value in (True, 54, 111, 68.0, Decimal("NaN")):
-            with self.subTest(value=value):
-                with self.assertRaises((TypeError, ValueError)):
-                    control.fahrenheit_to_level(value)
-
-
 class PlanTests(unittest.TestCase):
-    def test_side_plan_fails_toward_off_and_uses_finite_lease(self) -> None:
-        plan = control.side_temperature_plan(
+    def test_side_level_plan_fails_toward_off_and_uses_finite_lease(
+        self,
+    ) -> None:
+        plan = control.side_level_plan(
             control.Side.LEFT,
-            68,
-            control.TemperatureUnit.FAHRENHEIT,
+            -53,
             1800,
         )
         self.assertEqual(
@@ -176,6 +152,18 @@ class PlanTests(unittest.TestCase):
             (b"9\n0\n\n", b"11\n-53\n\n", b"9\n1800\n\n"),
         )
         self.assertEqual(plan.deadline_seconds, 1800)
+
+    def test_side_level_plan_rejects_non_integer_and_out_of_range_levels(
+        self,
+    ) -> None:
+        for value in (True, -101, 101, -53.0):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.side_level_plan(
+                        control.Side.LEFT,
+                        value,
+                        1800,
+                    )
 
     def test_all_stop_plan_has_only_three_exact_negative_commands(self) -> None:
         self.assertEqual(
@@ -228,6 +216,32 @@ class StatusParserTests(unittest.TestCase):
             with self.subTest(name=name):
                 with self.assertRaises(control.FrankProtocolError):
                     control.parse_status_response(payload)
+
+
+class ImmutableRecordTests(unittest.TestCase):
+    def test_status_and_plan_are_slot_only_immutable_value_records(self) -> None:
+        status = control.parse_status_response(STATUS_TEXT)
+        same_status = control.parse_status_response(STATUS_TEXT)
+        plan = control.side_level_plan(control.Side.LEFT, -53, 1800)
+        same_plan = control.side_level_plan(control.Side.LEFT, -53, 1800)
+
+        for record, field, replacement in (
+            (status, "target_level_left", 0),
+            (plan, "name", "changed"),
+        ):
+            with self.subTest(type=type(record).__name__):
+                self.assertFalse(hasattr(record, "__dict__"))
+                with self.assertRaisesRegex(AttributeError, "immutable"):
+                    setattr(record, field, replacement)
+                with self.assertRaisesRegex(AttributeError, "immutable"):
+                    delattr(record, field)
+
+        self.assertEqual(status, same_status)
+        self.assertEqual(hash(status), hash(same_status))
+        self.assertEqual(plan, same_plan)
+        self.assertEqual(hash(plan), hash(same_plan))
+        self.assertIn("target_level_left=-40", repr(status))
+        self.assertNotIn("private-device-label", repr(status))
 
 
 class SessionTests(unittest.TestCase):
@@ -304,17 +318,16 @@ class SessionTests(unittest.TestCase):
 
 
 class ControllerTests(unittest.TestCase):
-    def test_set_temperature_sends_off_level_lease_then_verifies(self) -> None:
+    def test_set_level_sends_off_level_lease_then_verifies(self) -> None:
         confirming = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "-53")
         confirming = replace_status_line(confirming, "heatTimeL", "1799")
         fake = FakeFrank([b"ok", b"ok", b"ok", confirming])
         try:
             session = control.FrankSession(fake.client)
             controller = control.FrankController(lambda: session)
-            status = controller.set_side_temperature(
+            status = controller.set_side_level(
                 control.Side.LEFT,
-                68,
-                control.TemperatureUnit.FAHRENHEIT,
+                -53,
                 1800,
             )
             self.assertEqual(status.target_level_left, -53)
