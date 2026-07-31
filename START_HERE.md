@@ -22,7 +22,7 @@ that measurement.
   Commit `be40028` removed that dependency and `decimal`; its historical
   checkpoint was 558 tests and a 306-entry manifest. A later no-change target
   probe proved `enum` and `threading` import.
-- The repository discovers 567 named tests and the manifest covers 308
+- The repository discovers 567 named tests and the manifest covers 309
   entries, but the suite is not reproducibly green. Repeated execution
   confirmed an intermittent failure in
   `tests.test_capture_pod3_frozen_passive` caused by bytes entering the tty
@@ -92,9 +92,11 @@ and its tests. The reviewed change must:
 Rebuild the disposable stock-systemd fixture from a retained stock rootfs
 outside the repository before counting the host unit-graph check. It is
 temporary secret-bearing extracted material excluded by `PUSH_SCOPE.md`; never
-commit it. Change `tests/verify_pod3_frank_systemd.sh` to fail or return a
-distinct nonzero result when the fixture is absent, rather than exiting zero
-after `SKIP`. Then run the focused and full suites and obtain independent
+commit it. If obtaining the fixture requires an attached backup, its
+read-only extraction is a separately reviewed operation and remains outside
+the repository. Change `tests/verify_pod3_frank_systemd.sh` to fail or return
+a distinct nonzero result when the fixture is absent, rather than exiting
+zero after `SKIP`. Then run the focused and full suites and obtain independent
 review of the exact diff.
 
 No power cycle, SSH session, staging, service action, or command-14

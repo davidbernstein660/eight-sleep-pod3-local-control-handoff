@@ -832,28 +832,40 @@ from this checkpoint is:
 1. **Offline reproducibility repair:** fix and deterministically test the two
    passive-capture termios boundaries, then meet the repeated-run gate in
    `NEXT_PHYSICAL_STEPS.md`.
-2. **Offline commissioning hardening:** satisfy every remaining offline exit
-   gate in `NEXT_PHYSICAL_STEPS.md`, including runner teardown, executable
-   failure-path tests, bridge diagnostics and freshness, descriptor proof,
-   protected evidence, and a real stock-root systemd `PASS`.
-3. **Offline verification and review:** run the required focused, repeated,
-   full, manifest, and unit-graph checks and obtain independent review of the
-   exact diff.
-4. **One authorized live command-14 observation:** reconfirm Firewalla and the
+2. **Offline transaction hardening and executable tests:** satisfy gates 2–5
+   and 8–10. This is the largest remaining offline work package, including
+   fail-closed runner behavior, non-vacuous process/descriptor proof,
+   protected evidence, success teardown, and executable failure-path tests.
+3. **Offline bridge diagnosability and freshness:** satisfy gates 6–7 so a
+   failed run reports a bounded identity-free reason and stale or
+   wrong-process status cannot pass.
+4. **Offline stock-systemd fixture and verifier:** satisfy gates 11–12. Obtain
+   the retained stock rootfs only through a separately reviewed read-only
+   extraction when an attached backup is required; keep the fixture outside
+   the repository and require a real verifier `PASS`.
+5. **Offline verification and review:** satisfy gate 13 by running the
+   required focused, repeated, full, manifest, and unit-graph checks and
+   obtaining independent review of the exact diff.
+6. **One authorized live command-14 observation:** reconfirm Firewalla and the
    smart plug, cold power-cycle, run once, retain protected evidence, cleanly
    tear down even on success, and power off.
-5. **Control and safety layer:** positively confirm side stop; add a separate
+7. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
    MQTT-facing process unprivileged.
-6. **Initial climate release:** build bidirectional MQTT with dedicated
+8. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
    availability, and faults.
-7. **Prime gate:** validate command 18 in an attended reset-protected test
+9. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
-8. **Measured display telemetry:** follow the release-2 decision sequence
+10. **Measured display telemetry:** follow the release-2 decision sequence
    after the untapped Frank baseline is stable.
+
+These numbers are sequence positions, not equal effort estimates. Items 1–5
+are offline and fully reversible; item 2 contains most of the remaining
+offline implementation. Item 6 is the first Pod/hardware-changing boundary
+and requires fresh owner authority.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

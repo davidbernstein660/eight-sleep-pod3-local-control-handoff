@@ -44,10 +44,12 @@ Physical work remains blocked until all of these are true:
    processes, stale status, blocked evidence output, and cleanup failure,
    replacing the current
    `test_success_is_explicit_and_leaves_services_active` assertion;
-11. the stock-root systemd fixture has been rebuilt outside the repository,
-    never committed under the exclusions in `PUSH_SCOPE.md`, and the verifier
-    has been changed to return nonzero rather than silently succeeding when
-    that fixture is absent;
+11. the stock-root systemd fixture has been rebuilt outside the repository
+    from a retained stock rootfs; any attached-backup extraction was
+    separately reviewed and read-only; the fixture was never committed under
+    the exclusions in `PUSH_SCOPE.md`; and the verifier has been changed to
+    return nonzero rather than silently succeeding when that fixture is
+    absent;
 12. the systemd verifier reports `PASS`, not `SKIP`; and
 13. the exact code and procedure receive independent review PASS.
 

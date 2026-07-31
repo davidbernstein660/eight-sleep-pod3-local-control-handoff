@@ -7,9 +7,11 @@ on an Eight Sleep Pod 3.
 
 1. `START_HERE.md` — current source of truth, safety record, and exact next
    sequence.
-2. `docs/frank-local-control-plan.md` — independently verified Frank design
+2. `PROGRESS_LEDGER.md` — current sequence position and hash-stamped
+   completion history.
+3. `docs/frank-local-control-plan.md` — independently verified Frank design
    and implementation gates.
-3. `NEXT_PHYSICAL_STEPS.md` — short live-work boundary.
+4. `NEXT_PHYSICAL_STEPS.md` — short live-work boundary.
 
 `SESSION_PAUSE_STATUS.md` is a compact compatibility handoff. Other files
 under `docs/` and `notes/` are retained evidence or superseded design
@@ -17,10 +19,11 @@ history unless one of the current files links to them. Do not infer the
 current plan from an old review packet.
 
 Document ownership is deliberate: `START_HERE.md` owns volatile repository
-state and the single next action; `NEXT_PHYSICAL_STEPS.md` owns offline and
-live gates; `docs/frank-local-control-plan.md` owns evidence and design; this
-README owns navigation; and `SESSION_PAUSE_STATUS.md` owns compact resume
-context. A volatile fact should appear only in its owner.
+state and the single next action; `PROGRESS_LEDGER.md` owns sequence position
+and completion history; `NEXT_PHYSICAL_STEPS.md` owns offline and live gates;
+`docs/frank-local-control-plan.md` owns evidence and design; this README owns
+navigation; and `SESSION_PAUSE_STATUS.md` owns compact resume context. A
+volatile fact should appear only in its owner.
 
 ## Current Direction
 
