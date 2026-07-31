@@ -1,23 +1,33 @@
 # Start Here
 
-## Current Source Of Truth — 2026-07-30
+## Current Source Of Truth — 2026-07-31
 
 This file replaces the former 963-line rolling chronology. The older
 chronology remains recoverable from Git and the evidence notes, but it is
 not a resume guide.
 
-No Pod, Home Assistant, broker, UART, I2C, service, or live configuration
-was contacted or changed during the latest sweep.
+The latest live step was one authorized invocation of the non-actuating
+namespace transaction. It returned nonzero after about 2.5 seconds and was
+not retried. The host wrapper discarded bounded remote stdout on nonzero
+exit, so the exact failed gate is not retained. A read-only post-failure
+audit proved p3 unmounted, both staging trees and the temporary unit absent,
+stock Frank/Capybara masked and inactive, every custom production unit
+uninstalled/inactive, and zero Frank/Capybara processes. The owner then
+confirmed the Pod powered off. The offline diagnostic candidate now
+preserves both bounded streams and emits the last entered fixed transaction
+stage. Independent review returned `PASS`; any retry still requires fresh
+Firewalla confirmation, owner authorization, and confirmed Pod power-on.
 
 ## Goal
 
 First:
 
-1. refill the deliberately drained Pod;
-2. perform an attended flush/prime with a reliable automatic stop; and
-3. leave the Pod stopped and observable.
+1. start stock Frank only through the reviewed private runtime;
+2. validate command-14 status read-only and the independent I2C stop path;
+3. refill/flush through Frank with a bounded attended prime; and
+4. leave the Pod stopped and observable.
 
-Then ship a small first local release with:
+Then finish the small first local release with:
 
 - left and right current temperature;
 - constrained left and right setpoint/on-off control;
@@ -28,8 +38,12 @@ Then ship a small first local release with:
 
 Treat these as checkpoint facts to verify before live work:
 
-- Pod power is off.
-- The hydraulic loop is drained/unprimed.
+- The owner confirmed the Pod powered off after the failed-closed namespace
+  transaction and its read-only cleanup audit. No Frank, Capybara, custom
+  production service, or hardware control process ran.
+- The latest direct prime ran for about 40 seconds before stopping normally;
+  the refill/flush is incomplete, so do not infer that the loop is either
+  fully drained or fully primed.
 - Owner SSH was previously established on hardened normal eMMC slot A.
 - p3 is intended to remain unmounted.
 - The stock `frank.service`, DAC, Capybara, and vendor thermal/cloud units
@@ -43,9 +57,9 @@ Treat these as checkpoint facts to verify before live work:
 - The parked `custom_components/eight_sleep_pod3` source is inactive: no
   setup hook, config entry, device, or entity.
 
-This read-only sweep did not revalidate live state.
+This read-only capture revalidated only the facts explicitly listed above.
 
-## Correct Prime Incident Record
+## Direct-UART Incident Record And Retirement
 
 Two attended direct-UART primes completed normally:
 
@@ -78,33 +92,49 @@ The owner removed Pod power. This was a software fail-safe defect, not an
 operator-timing or shared-context problem. Reaching a cancellation function
 is not equivalent to transmitting or confirming stop.
 
-The current direct-prime helper is therefore not authorized for another
-prime.
+The later authorized 120-second D-1 attempt stopped at about 39.97 seconds
+because the custom parser treated a valid HDLC escape pair as corruption.
+Independent reconstruction with byte de-stuffing consumed all 1992 bytes as
+57/57 CRC-valid frames. The normal cancel was sent and the raw stream
+positively reported cancel acknowledgement, both pumps off, and final prime
+state inactive. The owner then powered the Pod off.
 
-## Immediate Safety Delta — Offline Candidate; Review Pending
+This is the decisive architectural result: the direct stack failed on a
+transport feature stock Frank already implements. Do not repair or run the
+D-1 prime stack again. Retain its reset helper and evidence for history, but
+all future refill, prime, temperature, and status work goes through Frank.
 
-After prime start may have been transmitted:
+## Frank Hardware Safety Delta — Reviewed Offline
 
-1. retain normal UART cancel when the application channel is healthy;
-2. require positive inactive-state confirmation;
-3. if UART cancel cannot be sent or confirmed, automatically assert Frozen
-   reset through PCAL P0_0 over I2C;
-4. confirm reset hold by PCAL readback without depending on UART;
-5. if both paths fail, report stop unconfirmed and require immediate Pod
-   power removal; and
-6. replace the source-frozen 600-second interval and every matching handoff
-   literal with repeated invocations of at most 120 seconds each.
+The local-Frank PCAL state family is now explicit:
 
-The working-tree candidate now implements all six items. Its host tests
-reproduce the observed framing-loss case and prove one reset assertion occurs
-when zero cancel frames are written. Reset stays held until a later explicit
-release. Focused independent review returned PASS on 2026-07-30. That review
-is not live authorization.
+```text
+cold              ff7fff77
+Frank ready       fc7ffd75
+Frozen reset held fc7ffc75
+```
 
-The next gate is separate, explicit owner authorization for one attended
-refill/flush prime. Use bounded intervals, top up the reservoir, observe
-return flow, inspect for leaks, and accept stop only as confirmed UART
-inactive or confirmed reset hold.
+The reviewed initializer performs only `02 fc`, `06 fd`, `07 75`, in that
+order, with exact readback after each write. It enables Frozen
+communications and Sensor power, preloads the reset latch low, leaves reset
+released, performs no reset pulse, and never writes Output Port 1.
+
+The reviewed Frank reset helper changes `fc7ffd75` to `fc7ffc75` with one
+`06 fc` write. Its matching release helper uses one `06 fd` write. Both
+retain the stock Frank mask and Capybara/I2C-owner gates while intentionally
+allowing the custom local Frank process to be running. Focused independent
+review returned PASS on 2026-07-31. This grants no live authority.
+
+Carry these rules into commissioning and the bridge:
+
+1. if initialization aborts after any write, do not hand-write recovery
+   registers or rerun another helper; power-cycle the stopped Pod to restore
+   the cold PCAL state;
+2. before trusting reset fallback, prove read-only that Frank holds no
+   `/dev/i2c-1` descriptor; and
+3. reset assertion is idempotent at the bridge level: read PCAL first and
+   treat the exact already-held state as confirmed safe instead of reporting
+   a false stop failure.
 
 ## Permanent Architecture
 
@@ -117,9 +147,10 @@ stock Frank --connects--> /run/eight-local/dac.sock <--listens-- owner bridge
 
 Prime/cancel is included in the first release.
 
-Do not continue the parked direct-UART telemetry runtime, HA PR #2/custom
+Do not continue the direct-UART prime/telemetry runtime, HA PR #2/custom
 component, or its large telemetry/lifecycle contract for this release.
-Direct UART remains useful for the immediate refill and later recovery.
+Direct UART remains only a bounded recovery tool for bootloader/application
+transition when Frank cannot yet own Frozen.
 
 The detailed evidence and implementation gates are in
 `docs/frank-local-control-plan.md`.
@@ -143,6 +174,12 @@ The stock `frank.service` must not be reused: it depends on
 `persistent-manager.service`, works in `/persistent`, and sets a persistent
 socket path.
 
+The same hash-pinned stock unit explicitly uses `Type=notify`. The retained
+Frank binary links `libsystemd.so.0`, imports `sd_notify`, has an AArch64
+jump-slot relocation for that symbol, and contains `READY=1`. The custom
+unit therefore preserves `Type=notify`; explicit `NotifyAccess=main` matches
+the stock unit's implicit systemd default.
+
 ### Volatile Persistent View: Required
 
 Frank also directly constructs `/persistent/deviceinfo` and
@@ -155,11 +192,21 @@ the target identity files, add `capybara.run_info`, and present the volatile
 tree to Frank at `/persistent` and `/deviceinfo`. p3 remains unmounted and
 all Frank writes below `/persistent` land only in `/run`.
 
-The retained working artifacts contain neither identity file, its
-metadata/hash, nor an earlier `/deviceinfo` topology capture. Do not infer or
-synthesize them. Prefer acquiring the exact files offline from the protected
-stock eMMC/cage backup. If they are absent there, a separate read-only target
-acquisition must be designed and authorized.
+An offline candidate now performs that exact copy without decoding, printing,
+or emitting hashes of either identity. It requires direct root-owned source
+files of the retained exact sizes, writes atomic root-only volatile copies,
+and generates the fixed 36-byte `capybara.run_info`. Runtime preparation is
+a separate one-shot so neither the long-running bridge nor Frank can read
+the protected source directory.
+
+The exact identity files were acquired from the checksum-verified protected
+stock cage backup on 2026-07-31 without printing their contents. Their
+archive metadata and content hashes were verified, and exact copies now live
+in a root-only source outside Git. The backup was then unmounted and
+kernel-locked read-only. A separate authorized target capture on 2026-07-31
+proved p3 unmounted, `/persistent/deviceinfo` absent, and `/deviceinfo` an
+independent tmpfs mount rather than a symlink. The reviewed second bind is
+therefore required.
 
 ### MCU Write Barrier: Pass With Required Isolation
 
@@ -175,6 +222,11 @@ namespace and drop `CAP_SYS_ADMIN`.
 This covers Frozen plus every Sensor bundle variant. The unknown live Sensor
 version is no longer a blocker. Do not build a UART proxy.
 
+The custom Frank unit candidate implements both barriers, permits only
+`/dev/ttymxc0` and `/dev/ttymxc2`, and runs four pre-start negative checks
+for the known Frozen/Sensor bundle paths. Its exact mount namespace still
+requires target validation before Frank may start.
+
 ### Capybara: Replace, Do Not Run
 
 Frank reads the hard-coded file `/deviceinfo/capybara.run_info` at runtime
@@ -184,6 +236,11 @@ Normal Capybara produces a small, stable camel-case JSON record for mode
 `capybara` with empty metadata. A narrow owner initializer can create that
 file in the volatile `deviceinfo` tree, safely prepare only Frozen
 communications/reset and Sensor power, and keep the file visible to Frank.
+
+The volatile-runtime candidate generates the exact source-derived bytes and
+verifies SHA-256
+`5bf79c816d536c6ca6abddab38c3341ccbb72ea8b6bf46a1ac5b8aec21db34f8`
+without running Capybara.
 
 Do not run full Capybara. It performs broad GPIO, persistent configuration,
 network, Bluetooth, LED, loopback, and heartbeat-reset work that is outside
@@ -207,35 +264,70 @@ water-level state, and prime state. The known required field names and
 conversion are recorded in `docs/frank-local-control-plan.md`. They still
 receive a read-only live semantic check before any bridge actuation.
 
-The tested protocol core and its 23-test suite are now preserved in this
-repository working tree. It is not yet deployable because it lacks the
-listener, service/MQTT adapters, and independent I2C reset fallback.
+The tested protocol core and its 23-test suite are preserved in this
+repository working tree. The independent Frank-state I2C reset fallback now
+exists as a reviewed offline candidate. The listener now exists as a
+separately reviewed offline adapter. The reviewed command-14-only service
+binds that listener, announces readiness before Frank starts,
+polls only privacy-filtered status, and writes an identity-free volatile
+status document. The MQTT, prime/stop, and thermal adapters remain.
+
+The read-only service failure posture is deliberate:
+
+1. bridge failure deactivates Frank through `BindsTo=`;
+2. the bridge may restart by itself, but Frank remains down until an
+   operator explicitly restarts the reviewed Frank transaction;
+3. never restart the runtime one-shot alone under a live bridge/Frank,
+   because systemd removes and recreates `/run/eight-local`; and
+4. target systemd reports `-SECCOMP`, so `RestrictAddressFamilies=`,
+   `LockPersonality=`, and `RestrictSUIDSGID=` are portability-only rather
+   than enforced isolation. Reconfirm the Firewalla permanent-MAC policy
+   before commissioning; do not expect `EAFNOSUPPORT` from the unit.
+
+These rules are safe only for command-14 commissioning. Once command 13
+exists, stopping Frank or the bridge is not an actuator stop: normal
+command-18/inactive confirmation and independent reset fallback must run
+before service teardown can be treated as safe.
 
 ## Exact Work Order
 
-1. Completed offline candidate: reset fallback, host fault tests, at-most
-   120-second invocations, matching helper pin, and active
-   `RESET_FALLBACK_PRIME_HELPER_SHA256` interlock.
-2. Completed focused independent review: PASS on 2026-07-30. No live
-   contact occurred and the review granted no live authority.
-3. Next: obtain explicit owner authorization for one attended refill/flush
-   prime.
-4. Acquire the two identity files from the protected backup and capture the
-   raw `/deviceinfo` topology without printing identifier contents.
-5. Build the small owner initializer, volatile persistent tree, and exact
-   `run_info` generator offline.
-6. Extend the preserved protocol core with the AF_UNIX listener.
-7. Build a new Frank-local unit using the private persistent view, with
-   p3-independent dependencies and the update directory inaccessible.
-8. Validate the unit against target systemd 247 and prove the namespace
-   barrier before Frank starts.
-9. Start the bridge listener first, then commission Frank read-only; verify
-   connection direction and status.
-10. Add the smallest MQTT adapter and publish native discovery for two
+1. Completed: retire the direct-UART prime path after the HDLC de-stuffing
+   reconstruction proved the latest capture valid and normal cancel
+   confirmed.
+2. Completed: acquire and privately preserve exact `device-id` and
+   `device-label` from the protected backup without exposing contents.
+3. Completed offline and independently reviewed PASS: fixed Frank hardware
+   initializer plus matching one-write reset hold/release helpers.
+4. Completed offline and independently reviewed PASS: AF_UNIX
+   listener/session manager and privacy-filtered command-14 path.
+5. Completed offline and independently reviewed PASS: exact volatile
+   identity/run-info preparation plus the command-14-only service.
+6. Completed offline and independently reviewed PASS: four
+   installation-disabled, marker-gated units that separate runtime
+   preparation, hardware initialization, bridge ownership, and isolated
+   stock Frank.
+7. Completed read-only: captured the raw p3-unmounted `/deviceinfo`
+   topology, confirmed target systemd 247, and reauthenticated the stock
+   Frank unit/binary hashes.
+8. Completed offline and independently reviewed PASS: a temporary
+   `/run`-only checker/unit validates the exact mount namespace and
+   directives on target systemd 247 without starting Frank.
+9. Retry blocked: the reviewed executor failed closed on its first target
+   run, and its host wrapper discarded bounded stdout on nonzero exit. The
+   post-failure audit proved full cleanup and no Frank/Capybara/custom-unit
+   activity. A narrow diagnostic-localization delta now preserves both
+   streams and reports the last entered fixed transaction stage. Independent
+   review returned `PASS`; fresh owner authorization is still required.
+10. After that gate and separate owner authorization, install the reviewed
+   files, start the bridge listener first, and commission Frank read-only;
+   verify connection direction, status semantics, and that Frank holds no
+   I2C descriptor.
+11. Add the smallest MQTT adapter and publish native discovery for two
    climate entities, status/fault
    sensors, and bounded prime/cancel controls.
-11. Validate prime/cancel plus reset fallback through the bridge.
-12. Enable constrained temperature commands only after finite lease/off
+12. Validate command 18, prime/cancel, already-held reset handling, and
+    independent reset through the bridge.
+13. Enable constrained temperature commands only after finite lease/off
     behavior passes.
 
 No architecture review is needed between these steps. Stop only for a failed
@@ -245,11 +337,11 @@ acceptance gate or a genuinely new fact.
 
 These are implementation facts, not architecture questions:
 
-- Acquire exact `device-id` and `device-label` from the protected backup,
-  recording metadata/hashes but not contents. They were not retained in the
-  working artifacts.
-- Capture raw `lstat`, `readlink`, and `findmnt` results for `/deviceinfo`
-  while p3 is unmounted. No prior result was retained.
+- Validate the exact directives and mount namespace on target systemd 247
+  without starting Frank.
+- During read-only Frank commissioning, prove it holds no `/dev/i2c-1`
+  descriptor before reset fallback is trusted.
+- Measure Sensor readiness rather than embedding a guessed startup delay.
 - Do the known status fields confirm their expected semantics during the
   read-only pass?
 - Does command 18 confirm stop-prime behavior during a negative-only or
@@ -257,8 +349,9 @@ These are implementation facts, not architecture questions:
 - What stable broker address and dedicated MQTT account should the Pod use?
 - What final temperature range and command lease does the owner want?
 
-None blocks the separately authorized attended refill/flush or the following
-offline implementation steps.
+These facts do not block further offline implementation. The read-only Frank
+gate and command-18/reset-protected stop validation must pass before any
+later refill/flush through Frank.
 
 ## Document Map
 
@@ -269,6 +362,10 @@ Current:
 - `NEXT_PHYSICAL_STEPS.md`
 - `SESSION_PAUSE_STATUS.md`
 - `notes/pod3-prime-reset-fallback-offline-review-20260730.md`
+- `notes/pod3-frank-runtime-service-review-20260731.md`
+- `notes/pod3-frank-target-topology-read-only-result-20260731.md`
+- `notes/pod3-frank-systemd247-namespace-probe-review-20260731.md`
+- `notes/pod3-frank-systemd247-namespace-probe-first-run-failure-20260731.md`
 
 Load-bearing historical evidence:
 

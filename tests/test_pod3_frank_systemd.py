@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Static host checks for the installation-disabled local Frank units."""
+
+from __future__ import annotations
+
+import pathlib
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SYSTEMD = ROOT / "systemd"
+RUNTIME = SYSTEMD / "eight-local-frank-runtime.service"
+BRIDGE = SYSTEMD / "eight-local-frank-bridge.service"
+HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
+FRANK = SYSTEMD / "eight-local-frank.service"
+
+
+class FrankSystemdTests(unittest.TestCase):
+    def test_units_are_installation_disabled_and_marker_gated(self) -> None:
+        for path in (RUNTIME, BRIDGE, HARDWARE, FRANK):
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("[Install]", text)
+                self.assertIn(
+                    "ConditionPathExists="
+                    "/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY",
+                    text,
+                )
+
+    def test_runtime_preparer_is_separate_and_root_only(self) -> None:
+        text = RUNTIME.read_text(encoding="utf-8")
+        self.assertIn("Type=oneshot", text)
+        self.assertIn("RuntimeDirectory=eight-local", text)
+        self.assertIn("RuntimeDirectoryMode=0700", text)
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/prepare_pod3_frank_runtime_once.py",
+            text,
+        )
+        self.assertIn(
+            "ReadOnlyPaths=/etc/eight-local/private/deviceinfo",
+            text,
+        )
+        self.assertIn("CapabilityBoundingSet=\n", text)
+        self.assertIn("DevicePolicy=closed", text)
+
+    def test_bridge_requires_prepared_runtime_then_notifies_ready(self) -> None:
+        text = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("Requires=eight-local-frank-runtime.service", text)
+        self.assertIn("After=eight-local-frank-runtime.service", text)
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/run_pod3_frank_read_only_service.py",
+            text,
+        )
+        self.assertIn("Type=notify", text)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
+        self.assertIn("DevicePolicy=closed", text)
+        self.assertIn("CapabilityBoundingSet=\n", text)
+        self.assertIn(
+            "InaccessiblePaths=/etc/eight-local/private",
+            text,
+        )
+        self.assertNotIn("prepare_pod3_frank_runtime_once.py", text)
+
+    def test_hardware_initializer_is_separate_and_only_i2c_capable(self) -> None:
+        text = HARDWARE.read_text(encoding="utf-8")
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/initialize_pod3_frank_hardware_once.py",
+            text,
+        )
+        self.assertIn("Type=oneshot", text)
+        self.assertIn("RemainAfterExit=yes", text)
+        self.assertIn("DevicePolicy=closed", text)
+        self.assertIn("DeviceAllow=/dev/i2c-1 rw", text)
+        self.assertNotIn("ttymxc", text)
+        self.assertNotIn("frankenfirmware", text)
+        self.assertIn(
+            "InaccessiblePaths=/etc/eight-local/private",
+            text,
+        )
+
+    def test_frank_binds_volatile_views_and_cannot_see_update_payloads(self) -> None:
+        text = FRANK.read_text(encoding="utf-8")
+        # Preserve the exact readiness contract carried by the retained
+        # stock frank.service and frankenfirmware binary.
+        self.assertIn("Type=notify", text)
+        self.assertIn("NotifyAccess=main", text)
+        self.assertNotIn("Type=exec", text)
+        self.assertIn(
+            "BindsTo=eight-local-frank-bridge.service",
+            text,
+        )
+        self.assertIn(
+            "After=eight-local-frank-hardware.service "
+            "eight-local-frank-bridge.service",
+            text,
+        )
+        self.assertIn(
+            "Environment=DAC_SOCKET=/run/eight-local/dac.sock",
+            text,
+        )
+        self.assertIn(
+            "BindPaths=/run/eight-local/persistent:/persistent",
+            text,
+        )
+        self.assertIn(
+            "BindReadOnlyPaths="
+            "/run/eight-local/persistent/deviceinfo:/deviceinfo",
+            text,
+        )
+        self.assertIn(
+            "InaccessiblePaths=/opt/eight/lib/subsystem_updates",
+            text,
+        )
+        self.assertIn("CapabilityBoundingSet=~CAP_SYS_ADMIN", text)
+        self.assertIn(
+            "InaccessiblePaths=/etc/eight-local/private",
+            text,
+        )
+        for bundle in (
+            "firmware-frozen.bbin",
+            "firmware-sensor-legacy.bbin",
+            "firmware-sensor.bbin",
+            "firmware-sensor-g0.bbin",
+        ):
+            self.assertIn(
+                "ExecStartPre=/usr/bin/test ! -e "
+                "/opt/eight/lib/subsystem_updates/{}".format(bundle),
+                text,
+            )
+
+    def test_frank_has_only_two_uart_devices_and_no_i2c(self) -> None:
+        text = FRANK.read_text(encoding="utf-8")
+        self.assertIn("DevicePolicy=closed", text)
+        allows = [
+            line
+            for line in text.splitlines()
+            if line.startswith("DeviceAllow=")
+        ]
+        self.assertEqual(
+            allows,
+            [
+                "DeviceAllow=/dev/ttymxc0 rw",
+                "DeviceAllow=/dev/ttymxc2 rw",
+            ],
+        )
+        self.assertNotIn("/dev/i2c", text)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
+
+    def test_no_unit_enables_or_contacts_network_or_vendor_dependencies(self) -> None:
+        combined = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (RUNTIME, BRIDGE, HARDWARE, FRANK)
+        )
+        for forbidden in (
+            "WantedBy=",
+            "network-online.target",
+            "persistent-manager.service",
+            "capybara.service",
+            "dac.service",
+            "AF_INET",
+            "mqtt",
+            "ExecStartPost=",
+            "ExecStop=",
+        ):
+            self.assertNotIn(forbidden, combined)
+
+
+if __name__ == "__main__":
+    unittest.main()
