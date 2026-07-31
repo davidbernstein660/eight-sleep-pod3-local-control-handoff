@@ -57,6 +57,13 @@ operation; retaining the slow scan first leaves the tty in an inherited
 echoing line discipline for the scan's full duration. Restoration remains
 mandatory if the post-open scan detects a race.
 
+The trade includes input as well as termios. `TCIFLUSH` can irreversibly
+discard unread bytes from a racing owner's shared tty queue before the first
+post-raw ownership callback detects that owner. Exact termios restoration
+cannot restore those bytes. Such concurrent ownership already violates the
+sole-owner architecture; the accepted narrow data-loss race removes the much
+longer interval in which the inherited line discipline can echo to Frozen.
+
 Metadata must disclose the post-raw flush without claiming a discarded-byte
 count and must distinguish absence of a userspace write primitive from a
 physically receive-only path. Deterministic tests must prove the post-open

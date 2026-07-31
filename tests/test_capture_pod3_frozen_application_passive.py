@@ -257,6 +257,18 @@ class ApplicationPassiveCaptureTests(unittest.TestCase):
                 metadata["A0_INPUT_FLUSH"],
                 "post-raw-TCIFLUSH-before-capture",
             )
+            self.assertEqual(
+                metadata["A0_OWNER_GATES"],
+                "pre-open,"
+                "during-each-poll-first-post-raw-pre-read,"
+                "post-close",
+            )
+            self.assertEqual(
+                metadata["A0_VENDOR_HARDWARE_PROCESS_GATES"],
+                "pre-open,"
+                "during-each-poll-first-post-raw-pre-read,"
+                "post-close",
+            )
             self.assertEqual(metadata["A0_UNEXPECTED_OWNER_OBSERVED"], "no")
             self.assertEqual(
                 metadata["A0_UART_TRANSMIT_PATH"],
@@ -368,7 +380,6 @@ class ApplicationPassiveCaptureTests(unittest.TestCase):
                 )
             writer.finish(self)
             self.assertEqual(result.data, payload)
-            self.assertNotIn(discarded, result.data)
             self.assertEqual(termios.tcgetattr(fixture.reader), before)
         finally:
             if writer.thread.is_alive():

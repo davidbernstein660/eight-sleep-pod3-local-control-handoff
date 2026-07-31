@@ -64,6 +64,13 @@ flush without claiming how many bytes were discarded and must describe only
 the absence of a userspace write primitive, not a physically receive-only
 path.
 
+That trade has one irreversible edge: if another process races the pre-open
+ownership gate, `TCIFLUSH` can discard unread bytes from the shared tty queue
+before the first post-raw ownership callback detects it. Restoring the exact
+termios preimage cannot restore those bytes. A concurrent owner already
+violates the sole-owner architecture; accepting that narrow data-loss race
+removes the much longer kernel-echo exposure during the `/proc` scan.
+
 Deterministic tests must prove the post-open owner scan sees raw mode with
 `ECHO` disabled, preload CRLF-bearing input and prove it is excluded, prove
 synchronized post-flush CRLF bytes remain exact without echo, prove the

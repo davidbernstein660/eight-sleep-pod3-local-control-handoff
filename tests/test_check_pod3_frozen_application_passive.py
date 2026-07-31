@@ -89,10 +89,10 @@ def metadata_for(raw: bytes) -> bytes:
         "A0_TERMIOS_RESTORED": "yes",
         "A0_INPUT_FLUSH": "post-raw-TCIFLUSH-before-capture",
         "A0_OWNER_GATES": (
-            "pre-open,post-open,during-each-poll,post-close"
+            "pre-open,during-each-poll-first-post-raw-pre-read,post-close"
         ),
         "A0_VENDOR_HARDWARE_PROCESS_GATES": (
-            "pre-open,post-open,during-each-poll,post-close"
+            "pre-open,during-each-poll-first-post-raw-pre-read,post-close"
         ),
         "A0_DURING_OWNER_CHECKS": "800",
         "A0_OWNER_SCAN_MAX_INTERVAL_MS": "200",

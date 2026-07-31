@@ -422,7 +422,11 @@ def _open_and_capture_fixed_frozen() -> Tuple[CaptureResult, Dict[str, str]]:
         # post-open /proc owner scan so that the expensive scan does not leave
         # the tty in an inherited echoing line discipline.  A process that
         # races the pre-open gate is detected by that first callback before
-        # any read; the finally path restores the exact termios preimage.
+        # any read.  The finally path restores the exact termios preimage,
+        # but it cannot recover unread input TCIFLUSH discarded from a racing
+        # owner's shared tty queue.  That race already violates sole
+        # ownership; accepting its data loss avoids the much longer
+        # kernel-echo exposure during the owner scan.
         result = _capture_from_read_only_fd(
             descriptor,
             CAPTURE_SECONDS,
@@ -465,10 +469,10 @@ def _open_and_capture_fixed_frozen() -> Tuple[CaptureResult, Dict[str, str]]:
         "A0_TERMIOS_RESTORED": "yes",
         "A0_INPUT_FLUSH": "post-raw-TCIFLUSH-before-capture",
         "A0_OWNER_GATES": (
-            "pre-open,post-open,during-each-poll,post-close"
+            "pre-open,during-each-poll-first-post-raw-pre-read,post-close"
         ),
         "A0_VENDOR_HARDWARE_PROCESS_GATES": (
-            "pre-open,post-open,during-each-poll,post-close"
+            "pre-open,during-each-poll-first-post-raw-pre-read,post-close"
         ),
         "A0_DURING_OWNER_CHECKS": str(during_owner_checks),
         "A0_OWNER_SCAN_MAX_INTERVAL_MS": str(int(POLL_SECONDS * 1000)),

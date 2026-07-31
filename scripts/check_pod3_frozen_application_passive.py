@@ -130,12 +130,12 @@ def validate_mechanical(metadata: Dict[str, str], raw: bytes) -> None:
     require_exact(
         metadata,
         "A0_OWNER_GATES",
-        "pre-open,post-open,during-each-poll,post-close",
+        "pre-open,during-each-poll-first-post-raw-pre-read,post-close",
     )
     require_exact(
         metadata,
         "A0_VENDOR_HARDWARE_PROCESS_GATES",
-        "pre-open,post-open,during-each-poll,post-close",
+        "pre-open,during-each-poll-first-post-raw-pre-read,post-close",
     )
     require_exact(metadata, "A0_OWNER_SCAN_MAX_INTERVAL_MS", "200")
     require_exact(metadata, "A0_UNEXPECTED_OWNER_OBSERVED", "no")

@@ -216,6 +216,12 @@ class PassiveCaptureTests(unittest.TestCase):
                 metadata["B0_INPUT_FLUSH"],
                 "post-raw-TCIFLUSH-before-capture",
             )
+            self.assertEqual(
+                metadata["B0_OWNER_GATES"],
+                "pre-open,"
+                "during-each-poll-first-post-raw-pre-read,"
+                "post-close",
+            )
             self.assertEqual(metadata["B0_UNEXPECTED_OWNER_OBSERVED"], "no")
             self.assertEqual(
                 metadata["B0_UART_TRANSMIT_PATH"],
@@ -362,7 +368,6 @@ class PassiveCaptureTests(unittest.TestCase):
                 )
             writer.finish(self)
             self.assertEqual(result.data, payload)
-            self.assertNotIn(discarded, result.data)
             self.assertEqual(termios.tcgetattr(fixture.reader), before)
         finally:
             if writer.thread.is_alive():

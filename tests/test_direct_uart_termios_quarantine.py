@@ -7,6 +7,11 @@ import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
+REPAIRED_PATHS = (
+    "scripts/capture_pod3_frozen_passive.py",
+    "scripts/capture_pod3_frozen_application_passive.py",
+)
+
 QUARANTINED_PATHS = (
     "scripts/ping_pod3_frozen_mode_once.py",
     "scripts/jump_pod3_frozen_to_firmware_once.py",
@@ -42,6 +47,17 @@ CANONICAL_BOUNDARY_DOCUMENTS = (
 
 
 class DirectUartTermiosQuarantineTests(unittest.TestCase):
+    def test_every_manual_termios_path_is_repaired_or_quarantined(self):
+        discovered = {
+            str(path.relative_to(REPO_ROOT))
+            for path in (REPO_ROOT / "scripts").glob("*.py")
+            if "termios.tcsetattr(" in path.read_text(encoding="utf-8")
+        }
+        self.assertEqual(
+            discovered,
+            set(REPAIRED_PATHS) | set(QUARANTINED_PATHS),
+        )
+
     def test_direct_helpers_retain_source_level_live_refusals(self):
         for relative, expected in DIRECT_HELPER_REFUSALS.items():
             text = " ".join(
