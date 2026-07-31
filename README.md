@@ -38,21 +38,23 @@ The target topology and stock-hash gate passed on 2026-07-31.
 The non-actuating target systemd-247 namespace probe subsequently passed
 all 19 checks and cleaned up exactly. A first real start prepared runtime
 and hardware, but the bridge failed before readiness and Frank never
-started. The diagnostic correction in commit `29bf4e3` passed review.
+started. A later bridge-only diagnostic exposed the exact cause: target
+Python lacks `dataclasses`. Commit `be40028` replaces those records with
+immutable `__slots__` classes, removes `decimal`, and passed all 558 tests.
+A read-only live probe then proved the remaining `enum` and `threading`
+imports. The target still needs the new core installed.
 
-A later retry exposed that the monolithic commissioning runner was not
-repeatable: it preserved the installed files after failure and then required
-them to be absent on its next preflight. That runner is retired for recovery.
-The one-time installation is already present; repeatable operation now uses
-the installed units directly. The next target action is a separately
-authorized, read-only previous/current-boot bridge-journal capture. No MQTT
-or actuator control is installed yet.
+The monolithic installer and bridge diagnostic are retired. The next
+candidate is one installed-system command-14 transaction: update only the
+core, start the four reviewed units, require an idle privacy-filtered status,
+and prove Frank holds no I2C descriptor. It awaits focused review and fresh
+live authority. No MQTT or actuator control is installed yet.
 
 No further target action or deployment is authorized by these documents.
-Pod power state is not currently confirmed and must be explicitly
-reconfirmed before later target contact. The earlier roughly 40-second prime
-was incomplete, so do not infer that the water loop is fully drained or
-fully primed.
+The Pod is powered on but must be power-cycled before commissioning to
+restore the fixed hardware initializer's cold PCAL preimage. The earlier
+roughly 40-second prime was incomplete, so do not infer that the water loop
+is fully drained or fully primed.
 
 ## Repository Integrity
 

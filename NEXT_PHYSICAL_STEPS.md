@@ -2,93 +2,55 @@
 
 ## Current Boundary — 2026-07-31
 
-The final minimum three-file namespace probe passed all 19 checks and
-cleaned up exactly. Frank, Capybara, custom production units, hardware
-initialization, and actuators did not run. The namespace gate is closed.
-The corrected commissioning runner reached startup: runtime preparation and
-hardware initialization succeeded, the bridge exited before readiness, and
-Frank never started. Cleanup passed, stopped all four units, removed the
-marker, and retained the reviewed installation.
+The namespace gate, persistent installation, bridge diagnosis, target import
+surface, and offline compatibility fix are complete. The exact bridge failure
+was the target's missing `dataclasses` module. Commit `be40028` removes that
+dependency and `decimal`; a read-only live probe subsequently proved `enum`
+and `threading` import successfully.
 
-Commit `29bf4e3` corrected the missing bridge/journal diagnostics and passed
-focused review. Its authorized retry reached only remote preflight and made
-no project file, marker, service, hardware-state, or command change because
-the runner required the installation preserved by its own cleanup to be
-absent. The commissioning runner is retired for recovery. No further target
-action is authorized, and current Pod power state is not confirmed.
-
-## Direct Prime Is Retired
-
-Do not run D-1 or repair its HDLC parser. The latest capture was 57/57
-CRC-valid after correct byte de-stuffing, and it positively proved normal
-cancel and inactive prime state. Stock Frank already implements that
-transport correctly and is the selected hardware owner.
+All custom units are stopped and the enable marker is absent. The target still
+has the old protocol core. The Pod is powered on, but its PCAL state must be
+returned to cold by a power cycle before the fixed initializer runs again.
 
 ## Exact Next Sequence
 
-1. After separate owner authorization, read only:
-   - `journalctl -u eight-local-frank-bridge.service --no-pager -b -1`
-   - `journalctl -u eight-local-frank-bridge.service --no-pager -b`
-2. If those retained journals identify the bridge failure, correct only that
-   cause offline and review it.
-3. If they do not, build and review one small bridge-only recovery
-   transaction. It must:
-   - verify the existing installed hashes;
-   - replace only the bridge script;
-   - recreate the enable marker;
-   - start only `eight-local-frank-bridge.service` (which pulls runtime);
-   - require bridge `ActiveState=active` and `SubState=running`;
-   - reject a condition-skipped start and capture the bridge journal; and
-   - stop bridge/runtime and remove the marker.
-4. Hardware initialization and `eight-local-frank.service` are explicitly
-   outside that bridge-only action and require separate owner authorization.
+1. Obtain focused review PASS for
+   `scripts/run_pod3_frank_installed_command14_once.sh` and its tests.
+2. Reconfirm Firewalla isolation and smart-plug access.
+3. Power the Pod off, then on, to restore the exact cold PCAL state.
+4. Obtain fresh authority for one attended installed command-14 transaction.
+5. Stage only the reviewed transaction and core beneath `/run`, verify their
+   hashes, and execute exactly once.
+6. On PASS, retain the first privacy-filtered status and keep the four
+   read-only services active for the MQTT step.
+7. On any failure, retain its bounded journal evidence, confirm cleanup,
+   power the Pod off, and diagnose only the reported cause.
 
-The bridge-only transaction should remain roughly 50 lines and below 100
-lines. If it needs a provisioning state machine, retry mode, or another
-general commissioning framework, stop: the abstraction is wrong.
+The transaction must issue no prime, temperature, duration, command-18, or
+other actuator request. Its accepted first status has `priming=false` and
+both remaining durations equal to zero. It must also prove Frank has no open
+`/dev/i2c-1` descriptor.
 
-During read-only commissioning:
+## After Command 14 Passes
 
-- a bridge fault stops Frank, but the bridge may restart alone while Frank
-  remains down; restart the reviewed Frank transaction explicitly;
-- never restart `eight-local-frank-runtime.service` alone while the bridge
-  or Frank is live; and
-- reconfirm the Firewalla permanent-MAC isolation policy. Target systemd
-  reports `-SECCOMP`, so `RestrictAddressFamilies=`, `LockPersonality=`,
-  and `RestrictSUIDSGID=` are portability-only and provide no enforcement
-  or expected `EAFNOSUPPORT` symptom on this build.
+Implement only two deliverables:
 
-The first Frank session is read-only. It must:
+1. A Frank control adapter using native levels `-100..100`, bounded thermal
+   leases, command-18 stop with inactive confirmation, bounded prime, and the
+   independent PCAL reset fallback.
+2. Bidirectional MQTT plus native Home Assistant discovery for two climate
+   entities and availability/status sensors. The HA adapter owns the documented
+   linear conversion between levels and 55–110 °F around 82.5 °F at level zero.
 
-1. start the bridge listener before Frank;
-2. issue only command 14;
-3. confirm expected status semantics without retaining `sensorLabel`;
-4. measure Sensor readiness instead of using a guessed delay;
-5. prove Frank holds no `/dev/i2c-1` descriptor; and
-6. perform no reset pulse, prime, temperature, duration, or command 18.
+Do not repair or rerun the retired direct-UART prime path.
 
-Do not carry this service-stop behavior into prime control. Stopping the
-bridge or `frankenfirmware` does not stop a pump already commanded by the
-MCU; command 18, inactive status, and the independent reset fallback must be
-wired before command 13 is exposed.
+## Later Refill/Flush Through Frank
 
-If the PCAL initializer aborts after any write, do not hand-write recovery
-registers or run another helper. Keep Frank stopped and power-cycle the Pod
-to restore the exact cold state.
-
-## Later Authorized Refill/Flush Through Frank
-
-Only after the read-only gate passes, command 18 and already-held reset
-handling are reviewed, and the owner grants separate authorization:
+Only after command 18 and reset fallback are wired and separately reviewed:
 
 1. fill and keep the reservoir topped up;
-2. use Frank command 13 with a bridge-enforced interval of at most 120
-   seconds;
-3. stop with command 18 and require inactive command-14 state;
-4. if normal stop is unconfirmed, read PCAL and assert or confirm the exact
-   reset-held state;
-5. stop immediately for leak, dry running, abnormal sound/smell/heat, or
-   reservoir depletion; and
-6. use the smart plug if neither normal stop nor reset hold is confirmed.
-
-No temperature command is part of the refill/flush gate.
+2. start prime through Frank for at most 120 seconds;
+3. send command 18 and require inactive command-14 state;
+4. if normal stop is unconfirmed, assert or confirm the exact PCAL reset-held
+   state; and
+5. use the smart plug if neither normal stop nor reset hold is confirmed.

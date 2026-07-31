@@ -441,12 +441,12 @@ suppression:
 
 | Repository artifact | SHA-256 |
 |---|---|
-| `scripts/pod3_frank_local_control.py` | `aa0bf275a9ed64015fafadcde108f331e3fdc55d40bae4dd6f7d49c103839194` |
-| `tests/test_pod3_frank_local_control.py` | `9c9575612840993c309cd7bb2d7bbf0fc6275757e0f65ea394fa5452880367d3` |
+| `scripts/pod3_frank_local_control.py` | `ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7` |
+| `tests/test_pod3_frank_local_control.py` | `580ef44c4c861ef980c97d67afd94d5b409b307fb0e0a5731b654816243c0dba` |
 
 It originated in branch `agent/frank-local-bridge-core-2026-07-30`; the
 three reviewed artifacts are now preserved in this repository working tree.
-Its 23 focused tests pass. It is not a deployable service: it has no
+Its 22 focused tests pass. It is not a deployable service: it has no
 listener, startup adapter, MQTT layer, or service isolation. A matching
 listener/status adapter and a Frank-state I2C reset candidate now exist
 separately. The reviewed packet assembled the listener into an
@@ -468,7 +468,15 @@ runner had preserved the installed files after its failed start but required
 those files and units to be absent/not-found on retry. That lifecycle
 contradiction retires the monolithic runner for recovery. The persistent
 installation is already complete; repeatable operation uses the installed
-units directly.
+units directly. A later bridge-only diagnostic installed the reviewed
+reason-preserving bridge and reported the exact failure: target Python lacks
+`dataclasses`. It cleaned up without starting hardware or Frank. Commit
+`be40028` replaces the two frozen dataclasses with immutable `__slots__`
+records, removes `decimal`, and narrows the protocol boundary to Frank's
+native integer level. Its 558-test suite passed. A read-only target probe
+then returned exactly `ok` for `enum` and `threading`, completing the known
+deployed import surface without a file write or unit start. The target still
+has the preceding core until the next reviewed commissioning transaction.
 
 The current bridge has no MQTT, prime/stop, or thermal adapter. Existing
 repository MQTT code is publish-only telemetry infrastructure: it has no
@@ -582,16 +590,17 @@ offline implementation.
 11. Completed live/no-change result: the retry stopped in preflight because
     the monolithic runner rejected the installation its own prior cleanup
     preserved. Retire it for recovery rather than adding a two-state mode.
-12. Next separately authorized target action: read the bridge journal for
-    boot `-1` and the current boot before any write or service start.
-13. If retained journals are insufficient, review and run one bridge-only
-    recovery transaction: verify installed hashes, update only the bridge
-    script, create the marker, start only the bridge, require
-    active/running and no condition skip, capture its journal, stop
-    bridge/runtime, and remove the marker.
-14. Separately authorize `eight-local-frank.service`; let systemd pull its
-    reviewed runtime/bridge/hardware dependencies, then validate command-14
-    state, Sensor readiness, and zero Frank `/dev/i2c-1` descriptors.
+12. Completed read-only: neither retained boot journal contained the bridge
+    failure because the target journal is volatile.
+13. Completed diagnostic: the small bridge-only transaction installed the
+    reason-preserving bridge, exposed missing `dataclasses`, and cleaned up.
+    Commit `be40028` removed both unavailable imports; a subsequent target
+    probe proved the remaining `enum` and `threading` imports.
+14. Candidate ready; review and separately authorize
+    `scripts/run_pod3_frank_installed_command14_once.sh`. After a fresh power
+    cycle it verifies the installed hashes, updates only the core, starts the
+    four reviewed units, requires fully inactive command-14 state, and proves
+    Frank holds no `/dev/i2c-1` descriptor.
 15. Build and validate the Frank control adapter: finite thermal leases,
     bounded prime, command 18, inactive confirmation, already-held reset
     handling, and independent reset fallback.
