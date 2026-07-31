@@ -4,10 +4,18 @@
 
 The read-only reset sweep, topology/provenance capture, and final target
 namespace probe are complete. The probe passed all 19 checks and cleaned up
-exactly. A later commissioning start prepared the runtime and initialized
-hardware successfully, but the bridge exited before readiness and Frank
-never started. Cleanup stopped every custom unit and removed the marker; no
-actuator command ran. The owner then powered the Pod off.
+exactly. A later commissioning start installed the reviewed persistent
+files, prepared runtime, and initialized hardware successfully, but the
+bridge exited before readiness and Frank never started. Cleanup stopped
+every custom unit and removed the marker; it intentionally retained the
+installation. No actuator command ran.
+
+Commit `29bf4e3` then preserved the bridge error and all four journals and
+passed focused review. Its authorized retry reached only remote preflight
+and changed no project file, marker, service, hardware state, or command
+because the runner incorrectly required its own retained installation to be
+absent. The commissioning runner is retired for recovery; do not add
+fresh/retry modes.
 
 The current source of truth is `START_HERE.md`; detailed Frank evidence is
 in `docs/frank-local-control-plan.md`.
@@ -59,21 +67,24 @@ Independent Frank findings:
   `fc7ffc75` with one write, and releases back to `fc7ffd75` with one write.
 
 The Frank framing, commands, and status fields are already known from the
-retained source. The offline AF_UNIX listener/session manager passed focused
-review. The volatile runtime and service packet now also passed focused
-independent review. It prepares the exact volatile
-identity/run-info tree and assembles it with a command-14-only bridge and an
-isolated custom Frank unit. All four units are installation-disabled and
-marker-gated; no service was installed or started. Before reset fallback is
-trusted live, commissioning must prove Frank has no `/dev/i2c-1` descriptor.
-The `/run`-only systemd-247 namespace gate is complete. The current
-diagnostic delta preserves the bridge's caught exception type/message and
-journals runtime, hardware, bridge, and Frank. It awaits focused review.
-The prior retry authorization was consumed; no further live run is
+retained source. The reviewed persistent installation now contains the
+runtime preparer, hardware initializer, command-14 bridge, isolated Frank
+unit, private identity tree, and reset helper. The four units are
+installation-disabled and marker-gated; they are stopped and the marker was
+removed after the failed start. Before reset fallback is trusted live,
+commissioning must prove Frank has no `/dev/i2c-1` descriptor.
+
+The next target action is read-only journal retrieval for the bridge's
+previous and current boot. If that does not identify the failure, review one
+small bridge-only transaction before execution. It may update only the
+bridge script and start bridge/runtime; hardware and Frank remain separate.
+The prior authorization was consumed and no further target action is
 authorized.
 The retained stock unit and binary independently prove Frank's
 `Type=notify`/`sd_notify` readiness contract; do not replace it with
 `Type=exec`.
 
-The owner reports the Pod powered off. The approximately 40-second prime
-remains incomplete. This document itself authorizes no live action.
+The last explicit power report before the latest preflight was powered on;
+power-off was requested afterward but not confirmed in the retained
+transcript. Treat power state as unknown. The approximately 40-second prime
+remains incomplete. This document itself authorizes no target action.

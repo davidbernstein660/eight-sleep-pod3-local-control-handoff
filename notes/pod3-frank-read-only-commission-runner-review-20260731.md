@@ -2,10 +2,11 @@
 
 Date: 2026-07-31
 
-Status: original candidate reviewed `PASS`; first start failed closed at the
-bridge; two-change diagnostic delta awaiting focused review
+Status: diagnostic delta reviewed `PASS`; runner retired for recovery after
+its retry preflight rejected the installation preserved by its own cleanup
 
-Live action performed by the diagnostic delta: none
+Live action while creating/reviewing the diagnostic delta: none. A later
+authorized invocation reached only the preflight recorded below.
 
 The original commissioning packet covered two requested changes:
 
@@ -17,7 +18,47 @@ The original commissioning packet covered two requested changes:
    `MANIFEST.sha256`.
 
 The original packet received `PASS` and its one attended authorization was
-consumed. This diagnostic delta grants no new execution authority.
+consumed. Commit `29bf4e3` then received `PASS` for the diagnostic-only
+delta. Neither review grants new execution authority.
+
+## Superseding Lifecycle Finding
+
+One later authorized invocation of commit `29bf4e3` contacted the target and
+returned:
+
+```text
+FRANK_COMMISSION_STAGE=preflight
+```
+
+with remote status 1 and empty stderr. It did not reach stage upload, marker
+creation, hardware initialization, service start, Frank start, UART/I2C
+access, or any command.
+
+The cause is established from the runner and retained prior result. Its
+failed-start cleanup intentionally stops the units and removes the marker
+without uninstalling `/opt/eight-local`, the four unit files, or the private
+identity tree. Its next preflight nevertheless requires the custom units to
+be `not-found`, `/opt/eight-local` to be absent, and `/etc/eight-local` to
+contain only `owner-access-state`. The runner therefore cannot retry the
+state it creates.
+
+The retry stopped before staging, so it also did not install the reviewed
+diagnostic bridge. The target retains the earlier bridge hash
+`598b3e00a328b002062feda3c7fe154b06ee3a865af62bd7c3cec64002c1d5dc`;
+the repository candidate is
+`887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9`.
+
+Do not repair this by adding fresh/retry branches. The runner is retained
+only as the historical one-time installation transaction. Installation and
+repeatable operation are now separate:
+
+1. the reviewed persistent installation already exists;
+2. the next separately authorized action reads the bridge journal for the
+   previous and current boot without writing or starting anything;
+3. only if those journals are insufficient, a small separately reviewed
+   bridge-only transaction may update the bridge script and start
+   bridge/runtime; and
+4. hardware/Frank startup remains a later, separately authorized action.
 
 ## Why The First Commissioning Attempt Stopped
 
@@ -102,7 +143,7 @@ The runner later checks through `/proc/<pid>/root` that
 `owner-access-state` is absent from both the live Frank and bridge
 namespaces.
 
-## Runner Boundary
+## Runner Boundary — Historical
 
 The runner accepts one exact execution token and one fixed SSH destination.
 It requires:
@@ -133,7 +174,7 @@ does not invoke it. No unit references it. The long-running bridge can send
 only privacy-filtered command 14. The transaction contains no command 13,
 18, temperature, duration, MQTT, prime, or other actuator call.
 
-## One Commissioning Transaction
+## One Commissioning Transaction — Historical
 
 After verifying all staged and installed public hashes, the transaction:
 
@@ -159,17 +200,23 @@ If output contains either private identity byte string, the host replaces
 the whole occurrence before display. Other non-printable bytes are escaped.
 Both output streams and the SSH duration are bounded.
 
-## Diagnostic Delta Review Gate
+## Documentation Correction Review Gate
 
-The original seven-point gate already passed. Please return `PASS` or
-`BLOCKED` on only these current changes:
+The diagnostic code already passed. Return `PASS` or `BLOCKED` on only the
+current documentation correction:
 
-1. Does the bridge now retain the caught exception's class and existing
-   message without exposing raw protocol values or identity content?
-2. Does the runner pin the changed bridge bytes and include all four custom
-   units in both journal branches?
-3. Do behavioral tests lock both corrections while leaving command surface,
-   installation, startup, cleanup, and identity handling unchanged?
-4. Do the manifest and artifact hashes cover the exact committed delta?
+1. Does it accurately record that the latest target transaction stopped in
+   preflight and changed no project file, marker, service, hardware state,
+   or command?
+2. Does it retire the commissioning runner for recovery without erasing its
+   historical installation evidence?
+3. Is the next target action strictly read-only previous/current-boot
+   bridge-journal retrieval?
+4. If journals are insufficient, is the proposed bridge-only transaction
+   bounded to installed-hash verification, one bridge-file replacement,
+   marker creation, one bridge start with active/running and condition-skip
+   checks, journal capture, and cleanup—with no hardware or Frank?
+5. Does the roadmap now name both remaining post-status deliverables:
+   the safe Frank control adapter and bidirectional MQTT/HA discovery?
 
-Do not diagnose or change the underlying bridge gate in this review.
+No script, unit, service, protocol, or target action is part of this review.

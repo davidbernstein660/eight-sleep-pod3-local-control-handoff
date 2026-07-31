@@ -7,9 +7,15 @@ cleaned up exactly. Frank, Capybara, custom production units, hardware
 initialization, and actuators did not run. The namespace gate is closed.
 The corrected commissioning runner reached startup: runtime preparation and
 hardware initialization succeeded, the bridge exited before readiness, and
-Frank never started. Cleanup passed and the owner powered the Pod off. The
-current two-change diagnostic delta awaits focused review. No further live
-retry is authorized.
+Frank never started. Cleanup passed, stopped all four units, removed the
+marker, and retained the reviewed installation.
+
+Commit `29bf4e3` corrected the missing bridge/journal diagnostics and passed
+focused review. Its authorized retry reached only remote preflight and made
+no project file, marker, service, hardware-state, or command change because
+the runner required the installation preserved by its own cleanup to be
+absent. The commissioning runner is retired for recovery. No further target
+action is authorized, and current Pod power state is not confirmed.
 
 ## Direct Prime Is Retired
 
@@ -18,34 +24,30 @@ CRC-valid after correct byte de-stuffing, and it positively proved normal
 cancel and inactive prime state. Stock Frank already implements that
 transport correctly and is the selected hardware owner.
 
-## Before First Frank Commissioning
+## Exact Next Sequence
 
-Complete and independently review all offline items first:
+1. Documentation-only review: confirm the commissioning runner is retained
+   only as historical installation evidence and is not used for recovery.
+2. After separate owner authorization, read only:
+   - `journalctl -u eight-local-frank-bridge.service --no-pager -b -1`
+   - `journalctl -u eight-local-frank-bridge.service --no-pager -b`
+3. If those retained journals identify the bridge failure, correct only that
+   cause offline and review it.
+4. If they do not, build and review one small bridge-only recovery
+   transaction. It must:
+   - verify the existing installed hashes;
+   - replace only the bridge script;
+   - recreate the enable marker;
+   - start only `eight-local-frank-bridge.service` (which pulls runtime);
+   - require bridge `ActiveState=active` and `SubState=running`;
+   - reject a condition-skipped start and capture the bridge journal; and
+   - stop bridge/runtime and remove the marker.
+5. Hardware initialization and `eight-local-frank.service` are explicitly
+   outside that bridge-only action and require separate owner authorization.
 
-1. completed/PASS: AF_UNIX listener/session manager and privacy-filtered
-   command 14;
-2. completed/PASS: volatile persistent/deviceinfo tree, exact
-   `capybara.run_info`, and command-14-only service;
-3. completed/PASS: installation-disabled custom Frank units with
-   the MCU update directory inaccessible;
-4. passed on the host: syntax and retained-unit-graph validation;
-5. completed read-only on target: p3 unmounted, `/deviceinfo` confirmed as
-   an independent tmpfs mount requiring the reviewed second bind, target
-   systemd 247 confirmed, and stock Frank hashes matched; and
-6. completed offline and independently reviewed PASS: exact target
-   systemd-247 namespace checker/unit without starting Frank; and
-7. completed live/PASS: the final transient probe passed all 19 checks and
-   cleaned up exactly; and
-8. completed/reviewed: preserve and never read `owner-access-state`, hide
-   all of `/etc/eight-local` from bridge, hardware, and Frank, and execute
-   only through the manifest-covered commissioning runner; and
-9. current candidate/review pending: retain the bridge exception
-   type/message and include all four custom-unit journals. Do not guess at
-   the underlying bridge gate before that evidence exists.
-
-Do not copy files, create the enable marker, install units, or start a
-service until the namespace gate is closed and the owner separately
-authorizes installation.
+The bridge-only transaction should remain roughly 50 lines and below 100
+lines. If it needs a provisioning state machine, retry mode, or another
+general commissioning framework, stop: the abstraction is wrong.
 
 During read-only commissioning:
 

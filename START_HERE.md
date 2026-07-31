@@ -25,11 +25,30 @@ inactive on a dependency failure. Cleanup stopped all custom units, removed
 the marker, and passed. No actuator command ran, `owner-access-state` was
 not read, and the owner powered the Pod off.
 
-The retained output cannot name the bridge cause because the service
-discarded its caught exception and the runner journaled only Frank. The
-current offline delta fixes only those two diagnostic defects and awaits one
-short review. Do not guess at or pre-emptively change the failing bridge
-gate.
+The retained output could not name the bridge cause because the service
+discarded its caught exception and the runner journaled only Frank. Commit
+`29bf4e3` fixed only those two diagnostic defects and independently passed
+focused review.
+
+One later authorized invocation of that reviewed runner reached only
+`FRANK_COMMISSION_STAGE=preflight` and returned status 1 with empty stderr.
+It performed no stage upload, marker creation, hardware initialization,
+service start, Frank start, UART/I2C access, or command. Static review then
+proved the runner was internally non-repeatable: its failed-start cleanup
+deliberately preserved the installed files, while its next preflight
+required those same files and units to be absent/not-found.
+
+The monolithic commissioning runner is therefore retired for recovery. Keep
+it only as the historical one-time installer record; do not add fresh/retry
+state modes. Installation is already complete. Repeatable operation must use
+the installed systemd units directly.
+
+Because the retry stopped before staging, the target still has the
+previously installed generic-error bridge
+`598b3e00a328b002062feda3c7fe154b06ee3a865af62bd7c3cec64002c1d5dc`.
+The reviewed diagnostic bridge
+`887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9`
+exists in Git but was not installed.
 
 ## Goal
 
@@ -51,8 +70,11 @@ Then finish the small first local release with:
 
 Treat these as checkpoint facts to verify before live work:
 
-- The owner confirmed the Pod powered off after the failed-closed bridge
-  start. No further live retry is authorized.
+- The owner powered the Pod off after the failed-closed bridge start, later
+  powered it on for the preflight-only retry, and has not subsequently
+  confirmed power state in the retained transcript. Treat power state as
+  unknown and reconfirm it before any target contact. No live action is
+  authorized.
 - The latest direct prime ran for about 40 seconds before stopping normally;
   the refill/flush is incomplete, so do not infer that the loop is either
   fully drained or fully primed.
@@ -326,20 +348,38 @@ before service teardown can be treated as safe.
    directives on target systemd 247 without starting Frank.
 9. Completed live PASS: the final three-file transient probe passed all 19
    namespace checks and cleaned up exactly. No more probe work remains.
-10. Current offline diagnostic delta, focused review pending: preserve the
-   bridge exception type/message and journal all four custom units. Do not
-   change the bridge gate itself without the resulting evidence. The prior
-   one-retry authorization was consumed.
-11. Add the smallest MQTT adapter and publish native discovery for two
-   climate entities, status/fault
-   sensors, and bounded prime/cancel controls.
-12. Validate command 18, prime/cancel, already-held reset handling, and
-    independent reset through the bridge.
-13. Enable constrained temperature commands only after finite lease/off
-    behavior passes.
+10. Completed offline and independently reviewed PASS: commit `29bf4e3`
+    retains the bridge exception type/message and journals all four custom
+    units.
+11. Completed live/no-change result: the reviewed runner's retry stopped in
+    preflight because it required the installation preserved by its own
+    prior cleanup to be absent. Retire that runner for recovery; do not add a
+    two-state retry mode.
+12. Next target action, only after separate owner authorization: read the
+    bridge journal for the previous and current boot before writing or
+    starting anything:
+    `journalctl -u eight-local-frank-bridge.service --no-pager -b -1` and
+    the same command with `-b`.
+13. Only if retained journals do not answer the failure: build and review
+    one small bridge-only recovery transaction. It must verify the installed
+    hashes, replace only the bridge script, recreate the enable marker,
+    start only the bridge unit, require `ActiveState=active` and
+    `SubState=running`, reject a condition-skipped start, capture the bridge
+    journal, stop bridge/runtime, and remove the marker. It must not start
+    hardware or Frank.
+14. Separately authorize the first Frank command-14 start only after the
+    bridge is proven. Start `eight-local-frank.service` and let systemd pull
+    its reviewed dependencies; then validate status, Sensor readiness, and
+    zero Frank `/dev/i2c-1` descriptors.
+15. Build the explicit Frank control adapter on the reviewed protocol core:
+    bounded setpoints and finite leases, bounded prime, command 18, inactive
+    status confirmation, and independent reset fallback.
+16. Build bidirectional MQTT with a dedicated account/ACL, command
+    subscriptions, ordinary state/availability, and native discovery for
+    two climate entities plus status and maintenance entities.
 
-No architecture review is needed between these steps. Stop only for a failed
-acceptance gate or a genuinely new fact.
+Do not reopen the Frank architecture or revive direct UART. Stop at the
+explicit review and authorization boundaries above.
 
 ## Remaining Implementation Gates
 

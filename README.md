@@ -28,28 +28,31 @@ The direct-UART prime path is retired after its parser rejected valid HDLC
 byte stuffing. The raw capture nevertheless proved normal cancel and inactive
 prime state. Future control uses Frank only.
 
-The exact target identity files are now privately preserved outside Git.
-The fixed Frank hardware initializer and matching one-write reset
-hold/release helpers passed focused independent review on 2026-07-31. An
-offline AF_UNIX listener/session manager with a privacy-filtered,
-command-14-only public surface also passed focused independent review. The
-reviewed offline packet now adds the exact volatile identity/run-info tree,
-an installation-disabled command-14-only service, and an isolated custom
-Frank unit. It contains no MQTT, prime, stop-prime, or temperature-control
-adapter. The target topology and stock-hash gate passed on 2026-07-31.
+The exact target identity files are privately preserved outside Git. The
+Frank hardware initializer, matching one-write reset helpers, AF_UNIX
+listener, privacy-filtered command-14 service, and isolated custom Frank
+unit passed focused independent review on 2026-07-31 and were later
+installed. The units remain installation-disabled and marker-gated. The
+bridge contains no MQTT, prime, stop-prime, or temperature-control adapter.
+The target topology and stock-hash gate passed on 2026-07-31.
 The non-actuating target systemd-247 namespace probe subsequently passed
-all 19 checks and cleaned up exactly. The next live milestone remains an
-attended command-14-only Frank commissioning retry, but it is not currently
-authorized. Runtime and hardware initialization succeeded, but the bridge
-failed before readiness and Frank never started. Cleanup passed and the Pod
-was powered off. A two-change diagnostic delta now preserves the bridge
-exception and journals all four custom units; it awaits focused review. No
-MQTT or actuator control is installed yet.
+all 19 checks and cleaned up exactly. A first real start prepared runtime
+and hardware, but the bridge failed before readiness and Frank never
+started. The diagnostic correction in commit `29bf4e3` passed review.
 
-No further live action or deployment is authorized by these documents.
-Pod power state must be explicitly reconfirmed before later live work. The
-earlier roughly 40-second prime was incomplete, so do not infer that the
-water loop is fully drained or fully primed.
+A later retry exposed that the monolithic commissioning runner was not
+repeatable: it preserved the installed files after failure and then required
+them to be absent on its next preflight. That runner is retired for recovery.
+The one-time installation is already present; repeatable operation now uses
+the installed units directly. The next target action is a separately
+authorized, read-only previous/current-boot bridge-journal capture. No MQTT
+or actuator control is installed yet.
+
+No further target action or deployment is authorized by these documents.
+Pod power state is not currently confirmed and must be explicitly
+reconfirmed before later target contact. The earlier roughly 40-second prime
+was incomplete, so do not infer that the water loop is fully drained or
+fully primed.
 
 ## Repository Integrity
 

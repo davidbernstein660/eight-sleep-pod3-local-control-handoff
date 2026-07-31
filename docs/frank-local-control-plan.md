@@ -443,20 +443,31 @@ three reviewed artifacts are now preserved in this repository working tree.
 Its 23 focused tests pass. It is not a deployable service: it has no
 listener, startup adapter, MQTT layer, or service isolation. A matching
 listener/status adapter and a Frank-state I2C reset candidate now exist
-separately. The current offline candidate assembles the listener into an
-installation-disabled, command-14-only commissioning service and isolates
-stock Frank behind separate runtime/hardware units. The target topology and
-final 19-check systemd-247 namespace gates passed on 2026-07-31; the probe
+separately. The reviewed packet assembled the listener into an
+installation-disabled, command-14-only service, isolated stock Frank behind
+separate runtime/hardware units, and was later installed. The target
+topology and final 19-check systemd-247 namespace gates passed on
+2026-07-31; the probe
 then cleaned up exactly and is closed. The first commissioning attempt
 stopped in outer preflight before any write because
 `/etc/eight-local/owner-access-state` already existed. The corrected runner
 then prepared runtime and hardware successfully, but the bridge exited
 before readiness and Frank never started. Cleanup passed and the Pod was
-powered off. The current diagnostic delta retains the bridge exception and
-all four custom-unit journals; it deliberately does not guess at the
-failing gate.
-It has no MQTT, prime/stop, or thermal adapter. The accompanying core review
-evidence is
+powered off. Commit `29bf4e3` retained the bridge exception and all four
+custom-unit journals and passed review.
+
+The next authorized runner invocation stopped in remote preflight without
+changing a project file, marker, service, hardware state, or command. The
+runner had preserved the installed files after its failed start but required
+those files and units to be absent/not-found on retry. That lifecycle
+contradiction retires the monolithic runner for recovery. The persistent
+installation is already complete; repeatable operation uses the installed
+units directly.
+
+The current bridge has no MQTT, prime/stop, or thermal adapter. Existing
+repository MQTT code is publish-only telemetry infrastructure: it has no
+Frank command subscription or Home Assistant discovery publication. The
+accompanying core review evidence is
 `notes/pod3-frank-local-control-core-review-20260730.md`.
 
 ## Independent Stop Requirement
@@ -559,17 +570,28 @@ offline implementation.
    starting Frank.
 9. Completed live PASS: the final three-file transient namespace probe
    passed all 19 checks and cleaned up exactly. No more probe work remains.
-10. Current diagnostic delta/review pending: retain the bridge exception
-   type/message and journal runtime, hardware, bridge, and Frank. The prior
-   retry authorization was consumed; do not alter the underlying bridge
-   gate until the next retained evidence names it.
-11. First validate socket direction and command-14 state read-only, measure
-   Sensor readiness, and prove Frank has no `/dev/i2c-1` descriptor.
-12. Add MQTT state and native discovery.
-13. Validate command 18, prime/cancel, already-held reset handling, and
-    independent reset through the bridge.
-14. Enable constrained temperature control only after its lease/off/reset
-    behavior passes.
+10. Completed offline and independently reviewed PASS: commit `29bf4e3`
+    retains the bridge exception type/message and all four custom-unit
+    journals.
+11. Completed live/no-change result: the retry stopped in preflight because
+    the monolithic runner rejected the installation its own prior cleanup
+    preserved. Retire it for recovery rather than adding a two-state mode.
+12. Next separately authorized target action: read the bridge journal for
+    boot `-1` and the current boot before any write or service start.
+13. If retained journals are insufficient, review and run one bridge-only
+    recovery transaction: verify installed hashes, update only the bridge
+    script, create the marker, start only the bridge, require
+    active/running and no condition skip, capture its journal, stop
+    bridge/runtime, and remove the marker.
+14. Separately authorize `eight-local-frank.service`; let systemd pull its
+    reviewed runtime/bridge/hardware dependencies, then validate command-14
+    state, Sensor readiness, and zero Frank `/dev/i2c-1` descriptors.
+15. Build and validate the Frank control adapter: finite thermal leases,
+    bounded prime, command 18, inactive confirmation, already-held reset
+    handling, and independent reset fallback.
+16. Build bidirectional MQTT: dedicated credentials/ACL, command
+    subscriptions, state/availability publishing, and native discovery for
+    two climate entities plus status and maintenance entities.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the
