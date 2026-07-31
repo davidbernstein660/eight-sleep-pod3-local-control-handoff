@@ -3,10 +3,10 @@
 ## Checkpoint — 2026-07-31
 
 The read-only reset sweep and target topology/provenance capture are
-complete. The latest namespace attempt failed closed at `verify` because
-the target lacks `systemd-analyze`. Cleanup passed, and it failed before
-runtime inputs or probe startup; Frank, hardware initialization, production
-services, and actuators did not run.
+complete. The latest namespace attempt reached the real checker after the
+outer exact root/p3 preflight passed. It failed closed on a duplicate
+private-root rendering assertion and cleaned up. Frank, hardware
+initialization, production services, and actuators did not run.
 
 The current source of truth is `START_HERE.md`; detailed Frank evidence is
 in `docs/frank-local-control-plan.md`.
@@ -66,10 +66,11 @@ isolated custom Frank unit. All four units are installation-disabled and
 marker-gated; no service was installed or started. Before reset fallback is
 trusted live, commissioning must prove Frank has no `/dev/i2c-1` descriptor.
 The `/run`-only, non-actuating systemd-247 checker/unit remains selected.
-The current offline executor candidate removes fake-root construction,
-production-unit upload, and the unavailable target `systemd-analyze`
-command. It uploads only three artifacts and runs the actual transient
-probe. Focused review and fresh owner authorization are required.
+The reviewed executor now uploads only three artifacts and runs the actual
+transient probe. The current offline correction removes only its duplicate
+private-root rendering check while retaining exact outer root and inner p3
+checks. Focused review returned `PASS`; fresh owner authorization is still
+required.
 The retained stock unit and binary independently prove Frank's
 `Type=notify`/`sd_notify` readiness contract; do not replace it with
 `Type=exec`.

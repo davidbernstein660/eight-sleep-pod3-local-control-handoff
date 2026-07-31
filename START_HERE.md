@@ -6,15 +6,17 @@ This file replaces the former 963-line rolling chronology. The older
 chronology remains recoverable from Git and the evidence notes, but it is
 not a resume guide.
 
-The latest target namespace attempt failed closed at `verify` because the
-target does not contain `systemd-analyze`. It reported
-`FNSP_TRANSACTION_CLEANUP=pass` and failed before runtime-input creation or
-probe startup; Frank, hardware initialization, production services, and
-actuators did not run. The offline replacement removes the entire fake-root
-and target-`systemd-analyze` path, uploads only the checker, probe unit, and
-transaction, and runs the real transient namespace probe. It awaits one
-focused review. No retry is authorized, and Pod power state must be
-explicitly reconfirmed before later live work.
+The reviewed minimum three-file namespace probe reached the real transient
+checker. Its outer preflight positively confirmed `/dev/mmcblk2p1 /` and p3
+unmounted, then the checker failed closed because it redundantly required
+the intentionally transformed private mount namespace to render the root
+source in the same form. It reported
+`FNSP_TRANSACTION_CLEANUP=pass`; Frank, hardware initialization,
+production services, and actuators did not run. The offline correction
+removes only that duplicate private-namespace rendering check while
+retaining the exact outer root preflight and inner p3-unmounted check. It
+passed focused independent review. No retry is authorized by that review,
+and Pod power state must be explicitly reconfirmed before later live work.
 
 ## Goal
 
@@ -312,11 +314,12 @@ before service teardown can be treated as safe.
 8. Completed offline and independently reviewed PASS: a temporary
    `/run`-only checker/unit validates the exact mount namespace and
    directives on target systemd 247 without starting Frank.
-9. Current offline review candidate: remove the unavailable target
-   `systemd-analyze`/fake-root path and all production-unit uploads. The
-   three-file transaction runs only the real transient probe and retains
-   bounded diagnostics. Obtain one focused review, then require fresh owner
-   authorization for one attempt.
+9. The reviewed three-file executor removed target `systemd-analyze`,
+   fake-root construction, and production-unit uploads. Its live run reached
+   the real checker and localized one redundant private-root rendering
+   assertion. Completed offline and independently reviewed PASS: remove only
+   that duplicate assertion while retaining exact outer root and inner p3
+   gates. Fresh owner authorization is required for one final probe attempt.
 10. After that gate and separate owner authorization, install the reviewed
    files, start the bridge listener first, and commission Frank read-only;
    verify connection direction, status semantics, and that Frank holds no

@@ -38,11 +38,13 @@ an installation-disabled command-14-only service, and an isolated custom
 Frank unit. It contains no MQTT, prime, stop-prime, or temperature-control
 adapter. The target topology and stock-hash gate passed on 2026-07-31.
 The non-actuating target systemd-247 checker/unit remains the next live
-gate. The latest attempt failed before probe startup because the target
-lacks `systemd-analyze`; cleanup passed. The current offline candidate
-removes that redundant fake-root validation and uploads only the checker,
-probe unit, and transaction needed to run the real probe. It awaits focused
-review and grants no retry authority.
+gate. The reviewed three-file executor reached the real checker after its
+exact outer root/p3 preflight passed. The checker failed closed on a
+duplicate assumption about how the transformed private namespace renders
+the active root. Cleanup passed. The current offline candidate removes only
+that duplicate representation check, retains exact outer root and inner p3
+checks, and passed focused independent review. That review grants no retry
+authority.
 
 No further live action or deployment is authorized by these documents.
 Pod power state must be explicitly reconfirmed before later live work. The

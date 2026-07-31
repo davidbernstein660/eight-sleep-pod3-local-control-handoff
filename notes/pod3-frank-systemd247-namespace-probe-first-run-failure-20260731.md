@@ -2,8 +2,8 @@
 
 Date: 2026-07-31
 
-Status: two target attempts failed closed; minimum-probe simplification
-awaits focused review; no retry authority
+Status: three target attempts failed closed; private-root rendering
+correction review `PASS`; no retry authority
 
 ## Authority And Preconditions
 
@@ -161,10 +161,10 @@ failure.
 Pod power state was not explicitly reconfirmed after this attempt and must
 be confirmed before any later live work.
 
-## Minimum-probe Replacement Candidate
+## Minimum-probe Replacement
 
-The current offline correction removes the invalid assumption instead of
-adding another compatibility path:
+The reviewed correction removed the invalid assumption instead of adding
+another compatibility path:
 
 - delete all fake-root construction and cleanup;
 - delete target `systemd-analyze` execution;
@@ -184,7 +184,7 @@ host continues to verify all production units against the retained Pod unit
 graph, while the existing static tests require the probe and production
 Frank units to carry the same load-bearing sandbox directives.
 
-Current review artifacts:
+Reviewed artifacts:
 
 ```text
 f27bcad24b8df3f7d611b08e2b467b8ad576a7c57ec71e42422f8d0f2db3cfac  scripts/run_pod3_frank_namespace_probe_once.py
@@ -192,16 +192,88 @@ cb97cb78f3138df8229ba8c4fa874d4be1f969445d5b9fce0f6239723a26d0b8  scripts/pod3_f
 06f103a555f9e6588db78cda91ef6b416d01fbbd27769fc3e96275dc988bd923  tests/test_run_pod3_frank_namespace_probe_once.py
 ```
 
+Focused independent review returned `PASS` for all ten requested checks.
+The approved candidate was committed directly to `main` as
+`232e17f33035c6734827a6b0659b5a3535bd3e39` before the next live attempt.
+
+## Third Authorized Target Attempt
+
+After the owner confirmed the Pod powered on, Firewalla remained confirmed,
+and authorized exactly one attended non-actuating probe, the approved
+runner returned:
+
+```text
+FNSP_RUNNER_STATUS=failed
+FNSP_RUNNER_ERROR=the target namespace transaction failed; bounded diagnostics follow
+FNSP_RUNNER_REMOTE_RETURN_CODE=1
+FNSP_RUNNER_REMOTE_STDOUT_BEGIN
+FNSP_LAST_STAGE=probe-start
+FNSP_TRANSACTION_CLEANUP=pass
+FNSP_RUNNER_REMOTE_STDOUT_END
+FNSP_RUNNER_REMOTE_STDERR_BEGIN
+Job for eight-local-frank-namespace-probe.service failed because the control process exited with error code.
+See "systemctl status eight-local-frank-namespace-probe.service" and "journalctl -xe" for details.
+FNSP_STATUS=failed
+FNSP_ERROR=active root source is not exact
+FNSP_RUNNER_REMOTE_STDERR_END
+```
+
+This exact result proves:
+
+- every earlier `target-state` check passed, including exact
+  `findmnt -n -o SOURCE,TARGET /` output `/dev/mmcblk2p1 /` and p3 absent
+  from the outer mount table;
+- the real transient unit and checker started;
+- the checker's separate p3-mounted condition did not fire;
+- the later duplicate condition requiring the transformed private
+  namespace's `/proc/self/mountinfo` to render `/dev/mmcblk2p1` exactly did
+  fire; and
+- cleanup passed.
+
+Frank, Capybara, hardware initialization, production services, UART, I2C,
+GPIO, block writes, and actuators remained unreachable.
+
+## Private-root Rendering Correction Candidate
+
+The offline correction removes only `EXPECTED_ROOT_SOURCE` and the
+private-namespace root-line rendering requirement from
+`_require_p3_unmounted()`. It retains:
+
+- the exact outer `/dev/mmcblk2p1 /` preflight;
+- the outer p3-unmounted mount-table check;
+- the inner checker's independent `/dev/mmcblk2p3` rejection; and
+- every namespace, capability, device-cgroup, firmware-directory, runtime,
+  process, evidence, and cleanup check.
+
+One checker test proves that a transformed private root such as `/dev/root`
+is accepted while any `/dev/mmcblk2p3` mount remains rejected. One runner
+test pins the exact outer root preflight.
+
+Current review artifacts:
+
+```text
+8f16289aa3b5be05f0e83c54c30e383ab200ad1c48adc755f29ab68bb3ddb25a  scripts/check_pod3_frank_namespace_once.py
+e6e153101c737eb98bd0c0f83bde698b01bcf5ca3eabd4d06db662b2f8a8d44b  scripts/pod3_frank_namespace_transaction.sh
+50b6d0f1413a771c4e26476e20814acc9bf7d69110f6ae55e59017f0de97da3c  scripts/run_pod3_frank_namespace_probe_once.py
+539bbd1aba732ae4b532beb1c1bdf2d24075e5afac5af8b9556ffc794f9484ca  tests/test_pod3_frank_namespace_probe.py
+afe4d980bfc5f256d3efe96bbefb714646b909e15e3abbda29c6509c69e1cc2f  tests/test_run_pod3_frank_namespace_probe_once.py
+```
+
 ## Retry Boundary
 
-Do not retry until the minimum-probe replacement receives focused review
-`PASS`. A later attempt still requires:
+Focused independent review returned `PASS` for the private-root rendering
+correction. A later attempt still requires:
 
 1. explicit Pod power-state confirmation;
 2. owner confirmation that the Firewalla policy remains current;
 3. fresh owner authorization;
 4. owner-confirmed Pod power-on; and
 5. exactly one invocation, with no attempt to infer or bypass a failed gate.
+
+This is the final probe attempt. If it fails on probe scaffolding rather
+than a real production-unit property, do not add another probe mechanism;
+stop probe work and require separate owner authority before any production
+installation or Frank start.
 
 This note grants no Pod power, SSH, service, installation, Frank, hardware,
 MQTT, Home Assistant, commit, or deployment authority.

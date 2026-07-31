@@ -127,6 +127,33 @@ class FrankNamespaceProbeTests(unittest.TestCase):
         self.assertNotIn("ExecStop=", text)
         self.assertNotIn("Restart=", text)
 
+    def test_p3_gate_does_not_pin_private_root_mount_rendering(self) -> None:
+        transformed_root = (
+            "36 25 179:1 / / ro,relatime - ext4 /dev/root ro\n"
+        )
+        with mock.patch.object(
+            probe,
+            "_read_text_limited",
+            return_value=transformed_root,
+        ):
+            probe._require_p3_unmounted()
+
+        p3_mounted = (
+            transformed_root
+            + "44 36 179:3 / /mnt/p3 ro,relatime "
+            "- ext4 /dev/mmcblk2p3 ro\n"
+        )
+        with mock.patch.object(
+            probe,
+            "_read_text_limited",
+            return_value=p3_mounted,
+        ):
+            with self.assertRaisesRegex(
+                probe.FrankNamespaceProbeError,
+                "p3 is mounted",
+            ):
+                probe._require_p3_unmounted()
+
     def test_process_security_parser_and_cap_sys_admin_gate(self) -> None:
         safe = (
             "CapEff:\t0000000000000000\n"

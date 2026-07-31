@@ -2,14 +2,14 @@
 
 ## Current Boundary — 2026-07-31
 
-The latest target namespace attempt failed closed at `verify` because
-`systemd-analyze` is absent on the target. Cleanup passed, and failure
-preceded runtime-input creation and probe startup. Frank, Capybara, custom
-production units, hardware initialization, and actuators did not run. The
-replacement candidate deletes that redundant fake-root path and uploads
-only the three artifacts needed by the real transient probe. No further
-live step is presently authorized. Pod power state must be explicitly
-reconfirmed before later live work.
+The reviewed minimum three-file transaction reached the real transient
+checker. The outer preflight passed exact `/dev/mmcblk2p1 /` and p3
+unmounted; the checker then rejected the private namespace's transformed
+root-source rendering. Cleanup passed. Frank, Capybara, custom production
+units, hardware initialization, and actuators did not run. The offline
+candidate removes only that duplicate inner rendering check while retaining
+the exact outer root and inner p3 gates. No further live step is authorized.
+Pod power state must be explicitly reconfirmed before later live work.
 
 ## Direct Prime Is Retired
 
@@ -34,9 +34,10 @@ Complete and independently review all offline items first:
    systemd 247 confirmed, and stock Frank hashes matched; and
 6. completed offline and independently reviewed PASS: exact target
    systemd-247 namespace checker/unit without starting Frank; and
-7. focused review pending: the minimum three-file executor that removes
-   fake-root construction, production-unit upload, and the unavailable
-   target `systemd-analyze` command.
+7. completed/PASS: removed the duplicate private-root rendering assertion
+   exposed by the real probe while retaining the exact transaction
+   preflight and the checker's p3-unmounted gate. One final probe attempt
+   requires fresh owner authorization.
 
 Do not copy files, create the enable marker, install units, or start a
 service until the namespace gate is closed and the owner separately

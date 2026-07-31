@@ -64,11 +64,11 @@ PINNED_ARTIFACTS: Final[
     Mapping[str, Tuple[str, int]]
 ] = {
     "scripts/pod3_frank_namespace_transaction.sh": (
-        "cb97cb78f3138df8229ba8c4fa874d4be1f969445d5b9fce0f6239723a26d0b8",
+        "e6e153101c737eb98bd0c0f83bde698b01bcf5ca3eabd4d06db662b2f8a8d44b",
         0o755,
     ),
     "scripts/check_pod3_frank_namespace_once.py": (
-        "5b9f24ca97316b9e1cc8338df20ff639ca641f4323172e33fb5eb3b13e5a2152",
+        "8f16289aa3b5be05f0e83c54c30e383ab200ad1c48adc755f29ab68bb3ddb25a",
         0o755,
     ),
     "systemd/eight-local-frank-namespace-probe.service": (

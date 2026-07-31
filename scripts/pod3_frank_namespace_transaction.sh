@@ -136,7 +136,7 @@ do
 done
 
 printf '%s  %s\n' \
-    5b9f24ca97316b9e1cc8338df20ff639ca641f4323172e33fb5eb3b13e5a2152 \
+    8f16289aa3b5be05f0e83c54c30e383ab200ad1c48adc755f29ab68bb3ddb25a \
     "$STAGE/scripts/check_pod3_frank_namespace_once.py" \
     a324e0d497f76187c1d0448f2b91494c6578f4ee1c8d072454926ff3ad2346a3 \
     "$STAGE/systemd/eight-local-frank-namespace-probe.service" \

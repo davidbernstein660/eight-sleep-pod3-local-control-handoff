@@ -87,7 +87,6 @@ PROC_MOUNTINFO: Final = pathlib.Path("/proc/self/mountinfo")
 PROC_FD: Final = pathlib.Path("/proc/self/fd")
 CGROUP_DEVICES_ROOT: Final = pathlib.Path("/sys/fs/cgroup/devices")
 
-EXPECTED_ROOT_SOURCE: Final = "/dev/mmcblk2p1"
 FORBIDDEN_P3_SOURCE: Final = "/dev/mmcblk2p3"
 EXPECTED_DAC_SOCKET: Final = "/run/eight-local/dac.sock"
 EXPECTED_SYSTEMD_VERSION: Final = "247"
@@ -328,15 +327,6 @@ def _require_p3_unmounted() -> None:
     mountinfo = _read_text_limited(PROC_MOUNTINFO, MAX_SMALL_FILE_BYTES)
     if FORBIDDEN_P3_SOURCE in mountinfo:
         raise FrankNamespaceProbeError("p3 is mounted")
-    root_lines = []
-    for line in mountinfo.splitlines():
-        fields = line.split()
-        if " - " in line and len(fields) > 4 and fields[4] == "/":
-            root_lines.append(line)
-    if len(root_lines) != 1 or EXPECTED_ROOT_SOURCE not in root_lines[0]:
-        raise FrankNamespaceProbeError(
-            "active root source is not exact"
-        )
 
 
 def _device_cgroup_file(cgroup_text: str) -> pathlib.Path:

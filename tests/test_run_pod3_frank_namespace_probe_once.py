@@ -247,6 +247,10 @@ class FrankNamespaceRunnerTests(unittest.TestCase):
 
     def test_remote_transaction_is_single_unit_and_fail_closed(self) -> None:
         text = TRANSACTION_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            'findmnt -n -o SOURCE,TARGET /)" = "/dev/mmcblk2p1 /"',
+            text,
+        )
         self.assertEqual(text.count('systemctl start "$PROBE_NAME"'), 1)
         self.assertNotIn("systemctl start eight-local-frank", text)
         self.assertNotIn("frankenfirmware &", text)

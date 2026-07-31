@@ -2,8 +2,8 @@
 
 Date: 2026-07-31
 
-Status: minimum three-file probe simplification awaits focused review; no
-target retry authority
+Status: private-root rendering correction review `PASS`; no target retry
+authority
 
 Live authority: none
 
@@ -189,8 +189,8 @@ unexpected leftover instead makes `rmdir` fail and requires a power cycle.
 
 ## Host Evidence
 
-The original 11 focused probe tests and 13 integrated-runner tests currently
-pass. The complete host suite is 543/543. Together they prove:
+The 12 focused probe tests and 13 integrated-runner tests currently pass.
+The complete host suite is 544/544. Together they prove:
 
 - Python-3.9 parsing;
 - absence of file-write, mount, ioctl, UART/I2C-open, socket-connect, and
@@ -304,11 +304,11 @@ granted no retry authority.
 8. Do all active documents keep the original cause unknown and grant no
    retry, Pod power, SSH, service, installation, or Frank authority?
 
-## Minimum Three-file Probe Simplification Review Gate
+## Minimum Three-file Probe Simplification Review Gate — PASS
 
-The later target attempt reached `verify` and proved the target does not
+The earlier target attempt reached `verify` and proved the target does not
 contain `systemd-analyze`. It failed before runtime-input creation or probe
-startup and reported cleanup `pass`. The current candidate deletes that
+startup and reported cleanup `pass`. The reviewed candidate deleted that
 entire fake-root path rather than adding a substitute.
 
 Current review artifacts:
@@ -348,6 +348,58 @@ Please return `PASS` or one concrete blocker after checking:
 10. Do 13 focused runner tests, the complete 543-test suite, shell checks,
    host unit-graph verification, and `MANIFEST.sha256` all pass against the
    exact candidate hashes?
+
+Focused independent review returned `PASS` on all ten checks. The approved
+candidate was committed directly to `main` as
+`232e17f33035c6734827a6b0659b5a3535bd3e39`.
+
+## Private-root Rendering Correction Review Gate — PASS
+
+The next authorized run passed the transaction's exact outer
+`/dev/mmcblk2p1 /` and p3-unmounted checks, reached the real transient
+checker, then returned
+`FNSP_ERROR=active root source is not exact`,
+`FNSP_LAST_STAGE=probe-start`, and cleanup `pass`. The checker had
+duplicated the outer root check using the intentionally transformed private
+namespace's `/proc/self/mountinfo` representation.
+
+Current review artifacts:
+
+```text
+8f16289aa3b5be05f0e83c54c30e383ab200ad1c48adc755f29ab68bb3ddb25a  scripts/check_pod3_frank_namespace_once.py
+e6e153101c737eb98bd0c0f83bde698b01bcf5ca3eabd4d06db662b2f8a8d44b  scripts/pod3_frank_namespace_transaction.sh
+50b6d0f1413a771c4e26476e20814acc9bf7d69110f6ae55e59017f0de97da3c  scripts/run_pod3_frank_namespace_probe_once.py
+539bbd1aba732ae4b532beb1c1bdf2d24075e5afac5af8b9556ffc794f9484ca  tests/test_pod3_frank_namespace_probe.py
+afe4d980bfc5f256d3efe96bbefb714646b909e15e3abbda29c6509c69e1cc2f  tests/test_run_pod3_frank_namespace_probe_once.py
+```
+
+Please return `PASS` or one concrete blocker after checking:
+
+1. Does `probe-start` prove every preceding outer target-state gate passed,
+   including exact `/dev/mmcblk2p1 /` and p3 unmounted?
+2. Does the code remove only the private namespace's root-source rendering
+   requirement while retaining the checker's independent
+   `/dev/mmcblk2p3` rejection?
+3. Are every other namespace, firmware-directory, capability,
+   device-cgroup, descriptor, process, evidence, and cleanup check
+   unchanged?
+4. Do the checker hash, transaction's checker pin, runner's checker and
+   transaction pins, and all archive/cleanup boundaries match exactly?
+5. Do tests accept a transformed private-root rendering, reject p3, and pin
+   the exact outer root preflight?
+6. Is the live command/start/hardware surface unchanged: one transient
+   probe only, with Frank, production units, UART, I2C, GPIO, block writes,
+   and actuators unreachable?
+7. Do active docs preserve the exact failed result and grant no retry or
+   installation authority?
+8. Do 13 runner tests, 12 probe tests, the complete 544-test suite, shell
+   checks, host unit-graph verification, and `MANIFEST.sha256` pass against
+   the exact candidate bytes?
+
+Focused independent review returned `PASS` on all eight checks. It matched
+all five hashes and independently confirmed 13 runner tests, 12 probe tests,
+544/544 complete tests, 302/302 manifest entries, and clean shell checks.
+This review grants no retry, installation, or Frank-start authority.
 
 The older construction gates below are retained as history. They are not
 the current review scope.
