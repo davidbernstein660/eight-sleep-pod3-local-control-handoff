@@ -62,11 +62,13 @@ immutable `__slots__` classes and removes `decimal`. Its checkpoint passed
 A read-only live probe then proved the remaining `enum` and `threading`
 imports. The target still needs the new core installed.
 
-The monolithic installer and bridge diagnostic are retired. The next
-candidate had been one installed-system command-14 transaction, but
-independent review found blocking cleanup, evidence, freshness, process, I2C
-proof, and test defects. It must be hardened and re-reviewed offline before
-any live authority is considered. No MQTT or actuator control is installed.
+The monolithic installer and bridge diagnostic are retired; the monolithic
+runner now rejects even its historical execution token before platform
+access. The current branch contains an offline-only replacement staging owner,
+installed-system command-14 transaction, sequenced/fresh status format,
+protected evidence path, and executable failure harness. This candidate
+still requires independent review of its exact commit before any live
+authority is considered. No MQTT or actuator control is installed.
 
 The current verification state is maintained only in `START_HERE.md`.
 

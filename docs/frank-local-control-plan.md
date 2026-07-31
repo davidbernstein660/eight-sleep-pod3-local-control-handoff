@@ -660,9 +660,10 @@ Frank command subscription or Home Assistant discovery publication. The
 accompanying core review evidence is
 `notes/pod3-frank-local-control-core-review-20260730.md`.
 
-The current status document also lacks a sequence and generation time, and
-the service converts `FrankProtocolError` and `FrankTransportError` into the
-same silent unavailable document. Before commissioning it must:
+The installed target status document still lacks a sequence and generation
+time, and its service converts `FrankProtocolError` and
+`FrankTransportError` into the same silent unavailable document. The current
+offline candidate adds:
 
 - log a bounded exception class and identity-free reason without payload
   values;
@@ -673,10 +674,12 @@ same silent unavailable document. Before commissioning it must:
 
 ## Command-14 Commissioning Acceptance
 
-The committed
-`scripts/run_pod3_frank_installed_command14_once.sh` is retained as a design
-candidate, not an executable transaction. Its next revision must satisfy all
-of these before live review:
+The current
+`scripts/run_pod3_frank_installed_command14_once.sh` and its host-side staging
+owner `scripts/run_pod3_frank_installed_command14_once.py` are offline
+implementation candidates, not live-authorized transactions. Their exact
+commit must receive independent review against all of these before any live
+review:
 
 1. perform service stop and marker removal before any potentially blocking
    evidence output, with external time bounds;
@@ -701,14 +704,14 @@ of these before live review:
 10. require power-off after the observation because software teardown does
     not restore the PCAL hardware state.
 
-The nine static source assertions are insufficient. An executable harness
-must cover normal success, every failure stage, signal delivery, a missing or
-dead Frank process, empty/unreadable descriptor state, stale status, core-copy
-failure, blocked/bounded evidence commands, cleanup failure, and successful
-teardown. The generic systemd graph check now reports `PASS`; it must remain
-fail-closed rather than ever treating a missing fixture as `SKIP`. The existing
-`test_success_is_explicit_and_leaves_services_active` test actively enforces
-the retired success behavior and must be replaced, not worked around.
+The replacement executable harness covers normal success, staged tamper,
+every transaction stage, all three handled signals, a missing or dead Frank
+process, empty/unreadable descriptor state, stale/unsequenced/mis-mode status,
+core-copy failure, blocked/bounded evidence commands, cleanup failure,
+historical/new installed-state retry, and successful teardown. Independent
+review must prove these tests discriminate rather than merely pass. The
+generic systemd graph check reports `PASS`; it must remain fail-closed rather
+than ever treating a missing fixture as `SKIP`.
 
 No backup-derived stock root is needed for offline graph lint. The pinned
 generic systemd-247 target fixture contains no Pod material and is safe to
@@ -903,13 +906,13 @@ from this checkpoint is:
 1. **Offline reproducibility repair — complete at reviewed `5c64c2a`:**
    deterministically test the two passive-capture termios boundaries and meet
    the repeated-run gate in `NEXT_PHYSICAL_STEPS.md`.
-2. **Offline transaction hardening and executable tests:** satisfy gates 2–5
-   and 8–10. This is the largest remaining offline work package, including
-   fail-closed runner behavior, non-vacuous process/descriptor proof,
-   protected evidence, success teardown, and executable failure-path tests.
-3. **Offline bridge diagnosability and freshness:** satisfy gates 6–7 so a
-   failed run reports a bounded identity-free reason and stale or
-   wrong-process status cannot pass.
+2. **Offline transaction hardening and executable tests — candidate awaiting
+   review:** satisfy gates 2–5 and 8–10 with fail-closed runner behavior,
+   non-vacuous process/descriptor proof, protected evidence, success teardown,
+   and executable failure-path tests.
+3. **Offline bridge diagnosability and freshness — candidate awaiting
+   review:** satisfy gates 6–7 so a failed run reports a bounded
+   identity-free reason and stale or wrong-process status cannot pass.
 4. **Offline generic systemd-247 fixture and verifier — complete at reviewed
    `6d94bea`:** gates 11–12 use the checked-in non-Pod target fixture and a
    fail-closed real verifier `PASS`. Pod-specific collision/enablement

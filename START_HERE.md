@@ -37,8 +37,12 @@ that measurement.
   not prove absence of a Pod-specific unit-name collision or external live
   enablement link; check those read-only during a later authorized live
   preflight.
-- Only 74 baseline tests cover the active Frank path, and the nine tests for
-  the new commissioning runner are static source assertions.
+- The current branch replaces the nine static installed-runner assertions
+  with an executable transaction/staging harness and adds fresh sequence/time
+  status fields plus bounded identity-free bridge failure classes. The
+  candidate remains offline-only and unreviewed until its exact commit,
+  focused results, full-suite results, systemd verifier, and manifest receive
+  independent PASS.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -51,8 +55,9 @@ that measurement.
   separate reviewed decision.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
-- Independent review found the committed command-14 runner unsafe to execute
-  unchanged. It has not received live authority.
+- Independent review found the preceding command-14 runner unsafe to execute.
+  The replacement candidate has not received independent review or live
+  authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
   small reviewed commits and push promptly, or move the working tree to
   persistent storage before larger implementation work.
@@ -62,10 +67,10 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Offline Verification And Review Only
+## Single Next Action — Finish Offline Verification And Review Only
 
-Harden the command-14 commissioning path and its tests. The reviewed change
-must:
+Verify and independently review the command-14 commissioning candidate and
+its tests. The reviewed change must:
 
 1. make cleanup precede evidence output and bound service stop and journal
    collection;
