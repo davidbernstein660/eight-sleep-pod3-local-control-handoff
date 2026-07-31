@@ -188,7 +188,10 @@ five direct helpers' source-level live refusals, the telemetry runtime's
 disabled deployment/identity gates, exclusion of all six from active Frank
 artifacts, and this canonical inventory. This is repository enforcement of
 the selected architecture, not containment against a root user deliberately
-invoking retained historical source.
+invoking retained source. Its dynamic discovery currently relies on the
+repository convention `import termios` plus the literal
+`termios.tcsetattr(`; no alternate or aliased `tcsetattr` import exists, but
+introducing one would require extending the policy test.
 
 ## Independently Authenticated Inputs
 
@@ -440,7 +443,10 @@ that graph, and the verifier returns status 2 rather than `SKIP` when its
 fixture is absent. This is useful syntax/order lint, not a substitute for the
 already-completed target-systemd namespace proof. It cannot detect a
 Pod-specific unit-name collision or an external live enablement link; those
-facts belong in a read-only commissioning preflight.
+facts belong in a read-only commissioning preflight. The Debian package is
+not committed, so its SHA-256 is a provenance claim rather than a test-time
+re-download verification; `MANIFEST.sha256` pins the reviewed extracted
+target content.
 
 The command-14-only failure posture is intentionally conservative:
 
@@ -904,11 +910,11 @@ from this checkpoint is:
 3. **Offline bridge diagnosability and freshness:** satisfy gates 6–7 so a
    failed run reports a bounded identity-free reason and stale or
    wrong-process status cannot pass.
-4. **Offline generic systemd-247 fixture and verifier — candidate
-   implemented, review pending:** satisfy gates 11–12 with the checked-in
-   non-Pod target fixture and a fail-closed real verifier `PASS`. Defer
-   Pod-specific collision/enablement inspection to the read-only live
-   preflight; do not touch the backup for this check.
+4. **Offline generic systemd-247 fixture and verifier — complete at reviewed
+   `6d94bea`:** gates 11–12 use the checked-in non-Pod target fixture and a
+   fail-closed real verifier `PASS`. Pod-specific collision/enablement
+   inspection remains in the read-only live preflight; do not touch the
+   backup for this check.
 5. **Offline verification and review:** satisfy gate 13 by running the
    required focused, repeated, full, manifest, and unit-graph checks and
    obtaining independent review of the exact diff.

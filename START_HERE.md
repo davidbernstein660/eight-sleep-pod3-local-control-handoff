@@ -28,25 +28,27 @@ that measurement.
   deterministic tests fail symmetrically against the old scripts. Follow-up
   `af16c5e` records the racing-owner input-discard trade, corrects owner-gate
   metadata, and makes the six-path manual-termios quarantine self-maintaining.
-- The systemd verifier candidate now defaults to a checked-in, non-Pod
+- The reviewed systemd verifier at `6d94bea` defaults to a checked-in, non-Pod
   fixture containing the generic target set from Debian systemd 247. It
-  fails with status 2 if that fixture is absent and passes locally. The five
-  candidate units have no `[Install]` section and all explicit dependencies
+  fails with status 2 if that fixture is absent and passed independent
+  verification and fault injection. The five candidate units have no
+  `[Install]` section and all explicit dependencies
   stay in their closed `eight-local-frank-*` subgraph. This generic check does
   not prove absence of a Pod-specific unit-name collision or external live
   enablement link; check those read-only during a later authorized live
-  preflight. The follow-up and verifier delta still require independent
-  review before they are recorded complete.
+  preflight.
 - Only 74 baseline tests cover the active Frank path, and the nine tests for
   the new commissioning runner are static source assertions.
-- One 583-test validation run exposed a separate existing timing failure in
-  the retired prime test
-  `test_signal_during_final_prestart_parse_prevents_start`: its fifth-parse
-  signal arrived at the earlier “before prime start” checkpoint instead of
-  the intended final-parse checkpoint. Thirty focused reruns and the
-  immediately repeated full suite passed. Neither the retired source nor its
-  test was changed; keep that path quarantined and treat this as separate
-  reproducibility debt rather than hiding the red run.
+- The retired prime test module has at least three load-sensitive tests. One
+  ordinary full-suite run exposed
+  `test_signal_during_final_prestart_parse_prevents_start`; independent review
+  then observed two different failures in 120 loaded module runs:
+  `test_bootloader_evidence_after_corruption_blocks_cancel` and
+  `test_each_known_malformed_frame_relocks_then_cancels`. Neither the retired
+  source nor its tests changed anywhere in the gate-1 work. Keep the path
+  quarantined and the full suite blocking for now: a red run remains red and
+  must be recorded, not repaired, excluded, or counted as a pass without a
+  separate reviewed decision.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
 - Independent review found the committed command-14 runner unsafe to execute
@@ -62,15 +64,8 @@ that measurement.
 
 ## Single Next Action — Offline Verification And Review Only
 
-Obtain independent review of the exact post-gate follow-up and generic
-systemd-verifier delta. The review must independently confirm the corrected
-owner-gate metadata, irreversible racing-owner input-discard disclosure,
-dynamic eight-path manual-termios invariant, fixture provenance and generic
-scope, closed candidate-unit graph, default verifier `PASS`, and missing
-fixture status 2. No Pod or backup-drive operation is needed.
-
-After that small review closes, harden the command-14 commissioning path and
-its tests. The reviewed change must:
+Harden the command-14 commissioning path and its tests. The reviewed change
+must:
 
 1. make cleanup precede evidence output and bound service stop and journal
    collection;

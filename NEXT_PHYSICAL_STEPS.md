@@ -49,15 +49,17 @@ Physical work remains blocked until all of these are true:
    processes, stale status, blocked evidence output, and cleanup failure,
    replacing the current
    `test_success_is_explicit_and_leaves_services_active` assertion;
-11. the checked-in fixture contains only the pinned generic target set from
+11. **Completed and independently reviewed at `6d94bea`:** the checked-in
+    fixture contains only the pinned generic target set from
     Debian's systemd 247 package, with package provenance and license; the
     verifier returns a distinct nonzero failure when that fixture is absent;
     executable tests enforce that all five candidate units lack `[Install]`
     sections and that their explicit dependencies form a closed
     `eight-local-frank-*` subgraph;
-12. the systemd verifier reports `PASS`, not `SKIP`, against that generic
-    graph; this is offline syntax/order lint and does not claim to detect
-    Pod-specific name collisions or external live enablement links; and
+12. **Completed and independently reviewed at `6d94bea`:** the systemd
+    verifier reports `PASS`, not `SKIP`, against that generic graph; this is
+    offline syntax/order lint and does not claim to detect Pod-specific name
+    collisions or external live enablement links; and
 13. the exact code and procedure receive independent review PASS.
 
 Gate 1 repaired offline capture correctness and removed the long known
