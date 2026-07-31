@@ -76,7 +76,7 @@ PINNED_ARTIFACTS: Final[
         0o755,
     ),
     "scripts/run_pod3_frank_read_only_service.py": (
-        "598b3e00a328b002062feda3c7fe154b06ee3a865af62bd7c3cec64002c1d5dc",
+        "887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9",
         0o755,
     ),
     "scripts/pod3_frank_local_control.py": (
@@ -519,10 +519,18 @@ cleanup() {
 full_journal() {
     printf 'FRANK_JOURNAL_BEGIN\n'
     if [ -n "$START_TIME" ]; then
-        journalctl -u eight-local-frank.service \
+        journalctl \
+            -u eight-local-frank-runtime.service \
+            -u eight-local-frank-hardware.service \
+            -u eight-local-frank-bridge.service \
+            -u eight-local-frank.service \
             --since "$START_TIME" --no-pager --output=short-precise || true
     else
-        journalctl -u eight-local-frank.service \
+        journalctl \
+            -u eight-local-frank-runtime.service \
+            -u eight-local-frank-hardware.service \
+            -u eight-local-frank-bridge.service \
+            -u eight-local-frank.service \
             --no-pager --output=short-precise || true
     fi
     printf 'FRANK_JOURNAL_END\n'

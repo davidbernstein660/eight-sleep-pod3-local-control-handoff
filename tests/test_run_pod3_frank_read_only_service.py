@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -14,6 +16,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -239,6 +242,37 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 64)
         self.assertEqual(result.stdout, "")
         self.assertIn("accepts no arguments", result.stderr)
+
+    def test_main_preserves_the_exact_fail_closed_reason(self) -> None:
+        output = io.StringIO()
+        failure = service.FrankReadOnlyServiceError(
+            "status directory metadata is not exact"
+        )
+        with mock.patch.object(
+            service.sys,
+            "argv",
+            ["run_pod3_frank_read_only_service.py"],
+        ), mock.patch.object(
+            service.os,
+            "geteuid",
+            return_value=0,
+        ), mock.patch.object(
+            service.os,
+            "getegid",
+            return_value=0,
+        ), mock.patch.object(
+            service,
+            "FrankUnixListener",
+            side_effect=failure,
+        ), contextlib.redirect_stderr(output):
+            self.assertEqual(service.main(), 1)
+        self.assertEqual(
+            output.getvalue(),
+            (
+                "FRANK_READ_ONLY_ERROR=FrankReadOnlyServiceError: "
+                "status directory metadata is not exact\n"
+            ),
+        )
 
     def test_source_has_no_control_mqtt_uart_or_i2c_operation(self) -> None:
         text = MODULE_PATH.read_text(encoding="utf-8")

@@ -449,10 +449,12 @@ stock Frank behind separate runtime/hardware units. The target topology and
 final 19-check systemd-247 namespace gates passed on 2026-07-31; the probe
 then cleaned up exactly and is closed. The first commissioning attempt
 stopped in outer preflight before any write because
-`/etc/eight-local/owner-access-state` already existed. The current
-hash-pinned commissioning candidate preserves and never content-reads that
-file, hides `/etc/eight-local` from bridge/hardware/Frank, and awaits one
-focused review before the conditionally authorized retry.
+`/etc/eight-local/owner-access-state` already existed. The corrected runner
+then prepared runtime and hardware successfully, but the bridge exited
+before readiness and Frank never started. Cleanup passed and the Pod was
+powered off. The current diagnostic delta retains the bridge exception and
+all four custom-unit journals; it deliberately does not guess at the
+failing gate.
 It has no MQTT, prime/stop, or thermal adapter. The accompanying core review
 evidence is
 `notes/pod3-frank-local-control-core-review-20260730.md`.
@@ -557,11 +559,10 @@ offline implementation.
    starting Frank.
 9. Completed live PASS: the final three-file transient namespace probe
    passed all 19 checks and cleaned up exactly. No more probe work remains.
-10. Current candidate/review pending: use the manifest-covered
-   commissioning runner to preserve `owner-access-state`, install the six
-   scripts and four units, start the listener then Frank, and perform only
-   the attended command-14 checks. The owner conditionally authorized one
-   retry after review `PASS`.
+10. Current diagnostic delta/review pending: retain the bridge exception
+   type/message and journal runtime, hardware, bridge, and Frank. The prior
+   retry authorization was consumed; do not alter the underlying bridge
+   gate until the next retained evidence names it.
 11. First validate socket direction and command-14 state read-only, measure
    Sensor readiness, and prove Frank has no `/dev/i2c-1` descriptor.
 12. Add MQTT state and native discovery.

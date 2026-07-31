@@ -286,6 +286,22 @@ class FrankReadOnlyCommissionRunnerTests(unittest.TestCase):
                 (ROOT / "systemd" / unit).read_text(encoding="utf-8"),
             )
 
+    def test_failure_journal_covers_all_four_custom_units(self) -> None:
+        text = runner._remote_source()
+        start = text.index("full_journal() {")
+        end = text.index("\n}\n\nunit_evidence", start)
+        function = text[start:end]
+        self.assertEqual(function.count("journalctl"), 2)
+        for unit in (
+            "eight-local-frank-runtime.service",
+            "eight-local-frank-hardware.service",
+            "eight-local-frank-bridge.service",
+            "eight-local-frank.service",
+        ):
+            self.assertEqual(function.count("-u {}".format(unit)), 2)
+        self.assertIn('--since "$START_TIME"', function)
+        self.assertIn("--output=short-precise", function)
+
     def test_three_units_hide_entire_etc_tree_runtime_retains_source(
         self,
     ) -> None:

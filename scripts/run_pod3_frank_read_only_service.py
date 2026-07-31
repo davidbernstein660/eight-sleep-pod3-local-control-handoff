@@ -345,9 +345,12 @@ def main() -> int:
         FrankReadOnlyServiceError,
         FrankTransportError,
         OSError,
-    ):
+    ) as error:
         print(
-            "FRANK_READ_ONLY_ERROR=service failed closed",
+            "FRANK_READ_ONLY_ERROR={}: {}".format(
+                type(error).__name__,
+                error,
+            ),
             file=sys.stderr,
         )
         return 1

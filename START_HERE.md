@@ -16,13 +16,20 @@ reported `FNSP_LAST_STAGE=complete`,
 hardware initialization, production services, and actuators did not run.
 The namespace gate is closed.
 
-The first commissioning attempt then stopped in its read-only outer
-preflight before any write because `/etc/eight-local` already contained the
-preserved `owner-access-state`. The file was not read or changed. The
-current committed candidate accepts that exact one-file parent, hides all
-of `/etc/eight-local` from bridge, hardware, and Frank, and runs through one
-hash-pinned repository script. It awaits one focused review before the
-owner's conditionally authorized command-14-only retry.
+The first commissioning attempt stopped in its outer preflight before any
+write because `/etc/eight-local` already contained the preserved
+`owner-access-state`. The corrected runner then passed focused review and
+was used once. Runtime preparation and hardware initialization succeeded,
+but the bridge exited with status 1 before readiness; Frank remained
+inactive on a dependency failure. Cleanup stopped all custom units, removed
+the marker, and passed. No actuator command ran, `owner-access-state` was
+not read, and the owner powered the Pod off.
+
+The retained output cannot name the bridge cause because the service
+discarded its caught exception and the runner journaled only Frank. The
+current offline delta fixes only those two diagnostic defects and awaits one
+short review. Do not guess at or pre-emptively change the failing bridge
+gate.
 
 ## Goal
 
@@ -44,9 +51,8 @@ Then finish the small first local release with:
 
 Treat these as checkpoint facts to verify before live work:
 
-- The owner currently reports the Pod powered on and attended. Reconfirm
-  that fact immediately before the conditionally authorized commissioning
-  retry.
+- The owner confirmed the Pod powered off after the failed-closed bridge
+  start. No further live retry is authorized.
 - The latest direct prime ran for about 40 seconds before stopping normally;
   the refill/flush is incomplete, so do not infer that the loop is either
   fully drained or fully primed.
@@ -320,12 +326,10 @@ before service teardown can be treated as safe.
    directives on target systemd 247 without starting Frank.
 9. Completed live PASS: the final three-file transient probe passed all 19
    namespace checks and cleaned up exactly. No more probe work remains.
-10. Current offline candidate, focused review pending: the hash-pinned
-   commissioning runner preserves `owner-access-state`, installs the
-   reviewed files plus the reset-hold helper, hides `/etc/eight-local` from
-   bridge/hardware/Frank, then commissions command 14 only. After `PASS`,
-   use the owner's separate conditional authorization for exactly one
-   attended retry.
+10. Current offline diagnostic delta, focused review pending: preserve the
+   bridge exception type/message and journal all four custom units. Do not
+   change the bridge gate itself without the resulting evidence. The prior
+   one-retry authorization was consumed.
 11. Add the smallest MQTT adapter and publish native discovery for two
    climate entities, status/fault
    sensors, and bounded prime/cancel controls.

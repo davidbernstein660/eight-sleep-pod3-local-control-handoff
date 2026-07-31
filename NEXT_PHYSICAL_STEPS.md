@@ -5,10 +5,11 @@
 The final minimum three-file namespace probe passed all 19 checks and
 cleaned up exactly. Frank, Capybara, custom production units, hardware
 initialization, and actuators did not run. The namespace gate is closed.
-The first commissioning preflight stopped before any write because it found
-the preserved `owner-access-state`. The corrected hash-pinned runner awaits
-one focused review. After `PASS`, the owner has conditionally authorized one
-attended command-14-only retry. Reconfirm Pod power immediately before it.
+The corrected commissioning runner reached startup: runtime preparation and
+hardware initialization succeeded, the bridge exited before readiness, and
+Frank never started. Cleanup passed and the owner powered the Pod off. The
+current two-change diagnostic delta awaits focused review. No further live
+retry is authorized.
 
 ## Direct Prime Is Retired
 
@@ -35,10 +36,12 @@ Complete and independently review all offline items first:
    systemd-247 namespace checker/unit without starting Frank; and
 7. completed live/PASS: the final transient probe passed all 19 checks and
    cleaned up exactly; and
-8. current candidate/review pending: preserve and never read
-   `owner-access-state`, hide all of `/etc/eight-local` from bridge,
-   hardware, and Frank, and execute only through the manifest-covered
-   commissioning runner.
+8. completed/reviewed: preserve and never read `owner-access-state`, hide
+   all of `/etc/eight-local` from bridge, hardware, and Frank, and execute
+   only through the manifest-covered commissioning runner; and
+9. current candidate/review pending: retain the bridge exception
+   type/message and include all four custom-unit journals. Do not guess at
+   the underlying bridge gate before that evidence exists.
 
 Do not copy files, create the enable marker, install units, or start a
 service until the namespace gate is closed and the owner separately

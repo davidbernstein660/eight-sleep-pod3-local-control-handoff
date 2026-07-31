@@ -38,11 +38,13 @@ an installation-disabled command-14-only service, and an isolated custom
 Frank unit. It contains no MQTT, prime, stop-prime, or temperature-control
 adapter. The target topology and stock-hash gate passed on 2026-07-31.
 The non-actuating target systemd-247 namespace probe subsequently passed
-all 19 checks and cleaned up exactly. The next live milestone is separately
-authorized installation and command-14-only Frank commissioning. Its first
-outer preflight stopped before any write on the preserved
-`owner-access-state`; the committed correction now awaits one focused
-review. No MQTT or actuator control is installed yet.
+all 19 checks and cleaned up exactly. The next live milestone remains an
+attended command-14-only Frank commissioning retry, but it is not currently
+authorized. Runtime and hardware initialization succeeded, but the bridge
+failed before readiness and Frank never started. Cleanup passed and the Pod
+was powered off. A two-change diagnostic delta now preserves the bridge
+exception and journals all four custom units; it awaits focused review. No
+MQTT or actuator control is installed yet.
 
 No further live action or deployment is authorized by these documents.
 Pod power state must be explicitly reconfirmed before later live work. The

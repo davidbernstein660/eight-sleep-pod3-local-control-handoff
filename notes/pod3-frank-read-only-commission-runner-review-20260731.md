@@ -2,11 +2,12 @@
 
 Date: 2026-07-31
 
-Status: candidate awaiting one focused review
+Status: original candidate reviewed `PASS`; first start failed closed at the
+bridge; two-change diagnostic delta awaiting focused review
 
-Live action performed by this delta: none
+Live action performed by the diagnostic delta: none
 
-This packet covers only two requested changes:
+The original commissioning packet covered two requested changes:
 
 1. hide all of `/etc/eight-local` from the bridge, hardware, and Frank
    service namespaces while leaving the runtime preparer's private identity
@@ -15,8 +16,8 @@ This packet covers only two requested changes:
    runner whose inputs are hash-pinned and whose own bytes are covered by
    `MANIFEST.sha256`.
 
-It grants no execution authority. The owner separately authorized one
-attended retry only after this exact candidate receives review `PASS`.
+The original packet received `PASS` and its one attended authorization was
+consumed. This diagnostic delta grants no new execution authority.
 
 ## Why The First Commissioning Attempt Stopped
 
@@ -30,12 +31,39 @@ to be absent. It exited before any write, upload, marker, hardware
 initialization, service start, Frank process, UART/I2C access, or actuator
 command. The existing owner-access file was not read.
 
+## First Start Result
+
+The corrected runner then reached the real start transaction:
+
+- volatile runtime preparation: success;
+- fixed PCAL hardware initialization: success;
+- command-14 bridge: exit status 1 before readiness;
+- Frank: never started; dependency failure only;
+- all custom-unit stop and marker removal: pass;
+- stage cleanup: pass;
+- `owner-access-state` read: no;
+- actuator commands: none; and
+- final owner action: Pod powered off.
+
+The retained evidence did not identify the bridge exception. The bridge
+caught four exception classes but emitted only
+`FRANK_READ_ONLY_ERROR=service failed closed`, discarding the already
+specific message. The runner's `full_journal()` selected only Frank, which
+could record only its downstream dependency failure.
+
+The current delta makes no bridge-gate change. It only:
+
+1. emits `FRANK_READ_ONLY_ERROR=<exception type>: <existing message>`; and
+2. selects runtime, hardware, bridge, and Frank in both journal paths.
+
 ## Candidate Artifacts
 
 | Artifact | SHA-256 |
 |---|---|
-| `scripts/run_pod3_frank_read_only_commission_once.py` | `e692df54a9704c5709df8987d315b5d2710cd9adb16b08ac04008a6cd74518f2` |
-| `tests/test_run_pod3_frank_read_only_commission_once.py` | `284699ca0678a60529f15fc12742ca8a2f445cb983d4cde1c86edd573b906319` |
+| `scripts/run_pod3_frank_read_only_service.py` | `887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9` |
+| `scripts/run_pod3_frank_read_only_commission_once.py` | `49c76659c01ea533548788c4c00a3ac758f968ac497b127736bf8798d3ca17bf` |
+| `tests/test_run_pod3_frank_read_only_service.py` | `5a4cc8343342c041025c9638fa9133bd95e04937819a59773a78308196d2492b` |
+| `tests/test_run_pod3_frank_read_only_commission_once.py` | `b28f9580f566f3de3f296e5e37cb444f67ba3e7ab2f66fc2e4447e348e85f47b` |
 | `tests/test_pod3_frank_systemd.py` | `ce734a3bf0ed527ad5010d38046b470a15556cd48074a12de751bc2889dde90a` |
 | `systemd/eight-local-frank-runtime.service` | `1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228` |
 | `systemd/eight-local-frank-hardware.service` | `e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38` |
@@ -116,8 +144,8 @@ After verifying all staged and installed public hashes, the transaction:
 4. waits for the first privacy-filtered `available:true` command-14 status;
 5. proves Frank holds zero `/dev/i2c-1` descriptors;
 6. proves Frank and bridge cannot see `owner-access-state`;
-7. emits the first filtered status and the full Frank journal from this
-   attempt; and
+7. emits the first filtered status and the combined runtime, hardware,
+   bridge, and Frank journal from this attempt; and
 8. leaves the command-14-only services running only after every check
    passes.
 
@@ -131,25 +159,17 @@ If output contains either private identity byte string, the host replaces
 the whole occurrence before display. Other non-printable bytes are escaped.
 Both output streams and the SSH duration are bounded.
 
-## Focused Review Gate
+## Diagnostic Delta Review Gate
 
-Please return `PASS` or `BLOCKED` and inspect only these points:
+The original seven-point gate already passed. Please return `PASS` or
+`BLOCKED` on only these current changes:
 
-1. Do exactly the bridge, hardware, and Frank units hide all of
-   `/etc/eight-local`, while the unchanged runtime unit retains only the
-   identity-source access it needs?
-2. Can any runner or unit path read, alter, replace, remove, or expose
-   `owner-access-state`, including through output or the Frank journal?
-3. Do every public hash pin, archive member, install destination, mode,
-   unit dependency, marker boundary, and cleanup target match exactly?
-4. Is `hold_pod3_frank_frozen_reset_once.py` installed but unreachable, and
-   can the commissioning path issue anything other than command 14?
-5. Does every failure after activation stop the custom units and remove the
-   marker, while success alone leaves the read-only stack running?
-6. Are the first privacy-filtered command-14 response, zero Frank I2C
-   descriptors, namespace privacy checks, and full attempt journal required
-   before success?
-7. Do the focused tests and `MANIFEST.sha256` pin the exact committed
-   candidate without including private identity content or hashes?
+1. Does the bridge now retain the caught exception's class and existing
+   message without exposing raw protocol values or identity content?
+2. Does the runner pin the changed bridge bytes and include all four custom
+   units in both journal branches?
+3. Do behavioral tests lock both corrections while leaving command surface,
+   installation, startup, cleanup, and identity handling unchanged?
+4. Do the manifest and artifact hashes cover the exact committed delta?
 
-No additional architecture or probe work is in scope for this review.
+Do not diagnose or change the underlying bridge gate in this review.
