@@ -68,8 +68,7 @@ independent review found blocking cleanup, evidence, freshness, process, I2C
 proof, and test defects. It must be hardened and re-reviewed offline before
 any live authority is considered. No MQTT or actuator control is installed.
 
-The current verification state, including the passive-capture repair gate and
-missing systemd fixture, is maintained only in `START_HERE.md`.
+The current verification state is maintained only in `START_HERE.md`.
 
 Command 14 exposes current/effective and target *levels*, not measured side
 temperatures. Release 1 will expose the documented level-derived value in

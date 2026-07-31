@@ -16,6 +16,8 @@ Include:
   or Home Assistant runtime state.
 - The helper scripts in `scripts/`.
 - Non-device mock and rendered-template safety tests in `tests/`.
+- The pinned non-Pod systemd-247 generic target-only test fixture, package
+  provenance, and license in `tests/fixtures/systemd-247-base/`.
 - Sanitized, disabled-until-installed recovery service-unit sources. A unit
   file in Git does not authorize installing or enabling it on physical media.
 - Deterministic owner-access templates, the secret-safe payload builder,

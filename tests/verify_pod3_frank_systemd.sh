@@ -2,7 +2,8 @@
 set -Eeuo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STOCK_ROOT="${1:-${POD3_STOCK_SYSTEMD_ROOT:-/tmp/pod3-stock-systemd-root-B}}"
+PINNED_BASE_ROOT="$REPO_ROOT/tests/fixtures/systemd-247-base"
+BASE_ROOT="${1:-${POD3_SYSTEMD_BASE_ROOT:-$PINNED_BASE_ROOT}}"
 VERIFY_ROOT=""
 
 cleanup() {
@@ -12,9 +13,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ ! -d "$STOCK_ROOT/lib/systemd/system" ]]; then
-  echo "SKIP: retained Pod 3 systemd graph is unavailable at $STOCK_ROOT"
-  exit 0
+if [[ ! -d "$BASE_ROOT/lib/systemd/system" ]]; then
+  echo \
+    "TEST FAILURE: systemd base fixture is unavailable at $BASE_ROOT" >&2
+  exit 2
 fi
 command -v systemd-analyze >/dev/null 2>&1 || {
   echo "TEST FAILURE: systemd-analyze is unavailable" >&2
@@ -32,12 +34,12 @@ mkdir -p \
   "$VERIFY_ROOT/run/eight-local-namespace-probe" \
   "$VERIFY_ROOT/run/eight-local/persistent/deviceinfo"
 
-cp -a "$STOCK_ROOT/lib/systemd/system/." \
+cp -a "$BASE_ROOT/lib/systemd/system/." \
   "$VERIFY_ROOT/lib/systemd/system/"
-cp -a "$STOCK_ROOT/lib/systemd/system/." \
+cp -a "$BASE_ROOT/lib/systemd/system/." \
   "$VERIFY_ROOT/usr/lib/systemd/system/"
-if [[ -d "$STOCK_ROOT/etc/systemd/system" ]]; then
-  cp -a "$STOCK_ROOT/etc/systemd/system/." \
+if [[ -d "$BASE_ROOT/etc/systemd/system" ]]; then
+  cp -a "$BASE_ROOT/etc/systemd/system/." \
     "$VERIFY_ROOT/etc/systemd/system/"
 fi
 
@@ -69,8 +71,8 @@ done
 install -m 0400 /dev/null \
   "$VERIFY_ROOT/run/eight-local-namespace-probe/AUTHORIZED"
 
-# This retained absolute alias does not resolve inside host-side
-# systemd-analyze --root and is unrelated to the candidate units.
+# An optional external fixture may retain an absolute alias that does not
+# resolve inside host-side systemd-analyze --root.
 if [[ -L "$VERIFY_ROOT/etc/systemd/system/syslog.service" ]]; then
   unlink "$VERIFY_ROOT/etc/systemd/system/syslog.service"
 fi
@@ -102,4 +104,5 @@ if grep -Eqi \
   exit 1
 fi
 
-echo "PASS: local Frank units verify against the retained Pod 3 unit graph"
+echo \
+  "PASS: local Frank units verify against the pinned generic systemd-247 target graph"

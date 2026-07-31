@@ -13,9 +13,46 @@ RUNTIME = SYSTEMD / "eight-local-frank-runtime.service"
 BRIDGE = SYSTEMD / "eight-local-frank-bridge.service"
 HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
 FRANK = SYSTEMD / "eight-local-frank.service"
+NAMESPACE_PROBE = SYSTEMD / "eight-local-frank-namespace-probe.service"
+CANDIDATE_UNITS = (
+    RUNTIME,
+    BRIDGE,
+    HARDWARE,
+    FRANK,
+    NAMESPACE_PROBE,
+)
+DEPENDENCY_KEYS = {
+    "After",
+    "Before",
+    "BindsTo",
+    "Conflicts",
+    "PartOf",
+    "Requires",
+    "Requisite",
+    "Wants",
+}
 
 
 class FrankSystemdTests(unittest.TestCase):
+    def test_all_candidate_units_have_no_install_section(self) -> None:
+        for path in CANDIDATE_UNITS:
+            with self.subTest(path=path.name):
+                self.assertNotIn(
+                    "[Install]",
+                    path.read_text(encoding="utf-8"),
+                )
+
+    def test_explicit_unit_dependencies_form_a_closed_subgraph(self) -> None:
+        candidate_names = {path.name for path in CANDIDATE_UNITS}
+        observed_dependencies = set()
+        for path in CANDIDATE_UNITS:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                key, separator, value = line.partition("=")
+                if separator and key in DEPENDENCY_KEYS:
+                    observed_dependencies.update(value.split())
+        self.assertTrue(observed_dependencies)
+        self.assertLessEqual(observed_dependencies, candidate_names)
+
     def test_units_are_installation_disabled_and_marker_gated(self) -> None:
         for path in (RUNTIME, BRIDGE, HARDWARE, FRANK):
             with self.subTest(path=path.name):

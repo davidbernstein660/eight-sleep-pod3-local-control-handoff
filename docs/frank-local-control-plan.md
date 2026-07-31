@@ -3,8 +3,8 @@
 ## Status
 
 This is the current technical design as of 2026-07-31 after reconciliation of
-the independent review of commit `c2a250d` and the follow-up reproducibility
-review. It is subordinate only to `START_HERE.md`.
+the independent command-14 review and the gate-1 reproducibility PASS. It is
+subordinate only to `START_HERE.md`.
 
 The conclusions below were checked against retained artifacts and the pinned
 public upstream sources. No Pod, Home Assistant, broker, service, UART, I2C,
@@ -13,10 +13,10 @@ this sweep. This reconciliation changed documentation only.
 
 ## Review Disposition
 
-The Frank-hybrid architecture passed independent first-principles review. The
-new command-14 runner did not. It must not be staged or executed until an
-offline hardening change and its executable failure-path tests receive a new
-independent review.
+The Frank-hybrid architecture and gate-1 passive-capture repair passed
+independent first-principles review. The new command-14 runner did not. It
+must not be staged or executed until an offline hardening change and its
+executable failure-path tests receive a new independent review.
 
 Verified repository facts at the `c2a250d` baseline:
 
@@ -27,8 +27,8 @@ Verified repository facts at the `c2a250d` baseline:
   repetition proved that result was not reproducible;
 - only 74 named tests cover the active Frank path;
 - the nine runner tests are static source assertions; and
-- `tests/verify_pod3_frank_systemd.sh` exits zero with `SKIP` while the
-  retained stock-root fixture is absent. A skip is not a pass.
+- the then-current `tests/verify_pod3_frank_systemd.sh` exited zero with
+  `SKIP` while its temporary fixture was absent. A skip is not a pass.
 
 The intermittent failure is
 `PassiveCaptureTests.test_outer_path_opens_captures_closes_and_reports_fixed_metadata`.
@@ -48,7 +48,7 @@ that a historical run transmitted: the bracketed A-0 capture recorded
 `tx:+0`, which proves zero transmission in that run. Its sparse average input
 and the single clean run do not disprove the window.
 
-Before another passing-suite claim, both tools must verify the opened
+Gate 1 changed both tools to verify the opened
 descriptor, set raw mode, immediately call `tcflush(..., TCIFLUSH)`, and begin
 timing and hashing only after the flush, all before the expensive post-open
 `/proc` ownership scan. That order deliberately accepts that a process racing
@@ -81,9 +81,11 @@ metadata enforcement is accepted only because the tool has no live reuse
 authority. A future bracket's `rx_delta - A0_BYTES` is ambiguous after a
 flush: it can include bytes outside the helper interval and flushed input, so
 it is neither a fault by itself nor a defensible discarded-byte count.
-Require 50 consecutive combined focused-module passes and five consecutive
-full-suite passes after the fix. The repeated runs are stability evidence;
-the deterministic boundary tests are what distinguish the repaired code.
+The accepted gate passed 50 consecutive combined focused-module runs and five
+consecutive 577-test full-suite runs. Independent review repeated those
+checks, including a loaded 50-run pass, and proved the new deterministic
+tests fail against the old production scripts. The repeated runs are
+stability evidence; those discriminating boundary tests establish the repair.
 
 The review confirmed the previously identified marker, signal, journal,
 atomic-install, stock-hash, staging-chain, and descriptor-identity issues. It
@@ -430,12 +432,15 @@ This is simpler and stronger than a UART proxy. No proxy is selected.
 The present custom-unit candidate contains the directory barrier, removes
 `CAP_SYS_ADMIN`, permits only the two known UART device nodes, and performs
 negative pre-start checks for all four selected Frozen/Sensor bundle names.
-Host `systemd-analyze verify` previously passed against a disposable copy of
-the retained Pod unit graph. That `/tmp` fixture was lost with the previous
-live session; the checker now exits zero with an explicit `SKIP`. Rebuild the
-fixture from a retained stock rootfs before counting this check again. Host
-verification is useful lint but is not a substitute for the already-completed
-target-systemd and exact-namespace proof.
+The five candidate unit files have no `[Install]` section, and every explicit
+dependency edge stays inside their closed `eight-local-frank-*` subgraph. A
+checked-in non-Pod fixture pins the 66 generic target files and aliases from
+Debian's systemd 247 package. Host `systemd-analyze verify` passes against
+that graph, and the verifier returns status 2 rather than `SKIP` when its
+fixture is absent. This is useful syntax/order lint, not a substitute for the
+already-completed target-systemd namespace proof. It cannot detect a
+Pod-specific unit-name collision or an external live enablement link; those
+facts belong in a read-only commissioning preflight.
 
 The command-14-only failure posture is intentionally conservative:
 
@@ -694,17 +699,17 @@ The nine static source assertions are insufficient. An executable harness
 must cover normal success, every failure stage, signal delivery, a missing or
 dead Frank process, empty/unreadable descriptor state, stale status, core-copy
 failure, blocked/bounded evidence commands, cleanup failure, and successful
-teardown. The systemd graph check must report `PASS`, not its current
-fixture-missing `SKIP`. The existing
+teardown. The generic systemd graph check now reports `PASS`; it must remain
+fail-closed rather than ever treating a missing fixture as `SKIP`. The existing
 `test_success_is_explicit_and_leaves_services_active` test actively enforces
 the retired success behavior and must be replaced, not worked around.
 
-Rebuild the stock-root systemd fixture only as temporary material outside the
-repository. Extracted filesystems and anything copied from attached backup
-drives are excluded by `PUSH_SCOPE.md`; never stage or commit the fixture.
-Change `tests/verify_pod3_frank_systemd.sh` to fail or return a distinct
-nonzero status when the fixture is absent so a lost `/tmp` fixture cannot be
-counted as a successful check.
+No backup-derived stock root is needed for offline graph lint. The pinned
+generic systemd-247 target fixture contains no Pod material and is safe to
+commit with its provenance and license. Keep the backup untouched. Before a
+later authorized transaction, list the live `eight-local-frank-*` unit files
+read-only to exclude the Pod-specific collision or enablement state that a
+generic fixture cannot represent.
 
 The protected raw journal may be inspected locally for temperature-bearing
 records, but temperature discovery is not an acceptance criterion and raw
@@ -889,9 +894,9 @@ helpers, AF_UNIX runtime, four installation-disabled units, exact namespace
 probe, and Python compatibility diagnosis are complete. The active sequence
 from this checkpoint is:
 
-1. **Offline reproducibility repair:** fix and deterministically test the two
-   passive-capture termios boundaries, then meet the repeated-run gate in
-   `NEXT_PHYSICAL_STEPS.md`.
+1. **Offline reproducibility repair — complete at reviewed `5c64c2a`:**
+   deterministically test the two passive-capture termios boundaries and meet
+   the repeated-run gate in `NEXT_PHYSICAL_STEPS.md`.
 2. **Offline transaction hardening and executable tests:** satisfy gates 2–5
    and 8–10. This is the largest remaining offline work package, including
    fail-closed runner behavior, non-vacuous process/descriptor proof,
@@ -899,10 +904,11 @@ from this checkpoint is:
 3. **Offline bridge diagnosability and freshness:** satisfy gates 6–7 so a
    failed run reports a bounded identity-free reason and stale or
    wrong-process status cannot pass.
-4. **Offline stock-systemd fixture and verifier:** satisfy gates 11–12. Obtain
-   the retained stock rootfs only through a separately reviewed read-only
-   extraction when an attached backup is required; keep the fixture outside
-   the repository and require a real verifier `PASS`.
+4. **Offline generic systemd-247 fixture and verifier — candidate
+   implemented, review pending:** satisfy gates 11–12 with the checked-in
+   non-Pod target fixture and a fail-closed real verifier `PASS`. Defer
+   Pod-specific collision/enablement inspection to the read-only live
+   preflight; do not touch the backup for this check.
 5. **Offline verification and review:** satisfy gate 13 by running the
    required focused, repeated, full, manifest, and unit-graph checks and
    obtaining independent review of the exact diff.

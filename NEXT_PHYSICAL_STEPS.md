@@ -17,7 +17,8 @@ current runner.
 
 Physical work remains blocked until all of these are true:
 
-1. both passive Frozen capture tools verify descriptor identity/access, set
+1. **Completed and independently reviewed at `5c64c2a`:** both passive Frozen
+   capture tools verify descriptor identity/access, set
    raw mode, and flush input before the expensive post-open ownership scan,
    then start timing and hashing only after that flush; deterministic tests
    prove that scan sees raw mode with `ECHO` disabled, pre-raw CRLF input is
@@ -48,27 +49,32 @@ Physical work remains blocked until all of these are true:
    processes, stale status, blocked evidence output, and cleanup failure,
    replacing the current
    `test_success_is_explicit_and_leaves_services_active` assertion;
-11. the stock-root systemd fixture has been rebuilt outside the repository
-    from a retained stock rootfs; any attached-backup extraction was
-    separately reviewed and read-only; the fixture was never committed under
-    the exclusions in `PUSH_SCOPE.md`; and the verifier has been changed to
-    return nonzero rather than silently succeeding when that fixture is
-    absent;
-12. the systemd verifier reports `PASS`, not `SKIP`; and
+11. the checked-in fixture contains only the pinned generic target set from
+    Debian's systemd 247 package, with package provenance and license; the
+    verifier returns a distinct nonzero failure when that fixture is absent;
+    executable tests enforce that all five candidate units lack `[Install]`
+    sections and that their explicit dependencies form a closed
+    `eight-local-frank-*` subgraph;
+12. the systemd verifier reports `PASS`, not `SKIP`, against that generic
+    graph; this is offline syntax/order lint and does not claim to detect
+    Pod-specific name collisions or external live enablement links; and
 13. the exact code and procedure receive independent review PASS.
 
-Gate 1 repairs offline capture correctness and removes the long known
-kernel-echo window; it does not certify either helper as physically
+Gate 1 repaired offline capture correctness and removed the long known
+kernel-echo window. It does not certify either helper as physically
 receive-only or authorize its live reuse. The other six manual-termios paths
-listed in `docs/frank-local-control-plan.md` remain quarantined by the
-repository policy test and require separate repair and review before any
-future execution or integration.
+listed in `docs/frank-local-control-plan.md` remain quarantined by a
+self-maintaining repository policy test and require separate repair and
+review before any future execution or integration.
 
 ## Future Command-14 Commissioning Sequence
 
 After the offline exit gate, and only with fresh owner authority:
 
-1. verify the reviewed Git commit and staged artifact hashes;
+1. verify the reviewed Git commit and staged artifact hashes, then read-only
+   list the live `eight-local-frank-*` unit files to exclude a name collision
+   or unexpected enablement link that the generic offline fixture cannot
+   detect;
 2. reconfirm the Firewalla WAN block and independently switchable upstream
    smart plug;
 3. power the Pod off and then on to restore the exact cold PCAL preimage;
