@@ -2,7 +2,7 @@
 """Run one reviewed, non-actuating Frank namespace validation.
 
 This host-side wrapper performs one fixed SSH transaction. It builds an
-in-memory archive of seven hash-pinned repository artifacts, streams that
+in-memory archive of three hash-pinned repository artifacts, streams that
 archive to a root-owned directory below ``/run``, and keeps the upload and
 the remote transaction under one cleanup owner.
 
@@ -64,31 +64,15 @@ PINNED_ARTIFACTS: Final[
     Mapping[str, Tuple[str, int]]
 ] = {
     "scripts/pod3_frank_namespace_transaction.sh": (
-        "8036183e8402aa87ec3634e6716f6b1a268f6b449952523659c52f44f36ad97e",
+        "cb97cb78f3138df8229ba8c4fa874d4be1f969445d5b9fce0f6239723a26d0b8",
         0o755,
     ),
     "scripts/check_pod3_frank_namespace_once.py": (
         "5b9f24ca97316b9e1cc8338df20ff639ca641f4323172e33fb5eb3b13e5a2152",
         0o755,
     ),
-    "systemd/eight-local-frank-runtime.service": (
-        "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228",
-        0o644,
-    ),
-    "systemd/eight-local-frank-bridge.service": (
-        "ff0742f69fd5200e04ef4d72ed8cb2399f5efbeadf22d4c1b1a8607b9d73c2e8",
-        0o644,
-    ),
-    "systemd/eight-local-frank-hardware.service": (
-        "9e6d41aaf627a9942d6821f630332459bef7cbe3e5a5bbd7079ffbe44097d8ee",
-        0o644,
-    ),
     "systemd/eight-local-frank-namespace-probe.service": (
         "a324e0d497f76187c1d0448f2b91494c6578f4ee1c8d072454926ff3ad2346a3",
-        0o644,
-    ),
-    "systemd/eight-local-frank.service": (
-        "9946c84b7a290af5f2425daadd0120b4f64866997ff7157305acf022e73de20a",
         0o644,
     ),
 }
@@ -213,7 +197,6 @@ def _read_direct_pinned_file(
     path: pathlib.Path,
     *,
     expected_sha256: str,
-    expected_mode: int,
 ) -> bytes:
     descriptor = None
     try:
@@ -224,7 +207,6 @@ def _read_direct_pinned_file(
         before = os.fstat(descriptor)
         if (
             not stat.S_ISREG(before.st_mode)
-            or stat.S_IMODE(before.st_mode) != expected_mode
             or before.st_size <= 0
             or before.st_size > MAX_ARTIFACT_BYTES
         ):
@@ -330,11 +312,10 @@ def _require_owner_agent_identity() -> None:
 
 def _load_artifacts() -> Dict[str, bytes]:
     loaded = {}
-    for relative, (expected_hash, expected_mode) in PINNED_ARTIFACTS.items():
+    for relative, (expected_hash, _) in PINNED_ARTIFACTS.items():
         loaded[relative] = _read_direct_pinned_file(
             REPOSITORY_ROOT / relative,
             expected_sha256=expected_hash,
-            expected_mode=expected_mode,
         )
     return loaded
 
@@ -408,11 +389,7 @@ bootstrap_cleanup() {{
     remove_file "$STAGE/scripts/pod3_frank_namespace_transaction.sh"
     remove_file "$STAGE/scripts/check_pod3_frank_namespace_once.py"
     remove_dir "$STAGE/scripts"
-    remove_file "$STAGE/systemd/eight-local-frank-runtime.service"
-    remove_file "$STAGE/systemd/eight-local-frank-bridge.service"
-    remove_file "$STAGE/systemd/eight-local-frank-hardware.service"
     remove_file "$STAGE/systemd/eight-local-frank-namespace-probe.service"
-    remove_file "$STAGE/systemd/eight-local-frank.service"
     remove_dir "$STAGE/systemd"
     remove_dir "$STAGE"
     if [ "$CLEANUP_FAILED" -ne 0 ]; then

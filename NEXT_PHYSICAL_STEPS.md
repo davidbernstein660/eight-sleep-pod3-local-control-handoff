@@ -2,20 +2,14 @@
 
 ## Current Boundary — 2026-07-31
 
-The first authorized integrated namespace transaction failed closed after
-about 2.5 seconds and was not retried. Its host wrapper discarded bounded
-remote stdout on nonzero exit, so the exact failed gate is unknown. The
-read-only post-failure audit proved p3 unmounted, complete staging/unit
-cleanup, stock Frank/Capybara masked and inactive, all custom units
-uninstalled/inactive, and zero matching processes. No further live step is
-presently authorized. Resume from `START_HERE.md`; this file is only the
-short physical-work checklist.
-
-Last recorded state: the owner confirmed the Pod powered off after the
-failed-closed transaction and cleanup audit. No Frank, Capybara, custom
-production unit, or hardware control process ran. The earlier roughly
-40-second prime remains incomplete; do not infer that the loop is fully
-drained or fully primed.
+The latest target namespace attempt failed closed at `verify` because
+`systemd-analyze` is absent on the target. Cleanup passed, and failure
+preceded runtime-input creation and probe startup. Frank, Capybara, custom
+production units, hardware initialization, and actuators did not run. The
+replacement candidate deletes that redundant fake-root path and uploads
+only the three artifacts needed by the real transient probe. No further
+live step is presently authorized. Pod power state must be explicitly
+reconfirmed before later live work.
 
 ## Direct Prime Is Retired
 
@@ -40,10 +34,9 @@ Complete and independently review all offline items first:
    systemd 247 confirmed, and stock Frank hashes matched; and
 6. completed offline and independently reviewed PASS: exact target
    systemd-247 namespace checker/unit without starting Frank; and
-7. retry blocked: the first target invocation failed closed and its
-   nonzero-exit path discarded bounded stdout. A narrow correction now
-   preserves both bounded streams and reports the last entered fixed
-   transaction stage; independent review returned `PASS`.
+7. focused review pending: the minimum three-file executor that removes
+   fake-root construction, production-unit upload, and the unavailable
+   target `systemd-analyze` command.
 
 Do not copy files, create the enable marker, install units, or start a
 service until the namespace gate is closed and the owner separately

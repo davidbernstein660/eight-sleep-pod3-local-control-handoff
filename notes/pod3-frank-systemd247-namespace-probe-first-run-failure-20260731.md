@@ -2,8 +2,8 @@
 
 Date: 2026-07-31
 
-Status: failed closed; diagnostic-localization review `PASS`; retry requires
-fresh owner authorization
+Status: two target attempts failed closed; minimum-probe simplification
+awaits focused review; no retry authority
 
 ## Authority And Preconditions
 
@@ -106,7 +106,7 @@ ordered values are `preflight`, `stage-inventory`, `target-state`,
 `complete`. It adds no target command, service operation, hardware access,
 path mutation, retry, or acceptance marker.
 
-Current review candidates:
+Reviewed diagnostic-localization artifacts at that stage:
 
 ```text
 e60296ad6196bb328656f59f0b1656ea9225fac5841a5f5242eb48b5390fad21  scripts/run_pod3_frank_namespace_probe_once.py
@@ -118,16 +118,90 @@ The probe checker/unit, target command set, timeout, output bounds, cleanup
 operations, and three exactly-once success acceptance markers are
 unchanged.
 
+## Local Checkout Metadata Stop
+
+After the Frank packet was merged to `main`, the live-session `umask 0002`
+caused a fresh checkout to recreate the two executable artifacts as `0775`
+and five unit files as `0664`. The runner rejected those modes before SSH.
+All seven hashes matched; the Pod was not contacted. The exact local modes
+were restored to `0755` and `0644`, the 12 focused tests passed, and the Git
+working tree remained clean.
+
+The minimum-probe candidate removes this checkout-only failure mode. Local
+source bytes must still match their exact SHA-256 values and must be direct
+regular files, while the in-memory archive independently assigns the
+reviewed target modes. A regression test reads exact pinned bytes from a
+`0775` source and confirms the archive still carries `0755`/`0644`.
+
+## Second Authorized Target Attempt
+
+The later separately authorized target attempt returned:
+
+```text
+FNSP_RUNNER_STATUS=failed
+FNSP_RUNNER_ERROR=the target namespace transaction failed; bounded diagnostics follow
+FNSP_RUNNER_REMOTE_RETURN_CODE=1
+FNSP_RUNNER_REMOTE_STDOUT_BEGIN
+FNSP_TARGET_VERIFY_RC=127
+/run/eight-local-namespace-probe/scripts/pod3_frank_namespace_transaction.sh: line 303: systemd-analyze: command not found
+FNSP_LAST_STAGE=verify
+FNSP_TRANSACTION_CLEANUP=pass
+FNSP_RUNNER_REMOTE_STDOUT_END
+FNSP_RUNNER_REMOTE_STDERR_BEGIN
+<empty>
+FNSP_RUNNER_REMOTE_STDERR_END
+```
+
+This is exact evidence: the target does not contain `systemd-analyze`. The
+transaction stopped before `runtime-inputs` and `probe-start`. Frank,
+Capybara, hardware initialization, production services, and actuators did
+not run. Cleanup passed. Do not describe this as a namespace or Frank
+failure.
+
+Pod power state was not explicitly reconfirmed after this attempt and must
+be confirmed before any later live work.
+
+## Minimum-probe Replacement Candidate
+
+The current offline correction removes the invalid assumption instead of
+adding another compatibility path:
+
+- delete all fake-root construction and cleanup;
+- delete target `systemd-analyze` execution;
+- stop uploading the four production units;
+- archive only the transaction, read-only checker, and transient probe
+  unit;
+- make local source validation independent of checkout `umask` while
+  retaining exact content hashes, direct-file checks, and fixed archive
+  modes;
+- retain the already reviewed bounded diagnostics and last-stage marker;
+  and
+- on an evidence-stage failure, emit at most the checker's fixed 19-line
+  stdout before exact cleanup.
+
+The real transient unit is the target-systemd parser and behavior test. The
+host continues to verify all production units against the retained Pod unit
+graph, while the existing static tests require the probe and production
+Frank units to carry the same load-bearing sandbox directives.
+
+Current review artifacts:
+
+```text
+f27bcad24b8df3f7d611b08e2b467b8ad576a7c57ec71e42422f8d0f2db3cfac  scripts/run_pod3_frank_namespace_probe_once.py
+cb97cb78f3138df8229ba8c4fa874d4be1f969445d5b9fce0f6239723a26d0b8  scripts/pod3_frank_namespace_transaction.sh
+06f103a555f9e6588db78cda91ef6b416d01fbbd27769fc3e96275dc988bd923  tests/test_run_pod3_frank_namespace_probe_once.py
+```
+
 ## Retry Boundary
 
-Focused independent review of the complete diagnostic-localization delta
-returned `PASS`. Do not retry from this result without the remaining
-preconditions:
+Do not retry until the minimum-probe replacement receives focused review
+`PASS`. A later attempt still requires:
 
-1. owner confirmation that the Firewalla policy remains current;
-2. fresh owner authorization;
-3. owner-confirmed Pod power-on; and
-4. exactly one invocation, with no attempt to infer or bypass a failed gate.
+1. explicit Pod power-state confirmation;
+2. owner confirmation that the Firewalla policy remains current;
+3. fresh owner authorization;
+4. owner-confirmed Pod power-on; and
+5. exactly one invocation, with no attempt to infer or bypass a failed gate.
 
 This note grants no Pod power, SSH, service, installation, Frank, hardware,
 MQTT, Home Assistant, commit, or deployment authority.

@@ -37,19 +37,17 @@ reviewed offline packet now adds the exact volatile identity/run-info tree,
 an installation-disabled command-14-only service, and an isolated custom
 Frank unit. It contains no MQTT, prime, stop-prime, or temperature-control
 adapter. The target topology and stock-hash gate passed on 2026-07-31.
-The non-actuating target systemd-247 checker/unit and its integrated
-executor passed construction review, but the first target invocation failed
-closed. Cleanup and absence of Frank/Capybara/custom-unit activity were
-proven afterward. Its host wrapper discarded bounded stdout on nonzero
-exit. A narrow diagnostic candidate now preserves both bounded streams and
-reports the last entered fixed transaction stage. Independent review
-returned `PASS`; a retry still requires fresh owner authorization.
+The non-actuating target systemd-247 checker/unit remains the next live
+gate. The latest attempt failed before probe startup because the target
+lacks `systemd-analyze`; cleanup passed. The current offline candidate
+removes that redundant fake-root validation and uploads only the checker,
+probe unit, and transaction needed to run the real probe. It awaits focused
+review and grants no retry authority.
 
-No further live action or deployment is authorized by these documents. The
-owner confirmed the Pod powered off after the failed-closed namespace
-transaction and cleanup audit. The earlier roughly 40-second prime was
-incomplete, so do not infer that the water loop is fully drained or fully
-primed.
+No further live action or deployment is authorized by these documents.
+Pod power state must be explicitly reconfirmed before later live work. The
+earlier roughly 40-second prime was incomplete, so do not infer that the
+water loop is fully drained or fully primed.
 
 ## Repository Integrity
 

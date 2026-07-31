@@ -14,7 +14,6 @@ export PATH LC_ALL
 
 STAGE=/run/eight-local-namespace-probe
 RUNTIME=/run/eight-local
-FAKE_ROOT=$STAGE/fake-root
 PROBE_UNIT=/run/systemd/system/eight-local-frank-namespace-probe.service
 PROBE_NAME=eight-local-frank-namespace-probe.service
 CLEANUP_FAILED=0
@@ -68,6 +67,13 @@ cleanup() {
     trap - EXIT HUP INT TERM
     set +e
     printf 'FNSP_LAST_STAGE=%s\n' "$stage"
+    if \
+        [ "$original_status" -ne 0 ] \
+        && [ "$stage" = 'evidence' ] \
+        && [ -f "$STAGE/stdout.txt" ]
+    then
+        sed -n '1,40p' "$STAGE/stdout.txt" >&2
+    fi
 
     systemctl stop "$PROBE_NAME" >/dev/null 2>&1
     systemctl reset-failed "$PROBE_NAME" >/dev/null 2>&1
@@ -84,68 +90,6 @@ cleanup() {
     remove_dir "$RUNTIME/persistent"
     remove_dir "$RUNTIME"
 
-    for unit in \
-        sysinit.target \
-        basic.target \
-        shutdown.target \
-        local-fs.target \
-        local-fs-pre.target \
-        swap.target \
-        emergency.target \
-        emergency.service \
-        sockets.target \
-        paths.target \
-        slices.target \
-        timers.target \
-        tmp.mount \
-        umount.target
-    do
-        remove_file "$FAKE_ROOT/lib/systemd/system/$unit"
-    done
-
-    for unit in \
-        eight-local-frank-runtime.service \
-        eight-local-frank-bridge.service \
-        eight-local-frank-hardware.service \
-        eight-local-frank-namespace-probe.service \
-        eight-local-frank.service
-    do
-        remove_file "$FAKE_ROOT/etc/systemd/system/$unit"
-    done
-
-    remove_file "$FAKE_ROOT/usr/bin/python3"
-    remove_file "$FAKE_ROOT/usr/bin/test"
-    remove_file "$FAKE_ROOT/opt/eight/bin/frankenfirmware"
-    remove_file \
-        "$FAKE_ROOT/opt/eight-local/frank/prepare_pod3_frank_runtime_once.py"
-    remove_file \
-        "$FAKE_ROOT/opt/eight-local/frank/run_pod3_frank_read_only_service.py"
-    remove_file \
-        "$FAKE_ROOT/opt/eight-local/frank/initialize_pod3_frank_hardware_once.py"
-    remove_file \
-        "$FAKE_ROOT/run/eight-local-namespace-probe/check_pod3_frank_namespace_once.py"
-    remove_file "$FAKE_ROOT/run/eight-local-namespace-probe/AUTHORIZED"
-
-    remove_dir "$FAKE_ROOT/lib/systemd/system"
-    remove_dir "$FAKE_ROOT/lib/systemd"
-    remove_dir "$FAKE_ROOT/lib"
-    remove_dir "$FAKE_ROOT/etc/systemd/system"
-    remove_dir "$FAKE_ROOT/etc/systemd"
-    remove_dir "$FAKE_ROOT/etc"
-    remove_dir "$FAKE_ROOT/usr/bin"
-    remove_dir "$FAKE_ROOT/usr"
-    remove_dir "$FAKE_ROOT/opt/eight/bin"
-    remove_dir "$FAKE_ROOT/opt/eight"
-    remove_dir "$FAKE_ROOT/opt/eight-local/frank"
-    remove_dir "$FAKE_ROOT/opt/eight-local"
-    remove_dir "$FAKE_ROOT/opt"
-    remove_dir "$FAKE_ROOT/run/eight-local/persistent/deviceinfo"
-    remove_dir "$FAKE_ROOT/run/eight-local/persistent"
-    remove_dir "$FAKE_ROOT/run/eight-local"
-    remove_dir "$FAKE_ROOT/run/eight-local-namespace-probe"
-    remove_dir "$FAKE_ROOT/run"
-    remove_dir "$FAKE_ROOT"
-
     remove_file "$STAGE/check_pod3_frank_namespace_once.py"
     remove_file "$STAGE/AUTHORIZED"
     remove_file "$STAGE/stdout.txt"
@@ -153,15 +97,7 @@ cleanup() {
     remove_file "$STAGE/scripts/check_pod3_frank_namespace_once.py"
     remove_file "$STAGE/scripts/pod3_frank_namespace_transaction.sh"
     remove_dir "$STAGE/scripts"
-    for unit in \
-        eight-local-frank-runtime.service \
-        eight-local-frank-bridge.service \
-        eight-local-frank-hardware.service \
-        eight-local-frank-namespace-probe.service \
-        eight-local-frank.service
-    do
-        remove_file "$STAGE/systemd/$unit"
-    done
+    remove_file "$STAGE/systemd/eight-local-frank-namespace-probe.service"
     remove_dir "$STAGE/systemd"
     remove_dir "$STAGE"
 
@@ -181,8 +117,6 @@ trap cleanup EXIT HUP INT TERM
 [ ! -L "$RUNTIME" ]
 [ ! -e "$PROBE_UNIT" ]
 [ ! -L "$PROBE_UNIT" ]
-[ ! -e "$FAKE_ROOT" ]
-[ ! -L "$FAKE_ROOT" ]
 
 stage='stage-inventory'
 [ -d "$STAGE/scripts" ]
@@ -191,15 +125,11 @@ stage='stage-inventory'
 [ ! -L "$STAGE/systemd" ]
 [ "$(find "$STAGE" -mindepth 1 -maxdepth 1 -print | wc -l)" = 2 ]
 [ "$(find "$STAGE/scripts" -mindepth 1 -maxdepth 1 -print | wc -l)" = 2 ]
-[ "$(find "$STAGE/systemd" -mindepth 1 -maxdepth 1 -print | wc -l)" = 5 ]
+[ "$(find "$STAGE/systemd" -mindepth 1 -maxdepth 1 -print | wc -l)" = 1 ]
 for path in \
     "$STAGE/scripts/check_pod3_frank_namespace_once.py" \
     "$STAGE/scripts/pod3_frank_namespace_transaction.sh" \
-    "$STAGE/systemd/eight-local-frank-runtime.service" \
-    "$STAGE/systemd/eight-local-frank-bridge.service" \
-    "$STAGE/systemd/eight-local-frank-hardware.service" \
-    "$STAGE/systemd/eight-local-frank-namespace-probe.service" \
-    "$STAGE/systemd/eight-local-frank.service"
+    "$STAGE/systemd/eight-local-frank-namespace-probe.service"
 do
     [ -f "$path" ]
     [ ! -L "$path" ]
@@ -208,16 +138,8 @@ done
 printf '%s  %s\n' \
     5b9f24ca97316b9e1cc8338df20ff639ca641f4323172e33fb5eb3b13e5a2152 \
     "$STAGE/scripts/check_pod3_frank_namespace_once.py" \
-    1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228 \
-    "$STAGE/systemd/eight-local-frank-runtime.service" \
-    ff0742f69fd5200e04ef4d72ed8cb2399f5efbeadf22d4c1b1a8607b9d73c2e8 \
-    "$STAGE/systemd/eight-local-frank-bridge.service" \
-    9e6d41aaf627a9942d6821f630332459bef7cbe3e5a5bbd7079ffbe44097d8ee \
-    "$STAGE/systemd/eight-local-frank-hardware.service" \
     a324e0d497f76187c1d0448f2b91494c6578f4ee1c8d072454926ff3ad2346a3 \
     "$STAGE/systemd/eight-local-frank-namespace-probe.service" \
-    9946c84b7a290af5f2425daadd0120b4f64866997ff7157305acf022e73de20a \
-    "$STAGE/systemd/eight-local-frank.service" \
     | sha256sum -c - >/dev/null
 
 stage='target-state'
@@ -230,88 +152,6 @@ stage='target-state'
 
 stage='control-scan-pre'
 require_zero_control_processes
-
-stage='fake-root-build'
-install -d -m 0700 \
-    "$FAKE_ROOT/lib/systemd/system" \
-    "$FAKE_ROOT/etc/systemd/system" \
-    "$FAKE_ROOT/usr/bin" \
-    "$FAKE_ROOT/opt/eight/bin" \
-    "$FAKE_ROOT/opt/eight-local/frank" \
-    "$FAKE_ROOT/run/eight-local-namespace-probe" \
-    "$FAKE_ROOT/run/eight-local/persistent/deviceinfo"
-
-for unit in \
-    sysinit.target \
-    basic.target \
-    shutdown.target \
-    local-fs.target \
-    local-fs-pre.target \
-    swap.target \
-    emergency.target \
-    emergency.service \
-    sockets.target \
-    paths.target \
-    slices.target \
-    timers.target \
-    tmp.mount \
-    umount.target
-do
-    source_path=$(systemctl show "$unit" -p FragmentPath --value)
-    [ "$source_path" = "/lib/systemd/system/$unit" ]
-    cp -a "$source_path" "$FAKE_ROOT/lib/systemd/system/$unit"
-done
-
-stage='unit-staging'
-for unit in \
-    eight-local-frank-runtime.service \
-    eight-local-frank-bridge.service \
-    eight-local-frank-hardware.service \
-    eight-local-frank-namespace-probe.service \
-    eight-local-frank.service
-do
-    install -m 0644 \
-        "$STAGE/systemd/$unit" \
-        "$FAKE_ROOT/etc/systemd/system/$unit"
-done
-
-for path in \
-    "$FAKE_ROOT/usr/bin/python3" \
-    "$FAKE_ROOT/usr/bin/test" \
-    "$FAKE_ROOT/opt/eight/bin/frankenfirmware" \
-    "$FAKE_ROOT/opt/eight-local/frank/prepare_pod3_frank_runtime_once.py" \
-    "$FAKE_ROOT/opt/eight-local/frank/run_pod3_frank_read_only_service.py" \
-    "$FAKE_ROOT/opt/eight-local/frank/initialize_pod3_frank_hardware_once.py" \
-    "$FAKE_ROOT/run/eight-local-namespace-probe/check_pod3_frank_namespace_once.py"
-do
-    install -m 0755 /bin/true "$path"
-done
-install -m 0400 /dev/null \
-    "$FAKE_ROOT/run/eight-local-namespace-probe/AUTHORIZED"
-
-stage='verify'
-set +e
-verify_output=$(
-    systemd-analyze verify \
-        --root="$FAKE_ROOT" \
-        eight-local-frank-runtime.service \
-        eight-local-frank-bridge.service \
-        eight-local-frank-hardware.service \
-        eight-local-frank-namespace-probe.service \
-        eight-local-frank.service 2>&1
-)
-verify_status=$?
-set -e
-printf 'FNSP_TARGET_VERIFY_RC=%s\n' "$verify_status"
-if [ -n "$verify_output" ]; then
-    printf '%s\n' "$verify_output"
-fi
-[ "$verify_status" = 0 ]
-if printf '%s\n' "$verify_output" | grep -Eqi \
-    'unknown (lvalue|key)|ordering cycle|job .* deleted to break ordering cycle|not found|failed to load'
-then
-    exit 1
-fi
 
 stage='runtime-inputs'
 install -d -m 0700 \

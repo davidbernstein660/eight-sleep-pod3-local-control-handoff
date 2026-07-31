@@ -449,8 +449,11 @@ executor passed construction review, but the first target invocation failed
 closed and its host wrapper discarded bounded stdout on nonzero exit. A
 read-only audit proved complete cleanup and no Frank/Capybara/custom-unit
 activity. A narrow diagnostic candidate now preserves both bounded streams
-and reports the last entered fixed transaction stage; independent review
-returned `PASS`. The candidate remains non-deployable until the exact
+and reports the last entered fixed transaction stage. The later target
+attempt localized its failure to an unavailable `systemd-analyze` command
+before probe startup. The current minimum candidate removes fake-root
+construction and uploads only the checker, probe unit, and transaction; it
+awaits focused review. The candidate remains non-deployable until the exact
 systemd-247 gate passes.
 It has no MQTT, prime/stop, or thermal adapter. The accompanying core review
 evidence is
@@ -554,12 +557,10 @@ offline implementation.
    validates the candidate directives on target systemd 247 and proves the
    update directory inaccessible in the exact service namespace without
    starting Frank.
-9. Retry blocked: the first target invocation failed closed; cleanup and
-   zero Frank/Capybara/custom-unit activity were proven, but its host
-   wrapper discarded bounded stdout on nonzero exit. The narrow
-   diagnostic-localization delta that preserves both streams and reports
-   the last entered fixed transaction stage passed independent review.
-   Require fresh owner authorization before one retry.
+9. Focused review pending: the minimum three-file executor removes
+   fake-root construction, production-unit upload, and the unavailable
+   target `systemd-analyze` command, then directly runs the real transient
+   namespace probe. Require fresh owner authorization before one attempt.
 10. After separate authorization, install the reviewed candidate and start
    the listener, then Frank, under attended commissioning with p3 unmounted
    and Capybara/DAC/vendor thermal services stopped.

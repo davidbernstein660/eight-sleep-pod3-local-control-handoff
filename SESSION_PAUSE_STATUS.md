@@ -3,11 +3,10 @@
 ## Checkpoint — 2026-07-31
 
 The read-only reset sweep and target topology/provenance capture are
-complete. The first later authorized integrated namespace transaction
-failed closed after about 2.5 seconds and was not retried. Its host wrapper
-discarded bounded stdout on nonzero exit, so the exact gate is unknown. A
-read-only post-failure audit proved complete cleanup, p3 unmounted, no
-custom units installed or active, and zero Frank/Capybara processes.
+complete. The latest namespace attempt failed closed at `verify` because
+the target lacks `systemd-analyze`. Cleanup passed, and it failed before
+runtime inputs or probe startup; Frank, hardware initialization, production
+services, and actuators did not run.
 
 The current source of truth is `START_HERE.md`; detailed Frank evidence is
 in `docs/frank-local-control-plan.md`.
@@ -66,16 +65,15 @@ identity/run-info tree and assembles it with a command-14-only bridge and an
 isolated custom Frank unit. All four units are installation-disabled and
 marker-gated; no service was installed or started. Before reset fallback is
 trusted live, commissioning must prove Frank has no `/dev/i2c-1` descriptor.
-The `/run`-only, non-actuating systemd-247 checker/unit and integrated
-executor passed construction review. The narrow diagnostic-localization
-correction, which preserves both bounded streams and reports the last
-entered fixed transaction stage, also passed independent review. A retry
-still requires fresh owner authorization.
+The `/run`-only, non-actuating systemd-247 checker/unit remains selected.
+The current offline executor candidate removes fake-root construction,
+production-unit upload, and the unavailable target `systemd-analyze`
+command. It uploads only three artifacts and runs the actual transient
+probe. Focused review and fresh owner authorization are required.
 The retained stock unit and binary independently prove Frank's
 `Type=notify`/`sd_notify` readiness contract; do not replace it with
 `Type=exec`.
 
-Last recorded physical state is Pod power off, owner-confirmed after the
-failed-closed namespace transaction and cleanup audit. The approximately
-40-second prime remains incomplete. This checkpoint authorizes no further
-live action.
+Pod power state must be explicitly reconfirmed before later live work. The
+approximately 40-second prime remains incomplete. This checkpoint
+authorizes no further live action.

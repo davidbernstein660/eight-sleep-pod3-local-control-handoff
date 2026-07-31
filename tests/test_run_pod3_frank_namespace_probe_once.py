@@ -12,6 +12,7 @@ import pathlib
 import subprocess
 import sys
 import tarfile
+import tempfile
 import unittest
 from unittest import mock
 
@@ -41,24 +42,37 @@ class FrankNamespaceRunnerTests(unittest.TestCase):
         )
 
     def test_every_payload_pin_matches_a_direct_repository_file(self) -> None:
-        self.assertEqual(len(runner.PINNED_ARTIFACTS), 7)
+        self.assertEqual(len(runner.PINNED_ARTIFACTS), 3)
         self.assertIn(
             "scripts/pod3_frank_namespace_transaction.sh",
             runner.PINNED_ARTIFACTS,
         )
-        for relative, (expected_hash, expected_mode) in (
+        for relative, (expected_hash, _) in (
             runner.PINNED_ARTIFACTS.items()
         ):
             path = ROOT / relative
             self.assertTrue(path.is_file())
             self.assertFalse(path.is_symlink())
-            self.assertEqual(path.stat().st_mode & 0o777, expected_mode)
             self.assertEqual(
                 hashlib.sha256(path.read_bytes()).hexdigest(),
                 expected_hash,
             )
 
-    def test_archive_has_only_the_seven_pinned_regular_files(self) -> None:
+    def test_direct_pin_is_not_checkout_umask_dependent(self) -> None:
+        content = b"hash-pinned artifact\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            path = pathlib.Path(temporary) / "artifact"
+            path.write_bytes(content)
+            path.chmod(0o775)
+            self.assertEqual(
+                runner._read_direct_pinned_file(
+                    path,
+                    expected_sha256=hashlib.sha256(content).hexdigest(),
+                ),
+                content,
+            )
+
+    def test_archive_has_only_the_three_pinned_regular_files(self) -> None:
         artifacts = runner._load_artifacts()
         archive_bytes = runner._build_archive(artifacts)
         with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tar:
@@ -236,13 +250,16 @@ class FrankNamespaceRunnerTests(unittest.TestCase):
         self.assertEqual(text.count('systemctl start "$PROBE_NAME"'), 1)
         self.assertNotIn("systemctl start eight-local-frank", text)
         self.assertNotIn("frankenfirmware &", text)
+        self.assertNotIn("systemd-analyze", text)
+        self.assertNotIn("FAKE_ROOT", text)
+        self.assertNotIn("eight-local-frank-runtime.service", text)
+        self.assertNotIn("eight-local-frank-bridge.service", text)
+        self.assertNotIn("eight-local-frank-hardware.service", text)
+        self.assertNotIn("eight-local-frank.service", text)
         self.assertNotIn("rm ", text)
         self.assertIn("unlink", text)
         self.assertIn("rmdir", text)
-        self.assertIn('[ ! -e "$FAKE_ROOT" ]', text)
-        self.assertIn('[ ! -L "$FAKE_ROOT" ]', text)
         self.assertEqual(text.count("require_zero_control_processes"), 3)
-        self.assertIn("not found|failed to load", text)
         self.assertIn(
             "FNSP_TRANSACTION_CLEANUP=failed-power-cycle-required",
             text,
@@ -262,9 +279,6 @@ class FrankNamespaceRunnerTests(unittest.TestCase):
                 "stage-inventory",
                 "target-state",
                 "control-scan-pre",
-                "fake-root-build",
-                "unit-staging",
-                "verify",
                 "runtime-inputs",
                 "probe-start",
                 "evidence",
@@ -280,6 +294,13 @@ class FrankNamespaceRunnerTests(unittest.TestCase):
         self.assertIn(marker, cleanup)
         self.assertLess(
             cleanup.index(marker),
+            cleanup.index("systemctl stop"),
+        )
+        evidence_dump = "sed -n '1,40p' \"$STAGE/stdout.txt\" >&2"
+        self.assertEqual(text.count(evidence_dump), 1)
+        self.assertIn(evidence_dump, cleanup)
+        self.assertLess(
+            cleanup.index(evidence_dump),
             cleanup.index("systemctl stop"),
         )
 

@@ -6,17 +6,15 @@ This file replaces the former 963-line rolling chronology. The older
 chronology remains recoverable from Git and the evidence notes, but it is
 not a resume guide.
 
-The latest live step was one authorized invocation of the non-actuating
-namespace transaction. It returned nonzero after about 2.5 seconds and was
-not retried. The host wrapper discarded bounded remote stdout on nonzero
-exit, so the exact failed gate is not retained. A read-only post-failure
-audit proved p3 unmounted, both staging trees and the temporary unit absent,
-stock Frank/Capybara masked and inactive, every custom production unit
-uninstalled/inactive, and zero Frank/Capybara processes. The owner then
-confirmed the Pod powered off. The offline diagnostic candidate now
-preserves both bounded streams and emits the last entered fixed transaction
-stage. Independent review returned `PASS`; any retry still requires fresh
-Firewalla confirmation, owner authorization, and confirmed Pod power-on.
+The latest target namespace attempt failed closed at `verify` because the
+target does not contain `systemd-analyze`. It reported
+`FNSP_TRANSACTION_CLEANUP=pass` and failed before runtime-input creation or
+probe startup; Frank, hardware initialization, production services, and
+actuators did not run. The offline replacement removes the entire fake-root
+and target-`systemd-analyze` path, uploads only the checker, probe unit, and
+transaction, and runs the real transient namespace probe. It awaits one
+focused review. No retry is authorized, and Pod power state must be
+explicitly reconfirmed before later live work.
 
 ## Goal
 
@@ -38,9 +36,11 @@ Then finish the small first local release with:
 
 Treat these as checkpoint facts to verify before live work:
 
-- The owner confirmed the Pod powered off after the failed-closed namespace
-  transaction and its read-only cleanup audit. No Frank, Capybara, custom
-  production service, or hardware control process ran.
+- The owner confirmed the Pod powered off after the first failed-closed
+  namespace transaction and its read-only cleanup audit. A later
+  non-actuating attempt also failed before probe startup and cleaned up, but
+  its final power state was not explicitly reconfirmed. Confirm power state
+  before any later live work.
 - The latest direct prime ran for about 40 seconds before stopping normally;
   the refill/flush is incomplete, so do not infer that the loop is either
   fully drained or fully primed.
@@ -312,12 +312,11 @@ before service teardown can be treated as safe.
 8. Completed offline and independently reviewed PASS: a temporary
    `/run`-only checker/unit validates the exact mount namespace and
    directives on target systemd 247 without starting Frank.
-9. Retry blocked: the reviewed executor failed closed on its first target
-   run, and its host wrapper discarded bounded stdout on nonzero exit. The
-   post-failure audit proved full cleanup and no Frank/Capybara/custom-unit
-   activity. A narrow diagnostic-localization delta now preserves both
-   streams and reports the last entered fixed transaction stage. Independent
-   review returned `PASS`; fresh owner authorization is still required.
+9. Current offline review candidate: remove the unavailable target
+   `systemd-analyze`/fake-root path and all production-unit uploads. The
+   three-file transaction runs only the real transient probe and retains
+   bounded diagnostics. Obtain one focused review, then require fresh owner
+   authorization for one attempt.
 10. After that gate and separate owner authorization, install the reviewed
    files, start the bridge listener first, and commission Frank read-only;
    verify connection direction, status semantics, and that Frank holds no

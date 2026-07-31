@@ -2,8 +2,8 @@
 
 Date: 2026-07-31
 
-Status: construction and last-stage localization reviews `PASS`; target
-retry requires fresh owner authorization
+Status: minimum three-file probe simplification awaits focused review; no
+target retry authority
 
 Live authority: none
 
@@ -155,48 +155,42 @@ fresh owner authorization, one fixed attended SSH invocation will:
    remain blocked;
 2. recheck p3 unmounted, the stock services masked/inactive, no Frank or
    Capybara process, and all fixed staging paths absent;
-3. build an in-memory archive containing exactly seven reviewed artifacts,
+3. build an in-memory archive containing exactly three reviewed artifacts,
    create a root-owned `0700` staging tree below `/run`, extract the archive,
    and verify every artifact before running it;
 4. keep upload and execution under one SSH/bootstrap cleanup trap, so a
    partial upload has no unowned interval;
-5. build a disposable fake root below `/run`, copy the exact 14-unit stock
-   default-dependency closure into it, add the four exact candidate
-   production units, the probe, and dummy executables, and run the target's
-   own
-   `systemd-analyze verify --root=...`;
-6. reject unknown directives, cycles, missing dependencies, or failed unit
-   loads;
-7. stage the synthetic inputs, checker, and probe unit;
-8. place only the probe unit in `/run/systemd/system`, run
+5. stage the synthetic inputs, checker, and probe unit;
+6. place only the probe unit in `/run/systemd/system`, run
    `systemctl daemon-reload`, and start that one oneshot;
-9. capture its fixed result and service result without reading journal
+7. capture its fixed result and service result without reading journal
    history or identity files;
-10. verify every acceptance field exactly and prove zero Frank/Capybara
+8. verify every acceptance field exactly and prove zero Frank/Capybara
     processes both before and after the probe; and
-11. remove only the known temporary files, reset the temporary unit state,
-   reload systemd, verify both staging trees absent, and power the Pod off.
+9. remove only the known temporary files, reset the temporary unit state,
+   reload systemd, and leave both staging trees absent.
 
-No production file is copied to `/etc` or `/opt`, no production enable
-marker is created, and no production unit or Frank process is started.
+No production unit is uploaded at all. No production file is copied to
+`/etc` or `/opt`, no production enable marker is created, and no production
+unit or Frank process is started.
 
 If the transaction encounters an unexpected pre-existing staging path or
 entry, partial upload, hash mismatch, unexpected process, failed cleanup,
-syntax error, missing dependency, namespace mismatch, or checker failure,
-it stops. Frank remains stopped. Cleanup uses only exact `unlink` and
-`rmdir`; an unexpected entry prevents widening deletion and requires a Pod
-power cycle. All staged state is below `/run`.
+namespace mismatch, or checker failure, it stops. Frank remains stopped.
+Cleanup uses only exact `unlink` and `rmdir`; an unexpected entry prevents
+widening deletion and requires a Pod power cycle. All staged state is below
+`/run`.
 
 The bootstrap trap is deliberately armed before the absent-stage check. If
 the fixed stage path unexpectedly pre-exists, execution aborts but cleanup
-may remove only the seven fixed artifact names and their now-empty fixed
+may remove only the three fixed artifact names and their now-empty fixed
 directories. It cannot remove any other entry or widen deletion; an
 unexpected leftover instead makes `rmdir` fail and requires a power cycle.
 
 ## Host Evidence
 
-The original 11 focused probe tests and 12 integrated-runner tests currently
-pass. The complete host suite is 542/542. Together they prove:
+The original 11 focused probe tests and 13 integrated-runner tests currently
+pass. The complete host suite is 543/543. Together they prove:
 
 - Python-3.9 parsing;
 - absence of file-write, mount, ioctl, UART/I2C-open, socket-connect, and
@@ -210,7 +204,8 @@ pass. The complete host suite is 542/542. Together they prove:
 
 The runner tests additionally prove:
 
-- all seven archive members are direct, mode-checked, hash-pinned files;
+- all three source files are direct and content-pinned without depending on
+  checkout `umask`, while the archive assigns their exact target modes;
 - the archive contains no symlink, directory, or extra member;
 - one SSH command owns upload and execution;
 - its bootstrap trap is armed before extraction and verifies hashes before
@@ -219,10 +214,10 @@ The runner tests additionally prove:
 - success requires transaction, probe, and cleanup evidence; and
 - timeout or incomplete evidence fails closed.
 
-The disposable-root host `systemd-analyze verify` also passes for the four
-production units plus the probe against the retained Pod unit graph. Its
-only message is the already known unrelated retained `swupdate.socket`
-warning.
+The offline host—not the target—continues to run `systemd-analyze verify`
+for the four production units plus the probe against the retained Pod unit
+graph. Its only message is the already known unrelated retained
+`swupdate.socket` warning.
 
 ## Review Disposition
 
@@ -309,7 +304,55 @@ granted no retry authority.
 8. Do all active documents keep the original cause unknown and grant no
    retry, Pod power, SSH, service, installation, or Frank authority?
 
-## Integrated Executor Delta Review Gate
+## Minimum Three-file Probe Simplification Review Gate
+
+The later target attempt reached `verify` and proved the target does not
+contain `systemd-analyze`. It failed before runtime-input creation or probe
+startup and reported cleanup `pass`. The current candidate deletes that
+entire fake-root path rather than adding a substitute.
+
+Current review artifacts:
+
+```text
+f27bcad24b8df3f7d611b08e2b467b8ad576a7c57ec71e42422f8d0f2db3cfac  scripts/run_pod3_frank_namespace_probe_once.py
+cb97cb78f3138df8229ba8c4fa874d4be1f969445d5b9fce0f6239723a26d0b8  scripts/pod3_frank_namespace_transaction.sh
+06f103a555f9e6588db78cda91ef6b416d01fbbd27769fc3e96275dc988bd923  tests/test_run_pod3_frank_namespace_probe_once.py
+```
+
+Please return `PASS` or one concrete blocker after checking:
+
+1. Are `FAKE_ROOT`, fake-root construction/cleanup, target
+   `systemd-analyze`, and its result parsing completely absent rather than
+   replaced by another target compatibility mechanism?
+2. Does `PINNED_ARTIFACTS` contain exactly three files: the transaction,
+   read-only checker, and transient probe unit?
+3. Do the bootstrap, inventory, hash checks, and both cleanup layers now
+   cover exactly those three files, with no production unit uploaded?
+4. Is local source validation safely independent of Git checkout `umask`
+   while exact SHA-256, direct regular-file reads, read-consistency checks,
+   and archive-assigned `0755`/`0644` modes remain enforced?
+5. Is the transient probe still the only unit that any path can start, with
+   Frank, Capybara, hardware initialization, production services, UART,
+   I2C, GPIO, block writes, and actuators unreachable?
+6. Does running the actual transient unit on target systemd 247 directly
+   prove the load-bearing namespace behavior, while host graph verification
+   and static correspondence tests still cover the production units?
+7. On an evidence-stage failure, is output limited to the checker's fixed
+   19-line file before exact cleanup, with the host's existing 128 KiB
+   bounds and control-byte suppression still load-bearing?
+8. Do tests pin the three-member archive, checkout-mode independence,
+   absence of fake-root/production artifacts, nine-stage order, one probe
+   start, and evidence-dump placement?
+9. Do all active docs preserve the exact `systemd-analyze` failure, avoid
+   calling it a namespace or Frank failure, and grant no retry authority?
+10. Do 13 focused runner tests, the complete 543-test suite, shell checks,
+   host unit-graph verification, and `MANIFEST.sha256` all pass against the
+   exact candidate hashes?
+
+The older construction gates below are retained as history. They are not
+the current review scope.
+
+## Historical Integrated Executor Delta Review Gate — Superseded
 
 Please return `PASS` or one concrete blocker after checking:
 
@@ -328,7 +371,7 @@ Please return `PASS` or one concrete blocker after checking:
 8. Do argument, timeout, output-bound, and fixed-evidence gates prevent an
    ambiguous result from being accepted?
 
-## Focused Review Gate
+## Historical Construction Review Gate — PASS
 
 Please return `PASS` or one concrete blocker after checking:
 
