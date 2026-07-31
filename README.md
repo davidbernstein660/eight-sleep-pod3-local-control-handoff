@@ -24,15 +24,32 @@ Assistant's native MQTT discovery. The bridge binds/listens on a private
 `/run` socket and Frank connects to it. Prime/cancel is included in the
 first release.
 
-The immediate commissioning candidate now makes loss of UART stop evidence
-assert the independently proven Frozen reset through PCAL P0_0 and limits
-each invocation to 120 seconds. It passed focused independent review on
-2026-07-30 and now awaits separate owner authorization for one attended
-refill/flush prime.
+The direct-UART prime path is retired after its parser rejected valid HDLC
+byte stuffing. The raw capture nevertheless proved normal cancel and inactive
+prime state. Future control uses Frank only.
 
-No live action or deployment is authorized by these documents. The last
-recorded state is Pod power off with the water loop drained/unprimed; verify
-that locally before any physical step.
+The exact target identity files are now privately preserved outside Git.
+The fixed Frank hardware initializer and matching one-write reset
+hold/release helpers passed focused independent review on 2026-07-31. An
+offline AF_UNIX listener/session manager with a privacy-filtered,
+command-14-only public surface also passed focused independent review. The
+reviewed offline packet now adds the exact volatile identity/run-info tree,
+an installation-disabled command-14-only service, and an isolated custom
+Frank unit. It contains no MQTT, prime, stop-prime, or temperature-control
+adapter. The target topology and stock-hash gate passed on 2026-07-31.
+The non-actuating target systemd-247 checker/unit and its integrated
+executor passed construction review, but the first target invocation failed
+closed. Cleanup and absence of Frank/Capybara/custom-unit activity were
+proven afterward. Its host wrapper discarded bounded stdout on nonzero
+exit. A narrow diagnostic candidate now preserves both bounded streams and
+reports the last entered fixed transaction stage. Independent review
+returned `PASS`; a retry still requires fresh owner authorization.
+
+No further live action or deployment is authorized by these documents. The
+owner confirmed the Pod powered off after the failed-closed namespace
+transaction and cleanup audit. The earlier roughly 40-second prime was
+incomplete, so do not infer that the water loop is fully drained or fully
+primed.
 
 ## Repository Integrity
 

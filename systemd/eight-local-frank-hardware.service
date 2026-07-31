@@ -1,0 +1,26 @@
+[Unit]
+Description=Initialize fixed Pod 3 hardware state for local Frank
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
+Before=eight-local-frank.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/eight-local/frank/initialize_pod3_frank_hardware_once.py
+RemainAfterExit=yes
+TimeoutStartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/i2c-1 rw
+InaccessiblePaths=/etc/eight-local/private

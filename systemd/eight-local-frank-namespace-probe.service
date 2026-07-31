@@ -1,0 +1,41 @@
+[Unit]
+Description=Non-actuating local Frank namespace validation
+ConditionPathExists=/run/eight-local-namespace-probe/AUTHORIZED
+
+[Service]
+Type=oneshot
+SyslogIdentifier=eight-local-frank-namespace-probe
+User=root
+Group=root
+UMask=0077
+WorkingDirectory=/persistent
+Environment=DAC_SOCKET=/run/eight-local/dac.sock
+ExecStartPre=/usr/bin/test -S /run/eight-local/dac.sock
+ExecStartPre=/usr/bin/test -s /run/eight-local/persistent/deviceinfo/capybara.run_info
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-frozen.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor-legacy.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor-g0.bbin
+ExecStart=/usr/bin/python3 -B /run/eight-local-namespace-probe/check_pod3_frank_namespace_once.py
+StandardOutput=file:/run/eight-local-namespace-probe/stdout.txt
+StandardError=file:/run/eight-local-namespace-probe/stderr.txt
+TimeoutStartSec=15
+NoNewPrivileges=yes
+CapabilityBoundingSet=~CAP_SYS_ADMIN
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/ttymxc0 rw
+DeviceAllow=/dev/ttymxc2 rw
+BindPaths=/run/eight-local/persistent:/persistent
+BindReadOnlyPaths=/run/eight-local/persistent/deviceinfo:/deviceinfo
+InaccessiblePaths=/opt/eight/lib/subsystem_updates
+ReadWritePaths=/run/eight-local-namespace-probe
+ReadWritePaths=/persistent

@@ -1,0 +1,45 @@
+[Unit]
+Description=Stock Frank under owner-local isolation
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
+Requires=eight-local-frank-hardware.service
+BindsTo=eight-local-frank-bridge.service
+After=eight-local-frank-hardware.service eight-local-frank-bridge.service
+
+[Service]
+SyslogIdentifier=eight-local-frank
+Type=notify
+NotifyAccess=main
+User=root
+Group=root
+UMask=0077
+WorkingDirectory=/persistent
+Environment=DAC_SOCKET=/run/eight-local/dac.sock
+ExecStartPre=/usr/bin/test -S /run/eight-local/dac.sock
+ExecStartPre=/usr/bin/test -s /run/eight-local/persistent/deviceinfo/capybara.run_info
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-frozen.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor-legacy.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor.bbin
+ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor-g0.bbin
+ExecStart=/opt/eight/bin/frankenfirmware
+KillMode=control-group
+TimeoutStartSec=90
+TimeoutStopSec=20
+NoNewPrivileges=yes
+CapabilityBoundingSet=~CAP_SYS_ADMIN
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/ttymxc0 rw
+DeviceAllow=/dev/ttymxc2 rw
+BindPaths=/run/eight-local/persistent:/persistent
+BindReadOnlyPaths=/run/eight-local/persistent/deviceinfo:/deviceinfo
+InaccessiblePaths=/opt/eight/lib/subsystem_updates
+InaccessiblePaths=/etc/eight-local/private
+ReadWritePaths=/persistent

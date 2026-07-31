@@ -1,0 +1,355 @@
+# Pod 3 Frank systemd-247 Namespace Probe — Review Packet
+
+Date: 2026-07-31
+
+Status: construction and last-stage localization reviews `PASS`; target
+retry requires fresh owner authorization
+
+Live authority: none
+
+Installation/start authority: none
+
+## Purpose
+
+Close one gate only: prove the reviewed Frank namespace directives on the
+target's exact systemd 247 build without installing the production units or
+starting Frank.
+
+This is not Frank commissioning. The probe starts one temporary Python
+oneshot whose code never opens UART, I2C, GPIO, or a block device and never
+issues an actuator command. It inspects mount, capability, and devices-
+cgroup metadata. All staged files and output are below `/run` and disappear
+on reboot.
+
+The owner later authorized the attended transaction and powered the Pod on.
+Only its read-only preflight ran: p3 was unmounted, Frank and Capybara were
+masked/inactive with zero matching processes, all retained hashes matched,
+and every staging path was absent. Execution stopped before the first target
+write because the reviewed packet had not yet contained a fixed upload/run
+executor. No staging path was created and no service-manager mutation ran.
+The owner subsequently confirmed the Pod powered off.
+
+## Candidate Artifacts
+
+| Artifact | Role |
+|---|---|
+| `scripts/run_pod3_frank_namespace_probe_once.py` | One fixed host invocation that pins, archives, uploads, runs, and checks the transaction |
+| `scripts/pod3_frank_namespace_transaction.sh` | Hash-pinned remote transaction with exact preflight and cleanup |
+| `scripts/check_pod3_frank_namespace_once.py` | Read-only checker executed inside the transient namespace |
+| `systemd/eight-local-frank-namespace-probe.service` | Installation-disabled temporary oneshot carrying the load-bearing Frank restrictions |
+| `tests/test_pod3_frank_namespace_probe.py` | Host safety, parser, cgroup, seccomp, and unit-boundary tests |
+| `tests/test_run_pod3_frank_namespace_probe_once.py` | Host upload ownership, pin, archive, SSH, evidence, and cleanup tests |
+| `tests/verify_pod3_frank_systemd.sh` | Disposable-root syntax/graph verification, extended to include the probe |
+
+`MANIFEST.sha256` is the hash authority after this packet is finalized.
+
+## Exact Probe Boundary
+
+The transient unit mirrors these production Frank settings byte-for-byte:
+
+```text
+WorkingDirectory=/persistent
+Environment=DAC_SOCKET=/run/eight-local/dac.sock
+NoNewPrivileges=yes
+CapabilityBoundingSet=~CAP_SYS_ADMIN
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/ttymxc0 rw
+DeviceAllow=/dev/ttymxc2 rw
+BindPaths=/run/eight-local/persistent:/persistent
+BindReadOnlyPaths=/run/eight-local/persistent/deviceinfo:/deviceinfo
+InaccessiblePaths=/opt/eight/lib/subsystem_updates
+ReadWritePaths=/persistent
+```
+
+It also repeats Frank's four negative firmware-bundle prechecks.
+
+The production unit's `InaccessiblePaths=/etc/eight-local/private` is not
+part of this pre-provisioning probe because that protected target directory
+is not provisioned by this gate. The production unit, static test, and host
+unit-graph verifier retain it. Its runtime check belongs to the later
+provisioning/commissioning gate, after the exact private source is
+installed.
+
+The probe also adds:
+
+```text
+ReadWritePaths=/run/eight-local-namespace-probe
+```
+
+This probe-only exception makes systemd's fixed stdout/stderr capture
+independent of whether `StandardOutput=file:` is opened before or after the
+private mount namespace is applied. It is restricted to the temporary probe
+tree and does not weaken or alter the production Frank namespace.
+
+The transient unit adds no dependency on the runtime, bridge, hardware, or
+Frank units. It has no `[Install]`, restart, `ExecStop`, Frank executable,
+I2C allowance, or production enable marker. Its sole marker exists below
+the temporary probe directory in `/run`.
+
+## Synthetic Inputs
+
+The later authorized runner prepares only non-sensitive, temporary inputs:
+
+- fixed 40-byte and 23-byte placeholder files with the production `0400`
+  metadata; their contents are not the Pod identities;
+- the already reviewed fixed 36-byte `capybara.run_info`;
+- a closed/stale AF_UNIX socket node at the production runtime path, used
+  only to prove socket-path visibility; and
+- the reviewed checker, unit, and one temporary authorization marker.
+
+The real identity contents are neither needed nor read. The checker uses
+`lstat` only for the two placeholders and opens only the non-sensitive
+run-info file.
+
+## Read-Only Acceptance Checks
+
+The checker fails closed unless all of these hold:
+
+1. it runs as root on the reviewed AArch64 target;
+2. p3 is unmounted and `/dev/mmcblk2p1` remains the active root;
+3. `/persistent` is the exact volatile bind source and is read-write;
+4. `/deviceinfo` is the exact deviceinfo source and is read-only;
+5. `/persistent/deviceinfo` is the same source but remains read-write,
+   preserving the already documented mount-specific distinction;
+6. `DAC_SOCKET`, socket type, identity-placeholder metadata, and exact
+   run-info bytes are correct;
+7. accepted `machine.json` remains visible with SHA-256
+   `e60ec191a56f89a5c8c1b18baa33015b0cebfa9f2e1e3b73c43cffc59d5a3470`;
+8. all four known MCU bundle paths are absent and the update directory is
+   either empty or access-denied inside the namespace;
+9. `CAP_SYS_ADMIN` is absent from effective and bounding sets;
+10. `NoNewPrivileges` is active;
+11. the current devices-cgroup rules grant read/write to `/dev/ttymxc0`
+    and `/dev/ttymxc2` but no read or write to `/dev/i2c-1`;
+12. the checker has no UART or I2C file descriptor open;
+13. systemd is exactly 247 and reports `-SECCOMP`; and
+14. one AF_INET stream socket can be created and immediately closed without
+    bind, connect, listen, send, or receive.
+
+Item 14 is deliberately a positive observation. It proves that
+`RestrictAddressFamilies=AF_UNIX` is inert on this build. The result records
+`FNSP_NETWORK_ISOLATION_CREDIT=external-firewalla-only`; it never treats
+socket creation as a network-isolation pass.
+
+The checker performs no filesystem write. During an eventual authorized
+run, systemd writes its fixed stdout/stderr to the temporary `/run` staging
+directory.
+
+## Integrated Target Transaction Candidate
+
+The earlier owner authorization reached only the read-only preflight and is
+not carried forward to this revised executor. After focused delta review and
+fresh owner authorization, one fixed attended SSH invocation will:
+
+1. require owner confirmation that the permanent MAC still maps to the
+   intended Firewalla group and DHCP reservation and that WAN/vendor flows
+   remain blocked;
+2. recheck p3 unmounted, the stock services masked/inactive, no Frank or
+   Capybara process, and all fixed staging paths absent;
+3. build an in-memory archive containing exactly seven reviewed artifacts,
+   create a root-owned `0700` staging tree below `/run`, extract the archive,
+   and verify every artifact before running it;
+4. keep upload and execution under one SSH/bootstrap cleanup trap, so a
+   partial upload has no unowned interval;
+5. build a disposable fake root below `/run`, copy the exact 14-unit stock
+   default-dependency closure into it, add the four exact candidate
+   production units, the probe, and dummy executables, and run the target's
+   own
+   `systemd-analyze verify --root=...`;
+6. reject unknown directives, cycles, missing dependencies, or failed unit
+   loads;
+7. stage the synthetic inputs, checker, and probe unit;
+8. place only the probe unit in `/run/systemd/system`, run
+   `systemctl daemon-reload`, and start that one oneshot;
+9. capture its fixed result and service result without reading journal
+   history or identity files;
+10. verify every acceptance field exactly and prove zero Frank/Capybara
+    processes both before and after the probe; and
+11. remove only the known temporary files, reset the temporary unit state,
+   reload systemd, verify both staging trees absent, and power the Pod off.
+
+No production file is copied to `/etc` or `/opt`, no production enable
+marker is created, and no production unit or Frank process is started.
+
+If the transaction encounters an unexpected pre-existing staging path or
+entry, partial upload, hash mismatch, unexpected process, failed cleanup,
+syntax error, missing dependency, namespace mismatch, or checker failure,
+it stops. Frank remains stopped. Cleanup uses only exact `unlink` and
+`rmdir`; an unexpected entry prevents widening deletion and requires a Pod
+power cycle. All staged state is below `/run`.
+
+The bootstrap trap is deliberately armed before the absent-stage check. If
+the fixed stage path unexpectedly pre-exists, execution aborts but cleanup
+may remove only the seven fixed artifact names and their now-empty fixed
+directories. It cannot remove any other entry or widen deletion; an
+unexpected leftover instead makes `rmdir` fail and requires a power cycle.
+
+## Host Evidence
+
+The original 11 focused probe tests and 12 integrated-runner tests currently
+pass. The complete host suite is 542/542. Together they prove:
+
+- Python-3.9 parsing;
+- absence of file-write, mount, ioctl, UART/I2C-open, socket-connect, and
+  service-control APIs;
+- exact production/probe directive correspondence;
+- transient marker gating and absence of Frank/I2C surfaces;
+- capability, devices-cgroup, target-version, and `-SECCOMP` gates;
+- unconnected AF_INET create-and-close behavior;
+- fixed identity-free success output; and
+- argument rejection before platform access.
+
+The runner tests additionally prove:
+
+- all seven archive members are direct, mode-checked, hash-pinned files;
+- the archive contains no symlink, directory, or extra member;
+- one SSH command owns upload and execution;
+- its bootstrap trap is armed before extraction and verifies hashes before
+  invoking the remote transaction;
+- invalid CLI input performs no platform access;
+- success requires transaction, probe, and cleanup evidence; and
+- timeout or incomplete evidence fails closed.
+
+The disposable-root host `systemd-analyze verify` also passes for the four
+production units plus the probe against the retained Pod unit graph. Its
+only message is the already known unrelated retained `swupdate.socket`
+warning.
+
+## Review Disposition
+
+Focused independent review returned `PASS` for the checker, unit, and
+transaction design. The reviewer proposed the single `ReadWritePaths=`
+addition above; that exact hardening was applied.
+
+The first executor review then confirmed the temporary remote script's
+non-actuating and cleanup properties but found that upload and execution
+were still separate, leaving an unowned partial-upload interval and an
+unmanifested executor. The integrated candidate closes that finding with
+one manifest-covered host wrapper, a separately hash-pinned remote
+transaction, exact clean-stage checks, pre/post process checks, and
+missing-dependency rejection.
+
+Focused delta re-review returned `PASS`. It independently matched the host
+runner and remote executor hashes, passed all 20 focused tests, verified
+MANIFEST 301/301, and confirmed all eight integrated-executor gates below.
+The two-layer cleanup, exact inventory, pre/post process checks, one-unit
+start surface, output bounds, and unique evidence markers are accepted.
+This PASS grants no target execution, installation, or Frank-startup
+authority.
+
+The first later authorized target invocation returned nonzero after about
+2.5 seconds. Cleanup and absence of Frank/Capybara/custom-unit activity were
+proven by a separate read-only audit, but the host runner discarded bounded
+stdout on nonzero exit and therefore lost the exact failed-gate evidence.
+The host correction preserves and safely delimits both bounded streams.
+Independent review passed that code but blocked a retry because the remote
+transaction's silent `set -e` gates still could not be distinguished. The
+current narrow candidate additionally reports the last entered fixed stage
+from cleanup. Independent review returned `PASS` for that complete
+diagnostic-localization delta. Any retry still requires all owner
+preconditions in
+`notes/pod3-frank-systemd247-namespace-probe-first-run-failure-20260731.md`.
+
+## Failed-run Stream-preservation Disposition
+
+Independent review returned `PASS` for all seven stream-preservation checks
+below, but correctly returned `BLOCKED` for spending another attended
+session without remote last-stage evidence:
+
+1. Does a nonzero remote exit preserve both already-bounded streams and the
+   return code without changing target behavior?
+2. Are printable ASCII, newline, and tab retained while control/non-ASCII
+   output is withheld and represented only by SHA-256?
+3. Are stdout and stderr emitted under unambiguous begin/end delimiters?
+4. Does incomplete nominal-success evidence use the same retained-stream
+   path rather than becoming another detail-free error?
+5. Do timeout, 128 KiB stream bounds, success markers, SSH command, target
+   commands, and cleanup remain unchanged?
+6. Do regression tests reproduce both the first-run empty-stderr/nonempty-
+   stdout shape and terminal-control-byte suppression?
+7. Do the result note and active docs avoid inferring which target gate
+   failed and require fresh review/authorization before retry?
+
+## Failed-run Last-stage Localization Disposition — PASS
+
+Independent review matched all three candidate hashes, passed 12 runner
+tests and the complete 542-test suite, verified `MANIFEST.sha256` 302/302,
+and returned `PASS` on all eight checks below. The reviewer explicitly
+granted no retry authority.
+
+1. Does the remote transaction assign exactly these ordered fixed values
+   immediately before their corresponding blocks: `preflight`,
+   `stage-inventory`, `target-state`, `control-scan-pre`,
+   `fake-root-build`, `unit-staging`, `verify`, `runtime-inputs`,
+   `probe-start`, `evidence`, `control-scan-post`, and `complete`?
+2. Does the existing cleanup trap emit exactly one
+   `FNSP_LAST_STAGE=<fixed-stage-name>` before any cleanup action on every
+   trapped exit, including silent `set -e` failures?
+3. Is the transaction delta limited to those assignments and that one
+   diagnostic output, with no new command, service action, filesystem
+   mutation, hardware access, retry, or acceptance condition?
+4. Does the already-reviewed bounded-stream path retain and safely delimit
+   the last-stage marker on nonzero exit?
+5. Does the regression suite pin the exact stage order, marker placement,
+   and a first-run-shaped nonzero stdout containing the marker?
+6. Do the timeout, 128 KiB bounds, SSH/bootstrap ownership, target command
+   set, cleanup operations, and three exactly-once success markers remain
+   unchanged?
+7. Do the runner pin, `MANIFEST.sha256`, shell checks, 12 runner tests, and
+   complete 542-test suite match the current candidate bytes?
+8. Do all active documents keep the original cause unknown and grant no
+   retry, Pod power, SSH, service, installation, or Frank authority?
+
+## Integrated Executor Delta Review Gate
+
+Please return `PASS` or one concrete blocker after checking:
+
+1. Does one SSH process own archive upload, remote execution, and cleanup,
+   including tar failure or a rejected hash?
+2. Does the remote bootstrap verify the exact reviewed transaction hash
+   before invoking it?
+3. Do exact stage inventory and absent `FAKE_ROOT` checks exclude stale or
+   hidden inputs?
+4. Are Frank and Capybara proven absent before and after the probe?
+5. Can any path start a production, hardware, Frank, or Capybara unit?
+6. Does target verification now reject missing dependency/load failures as
+   well as unknown directives and cycles?
+7. Is cleanup complete, exact, symlink-safe, non-recursive, and
+   power-cycle-fail-closed?
+8. Do argument, timeout, output-bound, and fixed-evidence gates prevent an
+   ambiguous result from being accepted?
+
+## Focused Review Gate
+
+Please return `PASS` or one concrete blocker after checking:
+
+1. Does any checker path open or alter UART, I2C, GPIO, block storage,
+   mounts, services, or network traffic?
+2. Is creating an unconnected AF_INET socket sufficient and narrowly
+   scoped evidence that the `-SECCOMP` target does not enforce
+   `RestrictAddressFamilies=`?
+3. Do `samefile`, `statvfs`, capability, and devices-cgroup checks prove
+   the load-bearing namespace properties without write probes?
+4. Does the devices-cgroup parser correctly handle exact and wildcard allow
+   entries without opening any device?
+5. Are the synthetic identity placeholders sufficient to validate
+   visibility without exposing or reading real identities?
+6. Does the transient unit match every relevant production Frank
+   directive, with the deferred private-source exception stated honestly?
+7. Is `StandardOutput=file:` safe with target systemd 247 and confined to
+   the temporary `/run` tree?
+8. Does the proposed fake-root `systemd-analyze` step close target-version
+   syntax validation without installing production files?
+9. Is cleanup fail-closed and recoverable by power cycle, with no recursive
+   deletion?
+10. Do docs and code avoid granting target execution, installation, Frank
+    startup, or later commissioning authority?
