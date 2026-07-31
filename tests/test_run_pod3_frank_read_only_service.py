@@ -85,9 +85,16 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         return base / "frank-status.json"
 
     def test_status_document_is_bounded_and_identity_filtered(self) -> None:
-        document = service._status_document(STATUS)
+        document = service._status_document(
+            STATUS,
+            sequence=7,
+            generated_monotonic_ms=123456,
+        )
         value = json.loads(document)
         self.assertTrue(value["available"])
+        self.assertEqual(value["schema"], 2)
+        self.assertEqual(value["sequence"], 7)
+        self.assertEqual(value["generated_monotonic_ms"], 123456)
         self.assertEqual(value["target_level_left"], -20)
         self.assertEqual(value["seconds_remaining_right"], 12)
         self.assertTrue(value["sensor_label_present"])
@@ -99,9 +106,26 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
             service.MAX_STATUS_DOCUMENT_BYTES,
         )
         self.assertEqual(
-            json.loads(service._status_document(None)),
-            {"available": False, "schema": 1},
+            json.loads(service._status_document(
+                None,
+                sequence=8,
+                generated_monotonic_ms=123457,
+            )),
+            {
+                "available": False,
+                "generated_monotonic_ms": 123457,
+                "schema": 2,
+                "sequence": 8,
+            },
         )
+        for invalid in (-1, True, service.MAX_STATUS_SEQUENCE + 1):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(service.FrankReadOnlyServiceError):
+                    service._status_document(
+                        None,
+                        sequence=invalid,
+                        generated_monotonic_ms=1,
+                    )
 
     def test_ready_follows_unavailable_file_then_only_status_is_read(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -115,10 +139,11 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
             )
 
             def notify():
-                self.assertEqual(
-                    json.loads(status_path.read_bytes()),
-                    {"available": False, "schema": 1},
-                )
+                value = json.loads(status_path.read_bytes())
+                self.assertFalse(value["available"])
+                self.assertEqual(value["schema"], 2)
+                self.assertEqual(value["sequence"], 1)
+                self.assertEqual(value["generated_monotonic_ms"], 1000)
                 events.append("ready")
 
             def wait(_seconds):
@@ -134,6 +159,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 notify_ready=notify,
                 manager_factory=manager,
                 wait=wait,
+                monotonic_ms=iter((1000, 1001)).__next__,
             )
             self.assertEqual(
                 events,
@@ -147,6 +173,8 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
             )
             value = json.loads(status_path.read_bytes())
             self.assertTrue(value["available"])
+            self.assertEqual(value["sequence"], 2)
+            self.assertEqual(value["generated_monotonic_ms"], 1001)
             self.assertEqual(
                 stat.S_IMODE(os.lstat(status_path).st_mode),
                 0o600,
@@ -166,13 +194,19 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 ],
             )
             waits = []
+            failures = []
 
             def wait(seconds):
                 waits.append(seconds)
                 if len(waits) == 1:
                     self.assertEqual(
                         json.loads(status_path.read_bytes()),
-                        {"available": False, "schema": 1},
+                        {
+                            "available": False,
+                            "generated_monotonic_ms": 2001,
+                            "schema": 2,
+                            "sequence": 2,
+                        },
                     )
                     return False
                 return True
@@ -186,6 +220,8 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 notify_ready=lambda: None,
                 manager_factory=manager,
                 wait=wait,
+                monotonic_ms=iter((2000, 2001, 2002)).__next__,
+                report_failure=failures.append,
             )
             self.assertEqual(
                 waits,
@@ -194,7 +230,13 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                     service.POLL_INTERVAL_SECONDS,
                 ],
             )
+            self.assertEqual(len(failures), 1)
+            self.assertIsInstance(failures[0], control.FrankTransportError)
             self.assertTrue(json.loads(status_path.read_bytes())["available"])
+            self.assertEqual(
+                json.loads(status_path.read_bytes())["sequence"],
+                3,
+            )
 
     def test_status_symlink_is_refused_and_never_unlinked(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -206,7 +248,11 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
             with self.assertRaises(service.FrankReadOnlyServiceError):
                 service._write_status_atomic(
                     status_path,
-                    service._status_document(None),
+                    service._status_document(
+                        None,
+                        sequence=1,
+                        generated_monotonic_ms=1,
+                    ),
                     expected_uid=os.geteuid(),
                     expected_gid=os.getegid(),
                 )
@@ -269,10 +315,68 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         self.assertEqual(
             output.getvalue(),
             (
-                "FRANK_READ_ONLY_ERROR=FrankReadOnlyServiceError: "
-                "status directory metadata is not exact\n"
+                "FRANK_READ_ONLY_FATAL=FrankReadOnlyServiceError:"
+                "service-boundary-failed\n"
             ),
         )
+
+    def test_poll_diagnostics_are_bounded_and_do_not_echo_exception_text(
+        self,
+    ) -> None:
+        output = io.StringIO()
+        for error, expected in (
+            (
+                control.FrankProtocolError("private-payload-value"),
+                "FrankProtocolError:command14-protocol-invalid",
+            ),
+            (
+                control.FrankTransportError("private-address-value"),
+                "FrankTransportError:command14-transport-failed",
+            ),
+        ):
+            with self.subTest(error=type(error).__name__):
+                output.seek(0)
+                output.truncate(0)
+                with contextlib.redirect_stderr(output):
+                    service._report_poll_failure(error)
+                self.assertEqual(
+                    output.getvalue(),
+                    "FRANK_READ_ONLY_POLL_FAILURE={}\n".format(expected),
+                )
+                self.assertNotIn(str(error), output.getvalue())
+
+    def test_fatal_diagnostics_are_bounded_and_do_not_echo_exception_text(
+        self,
+    ) -> None:
+        output = io.StringIO()
+        for error, expected in (
+            (
+                control.FrankProtocolError("private-payload-value"),
+                "FrankProtocolError:command14-protocol-invalid",
+            ),
+            (
+                control.FrankTransportError("private-address-value"),
+                "FrankTransportError:command14-transport-failed",
+            ),
+            (
+                service.FrankReadOnlyServiceError("private-path-value"),
+                "FrankReadOnlyServiceError:service-boundary-failed",
+            ),
+            (
+                OSError("private-operating-system-value"),
+                "OSError:operating-system-failed",
+            ),
+        ):
+            with self.subTest(error=type(error).__name__):
+                output.seek(0)
+                output.truncate(0)
+                with contextlib.redirect_stderr(output):
+                    service._report_fatal_failure(error)
+                self.assertEqual(
+                    output.getvalue(),
+                    "FRANK_READ_ONLY_FATAL={}\n".format(expected),
+                )
+                self.assertNotIn(str(error), output.getvalue())
 
     def test_source_has_no_control_mqtt_uart_or_i2c_operation(self) -> None:
         text = MODULE_PATH.read_text(encoding="utf-8")

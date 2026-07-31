@@ -76,7 +76,7 @@ PINNED_ARTIFACTS: Final[
         0o755,
     ),
     "scripts/run_pod3_frank_read_only_service.py": (
-        "887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9",
+        "6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb",
         0o755,
     ),
     "scripts/pod3_frank_local_control.py": (
@@ -952,6 +952,15 @@ def main(argv: Sequence[str]) -> int:
             file=sys.stderr,
         )
         return 64
+    print(
+        "FRANK_COMMISSION_RUNNER_STATUS=retired-use-installed-command14-path",
+        file=sys.stderr,
+    )
+    return 1
+
+    # Retained historical implementation below is intentionally unreachable.
+    # Its absent/not-found retry preflight contradicts the installed target
+    # state. Do not restore reachability.
     try:
         if os.geteuid() != 0:
             raise FrankCommissionError(

@@ -495,6 +495,27 @@ class FrankReadOnlyCommissionRunnerTests(unittest.TestCase):
         load_private.assert_not_called()
         run_once.assert_not_called()
 
+    def test_exact_token_is_explicitly_retired_before_platform_access(
+        self,
+    ) -> None:
+        with mock.patch.object(
+            runner,
+            "_read_external_pin",
+        ) as read_pin, mock.patch.object(
+            runner,
+            "_load_private_identities",
+        ) as load_private, mock.patch.object(
+            runner,
+            "_run_once",
+        ) as run_once:
+            self.assertEqual(
+                runner.main(["runner", runner.EXECUTE_TOKEN]),
+                1,
+            )
+        read_pin.assert_not_called()
+        load_private.assert_not_called()
+        run_once.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

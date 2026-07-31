@@ -23,6 +23,7 @@ import socket
 import stat
 import sys
 import threading
+import time
 from typing import Callable, Final, Mapping
 
 from pod3_frank_local_control import (
@@ -43,6 +44,8 @@ POLL_INTERVAL_SECONDS: Final = 5.0
 ACCEPT_TIMEOUT_SECONDS: Final = 2.0
 EXCHANGE_TIMEOUT_SECONDS: Final = 2.0
 MAX_STATUS_DOCUMENT_BYTES: Final = 1024
+STATUS_SCHEMA: Final = 2
+MAX_STATUS_SEQUENCE: Final = (1 << 64) - 1
 
 
 class FrankReadOnlyServiceError(RuntimeError):
@@ -57,11 +60,30 @@ def _same_inode(left: os.stat_result, right: os.stat_result) -> bool:
     )
 
 
-def _status_document(status: FrankStatus | None) -> bytes:
+def _status_document(
+    status: FrankStatus | None,
+    *,
+    sequence: int,
+    generated_monotonic_ms: int,
+) -> bytes:
+    for name, number in (
+        ("sequence", sequence),
+        ("generated_monotonic_ms", generated_monotonic_ms),
+    ):
+        if (
+            type(number) is not int
+            or number < 0
+            or number > MAX_STATUS_SEQUENCE
+        ):
+            raise FrankReadOnlyServiceError(
+                "{} is outside the fixed unsigned range".format(name)
+            )
     if status is None:
         value = {
             "available": False,
-            "schema": 1,
+            "generated_monotonic_ms": generated_monotonic_ms,
+            "schema": STATUS_SCHEMA,
+            "sequence": sequence,
         }
     else:
         if not isinstance(status, FrankStatus):
@@ -70,11 +92,13 @@ def _status_document(status: FrankStatus | None) -> bytes:
             "available": True,
             "current_level_left": status.current_level_left,
             "current_level_right": status.current_level_right,
+            "generated_monotonic_ms": generated_monotonic_ms,
             "priming": status.priming,
-            "schema": 1,
+            "schema": STATUS_SCHEMA,
             "seconds_remaining_left": status.seconds_remaining_left,
             "seconds_remaining_right": status.seconds_remaining_right,
             "sensor_label_present": status.sensor_label_present,
+            "sequence": sequence,
             "target_level_left": status.target_level_left,
             "target_level_right": status.target_level_right,
             "water_level_ok": status.water_level_ok,
@@ -266,6 +290,49 @@ def _notify_ready(environment: Mapping[str, str] = os.environ) -> None:
         notifier.close()
 
 
+def _monotonic_ms() -> int:
+    return time.monotonic_ns() // 1_000_000
+
+
+def _report_poll_failure(error: BaseException) -> None:
+    if isinstance(error, FrankProtocolError):
+        error_name = "FrankProtocolError"
+        reason = "command14-protocol-invalid"
+    elif isinstance(error, FrankTransportError):
+        error_name = "FrankTransportError"
+        reason = "command14-transport-failed"
+    else:
+        raise TypeError("poll failure type is not allowlisted")
+    print(
+        "FRANK_READ_ONLY_POLL_FAILURE={}:{}".format(
+            error_name,
+            reason,
+        ),
+        file=sys.stderr,
+    )
+
+
+def _report_fatal_failure(error: BaseException) -> None:
+    if isinstance(error, FrankProtocolError):
+        error_name = "FrankProtocolError"
+        reason = "command14-protocol-invalid"
+    elif isinstance(error, FrankTransportError):
+        error_name = "FrankTransportError"
+        reason = "command14-transport-failed"
+    elif isinstance(error, FrankReadOnlyServiceError):
+        error_name = "FrankReadOnlyServiceError"
+        reason = "service-boundary-failed"
+    elif isinstance(error, OSError):
+        error_name = "OSError"
+        reason = "operating-system-failed"
+    else:
+        raise TypeError("fatal failure type is not allowlisted")
+    print(
+        "FRANK_READ_ONLY_FATAL={}:{}".format(error_name, reason),
+        file=sys.stderr,
+    )
+
+
 def _run_read_only_loop(
     listener: FrankUnixListener,
     status_path: pathlib.Path,
@@ -276,12 +343,19 @@ def _run_read_only_loop(
     notify_ready: Callable[[], None],
     manager_factory=FrankConnectionManager,
     wait: Callable[[float], bool] | None = None,
+    monotonic_ms: Callable[[], int] = _monotonic_ms,
+    report_failure: Callable[[BaseException], None] = _report_poll_failure,
 ) -> None:
     if wait is None:
         wait = stop_event.wait
+    sequence = 1
     _write_status_atomic(
         status_path,
-        _status_document(None),
+        _status_document(
+            None,
+            sequence=sequence,
+            generated_monotonic_ms=monotonic_ms(),
+        ),
         expected_uid=expected_uid,
         expected_gid=expected_gid,
     )
@@ -290,10 +364,26 @@ def _run_read_only_loop(
         while not stop_event.is_set():
             try:
                 status = manager.read_status()
-            except (FrankProtocolError, FrankTransportError):
-                document = _status_document(None)
+            except (FrankProtocolError, FrankTransportError) as error:
+                report_failure(error)
+                status = None
+            if sequence == MAX_STATUS_SEQUENCE:
+                raise FrankReadOnlyServiceError(
+                    "status sequence exhausted its fixed range"
+                )
+            sequence += 1
+            if status is None:
+                document = _status_document(
+                    None,
+                    sequence=sequence,
+                    generated_monotonic_ms=monotonic_ms(),
+                )
             else:
-                document = _status_document(status)
+                document = _status_document(
+                    status,
+                    sequence=sequence,
+                    generated_monotonic_ms=monotonic_ms(),
+                )
             _write_status_atomic(
                 status_path,
                 document,
@@ -346,13 +436,7 @@ def main() -> int:
         FrankTransportError,
         OSError,
     ) as error:
-        print(
-            "FRANK_READ_ONLY_ERROR={}: {}".format(
-                type(error).__name__,
-                error,
-            ),
-            file=sys.stderr,
-        )
+        _report_fatal_failure(error)
         return 1
     return 0
 
