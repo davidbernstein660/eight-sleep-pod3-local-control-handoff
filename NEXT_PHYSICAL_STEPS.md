@@ -26,14 +26,12 @@ transport correctly and is the selected hardware owner.
 
 ## Exact Next Sequence
 
-1. Documentation-only review: confirm the commissioning runner is retained
-   only as historical installation evidence and is not used for recovery.
-2. After separate owner authorization, read only:
+1. After separate owner authorization, read only:
    - `journalctl -u eight-local-frank-bridge.service --no-pager -b -1`
    - `journalctl -u eight-local-frank-bridge.service --no-pager -b`
-3. If those retained journals identify the bridge failure, correct only that
+2. If those retained journals identify the bridge failure, correct only that
    cause offline and review it.
-4. If they do not, build and review one small bridge-only recovery
+3. If they do not, build and review one small bridge-only recovery
    transaction. It must:
    - verify the existing installed hashes;
    - replace only the bridge script;
@@ -42,7 +40,7 @@ transport correctly and is the selected hardware owner.
    - require bridge `ActiveState=active` and `SubState=running`;
    - reject a condition-skipped start and capture the bridge journal; and
    - stop bridge/runtime and remove the marker.
-5. Hardware initialization and `eight-local-frank.service` are explicitly
+4. Hardware initialization and `eight-local-frank.service` are explicitly
    outside that bridge-only action and require separate owner authorization.
 
 The bridge-only transaction should remain roughly 50 lines and below 100

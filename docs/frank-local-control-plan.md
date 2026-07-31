@@ -58,7 +58,13 @@ the findings below. The socket direction and protocol were also checked
 against the retained, clean Free Sleep source checkout at commit
 `dc0c710f2800a7b6c0e3356abd5c5c166e0a36e1`.
 
-## Finding 1: Frank Connects To An Environment-Controlled Socket
+## Frank Facts Now Resolved
+
+The resolved Frank architecture belongs here rather than in the resume guide.
+The findings below are the detailed authority for the compact state in
+`START_HERE.md`.
+
+### Finding 1: Frank Connects To An Environment-Controlled Socket
 
 Frank contains `DAC_SOCKET` at file offset `0x2312a8`. At virtual addresses
 `0x4ddcc` through `0x4de04`, it loads that name, calls `getenv`, constructs a
@@ -113,7 +119,7 @@ Therefore:
   in persistent storage and uses `/persistent`; and
 - the custom unit must not depend on `persistent-manager.service`.
 
-## Finding 2: Frank Still Has Direct Persistent-State Dependencies
+### Finding 2: Frank Still Has Direct Persistent-State Dependencies
 
 Changing `DAC_SOCKET` and `WorkingDirectory` does not make Frank independent
 of p3. Frank constructs these paths during startup:
@@ -192,7 +198,7 @@ The exact read-only `lstat`, `readlink`, and `findmnt` result for
 `/deviceinfo` decided that the second bind mount is needed. It did not
 change the architecture.
 
-## Finding 3: Firmware Updates Are Equality-Gated
+### Finding 3: Firmware Updates Are Equality-Gated
 
 Frank does not implement a newer-than comparison for either MCU. It compares
 the packed on-board semantic version with the packed bundled semantic
@@ -232,7 +238,7 @@ The retained BBIN headers contain:
 Retained live Frozen evidence reports `1.4.122` / `d5b41de*`. No retained
 live Sensor version was found.
 
-### Required Write Barrier
+#### Required Write Barrier
 
 Sensor-version discovery is not a prerequisite. Both MCU state machines
 explicitly log “no firmware update, starting fw anyway” and invoke the
@@ -307,7 +313,7 @@ not by itself make the same files read-only through
 `/persistent/deviceinfo`; the exact namespace probe must record that
 property explicitly.
 
-## Finding 4: Frank Needs Capybara's File, Not Its Process
+### Finding 4: Frank Needs Capybara's File, Not Its Process
 
 The stock unit waits for a nonempty:
 
@@ -363,7 +369,7 @@ The offline candidate does so with exact 36-byte output, mode `0400`, and
 atomic replacement. Its focused host tests recompute the fixed hash and
 verify byte equality.
 
-## Finding 5: Do Not Run Capybara
+### Finding 5: Do Not Run Capybara
 
 Capybara is not a small Frank prerequisite. Before and after writing
 `run_info`, its normal startup:
@@ -397,7 +403,7 @@ work.
 The exact pin map and safe ordering are retained in
 `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`.
 
-## Finding 6: The Minimal Frank Protocol Is Already Known
+### Finding 6: The Minimal Frank Protocol Is Already Known
 
 The retained Free Sleep source establishes the wire framing and status
 surface:
@@ -610,3 +616,20 @@ Only these factual checks remain before the custom unit is finalized:
 - stable broker address plus a dedicated MQTT account.
 
 None requires another architecture review.
+
+## Live Evidence Index
+
+These 11 notes remain live because an active document relies on them. All
+other notes are archived under `notes/archive/`.
+
+- `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`
+- `notes/pod3-d1-bounded-prime-offline-review-20260730.md`
+- `notes/pod3-forensics-findings-20260701.md`
+- `notes/pod3-frank-local-control-core-review-20260730.md`
+- `notes/pod3-frank-read-only-commission-runner-review-20260731.md`
+- `notes/pod3-frank-runtime-service-review-20260731.md`
+- `notes/pod3-frank-systemd247-namespace-probe-first-run-failure-20260731.md`
+- `notes/pod3-frank-systemd247-namespace-probe-review-20260731.md`
+- `notes/pod3-frank-target-topology-read-only-result-20260731.md`
+- `notes/pod3-prime-reset-fallback-offline-review-20260730.md`
+- `notes/pod3-r0w-idle-reset-hold-result-20260728.md`

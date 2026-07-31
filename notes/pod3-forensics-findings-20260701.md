@@ -213,9 +213,9 @@ Script status:
 
 ## J10 And Recovery Access Update - 2026-07-14
 
-See `notes/j10-physical-access-20260714.md` for the full audited record.
+See `notes/archive/j10-physical-access-20260714.md` for the full audited record.
 This section records the 2026-07-14 baseline. Current powered findings are in
-`notes/hardware-bringup-and-j10-findings-20260722.md`.
+`notes/archive/hardware-bringup-and-j10-findings-20260722.md`.
 
 Confirmed local measurements:
 
@@ -349,7 +349,7 @@ Sentinel write result:
 Current questions for independent review:
 
 - Review
-  `notes/backup-first-recovery-procedure-review-20260726.md` and the
+  `notes/archive/backup-first-recovery-procedure-review-20260726.md` and the
   completed `20260726T030546Z` refresh record before the first
   recovery-button boot.
 - The 2026-07-26 read-only clone audit found that recovery `/etc/fstab`

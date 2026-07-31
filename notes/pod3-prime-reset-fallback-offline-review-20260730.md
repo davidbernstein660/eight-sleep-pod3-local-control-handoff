@@ -113,18 +113,3 @@ The focused host tests cover:
 
 All current hashes are authoritative only in `MANIFEST.sha256`; this note
 does not duplicate evolving candidate hashes.
-
-## Focused Review Gate — PASS
-
-Before any live authorization, independently confirm:
-
-1. every post-start path with unconfirmed UART stop reaches exactly one R-0
-   invocation;
-2. reset success requires exact non-UART PCAL readback and leaves reset held;
-3. dual failure still requires immediate Pod power removal;
-4. normal UART success never touches I2C;
-5. all production duration and handoff literals are 120 seconds;
-6. the staged reset helper and every checker/test pin are exact; and
-7. no document or interlock itself grants live authority.
-
-All seven were independently confirmed on 2026-07-30.

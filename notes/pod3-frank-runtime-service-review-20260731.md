@@ -252,39 +252,6 @@ systemd 255; this does not claim target systemd 247 execution or namespace
 proof. The verifier reports the retained unrelated `swupdate.socket` missing
 a listen directive but returns PASS for the candidate graph.
 
-## Focused Review Gate
-
-Please return `PASS` or `BLOCKED` and check these exact points:
-
-1. Does the preparer preserve identity privacy and refuse every
-   symlink/replacement/metadata path that could redirect a read or write?
-2. Are the source-size assumptions (40/23), run-info bytes/hash, destination
-   modes, atomic replacement, and idempotent behavior exact?
-3. Can the long-running bridge issue anything except command 14, retain a
-   raw `sensorLabel`, or notify readiness before bind/listen and initial
-   unavailable state exist?
-4. Is the initial `Type=notify` block fully cleared by the exact retained
-   stock-unit hash/content plus Frank's `libsystemd`/`sd_notify`/`READY=1`
-   evidence, and does explicit `NotifyAccess=main` preserve stock semantics?
-5. Are the four unit roles, `RemainAfterExit` lifetimes, documented
-   bridge-up/Frank-down fault state, and prohibition on restarting the
-   runtime one-shot alone correct across start, failure, restart, stop, and
-   reboot?
-6. Do `BindPaths`, `BindReadOnlyPaths`, `ProtectSystem=strict`,
-   `InaccessiblePaths`, and the bundle prechecks jointly prevent any MCU
-   payload open while retaining the required volatile writes and socket?
-7. Does `CapabilityBoundingSet=~CAP_SYS_ADMIN` prevent Frank from undoing
-   the namespace barrier on systemd 247, and does `DevicePolicy=closed`
-   truly deny `/dev/i2c-1` while allowing only the two UARTs?
-8. Is unconditional
-   `/run/eight-local/persistent/deviceinfo:/deviceinfo` safe whether the
-   target `/deviceinfo` is a directory or a symlink through `/persistent`,
-   or must the pending raw topology capture choose/remove that line?
-9. Could a partial PCAL initializer outcome or service dependency failure
-   start Frank when it should remain stopped?
-10. Do any active docs overstate review, installation, target validation,
-    namespace proof, live authority, or MQTT/control readiness?
-
 ## Review Disposition
 
 All packet gates passed. At review time, the unconditional `/deviceinfo`

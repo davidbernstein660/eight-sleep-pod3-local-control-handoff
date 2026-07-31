@@ -192,7 +192,7 @@ PCAL state: fc 7f fc 77
 Independent result review and R0-P/R0-W evidence custody later passed.
 Exactly one separately authorized R-1 subsequently released Frozen into
 bootloader and parked the latch at `fd 7f fd 77`; see
-`notes/pod3-r1-reset-release-result-20260728.md`. No Ping or firmware
+`notes/archive/pod3-r1-reset-release-result-20260728.md`. No Ping or firmware
 transition is inferred.
 
 ## Protected Evidence
@@ -208,22 +208,4 @@ The directory is mode `0700`; all 33 evidence files are mode `0600`.
 failures. Raw/evidence material remains outside Git because it may contain
 device identity. The complete tree now has byte-identical,
 permission-preserving second-device custody on `POD3BACKUP`; see
-`notes/pod3-r0p-r0w-second-copy-result-20260728.md`.
-
-## Independent Review Questions
-
-1. Do the exact three PCAL states and fixed write metadata establish the
-   reviewed reset assertion with only P0_0 changed?
-2. Does unchanged `tx:28 rx:14479` immediately after reset and after the
-   full 180-second capture conclusively establish the in-band MCU halt?
-3. Does the zero-byte checker result satisfy the precommitted R0-W
-   interpretation without a boundary-fragment ambiguity?
-4. Is the stopped bottom fan correctly treated as positive evidence for
-   that output only, without generalizing to pump or TEC behavior?
-5. Are the unchanged LED and `6 W` result correctly non-gating?
-6. Is any blocking correction required before evidence custody and a later
-   separately authorized R-1 release?
-
-Nothing in this result authorizes R-1, another R-0/A-0 run, Ping, firmware
-transition, prime, pump, target, TEC, service start, power change, or Home
-Assistant control.
+`notes/archive/pod3-r0p-r0w-second-copy-result-20260728.md`.

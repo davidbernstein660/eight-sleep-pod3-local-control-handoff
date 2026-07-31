@@ -315,39 +315,3 @@ complete Python repository suite: 444 passed
 MANIFEST.sha256: 271 entries, 0 mismatches
 git diff --check: PASS
 ```
-
-## Reviewer Questions
-
-1. Can the pre-start timing record fail, remain buffered, or lack a causal
-   laptop ACK while the start write still occurs?
-2. Can any cold-start mismatch reach prime?
-3. Do the exact PCAL transitions prove only P0_1 changed and Sensor remained
-   untouched?
-4. Can Ping/Jump/exact non-conflicting application identity be bypassed or
-   overlap another UART owner?
-5. Is every process and whole-run wait bounded without shortening the
-   helper's internal cancel interval?
-6. Can a failed/ambiguous prime be classified as stopped without the exact
-   later inactive evidence?
-7. Can staging persist across a normal Python unwind, silently reuse residue,
-   or touch p3?
-8. Is any frame, firmware-update, target, Sensor, service-unmask, mount,
-   power-control, MQTT, or HA capability introduced?
-9. Are the retained-source lineage and limits stated accurately?
-
-## Disposition Standard
-
-Block only for a concrete path that can:
-
-- start prime before every fixed precondition and timing handoff passes;
-- bypass or lose the sole mandatory cancel attempt;
-- falsely accept stopped state;
-- exceed a stated bound without demanding physical stop;
-- touch Sensor, p3, vendor services, firmware update, temperature targets,
-  or another unreviewed capability;
-- permit overlapping hardware ownership; or
-- execute source not bound to the reviewed hashes.
-
-Coverage or wording improvements that do not create one of those paths are
-non-blocking, though inexpensive contained improvements should be folded in
-before live authorization.

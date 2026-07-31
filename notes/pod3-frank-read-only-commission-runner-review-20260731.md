@@ -199,24 +199,3 @@ success flag follows the same stop path. Stage cleanup uses fixed
 If output contains either private identity byte string, the host replaces
 the whole occurrence before display. Other non-printable bytes are escaped.
 Both output streams and the SSH duration are bounded.
-
-## Documentation Correction Review Gate
-
-The diagnostic code already passed. Return `PASS` or `BLOCKED` on only the
-current documentation correction:
-
-1. Does it accurately record that the latest target transaction stopped in
-   preflight and changed no project file, marker, service, hardware state,
-   or command?
-2. Does it retire the commissioning runner for recovery without erasing its
-   historical installation evidence?
-3. Is the next target action strictly read-only previous/current-boot
-   bridge-journal retrieval?
-4. If journals are insufficient, is the proposed bridge-only transaction
-   bounded to installed-hash verification, one bridge-file replacement,
-   marker creation, one bridge start with active/running and condition-skip
-   checks, journal capture, and cleanup—with no hardware or Frank?
-5. Does the roadmap now name both remaining post-status deliverables:
-   the safe Frank control adapter and bidirectional MQTT/HA discovery?
-
-No script, unit, service, protocol, or target action is part of this review.
