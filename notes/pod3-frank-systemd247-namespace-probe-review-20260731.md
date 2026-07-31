@@ -77,12 +77,12 @@ ReadWritePaths=/persistent
 
 It also repeats Frank's four negative firmware-bundle prechecks.
 
-The production unit's `InaccessiblePaths=/etc/eight-local/private` is not
-part of this pre-provisioning probe because that protected target directory
-is not provisioned by this gate. The production unit, static test, and host
-unit-graph verifier retain it. Its runtime check belongs to the later
-provisioning/commissioning gate, after the exact private source is
-installed.
+The production service's `/etc/eight-local` inaccessibility rule is not part
+of this pre-provisioning probe because the protected target tree is not
+provisioned by this gate. The later commissioning candidate broadens the
+original private-subdirectory rule to the whole parent so it also hides
+`owner-access-state`. Its runtime check belongs to that separately reviewed
+provisioning/commissioning transaction.
 
 The probe also adds:
 

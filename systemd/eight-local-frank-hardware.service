@@ -23,4 +23,4 @@ LockPersonality=yes
 RestrictAddressFamilies=AF_UNIX
 DevicePolicy=closed
 DeviceAllow=/dev/i2c-1 rw
-InaccessiblePaths=/etc/eight-local/private
+InaccessiblePaths=/etc/eight-local

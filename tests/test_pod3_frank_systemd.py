@@ -58,6 +58,10 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertIn("DevicePolicy=closed", text)
         self.assertIn("CapabilityBoundingSet=\n", text)
         self.assertIn(
+            "InaccessiblePaths=/etc/eight-local",
+            text,
+        )
+        self.assertNotIn(
             "InaccessiblePaths=/etc/eight-local/private",
             text,
         )
@@ -77,6 +81,10 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertNotIn("ttymxc", text)
         self.assertNotIn("frankenfirmware", text)
         self.assertIn(
+            "InaccessiblePaths=/etc/eight-local",
+            text,
+        )
+        self.assertNotIn(
             "InaccessiblePaths=/etc/eight-local/private",
             text,
         )
@@ -116,6 +124,10 @@ class FrankSystemdTests(unittest.TestCase):
         )
         self.assertIn("CapabilityBoundingSet=~CAP_SYS_ADMIN", text)
         self.assertIn(
+            "InaccessiblePaths=/etc/eight-local",
+            text,
+        )
+        self.assertNotIn(
             "InaccessiblePaths=/etc/eight-local/private",
             text,
         )

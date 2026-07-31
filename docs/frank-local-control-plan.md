@@ -153,7 +153,9 @@ root-owned `0600` source with the retained exact sizes, copies both values
 without decoding or emitting their hashes, writes atomic `0400` volatile
 files, and generates the exact run-info bytes. A separate root-only
 one-shot owns the source access; the long-running bridge, hardware
-initializer, and Frank units make `/etc/eight-local/private` inaccessible.
+initializer, and Frank units make all of `/etc/eight-local` inaccessible.
+This also hides the unrelated preserved `owner-access-state`; the runtime
+one-shot alone retains its exact identity-source view.
 
 This identity gate closed on 2026-07-31. The attached `POD3BACKUP` matched
 its recorded geometry, label, UUID, filesystem, and marker. Both preserved
@@ -443,21 +445,14 @@ listener, startup adapter, MQTT layer, or service isolation. A matching
 listener/status adapter and a Frank-state I2C reset candidate now exist
 separately. The current offline candidate assembles the listener into an
 installation-disabled, command-14-only commissioning service and isolates
-stock Frank behind separate runtime/hardware units. The target topology
-gate passed on 2026-07-31. The namespace checker/unit and integrated
-executor passed construction review, but the first target invocation failed
-closed and its host wrapper discarded bounded stdout on nonzero exit. A
-read-only audit proved complete cleanup and no Frank/Capybara/custom-unit
-activity. A narrow diagnostic candidate now preserves both bounded streams
-and reports the last entered fixed transaction stage. The later target
-attempt localized its failure to an unavailable `systemd-analyze` command
-before probe startup. The reviewed minimum candidate removes fake-root
-construction and uploads only the checker, probe unit, and transaction.
-After focused review `PASS`, its live run reached the real checker: the
-outer exact root/p3 preflight passed, but a duplicate private-namespace root
-rendering assertion failed closed. The current correction removes only that
-duplicate assertion while retaining both load-bearing checks. The candidate
-remains non-deployable until the exact systemd-247 gate passes.
+stock Frank behind separate runtime/hardware units. The target topology and
+final 19-check systemd-247 namespace gates passed on 2026-07-31; the probe
+then cleaned up exactly and is closed. The first commissioning attempt
+stopped in outer preflight before any write because
+`/etc/eight-local/owner-access-state` already existed. The current
+hash-pinned commissioning candidate preserves and never content-reads that
+file, hides `/etc/eight-local` from bridge/hardware/Frank, and awaits one
+focused review before the conditionally authorized retry.
 It has no MQTT, prime/stop, or thermal adapter. The accompanying core review
 evidence is
 `notes/pod3-frank-local-control-core-review-20260730.md`.
@@ -562,9 +557,11 @@ offline implementation.
    starting Frank.
 9. Completed live PASS: the final three-file transient namespace probe
    passed all 19 checks and cleaned up exactly. No more probe work remains.
-10. After separate authorization, install the reviewed candidate and start
-   the listener, then Frank, under attended commissioning with p3 unmounted
-   and Capybara/DAC/vendor thermal services stopped.
+10. Current candidate/review pending: use the manifest-covered
+   commissioning runner to preserve `owner-access-state`, install the six
+   scripts and four units, start the listener then Frank, and perform only
+   the attended command-14 checks. The owner conditionally authorized one
+   retry after review `PASS`.
 11. First validate socket direction and command-14 state read-only, measure
    Sensor readiness, and prove Frank has no `/dev/i2c-1` descriptor.
 12. Add MQTT state and native discovery.
@@ -581,7 +578,6 @@ old telemetry-contract review chain.
 
 Only these factual checks remain before the custom unit is finalized:
 
-- exact systemd-247 syntax and service-namespace behavior;
 - read-only live confirmation of the known status-field semantics;
 - measured Sensor readiness and confirmation that Frank does not hold
   `/dev/i2c-1`;

@@ -28,5 +28,5 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 RestrictAddressFamilies=AF_UNIX
 DevicePolicy=closed
-InaccessiblePaths=/etc/eight-local/private
+InaccessiblePaths=/etc/eight-local
 ReadWritePaths=/run/eight-local

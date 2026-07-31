@@ -14,8 +14,15 @@ descriptors, and the expected external-only network-isolation posture. It
 reported `FNSP_LAST_STAGE=complete`,
 `FNSP_TRANSACTION_CLEANUP=pass`, and `FNSP_RUNNER_STATUS=pass`. Frank,
 hardware initialization, production services, and actuators did not run.
-The namespace gate is closed. The next live action is separately authorized
-installation and attended command-14-only Frank commissioning.
+The namespace gate is closed.
+
+The first commissioning attempt then stopped in its read-only outer
+preflight before any write because `/etc/eight-local` already contained the
+preserved `owner-access-state`. The file was not read or changed. The
+current committed candidate accepts that exact one-file parent, hides all
+of `/etc/eight-local` from bridge, hardware, and Frank, and runs through one
+hash-pinned repository script. It awaits one focused review before the
+owner's conditionally authorized command-14-only retry.
 
 ## Goal
 
@@ -37,11 +44,9 @@ Then finish the small first local release with:
 
 Treat these as checkpoint facts to verify before live work:
 
-- The owner confirmed the Pod powered off after the first failed-closed
-  namespace transaction and its read-only cleanup audit. A later
-  non-actuating attempt also failed before probe startup and cleaned up, but
-  its final power state was not explicitly reconfirmed. Confirm power state
-  before any later live work.
+- The owner currently reports the Pod powered on and attended. Reconfirm
+  that fact immediately before the conditionally authorized commissioning
+  retry.
 - The latest direct prime ran for about 40 seconds before stopping normally;
   the refill/flush is incomplete, so do not infer that the loop is either
   fully drained or fully primed.
@@ -315,10 +320,12 @@ before service teardown can be treated as safe.
    directives on target systemd 247 without starting Frank.
 9. Completed live PASS: the final three-file transient probe passed all 19
    namespace checks and cleaned up exactly. No more probe work remains.
-10. After that gate and separate owner authorization, install the reviewed
-   files, start the bridge listener first, and commission Frank read-only;
-   verify connection direction, status semantics, and that Frank holds no
-   I2C descriptor.
+10. Current offline candidate, focused review pending: the hash-pinned
+   commissioning runner preserves `owner-access-state`, installs the
+   reviewed files plus the reset-hold helper, hides `/etc/eight-local` from
+   bridge/hardware/Frank, then commissions command 14 only. After `PASS`,
+   use the owner's separate conditional authorization for exactly one
+   attended retry.
 11. Add the smallest MQTT adapter and publish native discovery for two
    climate entities, status/fault
    sensors, and bounded prime/cancel controls.
@@ -334,8 +341,6 @@ acceptance gate or a genuinely new fact.
 
 These are implementation facts, not architecture questions:
 
-- Validate the exact directives and mount namespace on target systemd 247
-  without starting Frank.
 - During read-only Frank commissioning, prove it holds no `/dev/i2c-1`
   descriptor before reset fallback is trusted.
 - Measure Sensor readiness rather than embedding a guessed startup delay.
@@ -363,6 +368,7 @@ Current:
 - `notes/pod3-frank-target-topology-read-only-result-20260731.md`
 - `notes/pod3-frank-systemd247-namespace-probe-review-20260731.md`
 - `notes/pod3-frank-systemd247-namespace-probe-first-run-failure-20260731.md`
+- `notes/pod3-frank-read-only-commission-runner-review-20260731.md`
 
 Load-bearing historical evidence:
 

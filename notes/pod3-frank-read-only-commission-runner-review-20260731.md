@@ -1,0 +1,155 @@
+# Pod 3 Frank Read-Only Commissioning Runner — Focused Review
+
+Date: 2026-07-31
+
+Status: candidate awaiting one focused review
+
+Live action performed by this delta: none
+
+This packet covers only two requested changes:
+
+1. hide all of `/etc/eight-local` from the bridge, hardware, and Frank
+   service namespaces while leaving the runtime preparer's private identity
+   access unchanged; and
+2. replace the uncommitted commissioning orchestration with one repository
+   runner whose inputs are hash-pinned and whose own bytes are covered by
+   `MANIFEST.sha256`.
+
+It grants no execution authority. The owner separately authorized one
+attended retry only after this exact candidate receives review `PASS`.
+
+## Why The First Commissioning Attempt Stopped
+
+The first commissioning attempt reached only its outer read-only preflight.
+It found the expected root and p3-unmounted state, both stock control units
+masked/inactive, no custom unit installed, `/opt/eight-local` absent, and
+an existing root-owned `/etc/eight-local/owner-access-state`.
+
+The uncommitted preflight incorrectly required the entire parent directory
+to be absent. It exited before any write, upload, marker, hardware
+initialization, service start, Frank process, UART/I2C access, or actuator
+command. The existing owner-access file was not read.
+
+## Candidate Artifacts
+
+| Artifact | SHA-256 |
+|---|---|
+| `scripts/run_pod3_frank_read_only_commission_once.py` | `e692df54a9704c5709df8987d315b5d2710cd9adb16b08ac04008a6cd74518f2` |
+| `tests/test_run_pod3_frank_read_only_commission_once.py` | `284699ca0678a60529f15fc12742ca8a2f445cb983d4cde1c86edd573b906319` |
+| `tests/test_pod3_frank_systemd.py` | `ce734a3bf0ed527ad5010d38046b470a15556cd48074a12de751bc2889dde90a` |
+| `systemd/eight-local-frank-runtime.service` | `1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228` |
+| `systemd/eight-local-frank-hardware.service` | `e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38` |
+| `systemd/eight-local-frank-bridge.service` | `fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4` |
+| `systemd/eight-local-frank.service` | `14a2cdb741b154776d86f1f773efae6ed9005063ba5c11f950db69251fccaf17` |
+
+`MANIFEST.sha256` is the repository-wide authority once this packet is
+finalized. No device identity content or identity hash appears in Git.
+
+## Exact Isolation Delta
+
+These three units now contain:
+
+```ini
+InaccessiblePaths=/etc/eight-local
+```
+
+- `eight-local-frank-bridge.service`
+- `eight-local-frank-hardware.service`
+- `eight-local-frank.service`
+
+The runtime unit is byte-identical to the previously reviewed artifact and
+still contains only:
+
+```ini
+ReadOnlyPaths=/etc/eight-local/private/deviceinfo
+```
+
+PID 1 evaluates the enable-marker condition before constructing each
+service namespace. Once started, bridge, hardware, and Frank cannot traverse
+the parent containing either the enable marker or `owner-access-state`.
+Only the short runtime preparer can read the fixed private identity source;
+its reviewed code opens only the two exact identity paths.
+
+The runner later checks through `/proc/<pid>/root` that
+`owner-access-state` is absent from both the live Frank and bridge
+namespaces.
+
+## Runner Boundary
+
+The runner accepts one exact execution token and one fixed SSH destination.
+It requires:
+
+- the two external SSH trust inputs to match their retained hashes;
+- exactly one reviewed owner key fingerprint in the agent;
+- ten public repository artifacts to match embedded SHA-256 pins;
+- the two private identity files to remain direct root-owned `0600` files
+  of the retained exact sizes below direct root-owned `0700` directories;
+  and
+- the existing target `/etc/eight-local` inventory to be exactly one
+  direct root-owned `0600` regular file named `owner-access-state`.
+
+The runner never reads or hashes `owner-access-state`. Its only interactions
+with that file are name inventory, `lstat`/`stat`-equivalent metadata
+checks, and post-start namespace-absence checks. It never copies,
+overwrites, renames, chmods, unlinks, or opens the file.
+
+The in-memory archive contains exactly:
+
+- six reviewed scripts;
+- four reviewed installation-disabled units; and
+- two private identity files, which are streamed directly to the target and
+  never printed or hashed.
+
+The runner installs the reviewed Frozen-reset hold helper before startup but
+does not invoke it. No unit references it. The long-running bridge can send
+only privacy-filtered command 14. The transaction contains no command 13,
+18, temperature, duration, MQTT, prime, or other actuator call.
+
+## One Commissioning Transaction
+
+After verifying all staged and installed public hashes, the transaction:
+
+1. preserves `owner-access-state`;
+2. creates the enable marker last;
+3. starts runtime, hardware, bridge, and Frank under their reviewed
+   dependency ordering;
+4. waits for the first privacy-filtered `available:true` command-14 status;
+5. proves Frank holds zero `/dev/i2c-1` descriptors;
+6. proves Frank and bridge cannot see `owner-access-state`;
+7. emits the first filtered status and the full Frank journal from this
+   attempt; and
+8. leaves the command-14-only services running only after every check
+   passes.
+
+Any normal post-activation failure stops all four custom units, removes the
+marker, verifies the units inactive, reports that power-off is required
+before recovery, and exits. A signal or unexpected shell exit before the
+success flag follows the same stop path. Stage cleanup uses fixed
+`unlink`/`rmdir` targets and never recursively deletes.
+
+If output contains either private identity byte string, the host replaces
+the whole occurrence before display. Other non-printable bytes are escaped.
+Both output streams and the SSH duration are bounded.
+
+## Focused Review Gate
+
+Please return `PASS` or `BLOCKED` and inspect only these points:
+
+1. Do exactly the bridge, hardware, and Frank units hide all of
+   `/etc/eight-local`, while the unchanged runtime unit retains only the
+   identity-source access it needs?
+2. Can any runner or unit path read, alter, replace, remove, or expose
+   `owner-access-state`, including through output or the Frank journal?
+3. Do every public hash pin, archive member, install destination, mode,
+   unit dependency, marker boundary, and cleanup target match exactly?
+4. Is `hold_pod3_frank_frozen_reset_once.py` installed but unreachable, and
+   can the commissioning path issue anything other than command 14?
+5. Does every failure after activation stop the custom units and remove the
+   marker, while success alone leaves the read-only stack running?
+6. Are the first privacy-filtered command-14 response, zero Frank I2C
+   descriptors, namespace privacy checks, and full attempt journal required
+   before success?
+7. Do the focused tests and `MANIFEST.sha256` pin the exact committed
+   candidate without including private identity content or hashes?
+
+No additional architecture or probe work is in scope for this review.

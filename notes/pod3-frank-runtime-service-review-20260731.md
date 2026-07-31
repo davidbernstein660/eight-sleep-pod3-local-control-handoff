@@ -2,7 +2,15 @@
 
 ## Status
 
-`PASS` — focused independent review completed on 2026-07-31.
+`PASS` — focused independent review completed on 2026-07-31 for the
+snapshot below.
+
+The current three-unit isolation delta broadens
+`InaccessiblePaths=/etc/eight-local/private` to
+`InaccessiblePaths=/etc/eight-local`. That later delta is intentionally
+reviewed separately in
+`notes/pod3-frank-read-only-commission-runner-review-20260731.md`; this
+historical `PASS` does not pre-approve it.
 
 The first review returned `BLOCKED` solely because it found no retained
 evidence for Frank's `Type=notify`. That absence claim was incorrect: the
@@ -40,7 +48,7 @@ It does not implement MQTT, command 13, command 18, temperature commands,
 duration commands, reset fallback orchestration, or Home Assistant
 discovery. The first live session remains read-only.
 
-## Candidate Artifacts
+## Reviewed Snapshot Artifacts
 
 | Artifact | SHA-256 |
 |---|---|
@@ -177,7 +185,9 @@ The intended start transaction is:
 
 Only the runtime one-shot can read the protected identity source. The
 bridge, hardware initializer, and Frank units make
-`/etc/eight-local/private` inaccessible.
+all of `/etc/eight-local` inaccessible in the current candidate. The
+reviewed snapshot used the narrower private-subdirectory boundary; the
+separate commissioning-runner packet reviews the broadening.
 
 The Frank unit:
 

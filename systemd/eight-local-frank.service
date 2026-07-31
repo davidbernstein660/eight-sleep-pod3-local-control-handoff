@@ -41,5 +41,5 @@ DeviceAllow=/dev/ttymxc2 rw
 BindPaths=/run/eight-local/persistent:/persistent
 BindReadOnlyPaths=/run/eight-local/persistent/deviceinfo:/deviceinfo
 InaccessiblePaths=/opt/eight/lib/subsystem_updates
-InaccessiblePaths=/etc/eight-local/private
+InaccessiblePaths=/etc/eight-local
 ReadWritePaths=/persistent
