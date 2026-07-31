@@ -6,17 +6,16 @@ This file replaces the former 963-line rolling chronology. The older
 chronology remains recoverable from Git and the evidence notes, but it is
 not a resume guide.
 
-The reviewed minimum three-file namespace probe reached the real transient
-checker. Its outer preflight positively confirmed `/dev/mmcblk2p1 /` and p3
-unmounted, then the checker failed closed because it redundantly required
-the intentionally transformed private mount namespace to render the root
-source in the same form. It reported
-`FNSP_TRANSACTION_CLEANUP=pass`; Frank, hardware initialization,
-production services, and actuators did not run. The offline correction
-removes only that duplicate private-namespace rendering check while
-retaining the exact outer root preflight and inner p3-unmounted check. It
-passed focused independent review. No retry is authorized by that review,
-and Pod power state must be explicitly reconfirmed before later live work.
+The final minimum three-file namespace probe passed all 19 checks on target
+systemd 247. It confirmed p3 unmounted, exact volatile binds, read-only
+`/deviceinfo`, the firmware-update directory empty/inaccessible, no
+`CAP_SYS_ADMIN`, UART-only device access, I2C denial, no hardware
+descriptors, and the expected external-only network-isolation posture. It
+reported `FNSP_LAST_STAGE=complete`,
+`FNSP_TRANSACTION_CLEANUP=pass`, and `FNSP_RUNNER_STATUS=pass`. Frank,
+hardware initialization, production services, and actuators did not run.
+The namespace gate is closed. The next live action is separately authorized
+installation and attended command-14-only Frank commissioning.
 
 ## Goal
 
@@ -314,12 +313,8 @@ before service teardown can be treated as safe.
 8. Completed offline and independently reviewed PASS: a temporary
    `/run`-only checker/unit validates the exact mount namespace and
    directives on target systemd 247 without starting Frank.
-9. The reviewed three-file executor removed target `systemd-analyze`,
-   fake-root construction, and production-unit uploads. Its live run reached
-   the real checker and localized one redundant private-root rendering
-   assertion. Completed offline and independently reviewed PASS: remove only
-   that duplicate assertion while retaining exact outer root and inner p3
-   gates. Fresh owner authorization is required for one final probe attempt.
+9. Completed live PASS: the final three-file transient probe passed all 19
+   namespace checks and cleaned up exactly. No more probe work remains.
 10. After that gate and separate owner authorization, install the reviewed
    files, start the bridge listener first, and commission Frank read-only;
    verify connection direction, status semantics, and that Frank holds no

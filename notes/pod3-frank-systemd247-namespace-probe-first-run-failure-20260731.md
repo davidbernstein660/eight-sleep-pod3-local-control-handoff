@@ -2,8 +2,8 @@
 
 Date: 2026-07-31
 
-Status: three target attempts failed closed; private-root rendering
-correction review `PASS`; no retry authority
+Status: final retry `PASS`; namespace gate closed; no installation or Frank
+startup authority
 
 ## Authority And Preconditions
 
@@ -274,6 +274,49 @@ This is the final probe attempt. If it fails on probe scaffolding rather
 than a real production-unit property, do not add another probe mechanism;
 stop probe work and require separate owner authority before any production
 installation or Frank start.
+
+## Final Authorized Retry — PASS
+
+The first host invocation after review timed out before TCP/SSH connected.
+Its safely withheld stderr hash exactly matched:
+
+```text
+ssh: connect to host 192.168.37.49 port 8822: Connection timed out\r\n
+```
+
+No remote command or staging ran. After the owner confirmed the Pod remained
+on and ready and authorized one retry of the unchanged committed probe, it
+returned:
+
+```text
+FNSP_TRANSACTION_STATUS=pass
+FNSP_SCHEMA=1
+FNSP_STATUS=pass
+FNSP_P3_UNMOUNTED=yes
+FNSP_PERSISTENT_BIND_EXACT=yes
+FNSP_DEVICEINFO_BIND_EXACT=yes
+FNSP_DEVICEINFO_READ_ONLY=yes
+FNSP_PERSISTENT_DEVICEINFO_READ_WRITE=yes
+FNSP_RUNTIME_INPUTS_EXACT=yes
+FNSP_MACHINE_CONFIG_EXACT=yes
+FNSP_UPDATE_DIRECTORY=empty
+FNSP_CAP_SYS_ADMIN=absent
+FNSP_NO_NEW_PRIVILEGES=yes
+FNSP_UART_DEVICE_CGROUP=read-write
+FNSP_I2C_DEVICE_CGROUP=denied
+FNSP_HARDWARE_DESCRIPTORS_OPENED=0
+FNSP_SYSTEMD_VERSION=247
+FNSP_SYSTEMD_SECCOMP_BUILD=-SECCOMP
+FNSP_AF_INET_SOCKET_CREATE=allowed-unconnected
+FNSP_NETWORK_ISOLATION_CREDIT=external-firewalla-only
+FNSP_LAST_STAGE=complete
+FNSP_TRANSACTION_CLEANUP=pass
+FNSP_RUNNER_STATUS=pass
+```
+
+The namespace gate is closed. This result grants no production-file
+installation, marker creation, PCAL initialization, Frank startup, MQTT,
+Home Assistant, or actuator authority.
 
 This note grants no Pod power, SSH, service, installation, Frank, hardware,
 MQTT, Home Assistant, commit, or deployment authority.

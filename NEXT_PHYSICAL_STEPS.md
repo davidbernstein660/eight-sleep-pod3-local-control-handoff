@@ -2,14 +2,12 @@
 
 ## Current Boundary — 2026-07-31
 
-The reviewed minimum three-file transaction reached the real transient
-checker. The outer preflight passed exact `/dev/mmcblk2p1 /` and p3
-unmounted; the checker then rejected the private namespace's transformed
-root-source rendering. Cleanup passed. Frank, Capybara, custom production
-units, hardware initialization, and actuators did not run. The offline
-candidate removes only that duplicate inner rendering check while retaining
-the exact outer root and inner p3 gates. No further live step is authorized.
-Pod power state must be explicitly reconfirmed before later live work.
+The final minimum three-file namespace probe passed all 19 checks and
+cleaned up exactly. Frank, Capybara, custom production units, hardware
+initialization, and actuators did not run. The namespace gate is closed.
+The next live step is separately authorized installation and attended
+command-14-only Frank commissioning. Pod power state must be explicitly
+reconfirmed before that work.
 
 ## Direct Prime Is Retired
 
@@ -34,10 +32,8 @@ Complete and independently review all offline items first:
    systemd 247 confirmed, and stock Frank hashes matched; and
 6. completed offline and independently reviewed PASS: exact target
    systemd-247 namespace checker/unit without starting Frank; and
-7. completed/PASS: removed the duplicate private-root rendering assertion
-   exposed by the real probe while retaining the exact transaction
-   preflight and the checker's p3-unmounted gate. One final probe attempt
-   requires fresh owner authorization.
+7. completed live/PASS: the final transient probe passed all 19 checks and
+   cleaned up exactly.
 
 Do not copy files, create the enable marker, install units, or start a
 service until the namespace gate is closed and the owner separately

@@ -2,12 +2,17 @@
 
 Date: 2026-07-31
 
-Status: private-root rendering correction review `PASS`; no target retry
-authority
+Status: final target probe `PASS`; namespace gate closed; no installation
+or Frank-start authority
 
 Live authority: none
 
 Installation/start authority: none
+
+The unchanged reviewed candidate subsequently passed all 19 target checks,
+reported `FNSP_LAST_STAGE=complete` and exact cleanup `pass`. The full
+result is retained in
+`notes/pod3-frank-systemd247-namespace-probe-first-run-failure-20260731.md`.
 
 ## Purpose
 

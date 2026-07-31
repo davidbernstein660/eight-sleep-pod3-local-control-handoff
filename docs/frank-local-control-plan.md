@@ -560,11 +560,8 @@ offline implementation.
    validates the candidate directives on target systemd 247 and proves the
    update directory inaccessible in the exact service namespace without
    starting Frank.
-9. Completed offline and independently reviewed PASS: the minimum
-   three-file executor reached the real checker after its exact outer
-   root/p3 preflight passed; remove only the checker's duplicate
-   private-root rendering assertion and retain the inner p3-unmounted gate.
-   Require fresh owner authorization before one final probe attempt.
+9. Completed live PASS: the final three-file transient namespace probe
+   passed all 19 checks and cleaned up exactly. No more probe work remains.
 10. After separate authorization, install the reviewed candidate and start
    the listener, then Frank, under attended commissioning with p3 unmounted
    and Capybara/DAC/vendor thermal services stopped.
