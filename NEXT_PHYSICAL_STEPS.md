@@ -2,55 +2,110 @@
 
 ## Current Boundary — 2026-07-31
 
+**There is no authorized physical or Pod-side next step.**
+
 The namespace gate, persistent installation, bridge diagnosis, target import
-surface, and offline compatibility fix are complete. The exact bridge failure
-was the target's missing `dataclasses` module. Commit `be40028` removes that
-dependency and `decimal`; a read-only live probe subsequently proved `enum`
-and `threading` import successfully.
+probe, and offline Python compatibility fix are historical completions. Frank
+has not successfully started, command 14 has not returned live status, and the
+committed transaction failed independent review before execution.
 
-All custom units are stopped and the enable marker is absent. The target still
-has the old protocol core. The Pod is powered on, but its PCAL state must be
-returned to cold by a power cycle before the fixed initializer runs again.
+Do not power-cycle for commissioning, SSH to stage the transaction, create its
+marker, start any custom unit, mount a backup drive, attach J10, or execute the
+current runner.
 
-## Exact Next Sequence
+## Offline Exit Gate
 
-1. Obtain focused review PASS for
-   `scripts/run_pod3_frank_installed_command14_once.sh` and its tests.
-2. Reconfirm Firewalla isolation and smart-plug access.
-3. Power the Pod off, then on, to restore the exact cold PCAL state.
-4. Obtain fresh authority for one attended installed command-14 transaction.
-5. Stage only the reviewed transaction and core beneath `/run`, verify their
-   hashes, and execute exactly once.
-6. On PASS, retain the first privacy-filtered status and keep the four
-   read-only services active for the MQTT step.
-7. On any failure, retain its bounded journal evidence, confirm cleanup,
-   power the Pod off, and diagnose only the reported cause.
+Physical work remains blocked until all of these are true:
 
-The transaction must issue no prime, temperature, duration, command-18, or
-other actuator request. Its accepted first status has `priming=false` and
-both remaining durations equal to zero. It must also prove Frank has no open
-`/dev/i2c-1` descriptor.
+1. both passive Frozen capture tools set raw mode, flush input, and start
+   timing and hashing only after that flush; deterministic tests prove
+   pre-raw CRLF input is excluded, post-flush bytes remain exact, and a flush
+   failure restores termios; all six current `time.sleep(0.05)` writer
+   synchronizers in the two focused test modules have been replaced with
+   test-controlled post-flush synchronization rather than retained as
+   probabilistic exact-payload tests;
+   `tests.test_capture_pod3_frozen_passive` and
+   `tests.test_capture_pod3_frozen_application_passive` then pass together 50
+   consecutive times, followed by five consecutive full-suite passes using
+   `python3 -B -m unittest discover -s tests -p 'test_*.py'`;
+2. the runner cleans up before evidence output and bounds stop/journal work;
+3. signal and marker handling fail closed;
+4. the core is installed by verified atomic rename and all stock/custom/staged
+   artifacts are pinned;
+5. Frank is proved alive immediately before and after a non-vacuous
+   character-device descriptor scan;
+6. the first status is fresh, sequenced, fully inactive, and produced while
+   the correct unit substates remain ready;
+7. bridge failures produce bounded identity-free reasons;
+8. raw journals are retained only as protected bounded evidence and terminal
+   output is allowlisted/redacted;
+9. success and failure both have tested cleanup and teardown;
+10. executable tests cover success, each failure stage, signals, missing/dead
+   processes, stale status, blocked evidence output, and cleanup failure,
+   replacing the current
+   `test_success_is_explicit_and_leaves_services_active` assertion;
+11. the stock-root systemd fixture has been rebuilt outside the repository
+    from a retained stock rootfs; any attached-backup extraction was
+    separately reviewed and read-only; the fixture was never committed under
+    the exclusions in `PUSH_SCOPE.md`; and the verifier has been changed to
+    return nonzero rather than silently succeeding when that fixture is
+    absent;
+12. the systemd verifier reports `PASS`, not `SKIP`; and
+13. the exact code and procedure receive independent review PASS.
 
-## After Command 14 Passes
+## Future Command-14 Commissioning Sequence
 
-Implement only two deliverables:
+After the offline exit gate, and only with fresh owner authority:
 
-1. A Frank control adapter using native levels `-100..100`, bounded thermal
-   leases, command-18 stop with inactive confirmation, bounded prime, and the
-   independent PCAL reset fallback.
-2. Bidirectional MQTT plus native Home Assistant discovery for two climate
-   entities and availability/status sensors. The HA adapter owns the documented
-   linear conversion between levels and 55–110 °F around 82.5 °F at level zero.
+1. verify the reviewed Git commit and staged artifact hashes;
+2. reconfirm the Firewalla WAN block and independently switchable upstream
+   smart plug;
+3. power the Pod off and then on to restore the exact cold PCAL preimage;
+4. run one attended command-14-only transaction;
+5. require a fresh status with `priming=false` and both durations zero;
+6. require Frank alive and ready with no `/dev/i2c-1` character-device
+   descriptor before and after the scan;
+7. retain protected raw evidence and a separately safe redacted summary;
+8. stop all four custom units, remove the marker, and prove the stopped state
+   even after a successful observation; and
+9. power the Pod off after teardown because stopping services does not restore
+   PCAL hardware state.
 
-Do not repair or rerun the retired direct-UART prime path.
+Any failed gate stops the transaction, performs the same cleanup, and requires
+power-off before diagnosis or retry. Evidence collection must never delay
+cleanup. The smart plug is the final stop when software state is uncertain.
 
-## Later Refill/Flush Through Frank
+The transaction is command-14-only, not physically read-only. It may update
+the installed core, write the marker and PCAL, start Frank, and use both UARTs,
+but it must issue no prime, level, duration, command-18, or other actuator
+request.
 
-Only after command 18 and reset fallback are wired and separately reviewed:
+## Work After Command 14
 
-1. fill and keep the reservoir topped up;
-2. start prime through Frank for at most 120 seconds;
-3. send command 18 and require inactive command-14 state;
-4. if normal stop is unconfirmed, assert or confirm the exact PCAL reset-held
-   state; and
-5. use the smart plug if neither normal stop nor reset hold is confirmed.
+1. Implement positively confirmed side stop, a separate root I2C e-stop unit,
+   smart-plug escalation, corrected Frank/bridge restart behavior, and
+   liveness-renewed thermal leases no longer than 900 seconds.
+2. Add a separate unprivileged MQTT adapter and native Home Assistant climate
+   discovery. Release-1 `current_temperature` is explicitly the
+   level-derived effective value, not a measurement; publish the native level
+   separately.
+3. Validate command 18 in a bounded attended test with independent reset and
+   smart-plug fallback before exposing prime. Prime is not required for the
+   initial climate entities.
+4. Pursue measured display-only temperatures after the Frank baseline is
+   stable. Inspect protected Frank evidence first. Then separately choose and
+   review either a local raw-stream sink or an external RX-only J10 tap.
+
+## J10 Boundary
+
+The retained evidence identifies terminal 5 / pad B1 as Frozen-to-Linux
+38400 8N1 traffic and terminal 9 / pad A4 as ground. The A-0 SoC-side capture
+proved autonomous opcode-`0x41` left/right/heatsink measurements. This makes
+J10 a strong receive-only candidate, not current authority.
+
+Earlier J10 captures did not test a parallel receiver while Frank depended on
+the line. Any later tap procedure must attach with Pod power off, omit the TX
+wire, verify Frank and command 14 before capture, and stop immediately if the
+SoC receive path changes. Do this only after an untapped command-14 baseline.
+
+Do not revive the retired direct-UART actuation or prime path.

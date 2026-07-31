@@ -2,12 +2,91 @@
 
 ## Status
 
-This is the current technical design as of 2026-07-31. It is subordinate
-only to `START_HERE.md`.
+This is the current technical design as of 2026-07-31 after reconciliation of
+the independent review of commit `c2a250d` and the follow-up reproducibility
+review. It is subordinate only to `START_HERE.md`.
 
-The conclusions below were checked directly against retained artifacts. No
-Pod, Home Assistant, broker, service, UART, I2C, or repository-external
-configuration was contacted or changed during this sweep.
+The conclusions below were checked against retained artifacts and the pinned
+public upstream sources. No Pod, Home Assistant, broker, service, UART, I2C,
+backup filesystem, or local network policy was contacted or changed during
+this sweep. This reconciliation changed documentation only.
+
+## Review Disposition
+
+The Frank-hybrid architecture passed independent first-principles review. The
+new command-14 runner did not. It must not be staged or executed until an
+offline hardening change and its executable failure-path tests receive a new
+independent review.
+
+Verified repository facts at the `c2a250d` baseline:
+
+- `main`, `origin/main`, and HEAD matched with a clean tree before this
+  documentation update;
+- `MANIFEST.sha256` covered 308 entries;
+- the repository discovered 567 named tests and one run passed, but later
+  repetition proved that result was not reproducible;
+- only 74 named tests cover the active Frank path;
+- the nine runner tests are static source assertions; and
+- `tests/verify_pod3_frank_systemd.sh` exits zero with `SKIP` while the
+  retained stock-root fixture is absent. A skip is not a pass.
+
+The intermittent failure is
+`PassiveCaptureTests.test_outer_path_opens_captures_closes_and_reports_fixed_metadata`.
+Independent repetition observed it in 14 of 100 focused-module runs and two
+of nine full-suite runs; a separate check reproduced it immediately and once
+in 30 further focused runs. The received `\r\n` became `\n\n`, consistent
+with inherited `ICRNL` processing. Both passive termios capture tools open the
+tty before applying raw settings, do work during that interval, use
+`TCSANOW`, and omit an input flush. Bytes queued in that window can therefore
+be transformed before the capture and its SHA-256 boundary.
+
+Before another passing-suite claim, both tools must set raw mode, immediately
+call `tcflush(..., TCIFLUSH)`, and begin timing and hashing only after the
+flush. Metadata must disclose the post-raw flush without claiming a
+discarded-byte count. Deterministic tests must preload CRLF-bearing input,
+exclude it at the flush boundary, synchronize exact post-flush input, and
+exercise restoration on flush failure. They must also replace all six current
+`time.sleep(0.05)` writer synchronizers in the two focused modules with
+test-controlled post-flush synchronization. Retaining those exact-payload
+tests would merely change the race from cooked bytes to flushed/missing bytes.
+Require 50 consecutive combined focused-module passes and five consecutive
+full-suite passes after the fix.
+
+The review confirmed the previously identified marker, signal, journal,
+atomic-install, stock-hash, staging-chain, and descriptor-identity issues. It
+also found three blocking gaps:
+
+1. the `/proc/$pid/fd/*` glob produces a zero count if the process or
+   directory is absent, so the I2C ownership proof can pass vacuously;
+2. failure evidence is printed before cleanup, so blocked output can prevent
+   service stop and marker removal; and
+3. the command-14 loop suppresses protocol and transport reasons, making a
+   live failure needlessly opaque.
+
+The review also correctly identified missing status freshness/sequence,
+success teardown, service-restart safety for future actuation, and executable
+runner tests. It correctly refined three severities: the units have no
+`[Install]` section, so a leftover marker cannot autostart them; the
+post-install hash makes a truncated core detectable and retry-repairable; and
+`active` represents real readiness for the two `Type=notify` services.
+
+One telemetry conclusion from the review is rejected. Current ninesleep commit
+`f0348cfd02669da0dd8bf871f67879ce61f1b6f0` binds a plain TCP listener on
+port 1337, implements Frank's session/batch acknowledgements, and parses
+`frzTemp` and `bedTemp`. Its README says to block
+`raw-api-upload.8slp.net`; it does not establish that a local sink requires
+HTTPS interception. A raw sink remains unselected because it handles
+identity-bearing biometric data and its behavior with this exact Frank build
+has not been proven. The external J10 receive-only path remains a separate
+candidate.
+
+One live-environment statement from the review is also rejected. During the
+2026-07-31 sweep, `POD3BACKUP` was present and unmounted as `/dev/sdb1`, while
+sysfs reported both the disk and partition writable. The earlier reviewer had
+mistaken a historical custody note for a persistent property. A device name
+and kernel read-only setting can change on replug, so both must be resolved
+and checked again at time of use. That sweep did not mount the drive or
+change either setting.
 
 ## Decision
 
@@ -25,19 +104,29 @@ stock Frank --connects--> /run/eight-local/dac.sock
                               v
                      small owner bridge
                               |
-                              | MQTT
+                              | private local IPC
+                              v
+                 unprivileged MQTT adapter
+                              |
                               v
              Mosquitto <-> Home Assistant discovery
 ```
 
-The first release includes left/right temperature control and prime/cancel.
-It does not use the parked custom Home Assistant component or the
-multi-process direct-UART telemetry stack.
+Release 1 includes left/right level-derived effective-temperature control,
+confirmed state, availability, and renewable finite leases no longer than 900
+seconds. It does not claim measured side temperature. Prime remains a
+separately gated maintenance action and is not required to ship the initial
+climate entities.
 
-The direct-UART prime stack is retired after it rejected valid HDLC byte
-stuffing that stock Frank already handles. Direct Frozen UART remains only a
-bounded bootloader/application recovery tool when Frank cannot yet own the
-MCU; it is not a refill, telemetry, or permanent control path.
+The direct-UART prime stack is retired after it lost application framing.
+The retained helper has incomplete HDLC byte-stuffing handling and the same
+pre-raw termios window now proven in the passive tools. Because the raw
+failure stream was not retained, neither defect can be established as the
+cause. Do not “fix” or revive that actuation path. Direct Frozen UART remains
+only a bounded bootloader/application recovery tool when Frank cannot yet own
+the MCU; it is not a refill or permanent actuation path. A future physically
+receive-only external J10 tap is not UART ownership and remains eligible for
+release-2 measured display telemetry.
 
 ## Independently Authenticated Inputs
 
@@ -281,8 +370,11 @@ This is simpler and stronger than a UART proxy. No proxy is selected.
 The present custom-unit candidate contains the directory barrier, removes
 `CAP_SYS_ADMIN`, permits only the two known UART device nodes, and performs
 negative pre-start checks for all four selected Frozen/Sensor bundle names.
-Host `systemd-analyze verify` passes against a disposable copy of the
-retained Pod unit graph. That is not a substitute for the still-required
+Host `systemd-analyze verify` previously passed against a disposable copy of
+the retained Pod unit graph. That `/tmp` fixture was lost with the previous
+live session; the checker now exits zero with an explicit `SKIP`. Rebuild the
+fixture from a retained stock rootfs before counting this check again. Host
+verification is useful lint but is not a substitute for the already-completed
 target-systemd and exact-namespace proof.
 
 The command-14-only failure posture is intentionally conservative:
@@ -302,6 +394,14 @@ The command-14-only failure posture is intentionally conservative:
   only for portability. Absence of `EAFNOSUPPORT` is not isolation
   evidence. Network isolation rests on the previously validated Firewalla
   permanent-MAC policy, which must be reconfirmed before commissioning.
+
+This restart posture is acceptable only while no actuator command exists.
+Once thermal leases are exposed, a bridge crash can stop Frank while the
+Frozen MCU continues its last finite lease. The bridge may restart alone,
+leaving no Frank command channel. Before release-1 actuation, revise and
+test the Frank/bridge lifecycle, use a liveness-renewed operational lease no
+longer than 900 seconds, and keep the independently triggerable I2C e-stop and
+smart plug outside the network-facing process.
 
 The capability setting is scoped to preventing accidental namespace
 teardown; it is not hostile-root containment. The private identity source is
@@ -414,9 +514,10 @@ surface:
 - commands `11` and `12` set left/right temperature level;
 - command `13` starts prime;
 - command `14` requests status; and
-- the retained command map records command `18` as stop-prime; confirm it
-  with a negative-only or reset-protected attended check before relying on
-  it.
+- the retained command map records command `18` as stop-prime, but current
+  Free Sleep leaves that constant commented out and does not exercise it.
+  Confirm it with a negative-only or reset-protected attended check before
+  relying on it.
 
 Command `14` returns these required fields:
 
@@ -428,12 +529,16 @@ sensorLabel   waterLevel
 priming       settings
 ```
 
-`heatLevelL/R` are the current side levels, `tgHeatLevelL/R` are the target
-levels, `heatTimeL/R` are remaining finite durations, and `priming` reports
-prime state. The known level conversion is linear from `-100` to `100`,
-corresponding to 55–110 °F around 82.5 °F at level zero. `waterLevel` is a
-health input. `sensorLabel` is identity-bearing and must be validated but
-not published.
+`heatLevelL/R` are current/effective control levels, `tgHeatLevelL/R` are
+target control levels, `heatTimeL/R` are remaining finite durations, and
+`priming` reports prime state. **No command-14 field is an independently
+measured water, mattress, or side temperature.** Current Free Sleep commit
+`dc0c710f2800a7b6c0e3356abd5c5c166e0a36e1` calculates its displayed
+`currentTemperatureF` directly from `heatLevelL/R`; that is a level
+conversion, not sensor evidence. The conversion is linear from `-100` to
+`100`, corresponding to 55–110 °F around 82.5 °F at level zero.
+`waterLevel` is a health input. `sensorLabel` is identity-bearing and must be
+validated but not published.
 
 The preserved repository bridge core already implements the exact
 allowlist, bounded parser, finite thermal leases, bounded prime, and identity
@@ -484,6 +589,67 @@ Frank command subscription or Home Assistant discovery publication. The
 accompanying core review evidence is
 `notes/pod3-frank-local-control-core-review-20260730.md`.
 
+The current status document also lacks a sequence and generation time, and
+the service converts `FrankProtocolError` and `FrankTransportError` into the
+same silent unavailable document. Before commissioning it must:
+
+- log a bounded exception class and identity-free reason without payload
+  values;
+- publish a monotonically increasing sequence and same-boot monotonic
+  generation time; and
+- let the runner reject a stale status and recheck unit readiness and Frank's
+  exact main PID around the descriptor scan.
+
+## Command-14 Commissioning Acceptance
+
+The committed
+`scripts/run_pod3_frank_installed_command14_once.sh` is retained as a design
+candidate, not an executable transaction. Its next revision must satisfy all
+of these before live review:
+
+1. perform service stop and marker removal before any potentially blocking
+   evidence output, with external time bounds;
+2. arm cleanup before creating the marker and use explicit nonzero signal
+   outcomes;
+3. stage the core in the destination filesystem, verify it, atomically rename
+   it, and verify the installed result;
+4. pin the exact stock Frank binary, accepted `machine.json`, stock
+   `frank.service`, all installed custom artifacts, the candidate core, and
+   the transaction/staging chain;
+5. require the exact Frank main PID and `/proc/$pid/fd` directory to exist,
+   observe at least one descriptor, compare character-device identities
+   rather than link text, and recheck PID/readiness after the scan;
+6. require the expected `ActiveState` and `SubState` for all four units and a
+   fresh sequenced fully inactive status;
+7. retain raw journals only as bounded root-only evidence and emit only
+   allowlisted/redacted terminal output;
+8. use target-correct `findmnt` field comparisons rather than padded combined
+   output;
+9. cleanly stop all four units, remove the marker, and verify stopped state
+   after both success and failure; and
+10. require power-off after the observation because software teardown does
+    not restore the PCAL hardware state.
+
+The nine static source assertions are insufficient. An executable harness
+must cover normal success, every failure stage, signal delivery, a missing or
+dead Frank process, empty/unreadable descriptor state, stale status, core-copy
+failure, blocked/bounded evidence commands, cleanup failure, and successful
+teardown. The systemd graph check must report `PASS`, not its current
+fixture-missing `SKIP`. The existing
+`test_success_is_explicit_and_leaves_services_active` test actively enforces
+the retired success behavior and must be replaced, not worked around.
+
+Rebuild the stock-root systemd fixture only as temporary material outside the
+repository. Extracted filesystems and anything copied from attached backup
+drives are excluded by `PUSH_SCOPE.md`; never stage or commit the fixture.
+Change `tests/verify_pod3_frank_systemd.sh` to fail or return a distinct
+nonzero status when the fixture is absent so a lost `/tmp` fixture cannot be
+counted as a successful check.
+
+The protected raw journal may be inspected locally for temperature-bearing
+records, but temperature discovery is not an acceptance criterion and raw
+output must not be pasted into an AI or committed.
+
 ## Independent Stop Requirement
 
 The observed 600-second-source prime incident proves that UART cancel cannot
@@ -521,7 +687,8 @@ Three operational requirements remain load-bearing:
 1. a partial initializer is not rerunnable; with Frank still stopped,
    power-cycle back to the exact cold state rather than hand-writing repair
    registers;
-2. first read-only commissioning must prove Frank holds no `/dev/i2c-1`
+2. first command-14-only commissioning must prove Frank holds no
+   `/dev/i2c-1`
    descriptor; and
 3. the bridge must read PCAL before fallback and treat exact
    `fc7ffc75` as already-confirmed reset hold rather than a failed second
@@ -530,25 +697,58 @@ Three operational requirements remain load-bearing:
 The smart plug remains the final physical fallback. Review did not grant
 live authority.
 
-The read-only unit lifecycle is not an actuator stop. Stopping the bridge or
-Frank leaves the MCU running. Before command 13 is exposed, the permanent
-bridge must send command 18, confirm inactive command-14 state, and assert or
-confirm independent reset on any unconfirmed stop. A systemd stop alone
-must never discharge that obligation.
+The existing hold helper deliberately accepts only the exact initialized
+preimage `fc7ffd75`. It may therefore refuse after partial initialization or
+unexpected PCAL drift. Do not weaken that gate casually: the smart plug is the
+emergency stop when the strict helper cannot prove its preconditions. A
+separate e-stop unit may invoke the strict helper, confirm reset hold, and
+escalate clearly, but a relaxed P0_0-only writer requires its own hardware
+review.
 
-## Minimal First Release
+The command-14-only unit lifecycle is not an actuator stop. Stopping the
+bridge or Frank leaves the MCU running. Before command 13 is exposed, the
+permanent bridge must send command 18, confirm inactive command-14 state, and
+assert or confirm independent reset on any unconfirmed stop. A systemd stop
+alone must never discharge that obligation.
 
-The bridge is deliberately narrow:
+The current control core is not production-ready. `set_side_level()` sends a
+zero-duration recovery request on some failures without positively rereading
+inactive state, and `run_bounded_prime()` raises when stop is unconfirmed
+without coordinating the I2C fallback. Route failed thermal operations
+through a confirmed stop path. Coordinate prime with an external watchdog and
+separate e-stop service that survive bridge death or `SIGKILL`; an in-process
+`try/finally` is not sufficient.
 
-- one AF_UNIX listener and one accepted Frank connection;
-- one state poll/decoder;
-- two climate entities, left and right;
-- current-temperature and fault/availability sensors;
-- fixed-range temperature commands with a local finite lease;
-- one bounded prime action and one cancel action;
-- a local watchdog that cancels or asserts reset when the socket/state path
-  fails; and
+## Release 1: Local Climate Control
+
+The owner selected the level-derived display option for the first release.
+The initial surface is deliberately narrow:
+
+- one privileged AF_UNIX Frank session/allowlist process with no MQTT socket;
+- one separate unprivileged, identity-blind MQTT process connected over fixed
+  local IPC;
+- two native Home Assistant climate entities, left and right;
+- `current_temperature` derived from `heatLevelL/R` using the documented
+  level-to-degree conversion, explicitly labeled as an effective value rather
+  than a measurement;
+- a separate native effective-level sensor for each side;
+- confirmed target, remaining-lease, fault, and availability state;
+- fixed-range commands using leases no longer than 900 seconds, renewed only
+  while the local control path remains healthy;
+- a watchdog that positively cancels or invokes the separate strict I2C
+  e-stop on an unconfirmed state; and
 - retained Home Assistant MQTT discovery plus ordinary non-retained state.
+
+Prime is a separately gated maintenance action. It may be added only after
+command 18, inactive confirmation, the e-stop unit, and smart-plug escalation
+pass an attended review. It is not required for the first climate entities.
+
+The current enforcement point is
+`scripts/pod3_frank_local_control.py:22`,
+`MAX_CONTROL_LEASE_SECONDS = 7200`, with validation at lines 239, 257, and
+301. Release-1 implementation must reduce that control ceiling to 900 seconds
+or add an equally strict lower operational boundary with tests; documentation
+alone does not enforce it.
 
 Home Assistant already has an enabled MQTT integration, MQTT v5 broker
 connection on port 1883, and default discovery prefix `homeassistant`.
@@ -560,76 +760,143 @@ facts still needed later are a stable broker address (DHCP reservation or
 local DNS) and the dedicated credentials/ACL. They do not block the Pod-side
 offline implementation.
 
+## Release 2: Measured Display Temperature
+
+Retained live evidence already proves that physical measurements exist
+outside command 14. The A-0 passive application capture on this Pod recorded
+18 autonomous CRC-valid opcode-`0x41` frames in about three minutes:
+
+```text
+left:      2581 .. 2581 centidegrees Celsius
+right:     2556 .. 2562 centidegrees Celsius
+heatsink:  2587 .. 2593 centidegrees Celsius
+```
+
+The capture used `/dev/ttymxc2` read-only at 38400 8N1, transmitted zero
+bytes, and reported no failed temperature reads. This path cannot coexist as
+a second SoC tty reader while Frank owns the UART. Its accepted frames remain
+valid evidence, but the tool must not be reused until its pre-raw termios
+window is fixed and deterministically tested.
+
+The J10 sweep independently established terminal 5 / pad B1 as the
+Frozen-to-Linux 38400-baud direction and terminal 9 / pad A4 as ground. Its
+protected receive-only chain captured 6,405 bytes with 215/215 CRC-valid
+frames and no invalid or trailing data. This makes an external no-TX tap a
+strong candidate, but earlier captures did not test the electrical load of a
+parallel receiver while Frank depended on the line. Any future procedure must
+attach with power off, establish an untapped command-14 baseline first, and
+prove Frank remains ready before capture. The J10 capture tool used pyserial,
+not the affected direct-termios implementation. Current pyserial 3.5's POSIX
+`Serial.open()` configures the tty and then resets its input buffer with
+`tcflush(..., TCIFLUSH)`, independently corroborating the required sequence;
+`capture_uart_rx.py` also records the pyserial version in its metadata. This
+race therefore does not invalidate the retained J10 corpus.
+
+A second candidate is a local sink for Frank's raw upload. Current ninesleep
+source at commit `f0348cfd02669da0dd8bf871f67879ce61f1b6f0` implements a
+plain TCP port-1337 server, returns session/batch acknowledgements, and parses
+`frzTemp` and `bedTemp`. This refutes the claim that TLS interception is
+necessarily required, but it does not prove the exact target Frank routing or
+payload behavior. The stream contains device identity and biometric data, so
+any experiment must be local-only, protected, minimally decoded, and
+separately reviewed.
+
+The candidates expose different measurements. `frzTemp` carries ambient,
+heatsink, left, and right Frozen temperatures, matching the useful shape of
+opcode `0x41`. `bedTemp` additionally carries MCU, ambient, hub-unit, and
+per-side `cen`/`in`/`out` fields that the opcode-`0x41` J10 stream does not.
+Telemetry selection must compare both safety and the desired measurement
+surface rather than assuming the candidates are equivalent.
+
+Release-2 order is:
+
+1. inspect protected, bounded Frank commissioning evidence for usable
+   temperature records without making them a command-14 acceptance gate;
+2. compare a local raw sink with the external J10 tap after the Frank baseline
+   is stable;
+3. select one path through a separate review; and
+4. replace only the MQTT publisher feeding `current_temperature`, preserving
+   topic and entity identities. Review automations because the value's
+   semantics change from level-derived to measured.
+
+Opcode-`0x41` temperatures remain display-only until byte 7's exact safety
+semantics are resolved. They must not drive a new closed-loop TEC controller.
+
 ## Implementation Order
 
-1. Completed: retire the direct-UART prime path after correct HDLC
-   de-stuffing proved the latest capture valid and normally cancelled.
-2. Completed: acquire and privately preserve exact target identity files
-   from the checksum-verified backup without exposing contents.
-3. Completed offline and reviewed PASS: fixed hardware initializer and
-   matching one-write Frank reset hold/release helpers.
-4. Completed offline and reviewed PASS: the small AF_UNIX listener/session
-   manager and privacy-filtered command-14 path.
-5. Completed offline and reviewed PASS: exact volatile identity/run-info
-   preparation and command-14-only service.
-6. Completed offline and reviewed PASS: separate
-   installation-disabled runtime, hardware, bridge, and isolated Frank
-   units. The stock unit remains untouched and masked.
-7. Completed read-only: p3 was unmounted, `/deviceinfo` was confirmed as an
-   independent tmpfs mount requiring the second bind, target systemd was
-   confirmed as 247, and the stock Frank unit/binary hashes matched.
-8. Completed offline and independently reviewed PASS: the checker/unit
-   validates the candidate directives on target systemd 247 and proves the
-   update directory inaccessible in the exact service namespace without
-   starting Frank.
-9. Completed live PASS: the final three-file transient namespace probe
-   passed all 19 checks and cleaned up exactly. No more probe work remains.
-10. Completed offline and independently reviewed PASS: commit `29bf4e3`
-    retains the bridge exception type/message and all four custom-unit
-    journals.
-11. Completed live/no-change result: the retry stopped in preflight because
-    the monolithic runner rejected the installation its own prior cleanup
-    preserved. Retire it for recovery rather than adding a two-state mode.
-12. Completed read-only: neither retained boot journal contained the bridge
-    failure because the target journal is volatile.
-13. Completed diagnostic: the small bridge-only transaction installed the
-    reason-preserving bridge, exposed missing `dataclasses`, and cleaned up.
-    Commit `be40028` removed both unavailable imports; a subsequent target
-    probe proved the remaining `enum` and `threading` imports.
-14. Candidate ready; review and separately authorize
-    `scripts/run_pod3_frank_installed_command14_once.sh`. After a fresh power
-    cycle it verifies the installed hashes, updates only the core, starts the
-    four reviewed units, requires fully inactive command-14 state, and proves
-    Frank holds no `/dev/i2c-1` descriptor.
-15. Build and validate the Frank control adapter: finite thermal leases,
-    bounded prime, command 18, inactive confirmation, already-held reset
-    handling, and independent reset fallback.
-16. Build bidirectional MQTT: dedicated credentials/ACL, command
-    subscriptions, state/availability publishing, and native discovery for
-    two climate entities plus status and maintenance entities.
+The historical architecture, identity custody, hardware initializer, reset
+helpers, AF_UNIX runtime, four installation-disabled units, exact namespace
+probe, and Python compatibility diagnosis are complete. The active sequence
+from this checkpoint is:
+
+1. **Offline reproducibility repair:** fix and deterministically test the two
+   passive-capture termios boundaries, then meet the repeated-run gate in
+   `NEXT_PHYSICAL_STEPS.md`.
+2. **Offline transaction hardening and executable tests:** satisfy gates 2–5
+   and 8–10. This is the largest remaining offline work package, including
+   fail-closed runner behavior, non-vacuous process/descriptor proof,
+   protected evidence, success teardown, and executable failure-path tests.
+3. **Offline bridge diagnosability and freshness:** satisfy gates 6–7 so a
+   failed run reports a bounded identity-free reason and stale or
+   wrong-process status cannot pass.
+4. **Offline stock-systemd fixture and verifier:** satisfy gates 11–12. Obtain
+   the retained stock rootfs only through a separately reviewed read-only
+   extraction when an attached backup is required; keep the fixture outside
+   the repository and require a real verifier `PASS`.
+5. **Offline verification and review:** satisfy gate 13 by running the
+   required focused, repeated, full, manifest, and unit-graph checks and
+   obtaining independent review of the exact diff.
+6. **One authorized live command-14 observation:** reconfirm Firewalla and the
+   smart plug, cold power-cycle, run once, retain protected evidence, cleanly
+   tear down even on success, and power off.
+7. **Control and safety layer:** positively confirm side stop; add a separate
+   strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
+   renewable operational leases no longer than 900 seconds; and keep the
+   MQTT-facing process unprivileged.
+8. **Initial climate release:** build bidirectional MQTT with dedicated
+   credentials/ACL and native discovery for two climate entities,
+   level-derived effective values, native-level sensors, lease state,
+   availability, and faults.
+9. **Prime gate:** validate command 18 in an attended reset-protected test
+   before exposing bounded prime as a maintenance action.
+10. **Measured display telemetry:** follow the release-2 decision sequence
+   after the untapped Frank baseline is stable.
+
+These numbers are sequence positions, not equal effort estimates. Items 1–5
+are offline and fully reversible; item 2 contains most of the remaining
+offline implementation. Item 6 is the first Pod/hardware-changing boundary
+and requires fresh owner authority.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the
 old telemetry-contract review chain.
 
-## Unretained Inputs And Remaining Bounded Facts
+The retired monolithic installer and bridge diagnostic remain executable in
+`scripts/` only as retained evidence. Do not invoke them. A later code change
+should move them to a retired path or add a hard refusal guard; documentation
+alone is not an execution boundary.
 
-Only these factual checks remain before the custom unit is finalized:
+## Remaining Decision Gates
 
-- read-only live confirmation of the known status-field semantics;
-- measured Sensor readiness and confirmation that Frank does not hold
-  `/dev/i2c-1`;
+These choices are intentionally deferred to their stated stages and do not
+make the immediate offline runner work ambiguous:
+
+- live confirmation of command-14 field shape, inactivity, and Frank's lack
+  of an I2C descriptor;
 - negative-only or reset-protected attended confirmation of stop-prime
-  command 18 before bridge prime;
-- final temperature range and lease chosen by the owner; and
-- stable broker address plus a dedicated MQTT account.
+  command 18 before prime;
+- an owner-approved initial level/degree command range before actuation; the
+  900-second operational lease ceiling is already selected;
+- stable broker address plus dedicated MQTT credentials and ACL;
+- exact Frank/bridge recovery semantics under target systemd 247; and
+- local raw sink versus external J10 tap for release-2 measurement.
 
-None requires another architecture review.
+Each live or actuator-affecting decision receives its own review and authority.
 
 ## Live Evidence Index
 
-These 11 notes remain live because an active document relies on them. All
-other notes are archived under `notes/archive/`.
+These 13 notes remain live because an active document relies on them. Other
+notes are archived history unless another current document links to them.
 
 - `notes/capybara-pcal6416a-vendor-map-and-c0-read-design-20260728.md`
 - `notes/pod3-d1-bounded-prime-offline-review-20260730.md`
@@ -642,3 +909,14 @@ other notes are archived under `notes/archive/`.
 - `notes/pod3-frank-target-topology-read-only-result-20260731.md`
 - `notes/pod3-prime-reset-fallback-offline-review-20260730.md`
 - `notes/pod3-r0w-idle-reset-hold-result-20260728.md`
+- `notes/archive/pod3-a0-passive-application-capture-result-20260728.md`
+- `notes/archive/j10-corrected-receive-sweep-results-20260725.md`
+
+Upstream source pins used by the current conclusions:
+
+- Free Sleep `dc0c710f2800a7b6c0e3356abd5c5c166e0a36e1`:
+  `server/src/8sleep/loadDeviceStatus.ts`
+- ninesleep `f0348cfd02669da0dd8bf871f67879ce61f1b6f0`:
+  `src/main.rs`
+- OpenSleep `29ea3f8f51d208a02b5d2691720157c7ce96c292`:
+  `src/frozen/command.rs`

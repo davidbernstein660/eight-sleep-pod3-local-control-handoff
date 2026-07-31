@@ -7,26 +7,39 @@ on an Eight Sleep Pod 3.
 
 1. `START_HERE.md` — current source of truth, safety record, and exact next
    sequence.
-2. `docs/frank-local-control-plan.md` — independently verified Frank design
+2. `PROGRESS_LEDGER.md` — current sequence position and hash-stamped
+   completion history.
+3. `docs/frank-local-control-plan.md` — independently verified Frank design
    and implementation gates.
-3. `NEXT_PHYSICAL_STEPS.md` — short live-work boundary.
+4. `NEXT_PHYSICAL_STEPS.md` — short live-work boundary.
 
 `SESSION_PAUSE_STATUS.md` is a compact compatibility handoff. Other files
 under `docs/` and `notes/` are retained evidence or superseded design
 history unless one of the current files links to them. Do not infer the
 current plan from an old review packet.
 
+Document ownership is deliberate: `START_HERE.md` owns volatile repository
+state and the single next action; `PROGRESS_LEDGER.md` owns sequence position
+and completion history; `NEXT_PHYSICAL_STEPS.md` owns offline and live gates;
+`docs/frank-local-control-plan.md` owns evidence and design; this README owns
+navigation; and `SESSION_PAUSE_STATUS.md` owns compact resume context. A
+volatile fact should appear only in its owner.
+
 ## Current Direction
 
-The permanent runtime is stock Frank as the only MCU/UART owner, one small
-local socket-to-MQTT bridge, the existing Mosquitto broker, and Home
-Assistant's native MQTT discovery. The bridge binds/listens on a private
-`/run` socket and Frank connects to it. Prime/cancel is included in the
-first release.
+The permanent hybrid runtime keeps stock Frank as the only MCU/UART owner.
+An owner bridge binds/listens on a private `/run` socket, Frank connects to
+it, and a separate unprivileged process carries confirmed state and bounded
+commands over the existing Mosquitto broker to Home Assistant's native MQTT
+entities.
 
-The direct-UART prime path is retired after its parser rejected valid HDLC
-byte stuffing. The raw capture nevertheless proved normal cancel and inactive
-prime state. Future control uses Frank only.
+The direct-UART prime path is retired after it lost application framing. Its
+root cause is unresolved: the retained helper had both incomplete HDLC
+handling and a now-proven pre-raw termios window, and no raw failure stream
+was retained. Earlier accepted captures nevertheless proved normal cancel and
+inactive prime state. Future actuation uses Frank only. A physically
+receive-only J10 tap remains a release-2 measured-telemetry candidate and
+does not share UART ownership.
 
 The exact target identity files are privately preserved outside Git. The
 Frank hardware initializer, matching one-write reset helpers, AF_UNIX
@@ -40,21 +53,33 @@ all 19 checks and cleaned up exactly. A first real start prepared runtime
 and hardware, but the bridge failed before readiness and Frank never
 started. A later bridge-only diagnostic exposed the exact cause: target
 Python lacks `dataclasses`. Commit `be40028` replaces those records with
-immutable `__slots__` classes, removes `decimal`, and passed all 558 tests.
+immutable `__slots__` classes and removes `decimal`. Its checkpoint passed
+558 tests.
 A read-only live probe then proved the remaining `enum` and `threading`
 imports. The target still needs the new core installed.
 
 The monolithic installer and bridge diagnostic are retired. The next
-candidate is one installed-system command-14 transaction: update only the
-core, start the four reviewed units, require an idle privacy-filtered status,
-and prove Frank holds no I2C descriptor. It awaits focused review and fresh
-live authority. No MQTT or actuator control is installed yet.
+candidate had been one installed-system command-14 transaction, but
+independent review found blocking cleanup, evidence, freshness, process, I2C
+proof, and test defects. It must be hardened and re-reviewed offline before
+any live authority is considered. No MQTT or actuator control is installed.
+
+The current verification state, including the confirmed intermittent
+passive-capture test failure and missing systemd fixture, is maintained only
+in `START_HERE.md`.
+
+Command 14 exposes current/effective and target *levels*, not measured side
+temperatures. Release 1 will expose the documented level-derived value in
+Home Assistant with explicit labeling and a native-level sensor. Release 2
+will substitute measured display-only temperatures after a separately
+reviewed telemetry path is proven.
 
 No further target action or deployment is authorized by these documents.
-The Pod is powered on but must be power-cycled before commissioning to
-restore the fixed hardware initializer's cold PCAL preimage. The earlier
-roughly 40-second prime was incomplete, so do not infer that the water loop
-is fully drained or fully primed.
+This session does not verify the Pod's power state. A cold power cycle remains
+mandatory before any later authorized commissioning transaction to restore
+the fixed hardware initializer's PCAL preimage. The earlier roughly 40-second
+prime was incomplete, so do not infer that the water loop is fully drained or
+fully primed.
 
 ## Repository Integrity
 
