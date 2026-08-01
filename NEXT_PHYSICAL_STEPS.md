@@ -268,11 +268,19 @@ current-client preservation, exact ACL rendering, rollback, and
 delivery-based positive/negative checks. It is recorded in
 `notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`.
 
-That result grants no provisioning authority. The later cutover must store
-only a locally derived password hash in add-on options with
-`password_pre_hashed: true`; every ACL probe must be non-retained, and
+The owner later authorized only that HA-side cutover. At the current
+checkpoint the HA agent reports that the rollback snapshot, inactive exact
+ACL, and validated prehash are staged while Mosquitto remains unchanged.
+The independent-client candidate is
+`scripts/probe_ha_mqtt_acl_delivery_once.py`; it must pass review before the
+HA agent is told `READY`, and it must not contact the broker until the HA
+agent confirms the one restart completed.
+
+The cutover stores only the locally derived password hash in add-on options
+with `password_pre_hashed: true`; every ACL probe is non-retained, and
 SUBACK/PUBACK alone is not acceptance evidence. Chat, Git, argv, and ordinary
-terminal output remain forbidden for the plaintext credential.
+terminal output remain forbidden for the plaintext credential. This HA-side
+authority grants no Pod action.
 
 ## J10 Boundary
 

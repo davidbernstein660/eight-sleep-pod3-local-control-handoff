@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: commissioning and HA handoff review; Pod off; no live authority.
-Next completion target: independent review and merge of the final handoff.
+Current phase: authorized HA broker cutover; Pod off; no Pod authority.
+Next completion target: review and run the independent-client ACL probe.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -104,3 +104,10 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   and signal boundaries and returned PASS with no findings (Claude). Nothing
   is deployed; target-systemd/I2C gates remain live requirements, and this
   record grants no live authority.
+- 2026-08-01 — canonical HA broker handoff and read-only cutover preflight
+  completed — commit `f1bcd5e` — 3 manifest tests, 726 full-suite tests,
+  generic systemd verification, clean diff, and 436/436 manifest entries;
+  independent production-topic derivation, secret scan, ACL/delivery-plan,
+  supersession, and boundary review returned PASS with no findings (Claude).
+  The reviewed branch was then fast-forwarded to `main`. This entry records
+  readiness only; later HA-side cutover authority grants no Pod action.

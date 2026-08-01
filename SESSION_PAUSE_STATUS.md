@@ -48,16 +48,16 @@ plus bounded sensors, and clears renewal on broker/control loss. The MCU
 countdown is not yet proven to enforce autonomous expiry. No code is
 deployed. A later ephemeral real-Mosquitto run exposed a retained-command
 visibility defect; the narrow Retain As Published repair passed independent
-review and was merged at `376dae3`. The exact next action is independent
-review and merge of the disposition record for combined commissioning commit
-`324d987`, which received independent PASS with no findings, together with
-independent review of the canonical HA handoff at `4665952` and the sanitized
-cutover-preflight record. The HA agent reported its read-only preflight PASS;
-the owner confirmed the stable-address reservation and KeePass handoff, but
-the broker remains unchanged. The commissioning gate preserves one last
-read-only command-14 check before deployment, qualifies restart and e-stop
-behavior without actuation, and only then runs one fixed 30-second minimal
-expiry observation.
+review and was merged at `376dae3`. The combined commissioning and canonical
+HA handoff were independently reviewed and merged at `f1bcd5e`. The owner
+then authorized only the HA-side broker cutover. The HA agent reports a
+captured rollback snapshot, inactive staged ACL, and validated prehash while
+Mosquitto remains unchanged. The exact next action is independent review of
+the fixed delivery probe before the HA agent is told `READY`; the probe must
+not contact the broker until the HA agent confirms its single restart.
+The later Pod commissioning gate preserves one last read-only command-14
+check before deployment, qualifies restart and e-stop behavior without
+actuation, and only then runs one fixed 30-second minimal expiry observation.
 Any later powered or actuator-affecting step requires fresh owner authority.
 
 ## Release Scope

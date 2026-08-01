@@ -879,6 +879,18 @@ non-delivery with independent clients. QoS and retain semantics remain
 runtime requirements rather than ACL claims. No broker change or restart is
 authorized by that preflight.
 
+The owner subsequently authorized the single HA-side cutover. The fixed
+firmware-host half of its delivery check is
+`scripts/probe_ha_mqtt_acl_delivery_once.py`, with the identity-free
+two-client handshake documented in
+`notes/pod3-ha-mosquitto-acl-delivery-probe-20260801.md`. It publishes all
+twenty-three allowed writes and four reversed-direction writes non-retained,
+then requires four actual allowed-read deliveries, zero deliveries from the
+twenty-three reversed-direction subscriptions, and a nonce-bound independent
+observer attestation. Broker contact remains blocked until review and the
+HA agent's explicit post-restart confirmation. This does not grant Pod
+authority.
+
 Privileged control/watchdog Block 1 passed independent review at `95d4bf4`.
 The unprivileged MQTT/Home Assistant Block 2 passed independent review at
 `14db575` and implements the above surface with eight retained discovery

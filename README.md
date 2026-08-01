@@ -77,8 +77,9 @@ independently reviewed unprivileged MQTT/Home Assistant Block 2. The narrow
 real-broker retained-command visibility repair is also independently
 reviewed and merged. The combined one-boot deployment and
 safety-qualification transaction passed independent offline review at
-`324d987` but remains unmerged and undeployed. None describes the currently
-installed Pod bridge or grants deployment/actuation authority.
+`324d987`; its final commissioning and HA handoff was merged at `f1bcd5e`
+but remains undeployed. None describes the currently installed Pod bridge
+or grants deployment/actuation authority.
 
 The current verification state is maintained only in `START_HERE.md`.
 

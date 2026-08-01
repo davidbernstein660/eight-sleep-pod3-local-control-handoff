@@ -209,21 +209,25 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review And Merge The Final Handoff
+## Single Next Action — Review And Run The HA ACL Delivery Probe
 
-Keep the Pod powered off. Independently review the canonical ACL handoff at
-`4665952` together with
-`notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`, then merge the
-already-passed commissioning record and this final HA disposition. The
-read-only HA preflight reported PASS: the stable broker-address reservation,
-KeePass handoff, exact default-deny ACL, current-client preservation,
-rollback, and delivery-based validation plan are resolved.
+Keep the Pod powered off. The owner authorized the single coordinated
+HA-side broker cutover. The HA agent reports that it captured the rollback
+snapshot, staged the exact ACL while customization remains inactive, and
+securely received and validated the prehashed credential; Mosquitto remains
+unchanged. Independently review
+`scripts/probe_ha_mqtt_acl_delivery_once.py` and its fixed two-client
+protocol before telling the HA agent `READY`.
 
-The review and merge grant no broker or Pod authority. Do not retrieve the
-KeePass value into add-on options or protected host files until the owner
-separately authorizes the coordinated broker cutover. Never paste the
-password, broker address, live ACL export, or other secret deployment value
-into chat or Git.
+After review, the HA observer must be listening before the single restart.
+Do not execute the firmware-host probe until the HA agent explicitly confirms
+that restart completed. Run it once with its exact execution token and hidden
+local inputs. PASS permits the HA agent to finish its post-restart checks;
+any other result invokes the prewritten broker rollback without retry.
+
+Never paste the password, broker address, live ACL export, packet content, or
+other secret deployment value into chat or Git. This HA-only authority grants
+no Pod boot, SSH, service, UART/I2C, deployment, or actuation action.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
