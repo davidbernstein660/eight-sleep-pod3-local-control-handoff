@@ -1,7 +1,7 @@
 # Progress Ledger
 
 Current phase: offline control-and-safety layer; Pod off; no live authority.
-Next completion target: reviewed stop, e-stop, lease, and restart design.
+Next completion target: independent review of control-core Change A.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

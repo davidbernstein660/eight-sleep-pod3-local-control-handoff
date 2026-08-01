@@ -34,11 +34,12 @@ offline action. `NEXT_PHYSICAL_STEPS.md` owns the complete exit gate.
 The read-only command-14 baseline is complete. Its runner is reviewed, but the
 successful one-use authority is consumed and grants no further Pod action.
 
-The exact next action is offline code work only: build and review the control
-and safety layer—positive side stop, a separate I2C e-stop, renewable leases
-no longer than 900 seconds, and bounded restart/failure behavior. MQTT and
-Home Assistant remain downstream of that safety boundary. Any later powered
-or actuator-affecting step requires fresh owner authority.
+The exact next action is offline review of control-core Change A: the
+900-second lease ceiling and positive status confirmation after both failed
+control paths. The MCU countdown is not yet proven to enforce autonomous
+expiry. Change B remains a separate root-I2C e-stop and systemd-topology
+diff. MQTT and Home Assistant remain downstream of that safety boundary. Any
+later powered or actuator-affecting step requires fresh owner authority.
 
 ## Release Scope
 

@@ -485,8 +485,8 @@ class TransactionHarness:
 
         synthetic_hashes = {
             (
-                "7bef994ebbab31f55e4d98eccb6516cd"
-                "c2b8787e82c5bdfa056604a0eca79433"
+                "aac38f63ea932989edda576715cf8f878"
+                "566973a0d76f1cc066e809bbf149da8"
             ): hashlib.sha256(
                 (self.app / CORE.name).read_bytes()
             ).hexdigest(),

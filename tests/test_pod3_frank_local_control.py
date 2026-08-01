@@ -51,7 +51,7 @@ def add_status_extensions(payload: bytes, count: int) -> bytes:
 
 
 class FakeFrank:
-    def __init__(self, responses: list[bytes]) -> None:
+    def __init__(self, responses: list[bytes | None]) -> None:
         self.client, self.server = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
         self.responses = list(responses)
         self.requests: list[bytes] = []
@@ -72,6 +72,8 @@ class FakeFrank:
                     del buffer[: end + 2]
                     self.requests.append(request)
                     response = self.responses.pop(0)
+                    if response is None:
+                        return
                     self.server.sendall(response + control.MESSAGE_SEPARATOR)
         finally:
             self.server.close()
@@ -130,8 +132,8 @@ class RequestEncodingTests(unittest.TestCase):
     def test_exact_documented_request_bytes(self) -> None:
         self.assertEqual(control.status_request(), b"14\n\n")
         self.assertEqual(
-            control.duration_request(control.Side.LEFT, 7200),
-            b"9\n7200\n\n",
+            control.duration_request(control.Side.LEFT, 900),
+            b"9\n900\n\n",
         )
         self.assertEqual(
             control.duration_request(control.Side.RIGHT, 0),
@@ -149,7 +151,7 @@ class RequestEncodingTests(unittest.TestCase):
         self.assertEqual(control.prime_stop_request(), b"18\n\n")
 
     def test_bool_and_out_of_range_arguments_are_rejected(self) -> None:
-        for value in (True, -1, 7201):
+        for value in (True, -1, 901):
             with self.subTest(duration=value):
                 with self.assertRaises((TypeError, ValueError)):
                     control.duration_request(control.Side.LEFT, value)
@@ -172,13 +174,13 @@ class PlanTests(unittest.TestCase):
         plan = control.side_level_plan(
             control.Side.LEFT,
             -53,
-            1800,
+            900,
         )
         self.assertEqual(
             plan.requests,
-            (b"9\n0\n\n", b"11\n-53\n\n", b"9\n1800\n\n"),
+            (b"9\n0\n\n", b"11\n-53\n\n", b"9\n900\n\n"),
         )
-        self.assertEqual(plan.deadline_seconds, 1800)
+        self.assertEqual(plan.deadline_seconds, 900)
 
     def test_side_level_plan_rejects_non_integer_and_out_of_range_levels(
         self,
@@ -189,7 +191,19 @@ class PlanTests(unittest.TestCase):
                     control.side_level_plan(
                         control.Side.LEFT,
                         value,
-                        1800,
+                        900,
+                    )
+
+    def test_side_level_plan_rejects_a_lease_above_release_one_ceiling(
+        self,
+    ) -> None:
+        for value in (True, 0, 901, 900.0):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    control.side_level_plan(
+                        control.Side.LEFT,
+                        -53,
+                        value,
                     )
 
     def test_all_stop_plan_has_only_three_exact_negative_commands(self) -> None:
@@ -375,8 +389,8 @@ class ImmutableRecordTests(unittest.TestCase):
     def test_status_and_plan_are_slot_only_immutable_value_records(self) -> None:
         status = control.parse_status_response(STATUS_TEXT)
         same_status = control.parse_status_response(STATUS_TEXT)
-        plan = control.side_level_plan(control.Side.LEFT, -53, 1800)
-        same_plan = control.side_level_plan(control.Side.LEFT, -53, 1800)
+        plan = control.side_level_plan(control.Side.LEFT, -53, 900)
+        same_plan = control.side_level_plan(control.Side.LEFT, -53, 900)
 
         for record, field, replacement in (
             (status, "target_level_left", 0),
@@ -474,7 +488,7 @@ class SessionTests(unittest.TestCase):
                 b"3\n\n",
                 b"4\n\n",
                 b"8\nA0\n\n",
-                b"9\n7201\n\n",
+                b"9\n901\n\n",
                 b"9\n00\n\n",
                 b"11\n101\n\n",
                 b"13\nunexpected\n\n",
@@ -493,7 +507,7 @@ class SessionTests(unittest.TestCase):
 class ControllerTests(unittest.TestCase):
     def test_set_level_sends_off_level_lease_then_verifies(self) -> None:
         confirming = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "-53")
-        confirming = replace_status_line(confirming, "heatTimeL", "1799")
+        confirming = replace_status_line(confirming, "heatTimeL", "899")
         fake = FakeFrank([b"ok", b"ok", b"ok", confirming])
         try:
             session = control.FrankSession(fake.client)
@@ -501,7 +515,7 @@ class ControllerTests(unittest.TestCase):
             status = controller.set_side_level(
                 control.Side.LEFT,
                 -53,
-                1800,
+                900,
             )
             self.assertEqual(status.target_level_left, -53)
             self.assertEqual(
@@ -509,10 +523,175 @@ class ControllerTests(unittest.TestCase):
                 [
                     b"9\n0\n\n",
                     b"11\n-53\n\n",
-                    b"9\n1800\n\n",
+                    b"9\n900\n\n",
                     b"14\n\n",
                 ],
             )
+        finally:
+            fake.close()
+
+    def test_lost_stop_ack_is_accepted_only_after_fresh_zero_status(
+        self,
+    ) -> None:
+        first = CloseAfterRequestFrank()
+        stopped = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        replacement = FakeFrank([stopped])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        try:
+            controller = control.FrankController(provide_session)
+            status = controller.stop_side(control.Side.LEFT)
+            self.assertEqual(status.seconds_remaining_left, 0)
+            self.assertEqual(first.request, b"9\n0\n\n")
+            self.assertEqual(replacement.requests, [b"14\n\n"])
+        finally:
+            first.close()
+            replacement.close()
+
+    def test_control_error_is_reraised_only_after_recovery_stop_confirmation(
+        self,
+    ) -> None:
+        first = FakeFrank([b"ok", b"ok", None])
+        stopped = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        replacement = FakeFrank([b"stop-accepted", stopped])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        try:
+            controller = control.FrankController(provide_session)
+            with self.assertRaises(control.FrankTransportError):
+                controller.set_side_level(
+                    control.Side.LEFT,
+                    -53,
+                    900,
+                )
+            self.assertEqual(
+                first.requests,
+                [b"9\n0\n\n", b"11\n-53\n\n", b"9\n900\n\n"],
+            )
+            self.assertEqual(
+                replacement.requests,
+                [b"9\n0\n\n", b"14\n\n"],
+            )
+        finally:
+            first.close()
+            replacement.close()
+
+    def test_control_error_escalates_when_recovery_stop_is_not_confirmed(
+        self,
+    ) -> None:
+        first = FakeFrank([b"ok", b"ok", None])
+        replacement = FakeFrank([b"stop-accepted", STATUS_TEXT])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        try:
+            controller = control.FrankController(provide_session)
+            with self.assertRaisesRegex(
+                control.FrankControlError,
+                "stop could not be confirmed after a control failure",
+            ):
+                controller.set_side_level(
+                    control.Side.LEFT,
+                    -53,
+                    900,
+                )
+            self.assertEqual(
+                first.requests,
+                [b"9\n0\n\n", b"11\n-53\n\n", b"9\n900\n\n"],
+            )
+            self.assertEqual(
+                replacement.requests,
+                [b"9\n0\n\n", b"14\n\n"],
+            )
+        finally:
+            first.close()
+            replacement.close()
+
+    def test_failed_lease_confirmation_performs_and_confirms_recovery_stop(
+        self,
+    ) -> None:
+        unconfirmed = replace_status_line(
+            STATUS_TEXT,
+            "heatTimeL",
+            "899",
+        )
+        stopped = replace_status_line(unconfirmed, "heatTimeL", "0")
+        fake = FakeFrank(
+            [b"ok", b"ok", b"ok", unconfirmed, b"stop-accepted", stopped]
+        )
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            with self.assertRaisesRegex(
+                control.FrankControlError,
+                "stop was confirmed",
+            ):
+                controller.set_side_level(
+                    control.Side.LEFT,
+                    -53,
+                    900,
+                )
+            self.assertEqual(
+                fake.requests,
+                [
+                    b"9\n0\n\n",
+                    b"11\n-53\n\n",
+                    b"9\n900\n\n",
+                    b"14\n\n",
+                    b"9\n0\n\n",
+                    b"14\n\n",
+                ],
+            )
+        finally:
+            fake.close()
+
+    def test_failed_lease_confirmation_escalates_if_stop_stays_active(
+        self,
+    ) -> None:
+        unconfirmed = replace_status_line(
+            STATUS_TEXT,
+            "heatTimeL",
+            "899",
+        )
+        fake = FakeFrank(
+            [
+                b"ok",
+                b"ok",
+                b"ok",
+                unconfirmed,
+                b"stop-accepted",
+                unconfirmed,
+            ]
+        )
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            with self.assertRaisesRegex(
+                control.FrankControlError,
+                "stop could not be confirmed after failed lease confirmation",
+            ):
+                controller.set_side_level(
+                    control.Side.LEFT,
+                    -53,
+                    900,
+                )
         finally:
             fake.close()
 

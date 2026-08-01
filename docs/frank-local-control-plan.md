@@ -784,13 +784,14 @@ permanent bridge must send command 18, confirm inactive command-14 state, and
 assert or confirm independent reset on any unconfirmed stop. A systemd stop
 alone must never discharge that obligation.
 
-The current control core is not production-ready. `set_side_level()` sends a
-zero-duration recovery request on some failures without positively rereading
-inactive state, and `run_bounded_prime()` raises when stop is unconfirmed
-without coordinating the I2C fallback. Route failed thermal operations
-through a confirmed stop path. Coordinate prime with an external watchdog and
-separate e-stop service that survive bridge death or `SIGKILL`; an in-process
-`try/finally` is not sufficient.
+Control-core Change A routes both `set_side_level()` failure branches through
+`stop_side()`, which sends duration zero and requires a fresh zero-remaining
+status before recovery is called confirmed. The candidate also reduces every
+accepted thermal-duration boundary to 900 seconds. It is not production-ready
+without Change B: `run_bounded_prime()` still has no independent fallback,
+and no separate e-stop service yet survives bridge death or `SIGKILL`.
+Coordinate any future prime through the external watchdog and root I2C
+e-stop; an in-process `try/finally` is not sufficient.
 
 ## Release 1: Local Climate Control
 
@@ -817,11 +818,15 @@ command 18, inactive confirmation, the e-stop unit, and smart-plug escalation
 pass an attended review. It is not required for the first climate entities.
 
 The current enforcement point is
-`scripts/pod3_frank_local_control.py:22`,
-`MAX_CONTROL_LEASE_SECONDS = 7200`, with validation at lines 239, 257, and
-301. Release-1 implementation must reduce that control ceiling to 900 seconds
-or add an equally strict lower operational boundary with tests; documentation
-alone does not enforce it.
+`scripts/pod3_frank_local_control.py`,
+`MAX_CONTROL_LEASE_SECONDS = 900`, shared by encoded-request validation,
+duration construction, and control-plan construction. The 900-second value is
+the selected worst-case accepted command duration after controller loss.
+Command 14 proves that Frozen reports a countdown; it does not yet prove
+autonomous actuation expiry. The first attended actuation test must cease
+renewal without sending stop, observe the countdown reach zero, and confirm
+inactive state, with the independent I2C e-stop and smart plug ready for any
+ambiguity.
 
 Home Assistant already has an enabled MQTT integration, MQTT v5 broker
 connection on port 1883, and default discovery prefix `homeassistant`.

@@ -136,6 +136,14 @@ that measurement.
   the custom stack, and the same transaction observed zero Frank
   `/dev/i2c-1` descriptors at its reviewed boundary. No actuator command,
   positive stop, lease, MQTT path, or Home Assistant entity has been tested.
+- Control-core Change A is now an offline candidate. It reduces the accepted
+  thermal lease ceiling from 7200 to 900 seconds and replaces both
+  `set_side_level()` fire-and-forget recovery writes with the existing
+  positively confirmed `stop_side()` path. The focused fault matrix covers
+  lost acknowledgements, replacement connections, confirmed recovery, and
+  active/unconfirmed recovery. The reported MCU countdown is not yet proof
+  that Frozen autonomously expires actuation; the first attended actuation
+  test must establish that before release 1.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -147,15 +155,16 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Record And Review The Command-14 PASS
+## Single Next Action — Review Control-Core Change A
 
-Keep the Pod powered off. Independently verify that
-`notes/pod3-frank-command14-success-result-20260801.md` reproduces the exact
-allowlisted result, bounds each claim to the reviewed transaction, records the
-owner-confirmed power-off, and grants no control or further live authority.
+Keep the Pod powered off. Independently review the 900-second enforcement,
+both positively confirmed recovery-stop branches, the fault-injection tests,
+the current installed/candidate pin transition, and the autonomous-expiry
+test requirement in
+`notes/pod3-frank-control-core-hardening-candidate-20260801.md`.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
-or touch the backup drive under the consumed validation authorization.
+send a nonzero control, or touch the backup drive.
 
 ## Later Live Gate
 

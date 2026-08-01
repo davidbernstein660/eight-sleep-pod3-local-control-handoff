@@ -20,7 +20,10 @@ MESSAGE_SEPARATOR: Final = b"\n\n"
 MAX_RESPONSE_BYTES: Final = 4096
 MAX_STATUS_LINES: Final = 64
 MAX_EXTENSION_VALUE_BYTES: Final = 512
-MAX_CONTROL_LEASE_SECONDS: Final = 7200
+# Release-1 worst-case command duration after loss of the local controller.
+# The first attended actuation test must still prove that Frozen autonomously
+# expires this countdown; status reporting alone is not that proof.
+MAX_CONTROL_LEASE_SECONDS: Final = 900
 MAX_PRIME_INTERVAL_SECONDS: Final = 120
 MAX_REPORTED_DURATION_SECONDS: Final = 2_147_483_647
 
@@ -675,10 +678,11 @@ class FrankController:
             status = self.status()
         except BaseException as operation_error:
             try:
-                self._send_control(duration_request(side, 0))
+                self.stop_side(side)
             except BaseException as stop_error:
                 raise FrankControlError(
-                    f"{side.value} could not be stopped after a control failure"
+                    f"{side.value} stop could not be confirmed "
+                    "after a control failure"
                 ) from stop_error
             raise operation_error.with_traceback(operation_error.__traceback__)
         remaining = status.seconds_remaining(side)
@@ -688,13 +692,15 @@ class FrankController:
         )
         if not confirmed:
             try:
-                self._send_control(duration_request(side, 0))
+                self.stop_side(side)
             except BaseException as stop_error:
                 raise FrankControlError(
-                    f"{side.value} could not be stopped after failed confirmation"
+                    f"{side.value} stop could not be confirmed "
+                    "after failed lease confirmation"
                 ) from stop_error
             raise FrankControlError(
-                f"{side.value} did not confirm the requested finite lease"
+                f"{side.value} did not confirm the requested finite lease; "
+                "stop was confirmed"
             )
         return status
 

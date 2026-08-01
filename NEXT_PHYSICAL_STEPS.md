@@ -173,9 +173,18 @@ stop, an I2C e-stop, a renewable lease, MQTT, or Home Assistant deployment.
 
 ## Work After Command 14
 
-1. Implement positively confirmed side stop, a separate root I2C e-stop unit,
-   smart-plug escalation, corrected Frank/bridge restart behavior, and
-   liveness-renewed thermal leases no longer than 900 seconds.
+Control-core Change A is an offline candidate: the 900-second ceiling is now
+enforced, and both failed-control recovery branches require a fresh
+zero-duration command-14 confirmation. The MCU reports a countdown, but the
+repository does not prove that expiry autonomously stops actuation. Treat
+that as the first attended actuation-test requirement, not as an established
+failsafe.
+
+1. Independently review Change A. Then implement Change B as a separate
+   privileged topology diff: a root-only direct-I2C e-stop unit that remains
+   usable with both the bridge and Frank dead, smart-plug escalation,
+   corrected Frank/bridge restart behavior, and explicit systemd start
+   limits. Neither change authorizes actuation.
 2. Add a separate unprivileged MQTT adapter and native Home Assistant climate
    discovery. Release-1 `current_temperature` is explicitly the
    level-derived effective value, not a measurement; publish the native level
