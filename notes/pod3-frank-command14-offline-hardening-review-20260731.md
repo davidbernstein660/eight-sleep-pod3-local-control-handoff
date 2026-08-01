@@ -4,7 +4,37 @@ Date: 2026-07-31
 
 Review base: `90ceebf`
 
-Status: offline implementation candidate; no live authority
+Status: gates 2 and 4–10 independently passed; gate-3 follow-up awaiting
+targeted review; no live authority
+
+## Independent Review — 2026-08-01
+
+Claude independently resolved `90ceebf..0504892`, reproduced the 50 focused
+tests, 602-test full suite, systemd-247 verifier, 382-entry manifest, and clean
+range diff, and returned PASS for gates 2 and 4–10.
+
+Fault injection found one gate-3 defect in the generated staging bootstrap:
+HUP, INT, or TERM delivered only to the outer shell PID could reach
+`stage_cleanup` with status zero. With a genuinely blocking transaction,
+independent local reproduction also showed that the outer shell and child
+could remain alive.
+
+The narrow follow-up:
+
+- gives the outer layer separate HUP, INT, and TERM handlers returning 129,
+  130, and 143;
+- runs the remote timeout as an explicitly owned background process group;
+- terminates and reaps that group before signal exit and from ordinary EXIT
+  cleanup if it remains owned; and
+- exercises all three signals under both direct-PID and outer-process-group
+  delivery, requiring the exact nonzero result, complete stage/fixed-input
+  removal, and no surviving transaction shell or worker.
+
+The reviewer also recorded three non-blocking follow-ups that are deliberately
+not mixed into the targeted gate-3 repair: removal/relocation of the retired
+monolithic implementation's unreachable body, reconciliation of historical
+key-derived hashes with `PUSH_SCOPE.md` wording, and clarification or
+tightening of the pattern-based remote-output allowlist.
 
 ## Scope
 

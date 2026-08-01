@@ -39,10 +39,13 @@ that measurement.
   preflight.
 - The current branch replaces the nine static installed-runner assertions
   with an executable transaction/staging harness and adds fresh sequence/time
-  status fields plus bounded identity-free bridge failure classes. The
-  candidate remains offline-only and unreviewed until its exact commit,
-  focused results, full-suite results, systemd verifier, and manifest receive
-  independent PASS.
+  status fields plus bounded identity-free bridge failure classes. Independent
+  review passed gates 2 and 4–10 at `0504892` but demonstrated that a signal
+  sent only to the outer staging-shell PID could return zero and leave a
+  blocking child alive. The narrow follow-up gives the staging layer explicit
+  129/130/143 outcomes, terminates and reaps its owned transaction group, and
+  tests all three signals by direct-PID and process-group delivery. It remains
+  offline-only pending targeted review of that follow-up.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -56,7 +59,7 @@ that measurement.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
 - Independent review found the preceding command-14 runner unsafe to execute.
-  The replacement candidate has not received independent review or live
+  The replacement has a partial offline PASS as described above but no live
   authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
   small reviewed commits and push promptly, or move the working tree to
@@ -69,8 +72,8 @@ that measurement.
 
 ## Single Next Action — Finish Offline Verification And Review Only
 
-Verify and independently review the command-14 commissioning candidate and
-its tests. The reviewed change must:
+Finish local verification and targeted independent review of the staging
+signal follow-up. The complete reviewed change must:
 
 1. make cleanup precede evidence output and bound service stop and journal
    collection;

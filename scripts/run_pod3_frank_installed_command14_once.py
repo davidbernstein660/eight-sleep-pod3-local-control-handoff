@@ -338,6 +338,7 @@ STAGE={stage}
 STAGE_OWNED=0
 FIXED_OWNED=0
 CLEANUP_FAILED=0
+REMOTE_COMMAND_PID=
 
 remove_file() {{
     path=$1
@@ -350,10 +351,19 @@ remove_file() {{
     fi
 }}
 
+terminate_remote_command() {{
+    if [ -n "$REMOTE_COMMAND_PID" ]; then
+        kill -TERM "$REMOTE_COMMAND_PID" 2>/dev/null || true
+        wait "$REMOTE_COMMAND_PID" 2>/dev/null || true
+        REMOTE_COMMAND_PID=
+    fi
+}}
+
 stage_cleanup() {{
     original_status=$?
     trap - EXIT HUP INT TERM
     set +e
+    terminate_remote_command
     if [ "$FIXED_OWNED" -eq 1 ]; then
 {remove_fixed}
     fi
@@ -369,7 +379,28 @@ stage_cleanup() {{
     exit "$original_status"
 }}
 
-trap stage_cleanup EXIT HUP INT TERM
+on_hup() {{
+    trap - HUP
+    terminate_remote_command
+    exit 129
+}}
+
+on_int() {{
+    trap - INT
+    terminate_remote_command
+    exit 130
+}}
+
+on_term() {{
+    trap - TERM
+    terminate_remote_command
+    exit 143
+}}
+
+trap stage_cleanup EXIT
+trap on_hup HUP
+trap on_int INT
+trap on_term TERM
 [ ! -e "$STAGE" ] && [ ! -L "$STAGE" ]
 {require_absent}
 install -d -o {uid} -g {gid} -m 0700 "$STAGE"
@@ -389,8 +420,13 @@ FIXED_OWNED=1
 sha256sum -c <<HASHES >/dev/null
 {fixed_hashes}
 HASHES
-timeout --foreground -k {kill_after} {transaction_timeout} \
-    /bin/sh {transaction} {token} >&3 2>&4
+timeout -k {kill_after} {transaction_timeout} \
+    /bin/sh {transaction} {token} >&3 2>&4 &
+REMOTE_COMMAND_PID=$!
+remote_status=0
+wait "$REMOTE_COMMAND_PID" || remote_status=$?
+REMOTE_COMMAND_PID=
+[ "$remote_status" -eq 0 ] || exit "$remote_status"
 """.format(
         stage=shlex.quote(stage_root),
         remove_fixed=remove_fixed,

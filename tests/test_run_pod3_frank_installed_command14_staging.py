@@ -10,10 +10,12 @@ import importlib.util
 import io
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -96,26 +98,36 @@ class Command14StagingTests(unittest.TestCase):
         self.assertLess(text.index("trap stage_cleanup"), text.index("tar -xf"))
         self.assertLess(
             text.rindex("sha256sum -c"),
-            text.index("timeout --foreground"),
+            text.index("timeout -k"),
         )
-        self.assertIn("timeout --foreground -k 120 240", text)
+        self.assertIn("timeout -k 120 240", text)
+        self.assertIn("REMOTE_COMMAND_PID=$!", text)
+        self.assertIn("trap on_hup HUP", text)
+        self.assertIn("trap on_int INT", text)
+        self.assertIn("trap on_term TERM", text)
         self.assertNotIn("systemctl", text)
         for _, (_, _, _, destination, _) in (
             runner.PINNED_ARTIFACTS.items()
         ):
             self.assertIn(destination, text)
 
-    def _synthetic_fixture(self, base: pathlib.Path):
-        transaction = (
-            b"#!/bin/sh\n"
-            b"printf 'FRANK_COMMAND14_STATUS=pass\\n'\n"
-            b"printf 'FRANK_COMMAND14_STOP=pass\\n'\n"
-            b"printf 'FRANK_COMMAND14_EVIDENCE=retained-bounded\\n'\n"
-            b"printf 'FRANK_COMMAND14_OBSERVED_INACTIVE=yes\\n'\n"
-            b"printf 'FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=0\\n'\n"
-            b"printf 'FRANK_COMMAND14_RECOVERY=power-off-required\\n'\n"
-            b"printf 'FRANK_COMMAND14_CLEANUP=pass\\n'\n"
-        )
+    def _synthetic_fixture(
+        self,
+        base: pathlib.Path,
+        *,
+        transaction: bytes | None = None,
+    ):
+        if transaction is None:
+            transaction = (
+                b"#!/bin/sh\n"
+                b"printf 'FRANK_COMMAND14_STATUS=pass\\n'\n"
+                b"printf 'FRANK_COMMAND14_STOP=pass\\n'\n"
+                b"printf 'FRANK_COMMAND14_EVIDENCE=retained-bounded\\n'\n"
+                b"printf 'FRANK_COMMAND14_OBSERVED_INACTIVE=yes\\n'\n"
+                b"printf 'FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=0\\n'\n"
+                b"printf 'FRANK_COMMAND14_RECOVERY=power-off-required\\n'\n"
+                b"printf 'FRANK_COMMAND14_CLEANUP=pass\\n'\n"
+            )
         artifacts = {
             "scripts/pod3_frank_local_control.py": b"core\n",
             "scripts/run_pod3_frank_read_only_service.py": b"bridge\n",
@@ -141,6 +153,116 @@ class Command14StagingTests(unittest.TestCase):
                 archive_mode,
             )
         return artifacts, fixed, pins
+
+    def test_bootstrap_signals_fail_nonzero_and_reap_remote_group(
+        self,
+    ) -> None:
+        for delivery in ("pid", "process-group"):
+            for delivered, expected_status in (
+                (signal.SIGHUP, 129),
+                (signal.SIGINT, 130),
+                (signal.SIGTERM, 143),
+            ):
+                with self.subTest(
+                    delivery=delivery,
+                    signal=delivered,
+                ), tempfile.TemporaryDirectory() as temporary:
+                    base = pathlib.Path(temporary)
+                    entered = base / "entered"
+                    shell_pid_path = base / "shell-pid"
+                    worker_pid_path = base / "worker-pid"
+                    transaction = (
+                        "#!/bin/sh\n"
+                        "/bin/sleep 60 &\n"
+                        "worker=$!\n"
+                        "printf '%s\\n' \"$$\" > '{}'\n"
+                        "printf '%s\\n' \"$worker\" > '{}'\n"
+                        ": > '{}'\n"
+                        "trap 'wait \"$worker\" 2>/dev/null; exit 143' TERM\n"
+                        "wait \"$worker\"\n"
+                    ).format(
+                        shell_pid_path,
+                        worker_pid_path,
+                        entered,
+                    ).encode("ascii")
+                    artifacts, fixed, pins = self._synthetic_fixture(
+                        base,
+                        transaction=transaction,
+                    )
+                    stage = base / "stage"
+                    source = runner._bootstrap_source(
+                        pins,
+                        stage_root=str(stage),
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        transaction_timeout_seconds=30,
+                        kill_after_seconds=2,
+                    )
+                    process = subprocess.Popen(
+                        ["/bin/sh", "-c", source],
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        start_new_session=True,
+                    )
+                    remote_group = None
+                    shell_pid = None
+                    worker_pid = None
+                    try:
+                        assert process.stdin is not None
+                        process.stdin.write(
+                            runner._build_archive(artifacts, pins)
+                        )
+                        process.stdin.close()
+                        process.stdin = None
+                        deadline = time.monotonic() + 5
+                        while (
+                            not entered.exists()
+                            and time.monotonic() < deadline
+                        ):
+                            time.sleep(0.01)
+                        self.assertTrue(entered.exists())
+                        shell_pid = int(shell_pid_path.read_text())
+                        worker_pid = int(worker_pid_path.read_text())
+                        remote_group = os.getpgid(shell_pid)
+
+                        if delivery == "pid":
+                            os.kill(process.pid, delivered)
+                        else:
+                            os.killpg(process.pid, delivered)
+                        started = time.monotonic()
+                        process.wait(timeout=6)
+                        self.assertLess(time.monotonic() - started, 5)
+                        self.assertEqual(
+                            process.returncode,
+                            expected_status,
+                        )
+                        stdout, _stderr = process.communicate(timeout=1)
+                        self.assertEqual(
+                            stdout,
+                            b"FRANK_COMMAND14_STAGE_CLEANUP=pass\n",
+                        )
+                        self.assertFalse(stage.exists())
+                        for path in fixed.values():
+                            self.assertFalse(path.exists())
+                        for child_pid in (shell_pid, worker_pid):
+                            with self.assertRaises(ProcessLookupError):
+                                os.kill(child_pid, 0)
+                    finally:
+                        if process.poll() is None:
+                            try:
+                                os.killpg(process.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                            process.wait(timeout=2)
+                        for stream in (process.stdout, process.stderr):
+                            if stream is not None:
+                                stream.close()
+                        if remote_group is not None:
+                            try:
+                                os.killpg(remote_group, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
 
     def test_bootstrap_executes_verified_fixture_and_removes_every_stage(
         self,
