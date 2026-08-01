@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: authorized HA broker cutover; Pod off; no Pod authority.
-Next completion target: review and run the independent-client ACL probe.
+Current phase: HA broker rollback verified; Pod off; no Pod authority.
+Next completion target: review the deterministic ACL-probe barrier repair.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

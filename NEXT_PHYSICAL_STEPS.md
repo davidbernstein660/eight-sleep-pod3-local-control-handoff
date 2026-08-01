@@ -268,13 +268,23 @@ current-client preservation, exact ACL rendering, rollback, and
 delivery-based positive/negative checks. It is recorded in
 `notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`.
 
-The owner later authorized only that HA-side cutover. At the current
-checkpoint the HA agent reports that the rollback snapshot, inactive exact
-ACL, and validated prehash are staged while Mosquitto remains unchanged.
-The independent-client candidate is
-`scripts/probe_ha_mqtt_acl_delivery_once.py`; it must pass review before the
-HA agent is told `READY`, and it must not contact the broker until the HA
-agent confirms the one restart completed.
+The owner later authorized only that HA-side cutover. Its first invocation
+failed hidden-input validation before broker contact. A separately
+authorized invocation completed CONNECT/CONNACK, then returned `timeout`
+while the independent observer returned only `delivery`. The HA agent
+restored the exact prior options, disabled custom ACL activation, removed
+the dedicated account, proved preserved-client recovery, and retained no
+probe or Eight Sleep HA object. The Pod was not contacted.
+
+The broad observer result did not retain enough bounded state to
+differentiate an ACL fault from an expectation fault. Offline inspection
+also found that the original protocol lacked a positive write-side batch
+boundary after its denied-write attempts. The repaired
+`scripts/probe_ha_mqtt_acl_delivery_once.py` sends one allowed availability
+barrier after those attempts and refines its fixed failure reasons. A
+matching HA observer must implement the barrier and persist bounded
+identity-free phase/counter evidence. Both sides require offline review
+before any new broker authority is considered.
 
 The cutover stores only the locally derived password hash in add-on options
 with `password_pre_hashed: true`; every ACL probe is non-retained, and

@@ -94,13 +94,26 @@ class AclDeliveryProbeTests(unittest.TestCase):
         )
         self.assertEqual(len(client.published), 27)
         self.assertTrue(all(not retained for _t, _p, retained in client.published))
+        barrier_topic = probe.contract.topic_map(probe.NODE_ID)["availability"]
         self.assertEqual(
-            {topic for topic, _payload, _retain in client.published[:23]},
-            set(self.inventory.write_topics),
+            [topic for topic, _payload, _retain in client.published[:22]],
+            [
+                topic
+                for topic in self.inventory.write_topics
+                if topic != barrier_topic
+            ],
         )
         self.assertEqual(
-            {topic for topic, _payload, _retain in client.published[23:]},
+            {topic for topic, _payload, _retain in client.published[22:26]},
             set(self.inventory.read_topics),
+        )
+        self.assertEqual(
+            client.published[26],
+            (
+                probe.contract.topic_map(probe.NODE_ID)["availability"],
+                probe.write_barrier_payload(NONCE),
+                False,
+            ),
         )
         discovery = {
             topic
@@ -289,14 +302,17 @@ class AclDeliveryProbeTests(unittest.TestCase):
             probe.expected_read_payload(NONCE, 0),
             True,
         )
-        for publication in (denied, retained):
-            with self.subTest(retain=publication.retain):
+        for publication, reason in (
+            (denied, "read-unexpected"),
+            (retained, "read-retained"),
+        ):
+            with self.subTest(reason=reason):
                 client = FakeClient(self.inventory, [publication])
                 with self.assertRaisesRegex(
                     probe.AclProbeError, "HA MQTT ACL probe failed"
                 ) as caught:
                     probe.exercise_acl(client, self.inventory, NONCE)
-                self.assertEqual(caught.exception.reason, "delivery")
+                self.assertEqual(caught.exception.reason, reason)
 
     def test_missing_or_false_independent_attestation_cannot_pass(self):
         good = FakeClient(self.inventory).allowed_publications()[:3]
@@ -308,7 +324,78 @@ class AclDeliveryProbeTests(unittest.TestCase):
         client = FakeClient(self.inventory, good + [false_attestation])
         with self.assertRaises(probe.AclProbeError) as caught:
             probe.exercise_acl(client, self.inventory, NONCE)
-        self.assertEqual(caught.exception.reason, "delivery")
+        self.assertEqual(caught.exception.reason, "read-payload")
+
+    def test_allowed_write_barrier_follows_all_denied_write_attempts(self):
+        client = FakeClient(self.inventory)
+        probe.exercise_acl(client, self.inventory, NONCE)
+        barrier_topic = probe.contract.topic_map(probe.NODE_ID)["availability"]
+
+        self.assertNotIn(
+            barrier_topic,
+            [topic for topic, _payload, _retained in client.published[:26]],
+        )
+        self.assertEqual(
+            [
+                topic
+                for topic, _payload, _retained in client.published[22:26]
+            ],
+            list(self.inventory.read_topics),
+        )
+        self.assertEqual(
+            client.published[26],
+            (
+                barrier_topic,
+                b"P3ACL2:" + NONCE.encode("ascii") + b":B:W23-A04",
+                False,
+            ),
+        )
+
+    def test_failure_reasons_distinguish_timeout_and_delivery_shape(self):
+        cases = (
+            (
+                probe.ReceivedPublish(
+                    self.inventory.read_topics[0],
+                    probe.expected_read_payload(NONCE, 0),
+                    False,
+                ),
+                probe.ReceivedPublish(
+                    self.inventory.read_topics[0],
+                    probe.expected_read_payload(NONCE, 0),
+                    False,
+                ),
+                "read-duplicate",
+            ),
+            (
+                probe.ReceivedPublish(
+                    self.inventory.read_topics[0],
+                    b"wrong",
+                    False,
+                ),
+                None,
+                "read-payload",
+            ),
+        )
+        for first, second, reason in cases:
+            with self.subTest(reason=reason):
+                publications = [first]
+                if second is not None:
+                    publications.append(second)
+                client = FakeClient(self.inventory, publications)
+                with self.assertRaises(probe.AclProbeError) as caught:
+                    probe.exercise_acl(client, self.inventory, NONCE)
+                self.assertEqual(caught.exception.reason, reason)
+
+        client = FakeClient(self.inventory, [])
+        ticks = iter((0.0, 31.0))
+        with self.assertRaises(probe.AclProbeError) as caught:
+            probe.exercise_acl(
+                client,
+                self.inventory,
+                NONCE,
+                monotonic=lambda: next(ticks),
+            )
+        self.assertEqual(caught.exception.reason, "read-timeout")
 
     def test_argument_gate_precedes_prompt_manifest_and_network(self):
         calls = []
@@ -337,6 +424,36 @@ class AclDeliveryProbeTests(unittest.TestCase):
                 "HA_MQTT_ACL_PROBE_REASON=arguments",
             ],
         )
+
+    def test_failure_output_uses_only_fixed_identity_free_reasons(self):
+        reasons = (
+            "boundary",
+            "broker",
+            "input",
+            "manifest",
+            "read-duplicate",
+            "read-payload",
+            "read-quiet",
+            "read-retained",
+            "read-timeout",
+            "read-unexpected",
+            "subscribe-timeout",
+            "subscription",
+        )
+        for reason in reasons:
+            with self.subTest(reason=reason):
+                probe.AclProbeError(reason)
+                output = []
+                self.assertEqual(probe._emit_failure(reason, output.append), 1)
+                self.assertEqual(
+                    output,
+                    [
+                        "HA_MQTT_ACL_PROBE_STATUS=failed",
+                        "HA_MQTT_ACL_PROBE_REASON=" + reason,
+                    ],
+                )
+        with self.assertRaises(ValueError):
+            probe.AclProbeError("topic-or-payload-derived-value")
 
     def test_success_output_is_fixed_and_contains_no_inputs_or_nonce(self):
         client = FakeClient(self.inventory)

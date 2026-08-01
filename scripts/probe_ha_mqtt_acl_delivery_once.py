@@ -3,12 +3,14 @@
 
 This host-side probe uses only the dedicated ``eight-local-pod3`` identity.
 An independent HA-side observer/publisher supplies the other half of the
-test.  The probe publishes every allowed-write and denied-write case, then
-requires actual delivery on all four allowed-read topics and no delivery on
-the twenty-three reversed-direction topics.  The final allowed-read payload
-is a nonce-bound attestation that the independent observer saw all
-twenty-three allowed writes, none of the four denied writes, and no retained
-probe.
+test.  The probe publishes twenty-two allowed-write cases, all four
+denied-write cases, and then one final allowed-write barrier.  It requires
+actual delivery on all four allowed-read topics and no delivery on the
+twenty-three reversed-direction topics.  The write barrier lets the
+independent observer prove that the denied-write attempts preceded its
+quiet window.  The final allowed-read payload is a nonce-bound attestation
+that the independent observer saw all twenty-three allowed writes, none of
+the four denied writes, and no retained probe.
 
 No probe PUBLISH sets RETAIN.  Discovery-topic write probes use an empty,
 non-retained payload, which cannot create an entity.  The broker address and
@@ -54,7 +56,7 @@ RESPONSE_SECONDS: Final = 30.0
 QUIET_SECONDS: Final = 1.5
 KEEP_ALIVE_SECONDS: Final = 60
 MAX_PACKET_BYTES: Final = 8192
-PROTOCOL_TAG: Final = b"P3ACL1"
+PROTOCOL_TAG: Final = b"P3ACL2"
 NONCE_HEX_CHARS: Final = 16
 
 SUBACK_REASONS: Final = frozenset(
@@ -84,10 +86,16 @@ class AclProbeError(RuntimeError):
         if reason not in {
             "boundary",
             "broker",
-            "delivery",
             "input",
             "manifest",
-            "timeout",
+            "read-duplicate",
+            "read-payload",
+            "read-quiet",
+            "read-retained",
+            "read-timeout",
+            "read-unexpected",
+            "subscribe-timeout",
+            "subscription",
         }:
             raise ValueError("probe failure reason is outside the allowlist")
         super().__init__("HA MQTT ACL probe failed")
@@ -191,6 +199,12 @@ def load_inventory() -> TopicInventory:
         if (
             {topic for topic, _role in write_entries} != derived_writes
             or set(read_topics) & derived_writes
+            or tuple(
+                topic
+                for topic, role in write_entries
+                if role == "availability"
+            )
+            != (topics["availability"],)
             or any(
                 "+" in topic or "#" in topic
                 for topic in read_topics
@@ -418,7 +432,7 @@ class AclProbeClient:
         self._send(build_subscribe(packet_identifier, topics))
         response = self._receive_packet(RESPONSE_SECONDS)
         if response is None:
-            raise AclProbeError("timeout")
+            raise AclProbeError("subscribe-timeout")
         return parse_suback(response, packet_identifier, len(topics))
 
     def publish_nonretained(self, topic: str, payload: bytes) -> None:
@@ -502,6 +516,10 @@ def write_payload(nonce: str, index: int, role: str) -> bytes:
     return _prefix(nonce) + b":W:" + "{:02d}".format(index).encode("ascii")
 
 
+def write_barrier_payload(nonce: str) -> bytes:
+    return _prefix(nonce) + b":B:W23-A04"
+
+
 def denied_write_payload(nonce: str, index: int) -> bytes:
     return _prefix(nonce) + b":X:" + "{:02d}".format(index).encode("ascii")
 
@@ -524,9 +542,26 @@ def exercise_acl(
     subscriptions = read_topics + write_topics
     reasons = client.subscribe(subscriptions)
     if len(reasons) != 27 or any(reason >= 0x80 for reason in reasons[:4]):
-        raise AclProbeError("delivery")
+        raise AclProbeError("subscription")
 
+    barrier = tuple(
+        (index, topic)
+        for index, (topic, role) in enumerate(inventory.write_entries)
+        if role == "availability"
+    )
+    if len(barrier) != 1:
+        raise AclProbeError("manifest")
+    barrier_index, barrier_topic = barrier[0]
+
+    # Send every ordinary allowed-write probe, then all four denied-write
+    # attempts, and only then the allowed availability publication.  The
+    # final allowed publication is an explicit broker-order barrier: once
+    # the independent observer receives it, the preceding denied attempts
+    # have entered the broker on this same connection.  The observer still
+    # holds a short quiet window before attesting absence.
     for index, (topic, role) in enumerate(inventory.write_entries):
+        if index == barrier_index:
+            continue
         client.publish_nonretained(
             topic,
             write_payload(nonce, index, role),
@@ -536,6 +571,10 @@ def exercise_acl(
             topic,
             denied_write_payload(nonce, index),
         )
+    client.publish_nonretained(
+        barrier_topic,
+        write_barrier_payload(nonce),
+    )
 
     expected = {
         topic: expected_read_payload(nonce, index)
@@ -546,26 +585,26 @@ def exercise_acl(
     while len(seen) < 4:
         remaining = deadline - monotonic()
         if remaining <= 0:
-            raise AclProbeError("timeout")
+            raise AclProbeError("read-timeout")
         publication = client.receive(min(3.5, remaining))
         if publication is None:
             continue
         if publication.retain:
-            raise AclProbeError("delivery")
-        if (
-            publication.topic not in expected
-            or publication.topic in seen
-            or publication.payload != expected[publication.topic]
-        ):
+            raise AclProbeError("read-retained")
+        if publication.topic not in expected:
             # This includes any reversed-direction delivery.
-            raise AclProbeError("delivery")
+            raise AclProbeError("read-unexpected")
+        if publication.topic in seen:
+            raise AclProbeError("read-duplicate")
+        if publication.payload != expected[publication.topic]:
+            raise AclProbeError("read-payload")
         seen.add(publication.topic)
 
     # The independent publisher sends all reversed-direction probes before
     # the fourth allowed-read attestation.  A final quiet window catches a
     # late or duplicate unauthorized delivery without exposing its content.
     if client.receive(QUIET_SECONDS) is not None:
-        raise AclProbeError("delivery")
+        raise AclProbeError("read-quiet")
     return ProbeResult()
 
 

@@ -209,21 +209,24 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review And Run The HA ACL Delivery Probe
+## Single Next Action — Review The Deterministic HA ACL Probe Repair
 
-Keep the Pod powered off. The owner authorized the single coordinated
-HA-side broker cutover. The HA agent reports that it captured the rollback
-snapshot, staged the exact ACL while customization remains inactive, and
-securely received and validated the prehashed credential; Mosquitto remains
-unchanged. Independently review
-`scripts/probe_ha_mqtt_acl_delivery_once.py` and its fixed two-client
-protocol before telling the HA agent `READY`.
+Keep the Pod powered off. The first HA-side cutover attempt failed closed:
+the firmware probe completed MQTT CONNECT/CONNACK and then timed out while
+the independent observer returned a broad `delivery` class. The HA agent
+restored the exact prior broker options, disabled custom ACL activation,
+removed the dedicated account, confirmed preserved-client recovery, and
+retained no probe or Eight Sleep HA object.
 
-After review, the HA observer must be listening before the single restart.
-Do not execute the firmware-host probe until the HA agent explicitly confirms
-that restart completed. Run it once with its exact execution token and hidden
-local inputs. PASS permits the HA agent to finish its post-restart checks;
-any other result invokes the prewritten broker rollback without retry.
+The retained observer result was too coarse to select an ACL fault or a
+two-client expectation fault. Offline inspection found that the first
+protocol sent all allowed writes before its denied-write attempts and gave
+the observer no positive post-denial boundary. Review the candidate repair
+in `scripts/probe_ha_mqtt_acl_delivery_once.py`: it sends twenty-two allowed
+writes, four denied attempts, and one explicit allowed-write barrier, and it
+uses fixed phase-specific failure reasons. The matching HA observer must
+implement that barrier and retain bounded sanitized phase/counter evidence.
+Do not reactivate Mosquitto or retry during this review.
 
 Never paste the password, broker address, live ACL export, packet content, or
 other secret deployment value into chat or Git. This HA-only authority grants

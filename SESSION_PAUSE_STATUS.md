@@ -50,11 +50,16 @@ deployed. A later ephemeral real-Mosquitto run exposed a retained-command
 visibility defect; the narrow Retain As Published repair passed independent
 review and was merged at `376dae3`. The combined commissioning and canonical
 HA handoff were independently reviewed and merged at `f1bcd5e`. The owner
-then authorized only the HA-side broker cutover. The HA agent reports a
-captured rollback snapshot, inactive staged ACL, and validated prehash while
-Mosquitto remains unchanged. The exact next action is independent review of
-the fixed delivery probe before the HA agent is told `READY`; the probe must
-not contact the broker until the HA agent confirms its single restart.
+then authorized only the HA-side broker cutover. Its coordinated delivery
+probe completed CONNECT/CONNACK but failed with a firmware timeout and a
+broad observer delivery result. The HA agent verified exact rollback,
+preserved-client recovery, no retained probe, and no Eight Sleep HA object;
+the Pod was never contacted. Offline inspection found that the protocol gave
+the observer no positive allowed-write boundary after the denied-write
+attempts. The exact next action is independent review of a deterministic
+post-denial write barrier, refined firmware failure reasons, and a matching
+HA observer that retains only bounded sanitized phase/counter evidence. The
+broker remains rolled back and no retry is authorized.
 The later Pod commissioning gate preserves one last read-only command-14
 check before deployment, qualifies restart and e-stop behavior without
 actuation, and only then runs one fixed 30-second minimal expiry observation.
