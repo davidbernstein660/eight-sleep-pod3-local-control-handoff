@@ -2,8 +2,8 @@
 
 Date: 2026-08-01
 
-Status: live result recorded; narrow offline compatibility candidate; Pod off;
-no live authority
+Status: two live results recorded; bounded line-shape diagnostic candidate;
+Pod off; no live authority
 
 ## Authority And Execution
 
@@ -76,6 +76,41 @@ newline before the normal `\n\n` separator. The old code accepts the first
 response and rejects the second; the candidate accepts both. Separate parser
 coverage proves exactly one leading LF is accepted and two are rejected.
 
+## Validation Result
+
+After independent review PASS and merge at `2e7ceea`, the owner authorized
+one validation transaction and powered the Pod on. The exact allowlisted
+result matched the block above, including:
+
+```text
+FRANK_COMMAND14_LAST_STAGE=first-status
+FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=protocol-response-line-count
+FRANK_COMMAND14_STOP=pass
+FRANK_COMMAND14_CLEANUP=pass
+FRANK_COMMAND14_STAGE_CLEANUP=pass
+```
+
+The one-leading-LF compatibility change was therefore insufficient for this
+Pod. That does not establish whether the remaining condition is a second
+leading blank, a trailing blank, an interior blank, or more than sixteen
+lines. No status was accepted, the I2C boundary was not reached, no retry ran,
+and the owner powered the Pod off.
+
+The next candidate makes no further acceptance change. It replaces the broad
+`response-line-count` reason with four fixed, identity-free categories:
+
+```text
+response-line-count-high
+response-line-empty-leading
+response-line-empty-trailing
+response-line-empty-interior
+```
+
+The existing core-to-shell reason-set invariant covers the expanded set.
+Each category has a deterministic parser test. One later reviewed run can
+therefore distinguish the structural cause without returning line counts,
+keys, values, response bytes, or any other payload content.
+
 Pinned public references:
 
 - Free Sleep message framing:
@@ -91,10 +126,10 @@ Pinned public references:
 
 | Artifact | SHA-256 |
 |---|---|
-| `scripts/pod3_frank_local_control.py` | `7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433` |
+| `scripts/pod3_frank_local_control.py` | `bcb158ef1bcdd8d04e22f99405d7be87d4bc224a85c901e9945c7db324969f5e` |
 | `scripts/run_pod3_frank_read_only_service.py` | `59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155` |
-| `scripts/run_pod3_frank_installed_command14_once.sh` | `cb90fae01aeb8fe2e1d67cea3610754813655974d61e5fdb75be54b50d87ea14` |
-| `scripts/run_pod3_frank_installed_command14_once.py` | `f25507015714734032690b4f6cdd59b5c89fcd1a438268801e47930655c21e4c` |
+| `scripts/run_pod3_frank_installed_command14_once.sh` | `5d4269ca465c4ea9e4e4d2c5e60056af4cc436c014a12626b01fb676b6334427` |
+| `scripts/run_pod3_frank_installed_command14_once.py` | `7ebac428fbce620e97b7c58523678b8289c3b54b8e15db6adedcf9c2f2ef4098` |
 
 Local verification:
 
@@ -107,9 +142,9 @@ Local verification:
 ## Boundary
 
 - Raw response bytes and protected evidence remain inaccessible.
-- The candidate changes no accepted key, value, range, or control command.
+- The diagnostic candidate changes no parser acceptance decision, key, value,
+  range, or control command.
 - Review grants no power, SSH, service, command-14, UART, I2C, or Home
   Assistant authority.
 - After one quick independent review and merge, the owner may separately
-  authorize one validation transaction. A passing command-14 result moves
-  directly to the control/safety layer rather than another diagnostic gate.
+  authorize one bounded shape-diagnostic transaction.

@@ -218,7 +218,10 @@ class StatusParserTests(unittest.TestCase):
         self.assertEqual(status.target_level_left, -40)
         with self.assertRaises(control.FrankProtocolError) as raised:
             control.parse_status_response(b"\n\n" + STATUS_TEXT)
-        self.assertEqual(raised.exception.reason, "response-line-count")
+        self.assertEqual(
+            raised.exception.reason,
+            "response-line-empty-leading",
+        )
 
     def test_quoted_settings_are_normalized_to_upper_hex(self) -> None:
         payload = replace_status_line(STATUS_TEXT, "settings", '"a1626c6200"')
@@ -274,7 +277,15 @@ class StatusParserTests(unittest.TestCase):
             "response-forbidden-byte": STATUS_TEXT + b"\x00",
             "response-utf8": STATUS_TEXT + b"\xff",
             "response-size": b"x" * (control.MAX_RESPONSE_BYTES + 1),
-            "response-line-count": STATUS_TEXT + b"\n",
+            "response-line-count-high": b"\n".join(
+                [b"boundedKey = value"] * (control.MAX_STATUS_LINES + 1)
+            ),
+            "response-line-empty-leading": b"\n\n" + STATUS_TEXT,
+            "response-line-empty-trailing": STATUS_TEXT + b"\n",
+            "response-line-empty-interior": STATUS_TEXT.replace(
+                b"\nwaterLevel = true",
+                b"\n\nwaterLevel = true",
+            ),
             "status-line-delimiter": STATUS_TEXT.replace(
                 b"waterLevel = true",
                 b"waterLevel=true",

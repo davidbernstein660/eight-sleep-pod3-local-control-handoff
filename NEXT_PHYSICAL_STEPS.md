@@ -133,8 +133,14 @@ recorded in
 `notes/pod3-frank-command14-response-line-count-result-20260801.md`.
 The narrow offline candidate accepts exactly one leading LF as inter-frame
 residue, keeps the sixteen-line and exact-key gates, and has deterministic
-two-response coverage that fails on the old parser. It requires quick
-independent review and merge before any fresh validation authority.
+two-response coverage that fails on the old parser. Review passed and the fix
+was merged at `2e7ceea`, but its one authorized validation returned the same
+broad category. Cleanup passed and the owner powered off.
+
+The next candidate changes no acceptance decision. It partitions the broad
+gate into high line count, leading blank, trailing blank, or interior blank,
+with no count or content disclosure. It requires quick independent review and
+merge before one fresh bounded shape-diagnostic authority.
 
 ## Work After Command 14
 

@@ -944,14 +944,18 @@ from this checkpoint is:
    both target sources. Targeted mutation testing returned PASS. This
    reviewed result is not fresh command-14 authority. The broad protocol
    count does not justify accepting unknown fields or malformed values.
-9. **Response-line-count compatibility — offline candidate:** the separately
+9. **Response-line-count compatibility and shape diagnosis:** the separately
    authorized run from merged `45dd6ab` returned
    `protocol-response-line-count`, then stopped and cleaned up before the
    owner powered off. A deterministic two-response reproducer shows how one
    final line newline plus the two-newline separator can leave one LF ahead
    of the next frame. The candidate accepts exactly one leading framing LF;
    a second LF and all existing line-count, exact-key, value, range, and
-   privacy violations still fail. Quick independent review is required.
+   privacy violations still fail. Independent review passed and the fix was
+   merged at `2e7ceea`, but its validation returned the same broad category.
+   The next candidate changes no acceptance decision and divides the broad
+   gate into high count, leading blank, trailing blank, or interior blank.
+   Quick independent review is required.
 10. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
@@ -968,8 +972,9 @@ from this checkpoint is:
 These numbers are sequence positions, not equal effort estimates. Item 6
 consumed its one Pod/hardware-changing authority and item 7's one-use
 classifier authority is also consumed. The later exact-diagnostic authority
-is consumed as recorded in item 9. Items 10–13 remain blocked until the
-response-line-count candidate passes review and one validation transaction.
+is consumed as recorded in item 9, as is the later validation authority.
+Items 10–13 remain blocked until the bounded line-shape diagnostic identifies
+the exact structural cause.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

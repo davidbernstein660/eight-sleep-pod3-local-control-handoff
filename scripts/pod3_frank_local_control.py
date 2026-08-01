@@ -56,7 +56,10 @@ PROTOCOL_ERROR_REASONS: Final = frozenset(
         "response-bom",
         "response-forbidden-byte",
         "response-frame-size",
-        "response-line-count",
+        "response-line-count-high",
+        "response-line-empty-interior",
+        "response-line-empty-leading",
+        "response-line-empty-trailing",
         "response-size",
         "response-utf8",
         "sensor-label-shape",
@@ -439,8 +442,14 @@ def parse_status_response(payload: bytes) -> FrankStatus:
         text = text[1:]
 
     lines = text.split("\n")
-    if not 1 <= len(lines) <= MAX_STATUS_LINES or any(not line for line in lines):
-        raise FrankProtocolError("response-line-count")
+    if len(lines) > MAX_STATUS_LINES:
+        raise FrankProtocolError("response-line-count-high")
+    if not lines[0]:
+        raise FrankProtocolError("response-line-empty-leading")
+    if not lines[-1]:
+        raise FrankProtocolError("response-line-empty-trailing")
+    if any(not line for line in lines):
+        raise FrankProtocolError("response-line-empty-interior")
 
     values: dict[str, str] = {}
     for line in lines:

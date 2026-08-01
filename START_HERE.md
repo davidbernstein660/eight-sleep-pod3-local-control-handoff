@@ -102,7 +102,12 @@ that measurement.
   narrow offline candidate accepts exactly one leading framing LF and leaves
   all field, key, range, line-count, and privacy gates intact. Deterministic
   consecutive-response coverage reproduces the old failure and passes the
-  candidate. Quick independent review is next.
+  candidate. Independent review passed and it was merged at `2e7ceea`.
+  The authorized validation transaction still returned
+  `protocol-response-line-count`; teardown passed and the owner powered off.
+  The next candidate changes no acceptance behavior and divides that one
+  broad reason into high line count, leading blank, trailing blank, or
+  interior blank. Quick independent review is next.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -127,13 +132,12 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review The Residual-Newline Fix
+## Single Next Action — Review The Bounded Line-Shape Diagnostic
 
-Keep the Pod powered off. Independently review the narrow one-leading-LF
-normalization, its consecutive-response reproducer, updated candidate and
-installed-baseline pins, and the exact live-result record. The review should
-confirm that a second leading LF and every unknown-key, value, range,
-delimiter, size, and privacy violation still fail closed.
+Keep the Pod powered off. Independently verify that the four line-shape
+reasons partition only the old `response-line-count` gate, return no counts or
+content, retain the merged one-LF behavior, and stay synchronized with the
+transaction allowlist. Confirm the current installed and candidate pins.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 or touch the backup drive under the consumed classifier authorization.
@@ -146,8 +150,10 @@ classifier authority was consumed by
 `notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
 The later exact-diagnostic authority was consumed by
 `notes/pod3-frank-command14-response-line-count-result-20260801.md`. A later
-live step requires the narrow candidate to pass review and merge, followed by
-fresh owner authority. No retry is currently eligible.
+validation authority from merged `2e7ceea` was also consumed and is recorded
+in that note. A later live step requires the bounded shape candidate to pass
+review and merge, followed by fresh owner authority. No retry is currently
+eligible.
 
 ## Release Work After Command 14
 
