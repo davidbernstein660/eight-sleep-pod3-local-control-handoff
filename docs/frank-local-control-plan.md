@@ -944,24 +944,32 @@ from this checkpoint is:
    both target sources. Targeted mutation testing returned PASS. This
    reviewed result is not fresh command-14 authority. The broad protocol
    count does not justify accepting unknown fields or malformed values.
-9. **Control and safety layer:** positively confirm side stop; add a separate
+9. **Response-line-count compatibility — offline candidate:** the separately
+   authorized run from merged `45dd6ab` returned
+   `protocol-response-line-count`, then stopped and cleaned up before the
+   owner powered off. A deterministic two-response reproducer shows how one
+   final line newline plus the two-newline separator can leave one LF ahead
+   of the next frame. The candidate accepts exactly one leading framing LF;
+   a second LF and all existing line-count, exact-key, value, range, and
+   privacy violations still fail. Quick independent review is required.
+10. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
    MQTT-facing process unprivileged.
-10. **Initial climate release:** build bidirectional MQTT with dedicated
+11. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
    availability, and faults.
-11. **Prime gate:** validate command 18 in an attended reset-protected test
+12. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
-12. **Measured display telemetry:** follow the release-2 decision sequence
+13. **Measured display telemetry:** follow the release-2 decision sequence
    after the untapped Frank baseline is stable.
 
 These numbers are sequence positions, not equal effort estimates. Item 6
 consumed its one Pod/hardware-changing authority and item 7's one-use
-classifier authority is also consumed. Items 9–12 remain blocked until the
-command-14 failure is diagnosed and corrected through a separately reviewed
-path.
+classifier authority is also consumed. The later exact-diagnostic authority
+is consumed as recorded in item 9. Items 10–13 remain blocked until the
+response-line-count candidate passes review and one validation transaction.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

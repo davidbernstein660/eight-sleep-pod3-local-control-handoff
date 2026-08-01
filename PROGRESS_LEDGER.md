@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: reviewed protocol diagnostic; Pod off; no live authority.
-Next completion target: review this disposition record, then merge.
+Current phase: response-line-count compatibility candidate; Pod off; no live authority.
+Next completion target: quick independent review of the residual-newline fix.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

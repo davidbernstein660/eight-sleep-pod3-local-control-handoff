@@ -431,6 +431,13 @@ def parse_status_response(payload: bytes) -> FrankStatus:
     except UnicodeDecodeError as error:
         raise FrankProtocolError("response-utf8") from error
 
+    # Frank can leave one line-ending byte ahead of the next delimiter-framed
+    # response.  Treat exactly one leading LF as framing residue.  Every
+    # field, line-count, delimiter, key, value, and privacy gate below remains
+    # unchanged; a second leading LF still fails closed.
+    if text.startswith("\n"):
+        text = text[1:]
+
     lines = text.split("\n")
     if not 1 <= len(lines) <= MAX_STATUS_LINES or any(not line for line in lines):
         raise FrankProtocolError("response-line-count")
