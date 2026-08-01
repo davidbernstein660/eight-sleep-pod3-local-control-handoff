@@ -50,10 +50,13 @@ deployed. A later ephemeral real-Mosquitto run exposed a retained-command
 visibility defect; the narrow Retain As Published repair passed independent
 review and was merged at `376dae3`. The exact next action is independent
 review and merge of the disposition record for combined commissioning commit
-`324d987`, which received independent PASS with no findings. It preserves one
-last read-only command-14 check before deployment, qualifies restart and
-e-stop behavior without actuation, and only then runs one fixed 30-second
-minimal expiry observation. Protected broker inputs must also be resolved.
+`324d987`, which received independent PASS with no findings, together with
+Home Assistant-side validation of the sanitized, machine-checked
+`docs/frank-mqtt-ha-acl-manifest-v1.json`. It preserves one last read-only
+command-14 check before deployment, qualifies restart and e-stop behavior
+without actuation, and only then runs one fixed 30-second minimal expiry
+observation. The HAOS broker address still needs a confirmed reservation and
+an owner-approved secret handoff channel before protected inputs are created.
 Any later powered or actuator-affecting step requires fresh owner authority.
 
 ## Release Scope

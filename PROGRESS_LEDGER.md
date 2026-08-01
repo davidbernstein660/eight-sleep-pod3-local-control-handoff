@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: commissioning disposition and broker inputs; Pod off; no live authority.
-Next completion target: merge the reviewed gate and resolve protected HA inputs.
+Current phase: HA broker handoff; Pod off; no live authority.
+Next completion target: validate exact ACL, stable address, and secret channel.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

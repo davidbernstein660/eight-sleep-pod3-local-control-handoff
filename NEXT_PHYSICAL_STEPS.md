@@ -256,6 +256,16 @@ its final check occurs first. Production broker address, dedicated
 credentials, and ACL must be supplied through the reviewed protected-file
 contract before any authorization decision.
 
+The canonical sanitized ACL artifact is
+`docs/frank-mqtt-ha-acl-manifest-v1.json`. It is machine-checked against the
+runtime and defines four exact read topics and twenty-three exact write
+topics from the `eight-local-pod3` broker account's perspective, with no
+wildcards. The target accepts only a stable numeric RFC1918 broker address;
+the HAOS automatic-DHCP address is not sufficient until a reservation is
+confirmed. Production credential creation remains blocked until an
+owner-approved secret handoff can place the same value in the broker and the
+protected host input without chat, Git, argv, or ordinary terminal output.
+
 ## J10 Boundary
 
 The retained evidence identifies terminal 5 / pad B1 as Frozen-to-Linux

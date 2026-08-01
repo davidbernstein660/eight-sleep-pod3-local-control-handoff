@@ -3,7 +3,10 @@
 > **Parked historical contract.** It is not the first-release interface.
 > The current design uses stock Frank, one minimal bridge, and Home
 > Assistant native MQTT discovery; see `START_HERE.md` and
-> `docs/frank-local-control-plan.md`.
+> `docs/frank-local-control-plan.md`. For release 1, its eight publish-only
+> topics and custom integration are explicitly superseded by the reviewed
+> native-discovery contract machine-checked in
+> `docs/frank-mqtt-ha-acl-manifest-v1.json`.
 
 ## Status And Authority
 

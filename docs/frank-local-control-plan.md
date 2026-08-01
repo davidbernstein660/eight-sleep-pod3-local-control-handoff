@@ -859,6 +859,15 @@ facts still needed later are a stable broker address (DHCP reservation or
 local DNS) and the dedicated credentials/ACL. They do not block the Pod-side
 offline implementation.
 
+For the implemented release-1 client, the address must be a stable canonical
+RFC1918 IPv4 literal; local DNS is not accepted by the fixed deployment
+validator. The exact broker ACL is
+`docs/frank-mqtt-ha-acl-manifest-v1.json`: four read topics and twenty-three
+write topics from the `eight-local-pod3` account's perspective, with no
+wildcards. Its test derives the inventory and QoS/retain semantics from the
+reviewed runtime so an ACL based only on discovery documents cannot omit the
+additional published state topics.
+
 Privileged control/watchdog Block 1 passed independent review at `95d4bf4`.
 The unprivileged MQTT/Home Assistant Block 2 passed independent review at
 `14db575` and implements the above surface with eight retained discovery

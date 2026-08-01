@@ -209,15 +209,16 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Preserve Review And Resolve Broker Inputs
+## Single Next Action — Validate HA Broker Handoff
 
-Keep the Pod powered off. Review and merge the documentation-only disposition
-record for the PASS at `324d987`. In parallel, obtain the Home Assistant
-agent's identity-free broker report and prepare the two protected local JSON
-inputs exactly as specified in
-`notes/pod3-frank-control-commissioning-candidate-20260801.md`. Do not paste
-the password, broker address, live ACL export, or other secret deployment
-value into chat or Git.
+Keep the Pod powered off. Have the Home Assistant agent validate
+`docs/frank-mqtt-ha-acl-manifest-v1.json` against Mosquitto's exact
+default-deny ACL capabilities, confirm a stable numeric RFC1918 reservation
+can be established, and identify an owner-approved secret handoff channel.
+Then review and merge this HA handoff plus the already-passed commissioning
+record. Do not create the production password until the stable address and
+handoff channel are confirmed, and never paste the password, broker address,
+live ACL export, or other secret deployment value into chat or Git.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.

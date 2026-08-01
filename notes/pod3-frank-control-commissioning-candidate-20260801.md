@@ -46,6 +46,36 @@ committed, placed in argv, or converted to a hash in the remote bootstrap.
 The Home Assistant-side account and exact ACL must be prepared separately;
 no HA change is part of this transaction.
 
+The sanitized broker ACL source of truth is
+`docs/frank-mqtt-ha-acl-manifest-v1.json`. It defines access from the
+`eight-local-pod3` broker account's perspective: four exact read/subscribe
+topics and twenty-three exact write/publish topics, with no wildcards. A
+repository test derives all 27 topics from the reviewed production contract
+and checks direction, QoS, retain, discovery, and subscription semantics.
+The artifact SHA-256 is
+`9b1827553663e001f71a7f235cc751f37d1645a1ac417f401f9eb88ee8ca404f`.
+The broker account is distinct from the target Linux service account
+`eight-local-mqtt`.
+
+The host wrapper is the only consumer of the two source files above. During
+an authorized transaction it installs them on the Pod as
+`/etc/eight-local/mqtt-control/config.json` and
+`/etc/eight-local/mqtt-control/credentials.json`. The target directory is
+root:`eight-local-mqtt` mode `0750`; both files are
+root:`eight-local-mqtt` mode `0640`. The unprivileged
+`run_pod3_frank_mqtt_service.py` process running as Linux account
+`eight-local-mqtt` consumes them. Neither JSON object carries an embedded
+schema key: its exact key set is the versioned schema, duplicate or unknown
+keys fail closed, and the host and target independently validate it.
+
+The two agents do not need a shared filesystem, but the same secret must
+reach the broker account and the host-side `credentials.json` through an
+owner-approved secret channel. Acceptable mechanisms are an existing
+authenticated encrypted file transfer or an owner-mediated password manager.
+Chat, Git, issue text, command-line arguments, and ordinary terminal output
+are forbidden. Do not generate the production secret until that channel and
+the stable broker address are confirmed.
+
 ## One-Boot Sequence And Abort Rules
 
 Every phase is fixed. A failure stops the sequence; there is no automatic
