@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: offline real-broker MQTT follow-up; Pod off; no live authority.
-Next completion target: independent review of retained-command visibility fix.
+Current phase: combined control commissioning review; Pod off; no live authority.
+Next completion target: independent review of the one-boot transaction.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -88,3 +88,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   retained-command visibility defect in an offline Mosquitto run; its narrow
   follow-up remains pending review. Nothing is deployed and no live authority
   is granted.
+- 2026-08-01 — real-broker retained-command correction completed — commit
+  `376dae3` — 29 focused tests, 694 full-suite tests, generic systemd
+  verification, and 422/422 manifest entries; independent MQTT-option
+  decoding, packet-test discrimination, pin, and integration-harness review
+  returned PASS with no findings (Claude). The reviewer could not repeat the
+  reported Mosquitto run on its host, but independently established the
+  one-byte Retain-As-Published repair. Nothing is deployed and no live
+  authority is granted.

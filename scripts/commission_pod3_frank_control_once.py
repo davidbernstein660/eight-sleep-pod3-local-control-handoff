@@ -1,0 +1,1398 @@
+#!/usr/bin/env python3
+"""Install and qualify the reviewed Frank control stack in one cold boot.
+
+This target-side transaction is fixed to the Pod, artifact inventory, service
+topology, MQTT deployment paths, non-actuating lifecycle tests, independent
+e-stop exercises, and one minimal autonomous-expiry probe.  It does not
+accept a level, side, duration, endpoint, credential, path, unit, or command
+from argv.  MQTT deployment JSON arrives as protected staged input and is
+validated by the installed production boundary without being emitted.
+
+The boot target is enabled only after every phase passes.  Success and failure
+both stop the custom stack and retain bounded root-only journal evidence.
+Failure removes activation links and markers.  Installed reviewed files and
+the dedicated unprivileged system account are not rolled back.
+
+This source grants no live authority.  Its exact token is accepted only by a
+separately reviewed host wrapper after fresh owner authorization.
+"""
+
+from __future__ import annotations
+
+import grp
+import hashlib
+import json
+import os
+import pathlib
+import pwd
+import signal
+import stat
+import subprocess
+import sys
+import time
+from typing import Final
+
+
+EXECUTE_TOKEN: Final = "--execute-one-reviewed-frank-control-commission"
+EXPECTED_ROOT_SOURCE: Final = "/dev/mmcblk2p1"
+TRANSACTION_PATH: Final = pathlib.Path(
+    "/run/eight-local-control-commission-once.py"
+)
+STAGE_ROOT: Final = pathlib.Path("/run/eight-local-control-stage")
+PAYLOAD = STAGE_ROOT / "payload"
+APP = pathlib.Path("/opt/eight-local/frank")
+UNIT_DIR = pathlib.Path("/etc/systemd/system")
+SYSUSERS_DIR = pathlib.Path("/etc/sysusers.d")
+CONFIG_DIR = pathlib.Path("/etc/eight-local/mqtt-control")
+CONFIG_PATH = CONFIG_DIR / "config.json"
+CREDENTIALS_PATH = CONFIG_DIR / "credentials.json"
+CONTROL_MARKER = pathlib.Path(
+    "/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL"
+)
+ESTOP_MARKER = pathlib.Path(
+    "/etc/eight-local/ENABLE_REVIEWED_FRANK_ESTOP"
+)
+READ_ONLY_MARKER = pathlib.Path(
+    "/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY"
+)
+READ_ONLY_STATUS = pathlib.Path("/run/eight-local/frank-status.json")
+BOOT_WANTS = UNIT_DIR / "multi-user.target.wants"
+BOOT_LINK = BOOT_WANTS / "eight-local-frank-control.target"
+BOOT_LINK_TARGET: Final = "../eight-local-frank-control.target"
+EVIDENCE_DIR = pathlib.Path(
+    "/etc/eight-local/private/control-commission-evidence"
+)
+EVIDENCE_FILE = EVIDENCE_DIR / "latest-journal.log"
+MQTT_ACCOUNT: Final = "eight-local-mqtt"
+MQTT_BROKER_ACCOUNT: Final = "eight-local-pod3"
+SYSTEMD_SYSUSERS: Final = "/usr/bin/systemd-sysusers"
+SYSTEMCTL: Final = "/bin/systemctl"
+JOURNALCTL: Final = "/bin/journalctl"
+
+RUNTIME: Final = "eight-local-frank-runtime.service"
+HARDWARE: Final = "eight-local-frank-hardware.service"
+WATCHDOG: Final = "eight-local-frank-watchdog.service"
+BRIDGE: Final = "eight-local-frank-bridge.service"
+FRANK: Final = "eight-local-frank.service"
+MQTT: Final = "eight-local-frank-mqtt.service"
+ESTOP: Final = "eight-local-frank-estop.service"
+TARGET: Final = "eight-local-frank-control.target"
+CONTROL_SERVICES: Final = (MQTT, FRANK, BRIDGE, WATCHDOG)
+ALL_RUNTIME_UNITS: Final = (
+    MQTT,
+    FRANK,
+    BRIDGE,
+    WATCHDOG,
+    HARDWARE,
+    RUNTIME,
+)
+
+MAX_COMMAND_OUTPUT: Final = 16 * 1024
+COMMAND_TIMEOUT_SECONDS: Final = 30.0
+READY_TIMEOUT_SECONDS: Final = 30.0
+RESTART_TIMEOUT_SECONDS: Final = 25.0
+STOP_TIMEOUT_SECONDS: Final = 30.0
+JOURNAL_TIMEOUT_SECONDS: Final = 10.0
+
+# archive basename -> (SHA-256, installed path, installed mode)
+ARTIFACTS: Final = {
+    "prepare_pod3_frank_runtime_once.py": (
+        "c2c9622a0dbf6d2d5570af342cc0f34ec5cad635795cd21826ed57054b0fc8ff",
+        APP / "prepare_pod3_frank_runtime_once.py",
+        0o755,
+    ),
+    "pod3_frank_unix_runtime.py": (
+        "c42f849e8016de5c460c5392e34c56a486cbafa1ddbf5675cb8d409887b7842f",
+        APP / "pod3_frank_unix_runtime.py",
+        0o755,
+    ),
+    "initialize_pod3_frank_hardware_once.py": (
+        "2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f",
+        APP / "initialize_pod3_frank_hardware_once.py",
+        0o755,
+    ),
+    "hold_pod3_frank_frozen_reset_once.py": (
+        "7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820",
+        APP / "hold_pod3_frank_frozen_reset_once.py",
+        0o755,
+    ),
+    "release_pod3_frank_frozen_reset_once.py": (
+        "fb956b271da167504c6c7c22d7d14fd81d337f48293d889f6e118ef18720e2bb",
+        APP / "release_pod3_frank_frozen_reset_once.py",
+        0o755,
+    ),
+    "pod3_frank_local_control.py": (
+        "b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285",
+        APP / "pod3_frank_local_control.py",
+        0o755,
+    ),
+    "pod3_frank_control_ipc.py": (
+        "d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513",
+        APP / "pod3_frank_control_ipc.py",
+        0o755,
+    ),
+    "pod3_frank_control_runtime.py": (
+        "49774c4d36556af7b1b2064f8d3c5841501f2a6d89c8dc9a8111ea46ebbe5f52",
+        APP / "pod3_frank_control_runtime.py",
+        0o755,
+    ),
+    "pod3_frank_watchdog_state.py": (
+        "4689b1d007d3d9dba64cad170cb31840415baf13b251ec257f8ff771eece30a8",
+        APP / "pod3_frank_watchdog_state.py",
+        0o755,
+    ),
+    "run_pod3_frank_read_only_service.py": (
+        "59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155",
+        APP / "run_pod3_frank_read_only_service.py",
+        0o755,
+    ),
+    "run_pod3_frank_control_service.py": (
+        "e12738bd4c5c2ff5896761dd834904a821774d5432e7bcd11b18a935234ec051",
+        APP / "run_pod3_frank_control_service.py",
+        0o755,
+    ),
+    "run_pod3_frank_control_watchdog.py": (
+        "c1f537f673357b751376dc2e74df0b701f46beee03db17fc2012b636010c528c",
+        APP / "run_pod3_frank_control_watchdog.py",
+        0o755,
+    ),
+    "stop_pod3_frank_control_once.py": (
+        "c92ac4a954fa132c63384dab122a5877cd2d234d6847c0f82c0e4b19aca4611e",
+        APP / "stop_pod3_frank_control_once.py",
+        0o755,
+    ),
+    "pod3_frank_mqtt_contract.py": (
+        "14cc9a85d5c35bfdf7b4aaf05dfee79371a1d6a281f40da0fa0d915720d0ae97",
+        APP / "pod3_frank_mqtt_contract.py",
+        0o755,
+    ),
+    "pod3_frank_mqtt_platform.py": (
+        "ca3415c49c821a09d086ffd45d9f802ea6abdb585eaa732217a3f0dafb0d5c75",
+        APP / "pod3_frank_mqtt_platform.py",
+        0o755,
+    ),
+    "pod3_mqtt5_control.py": (
+        "864b1b7c6fcf3aae794e25e1406a2c87cf01fa61a61dcbf176a19ce7d4eb88a7",
+        APP / "pod3_mqtt5_control.py",
+        0o755,
+    ),
+    "pod3_mqtt5_control_transport.py": (
+        "03319a8d58e2c7655d628ee284f8596763934f4d590f9a16a2ab46253e7b5598",
+        APP / "pod3_mqtt5_control_transport.py",
+        0o755,
+    ),
+    "pod3_mqtt5_publish_only.py": (
+        "2a6b4c093f2c1501a7e7623855960f781292d2724bb350e12d21f4338f36b829",
+        APP / "pod3_mqtt5_publish_only.py",
+        0o755,
+    ),
+    "pod3_mqtt5_transport.py": (
+        "ac0e18397681ff5c826dec22065791aa4aaa28831edd48f82561bc697b49550f",
+        APP / "pod3_mqtt5_transport.py",
+        0o755,
+    ),
+    "run_pod3_frank_mqtt_service.py": (
+        "c475a5bf191e2799583d69c7e1f89513150e75c44cb62ab81ecfe3bdcd8a363a",
+        APP / "run_pod3_frank_mqtt_service.py",
+        0o755,
+    ),
+    "probe_pod3_frank_autonomous_expiry_once.py": (
+        "d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a",
+        APP / "probe_pod3_frank_autonomous_expiry_once.py",
+        0o755,
+    ),
+    "probe_pod3_frank_mqtt_broker_once.py": (
+        "5009cc76d852c882b54ccf5b0380d2813ba20f3bf53c6873ec616d4ca81d0c4e",
+        APP / "probe_pod3_frank_mqtt_broker_once.py",
+        0o755,
+    ),
+    "eight-local-frank-runtime.service": (
+        "5a090ff29d98aeaed745e9270b8e397c81b7073ca832be30ce4fc9889b6750d2",
+        UNIT_DIR / "eight-local-frank-runtime.service",
+        0o644,
+    ),
+    "eight-local-frank-hardware.service": (
+        "38cda95bc777aa190c1f8a0eb06b1dd8764c838b22db02af429bd1c011e774c2",
+        UNIT_DIR / "eight-local-frank-hardware.service",
+        0o644,
+    ),
+    "eight-local-frank-watchdog.service": (
+        "63413907d70717533897470bcdc642105fd892ddbb4221d3bdf8662a2d67beb4",
+        UNIT_DIR / "eight-local-frank-watchdog.service",
+        0o644,
+    ),
+    "eight-local-frank-bridge.service": (
+        "35e4e4a18f4bb0f6ea363eb59c9561e9b90f98090d6f53c94dcc20de72f90d41",
+        UNIT_DIR / "eight-local-frank-bridge.service",
+        0o644,
+    ),
+    "eight-local-frank.service": (
+        "572f02c423e3eb3c7cc3f8db801894f79955492bf14e99c22aab189c53770a83",
+        UNIT_DIR / "eight-local-frank.service",
+        0o644,
+    ),
+    "eight-local-frank-estop.service": (
+        "cd330cf6c8f4c43894d4564b64659208f3500fd7206fa6ebf227c6eaeecea3b2",
+        UNIT_DIR / "eight-local-frank-estop.service",
+        0o644,
+    ),
+    "eight-local-frank-mqtt.service": (
+        "a25031c4b621c7d79121cef42ecd82c38ea595eaee5d1b0eec52bc6c3acd8a27",
+        UNIT_DIR / "eight-local-frank-mqtt.service",
+        0o644,
+    ),
+    "eight-local-frank-control.target": (
+        "3d7aa56516c92eaff924755ca1936d55b882267808488207539b680681c624ee",
+        UNIT_DIR / "eight-local-frank-control.target",
+        0o644,
+    ),
+    "eight-local-frank.conf": (
+        "f9f6ccf698eb8ef04ba1c12ba9dea77ecae53b5f29515986e621d38ced728e1a",
+        SYSUSERS_DIR / "eight-local-frank.conf",
+        0o644,
+    ),
+}
+
+# Known installed command-14 baselines. All other new destinations must be
+# absent or already equal to the reviewed candidate (safe partial retry).
+BASELINES: Final = {
+    APP / "pod3_frank_local_control.py": frozenset(
+        {"aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8"}
+    ),
+    APP / "run_pod3_frank_read_only_service.py": frozenset(
+        {"59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155"}
+    ),
+    APP / "prepare_pod3_frank_runtime_once.py": frozenset(
+        {"c2c9622a0dbf6d2d5570af342cc0f34ec5cad635795cd21826ed57054b0fc8ff"}
+    ),
+    APP / "pod3_frank_unix_runtime.py": frozenset(
+        {"c42f849e8016de5c460c5392e34c56a486cbafa1ddbf5675cb8d409887b7842f"}
+    ),
+    APP / "initialize_pod3_frank_hardware_once.py": frozenset(
+        {"2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f"}
+    ),
+    APP / "hold_pod3_frank_frozen_reset_once.py": frozenset(
+        {"7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820"}
+    ),
+    UNIT_DIR / RUNTIME: frozenset(
+        {"1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228"}
+    ),
+    UNIT_DIR / HARDWARE: frozenset(
+        {"e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38"}
+    ),
+    UNIT_DIR / BRIDGE: frozenset(
+        {"fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4"}
+    ),
+    UNIT_DIR / FRANK: frozenset(
+        {"14a2cdb741b154776d86f1f773efae6ed9005063ba5c11f950db69251fccaf17"}
+    ),
+}
+
+SUMMARY_KEYS: Final = (
+    "account",
+    "boot_enable",
+    "broker_probe",
+    "cleanup",
+    "estop_alive",
+    "estop_dead",
+    "evidence",
+    "expiry",
+    "failure",
+    "install",
+    "last_stage",
+    "mqtt_start",
+    "read_only_preflight",
+    "recovery",
+    "restart_recovery",
+    "start_limit",
+    "status",
+    "stop",
+    "watchdog_dispatch",
+)
+
+
+class CommissionError(RuntimeError):
+    """One fixed commissioning stage failed closed."""
+
+
+def _sha256(path: pathlib.Path) -> str:
+    digest = hashlib.sha256()
+    descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
+            raise CommissionError("artifact-not-regular")
+        while True:
+            chunk = os.read(descriptor, 65536)
+            if not chunk:
+                break
+            digest.update(chunk)
+        final = os.fstat(descriptor)
+        if (
+            opened.st_dev != final.st_dev
+            or opened.st_ino != final.st_ino
+            or opened.st_size != final.st_size
+            or opened.st_mtime_ns != final.st_mtime_ns
+        ):
+            raise CommissionError("artifact-changed")
+    finally:
+        os.close(descriptor)
+    return digest.hexdigest()
+
+
+def _run(
+    arguments,
+    *,
+    timeout: float = COMMAND_TIMEOUT_SECONDS,
+    capture: bool = False,
+    demote: tuple[int, int] | None = None,
+    maximum_output: int = MAX_COMMAND_OUTPUT,
+) -> subprocess.CompletedProcess:
+    def drop_identity() -> None:
+        if demote is None:
+            return
+        uid, gid = demote
+        os.setgroups([])
+        os.setgid(gid)
+        os.setuid(uid)
+
+    result = subprocess.run(
+        arguments,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        stderr=subprocess.PIPE if capture else subprocess.DEVNULL,
+        timeout=timeout,
+        check=False,
+        preexec_fn=drop_identity if demote is not None else None,
+    )
+    if capture and (
+        len(result.stdout) > maximum_output
+        or len(result.stderr) > maximum_output
+    ):
+        raise CommissionError("command-output-oversized")
+    return result
+
+
+def _systemctl(*arguments, timeout=COMMAND_TIMEOUT_SECONDS) -> None:
+    result = _run((SYSTEMCTL, *arguments), timeout=timeout)
+    if result.returncode != 0:
+        raise CommissionError("systemctl-failed")
+
+
+def _unit_value(unit: str, property_name: str) -> str:
+    result = _run(
+        (SYSTEMCTL, "show", unit, "-p", property_name, "--value"),
+        timeout=5.0,
+        capture=True,
+    )
+    if result.returncode != 0 or result.stderr or not result.stdout.endswith(b"\n"):
+        raise CommissionError("systemd-property-failed")
+    try:
+        value = result.stdout[:-1].decode("ascii", errors="strict")
+    except UnicodeError as error:
+        raise CommissionError("systemd-property-invalid") from error
+    if "\n" in value or "\r" in value or len(value) > 256:
+        raise CommissionError("systemd-property-invalid")
+    return value
+
+
+def _unit_state(unit: str) -> tuple[str, str]:
+    return _unit_value(unit, "ActiveState"), _unit_value(unit, "SubState")
+
+
+def _wait_until(predicate, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.1)
+    raise CommissionError("state-timeout")
+
+
+def _stack_ready() -> bool:
+    return (
+        _unit_state(RUNTIME) == ("active", "exited")
+        and _unit_state(HARDWARE) == ("active", "exited")
+        and _unit_state(WATCHDOG) == ("active", "running")
+        and _unit_state(BRIDGE) == ("active", "running")
+        and _unit_state(FRANK) == ("active", "running")
+    )
+
+
+def _pair_ready() -> bool:
+    return (
+        _unit_state(BRIDGE) == ("active", "running")
+        and _unit_state(FRANK) == ("active", "running")
+    )
+
+
+def _require_directory(
+    path: pathlib.Path,
+    *,
+    mode: int | None,
+) -> None:
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise CommissionError("required-directory-unavailable") from error
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or stat.S_ISLNK(info.st_mode)
+        or info.st_uid != 0
+        or info.st_gid != 0
+        or (
+            mode is not None
+            and stat.S_IMODE(info.st_mode) != mode
+        )
+        or (
+            mode is None
+            and stat.S_IMODE(info.st_mode) & 0o022
+        )
+    ):
+        raise CommissionError("required-directory-unsafe")
+
+
+def _require_root_platform() -> None:
+    if (
+        os.getuid() != 0
+        or os.geteuid() != 0
+        or os.getgid() != 0
+        or os.getegid() != 0
+    ):
+        raise CommissionError("not-root")
+    if pathlib.Path("/proc/self/mountinfo").read_text(
+        encoding="utf-8", errors="strict"
+    ).count("/dev/mmcblk2p3") != 0:
+        raise CommissionError("p3-mounted")
+    _require_directory(APP, mode=0o755)
+    _require_directory(pathlib.Path("/etc"), mode=0o755)
+    _require_directory(UNIT_DIR, mode=0o755)
+    _require_directory(STAGE_ROOT, mode=0o700)
+    _require_directory(PAYLOAD, mode=0o700)
+    _require_directory(pathlib.Path("/etc/eight-local"), mode=None)
+    _require_directory(pathlib.Path("/etc/eight-local/private"), mode=0o700)
+    result = _run(
+        ("/bin/findmnt", "-n", "-o", "SOURCE", "--target", "/"),
+        capture=True,
+        timeout=5.0,
+    )
+    if result.returncode != 0 or result.stdout != b"/dev/mmcblk2p1\n":
+        raise CommissionError("wrong-root")
+    for unit in ("frank.service", "capybara.service"):
+        if _unit_value(unit, "ActiveState") != "inactive":
+            raise CommissionError("stock-service-active")
+        if _unit_value(unit, "UnitFileState") != "masked":
+            raise CommissionError("stock-service-unmasked")
+    for executable in pathlib.Path("/proc").glob("[0-9]*/exe"):
+        try:
+            target = os.readlink(executable)
+        except OSError:
+            continue
+        if target.endswith(("/frankenfirmware", "/Eight.Capybara")):
+            raise CommissionError("unexpected-hardware-owner")
+    for unit in (RUNTIME, HARDWARE, BRIDGE, FRANK):
+        if _unit_value(unit, "ActiveState") != "inactive":
+            raise CommissionError("custom-service-active")
+    for path in (
+        BOOT_LINK,
+        CONTROL_MARKER,
+        ESTOP_MARKER,
+        READ_ONLY_MARKER,
+    ):
+        if path.exists() or path.is_symlink():
+            raise CommissionError("activation-present")
+
+
+def _require_exact_hash(path: pathlib.Path, expected: str) -> None:
+    if _sha256(path) != expected:
+        raise CommissionError("read-only-baseline-hash")
+
+
+def _read_fresh_inactive_status(started_monotonic_ms: int) -> bool:
+    try:
+        descriptor = os.open(
+            READ_ONLY_STATUS,
+            os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW,
+        )
+    except OSError:
+        return False
+    try:
+        metadata = os.fstat(descriptor)
+        if (
+            not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_uid != 0
+            or metadata.st_gid != 0
+            or stat.S_IMODE(metadata.st_mode) != 0o600
+            or not 1 <= metadata.st_size <= 1024
+        ):
+            return False
+        raw = os.read(descriptor, 1025)
+        final = os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
+    if (
+        metadata.st_dev != final.st_dev
+        or metadata.st_ino != final.st_ino
+        or metadata.st_size != final.st_size
+        or metadata.st_mtime_ns != final.st_mtime_ns
+        or len(raw) != metadata.st_size
+        or not raw.endswith(b"\n")
+        or raw.count(b"\n") != 1
+    ):
+        return False
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate status key")
+            value[key] = item
+        return value
+
+    try:
+        value = json.loads(
+            raw.decode("ascii", errors="strict"),
+            object_pairs_hook=unique,
+        )
+    except (UnicodeError, ValueError):
+        return False
+    expected = {
+        "available",
+        "current_level_left",
+        "current_level_right",
+        "generated_monotonic_ms",
+        "priming",
+        "schema",
+        "seconds_remaining_left",
+        "seconds_remaining_right",
+        "sensor_label_present",
+        "sequence",
+        "target_level_left",
+        "target_level_right",
+        "water_level_ok",
+    }
+    if type(value) is not dict or set(value) != expected:
+        return False
+    now = time.monotonic_ns() // 1_000_000
+    generated = value["generated_monotonic_ms"]
+    sequence = value["sequence"]
+    if (
+        value["schema"] != 2
+        or type(value["schema"]) is not int
+        or value["available"] is not True
+        or value["priming"] is not False
+        or type(value["sensor_label_present"]) is not bool
+        or type(value["water_level_ok"]) is not bool
+        or type(sequence) is not int
+        or not 2 <= sequence < 2**64
+        or type(generated) is not int
+        or not started_monotonic_ms <= generated <= now
+        or now - generated > 15_000
+        or value["seconds_remaining_left"] != 0
+        or value["seconds_remaining_right"] != 0
+    ):
+        return False
+    for key in (
+        "current_level_left",
+        "current_level_right",
+        "target_level_left",
+        "target_level_right",
+    ):
+        if type(value[key]) is not int or not -100 <= value[key] <= 100:
+            return False
+    canonical = (
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode(
+            "ascii"
+        )
+        + b"\n"
+    )
+    return raw == canonical
+
+
+def _require_frank_read_only_boundary() -> None:
+    pid_text = _unit_value(FRANK, "MainPID")
+    if not pid_text.isdigit() or int(pid_text) <= 0:
+        raise CommissionError("read-only-frank-pid")
+    pid = int(pid_text)
+    process = pathlib.Path("/proc") / str(pid)
+    try:
+        if os.readlink(process / "exe") != "/opt/eight/bin/frankenfirmware":
+            raise CommissionError("read-only-frank-executable")
+    except OSError as error:
+        raise CommissionError("read-only-frank-executable") from error
+    descriptor_directory = process / "fd"
+    descriptors = tuple(descriptor_directory.iterdir())
+    if not descriptors:
+        raise CommissionError("read-only-empty-descriptor-scan")
+    i2c = os.stat("/dev/i2c-1")
+    if not stat.S_ISCHR(i2c.st_mode):
+        raise CommissionError("read-only-i2c-identity")
+    i2c_count = 0
+    for descriptor in descriptors:
+        try:
+            info = os.stat(descriptor)
+        except OSError as error:
+            raise CommissionError("read-only-descriptor-race") from error
+        if stat.S_ISCHR(info.st_mode) and info.st_rdev == i2c.st_rdev:
+            i2c_count += 1
+    if i2c_count != 0:
+        raise CommissionError("read-only-frank-opened-i2c")
+    if (process / "root/etc/eight-local/owner-access-state").exists():
+        raise CommissionError("read-only-owner-state-visible")
+    if (
+        _unit_state(FRANK) != ("active", "running")
+        or _unit_value(FRANK, "MainPID") != pid_text
+    ):
+        raise CommissionError("read-only-frank-changed")
+
+
+def _run_read_only_preflight() -> None:
+    old_hashes = {
+        APP / "pod3_frank_local_control.py": (
+            "aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8"
+        ),
+        APP / "run_pod3_frank_read_only_service.py": (
+            "59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155"
+        ),
+        UNIT_DIR / RUNTIME: (
+            "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228"
+        ),
+        UNIT_DIR / HARDWARE: (
+            "e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38"
+        ),
+        UNIT_DIR / BRIDGE: (
+            "fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4"
+        ),
+        UNIT_DIR / FRANK: (
+            "14a2cdb741b154776d86f1f773efae6ed9005063ba5c11f950db69251fccaf17"
+        ),
+    }
+    for path, expected in old_hashes.items():
+        _require_exact_hash(path, expected)
+    if READ_ONLY_STATUS.exists() or READ_ONLY_STATUS.is_symlink():
+        info = os.lstat(READ_ONLY_STATUS)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_ISLNK(info.st_mode)
+            or info.st_uid != 0
+            or info.st_gid != 0
+        ):
+            raise CommissionError("read-only-status-unsafe")
+        READ_ONLY_STATUS.unlink()
+    _write_marker(
+        READ_ONLY_MARKER,
+        b"schema=1\npurpose=frank-read-only-preflight\n",
+    )
+    started = time.monotonic_ns() // 1_000_000
+    _systemctl("start", RUNTIME, HARDWARE, BRIDGE, FRANK)
+    _wait_until(
+        lambda: (
+            _unit_state(RUNTIME) == ("active", "exited")
+            and _unit_state(HARDWARE) == ("active", "exited")
+            and _unit_state(BRIDGE) == ("active", "running")
+            and _unit_state(FRANK) == ("active", "running")
+        ),
+        READY_TIMEOUT_SECONDS,
+    )
+    _wait_until(
+        lambda: _read_fresh_inactive_status(started),
+        READY_TIMEOUT_SECONDS,
+    )
+    _require_frank_read_only_boundary()
+    _systemctl("stop", FRANK, BRIDGE, timeout=STOP_TIMEOUT_SECONDS)
+    _wait_until(
+        lambda: (
+            _unit_state(FRANK) == ("inactive", "dead")
+            and _unit_state(BRIDGE) == ("inactive", "dead")
+        ),
+        STOP_TIMEOUT_SECONDS,
+    )
+    READ_ONLY_MARKER.unlink()
+    if (
+        _unit_state(RUNTIME) != ("active", "exited")
+        or _unit_state(HARDWARE) != ("active", "exited")
+    ):
+        raise CommissionError("read-only-handoff-lost")
+
+
+def _require_source(path: pathlib.Path, expected_hash: str) -> None:
+    info = os.lstat(path)
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or stat.S_ISLNK(info.st_mode)
+        or info.st_uid != 0
+        or info.st_gid != 0
+        or stat.S_IMODE(info.st_mode) != 0o600
+        or info.st_size < 1
+        or info.st_size > 256 * 1024
+        or _sha256(path) != expected_hash
+    ):
+        raise CommissionError("candidate-invalid")
+
+
+def _require_destination_baseline(
+    destination: pathlib.Path,
+    candidate_hash: str,
+) -> None:
+    try:
+        info = os.lstat(destination)
+    except FileNotFoundError:
+        if destination in BASELINES:
+            raise CommissionError("baseline-missing")
+        return
+    if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        raise CommissionError("baseline-not-regular")
+    actual = _sha256(destination)
+    allowed = set(BASELINES.get(destination, ()))
+    allowed.add(candidate_hash)
+    if actual not in allowed:
+        raise CommissionError("baseline-hash")
+
+
+def _atomic_install(
+    source: pathlib.Path,
+    destination: pathlib.Path,
+    *,
+    mode: int,
+    uid: int,
+    gid: int,
+    expected_hash: str,
+) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.parent / (".{}.new".format(destination.name))
+    if temporary.exists() or temporary.is_symlink():
+        raise CommissionError("install-temp-present")
+    descriptor = os.open(
+        temporary,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW,
+        mode,
+    )
+    source_descriptor = os.open(
+        source,
+        os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW,
+    )
+    try:
+        while True:
+            chunk = os.read(source_descriptor, 65536)
+            if not chunk:
+                break
+            view = memoryview(chunk)
+            while view:
+                written = os.write(descriptor, view)
+                view = view[written:]
+        os.fchmod(descriptor, mode)
+        os.fchown(descriptor, uid, gid)
+        os.fsync(descriptor)
+    finally:
+        os.close(source_descriptor)
+        os.close(descriptor)
+    if _sha256(temporary) != expected_hash:
+        temporary.unlink()
+        raise CommissionError("install-temp-hash")
+    os.replace(temporary, destination)
+    if _sha256(destination) != expected_hash:
+        raise CommissionError("installed-hash")
+
+
+def _install_artifacts() -> None:
+    SYSUSERS_DIR.mkdir(mode=0o755, exist_ok=True)
+    _require_directory(SYSUSERS_DIR, mode=0o755)
+    for basename, (expected_hash, destination, mode) in ARTIFACTS.items():
+        source = PAYLOAD / basename
+        _require_source(source, expected_hash)
+        _require_destination_baseline(destination, expected_hash)
+    for basename, (expected_hash, destination, mode) in ARTIFACTS.items():
+        _atomic_install(
+            PAYLOAD / basename,
+            destination,
+            mode=mode,
+            uid=0,
+            gid=0,
+            expected_hash=expected_hash,
+        )
+
+
+def _resolve_mqtt_account() -> tuple[int, int]:
+    result = _run(
+        (SYSTEMD_SYSUSERS, os.fspath(SYSUSERS_DIR / "eight-local-frank.conf")),
+        timeout=10.0,
+    )
+    if result.returncode != 0:
+        raise CommissionError("sysusers-failed")
+    try:
+        account = pwd.getpwnam(MQTT_ACCOUNT)
+        group = grp.getgrnam(MQTT_ACCOUNT)
+    except KeyError as error:
+        raise CommissionError("mqtt-account-missing") from error
+    if (
+        account.pw_name != MQTT_ACCOUNT
+        or account.pw_uid <= 0
+        or account.pw_gid <= 0
+        or account.pw_gid != group.gr_gid
+        or group.gr_name != MQTT_ACCOUNT
+        or account.pw_dir != "/nonexistent"
+        or account.pw_shell != "/usr/sbin/nologin"
+        or group.gr_mem
+    ):
+        raise CommissionError("mqtt-account-invalid")
+    return account.pw_uid, account.pw_gid
+
+
+def _install_mqtt_config(mqtt_gid: int) -> None:
+    config_source = PAYLOAD / "mqtt-config.json"
+    credentials_source = PAYLOAD / "mqtt-credentials.json"
+    for source in (config_source, credentials_source):
+        info = os.lstat(source)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_ISLNK(info.st_mode)
+            or info.st_uid != 0
+            or info.st_gid != 0
+            or stat.S_IMODE(info.st_mode) != 0o600
+            or not 1 <= info.st_size <= 4096
+        ):
+            raise CommissionError("mqtt-input-invalid")
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    os.chown(CONFIG_DIR, 0, mqtt_gid)
+    os.chmod(CONFIG_DIR, 0o750)
+    for source, destination in (
+        (config_source, CONFIG_PATH),
+        (credentials_source, CREDENTIALS_PATH),
+    ):
+        if destination.exists() or destination.is_symlink():
+            info = os.lstat(destination)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or stat.S_ISLNK(info.st_mode)
+                or info.st_uid != 0
+                or info.st_gid != mqtt_gid
+                or stat.S_IMODE(info.st_mode) != 0o640
+                or _sha256(destination) != _sha256(source)
+            ):
+                raise CommissionError("mqtt-installed-input-changed")
+        _atomic_install(
+            source,
+            destination,
+            mode=0o640,
+            uid=0,
+            gid=mqtt_gid,
+            expected_hash=_sha256(source),
+        )
+    sys.path.insert(0, os.fspath(APP))
+    from pod3_frank_mqtt_platform import (  # pylint: disable=import-outside-toplevel
+        load_deployment_config,
+    )
+
+    config = load_deployment_config(expected_gid=mqtt_gid)
+    if (
+        config.node_id != "pod3_local"
+        or config.broker_port != 1883
+        or config.username != MQTT_BROKER_ACCOUNT
+    ):
+        raise CommissionError("mqtt-config-boundary")
+
+
+def _write_marker(path: pathlib.Path, content: bytes) -> None:
+    source = PAYLOAD / ".fixed-marker"
+    source.write_bytes(content)
+    os.chown(source, 0, 0)
+    os.chmod(source, 0o600)
+    _atomic_install(
+        source,
+        path,
+        mode=0o600,
+        uid=0,
+        gid=0,
+        expected_hash=hashlib.sha256(content).hexdigest(),
+    )
+    source.unlink()
+
+
+def _remove_activation() -> bool:
+    success = True
+    for path in (
+        BOOT_LINK,
+        CONTROL_MARKER,
+        ESTOP_MARKER,
+        READ_ONLY_MARKER,
+    ):
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            continue
+        try:
+            if path == BOOT_LINK:
+                if not stat.S_ISLNK(info.st_mode):
+                    success = False
+                    continue
+            elif not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+                success = False
+                continue
+            path.unlink()
+        except OSError:
+            success = False
+    return success
+
+
+def _arm_markers() -> None:
+    if BOOT_LINK.exists() or BOOT_LINK.is_symlink():
+        raise CommissionError("boot-link-present")
+    for marker in (CONTROL_MARKER, ESTOP_MARKER):
+        if marker.exists() or marker.is_symlink():
+            raise CommissionError("marker-present")
+    _write_marker(CONTROL_MARKER, b"schema=1\npurpose=frank-control\n")
+    _write_marker(ESTOP_MARKER, b"schema=1\npurpose=frank-estop\n")
+
+
+def _start_initial_stack() -> None:
+    _systemctl("daemon-reload")
+    if (
+        _unit_state(RUNTIME) != ("active", "exited")
+        or _unit_state(HARDWARE) != ("active", "exited")
+    ):
+        raise CommissionError("read-only-handoff-unavailable")
+    _systemctl("reset-failed", WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
+    _systemctl("start", WATCHDOG)
+    _systemctl("start", BRIDGE)
+    _systemctl("start", FRANK)
+    _wait_until(_stack_ready, READY_TIMEOUT_SECONDS)
+
+
+def _start_pair() -> None:
+    _systemctl("reset-failed", WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
+    _systemctl("start", WATCHDOG)
+    _systemctl("start", BRIDGE)
+    _systemctl("start", FRANK)
+    _wait_until(_stack_ready, READY_TIMEOUT_SECONDS)
+
+
+def _stop_control_services() -> None:
+    _systemctl("stop", *CONTROL_SERVICES, timeout=STOP_TIMEOUT_SECONDS)
+    _wait_until(
+        lambda: all(_unit_value(unit, "ActiveState") != "active"
+                    for unit in CONTROL_SERVICES),
+        STOP_TIMEOUT_SECONDS,
+    )
+
+
+def _stop_all_units() -> bool:
+    try:
+        _systemctl("stop", *ALL_RUNTIME_UNITS, timeout=STOP_TIMEOUT_SECONDS)
+        _wait_until(
+            lambda: all(_unit_value(unit, "ActiveState") != "active"
+                        for unit in ALL_RUNTIME_UNITS),
+            STOP_TIMEOUT_SECONDS,
+        )
+        return True
+    except BaseException:
+        return False
+
+
+def _exercise_restart_limit() -> None:
+    initial_bridge_pid = _unit_value(BRIDGE, "MainPID")
+    initial_frank_pid = _unit_value(FRANK, "MainPID")
+    _systemctl("kill", "--kill-who=main", "--signal=KILL", BRIDGE)
+    _wait_until(
+        lambda: (
+            _pair_ready()
+            and _unit_value(BRIDGE, "MainPID") != initial_bridge_pid
+            and _unit_value(FRANK, "MainPID") != initial_frank_pid
+        ),
+        RESTART_TIMEOUT_SECONDS,
+    )
+
+    for _attempt in range(4):
+        if not _pair_ready():
+            break
+        before_bridge_pid = _unit_value(BRIDGE, "MainPID")
+        _systemctl("kill", "--kill-who=main", "--signal=KILL", BRIDGE)
+        _wait_until(
+            lambda: (
+                _unit_value(BRIDGE, "ActiveState") == "failed"
+                or (
+                    _pair_ready()
+                    and _unit_value(BRIDGE, "MainPID")
+                    != before_bridge_pid
+                )
+            ),
+            RESTART_TIMEOUT_SECONDS,
+        )
+    time.sleep(6.0)
+    if _pair_ready():
+        raise CommissionError("start-limit-not-reached")
+    if (
+        _unit_value(BRIDGE, "ActiveState") != "failed"
+        and _unit_value(FRANK, "ActiveState") != "failed"
+    ):
+        raise CommissionError("start-limit-not-visible")
+    _start_pair()
+
+
+def _estop_active() -> bool:
+    return _unit_state(ESTOP) == ("active", "exited")
+
+
+def _release_estop() -> None:
+    _systemctl("stop", ESTOP)
+    result = _run(
+        (
+            "/usr/bin/python3",
+            "-B",
+            os.fspath(APP / "release_pod3_frank_frozen_reset_once.py"),
+        ),
+        timeout=20.0,
+        capture=True,
+    )
+    if (
+        result.returncode != 0
+        or len(result.stdout) != 8
+        or b"FR1_STATUS=success\n" not in result.stderr
+        or b"FR1_FINAL_STATE=fc7ffd75\n" not in result.stderr
+    ):
+        raise CommissionError("estop-release-failed")
+
+
+def _exercise_estops() -> None:
+    frank_pid = _unit_value(FRANK, "MainPID")
+    _systemctl("start", ESTOP)
+    if not _estop_active() or _unit_value(FRANK, "MainPID") != frank_pid:
+        raise CommissionError("estop-alive-not-proved")
+    _stop_control_services()
+    _release_estop()
+    _start_pair()
+
+    _stop_control_services()
+    if any(
+        target.endswith(("/frankenfirmware", "/Eight.Capybara"))
+        for target in _process_targets()
+    ):
+        raise CommissionError("estop-dead-owner-present")
+    _systemctl("start", ESTOP)
+    if not _estop_active():
+        raise CommissionError("estop-dead-not-proved")
+    _release_estop()
+    _start_pair()
+
+    _systemctl("kill", "--kill-who=main", "--signal=KILL", WATCHDOG)
+    _wait_until(
+        lambda: (
+            _estop_active()
+            and _unit_value(BRIDGE, "ActiveState") != "active"
+            and _unit_value(FRANK, "ActiveState") != "active"
+        ),
+        READY_TIMEOUT_SECONDS,
+    )
+    _release_estop()
+    _start_pair()
+
+
+def _process_targets() -> tuple[str, ...]:
+    targets = []
+    for executable in pathlib.Path("/proc").glob("[0-9]*/exe"):
+        try:
+            targets.append(os.readlink(executable))
+        except OSError:
+            pass
+    return tuple(targets)
+
+
+def _run_fixed_probe(
+    path: pathlib.Path,
+    expected_lines: tuple[bytes, ...],
+    *,
+    demote: tuple[int, int] | None = None,
+    timeout: float,
+) -> None:
+    result = _run(
+        ("/usr/bin/python3", "-B", os.fspath(path)),
+        timeout=timeout,
+        capture=True,
+        demote=demote,
+    )
+    lines = tuple(result.stdout.splitlines())
+    if (
+        result.returncode != 0
+        or result.stderr
+        or sorted(lines) != sorted(expected_lines)
+    ):
+        raise CommissionError("fixed-probe-failed")
+
+
+def _probe_broker(mqtt_uid: int, mqtt_gid: int) -> None:
+    _run_fixed_probe(
+        APP / "probe_pod3_frank_mqtt_broker_once.py",
+        (
+            b"FRANK_MQTT_PROBE_AUTH=pass",
+            b"FRANK_MQTT_PROBE_KEEPALIVE=pass",
+            b"FRANK_MQTT_PROBE_PUBLISH=none",
+            b"FRANK_MQTT_PROBE_STATUS=pass",
+        ),
+        demote=(mqtt_uid, mqtt_gid),
+        timeout=15.0,
+    )
+
+
+def _probe_expiry() -> None:
+    _run_fixed_probe(
+        APP / "probe_pod3_frank_autonomous_expiry_once.py",
+        (
+            b"FRANK_EXPIRY_AUTONOMOUS_ZERO=yes",
+            b"FRANK_EXPIRY_COUNTDOWN_NONINCREASING=yes",
+            b"FRANK_EXPIRY_LEVEL=plus-one",
+            b"FRANK_EXPIRY_RECOVERY_STOP_SENT=no",
+            b"FRANK_EXPIRY_SIDE=left",
+            b"FRANK_EXPIRY_STATUS=pass",
+            b"FRANK_EXPIRY_WATCHDOG_MARGIN=before-forty-seconds",
+        ),
+        timeout=39.0,
+    )
+
+
+def _exercise_mqtt_service() -> None:
+    _systemctl("start", MQTT)
+    _wait_until(
+        lambda: _unit_state(MQTT) == ("active", "running"),
+        10.0,
+    )
+    time.sleep(5.0)
+    if _unit_state(MQTT) != ("active", "running"):
+        raise CommissionError("mqtt-service-not-stable")
+    _systemctl("stop", MQTT)
+    result = _run(
+        (
+            "/usr/bin/python3",
+            "-B",
+            os.fspath(APP / "stop_pod3_frank_control_once.py"),
+        ),
+        timeout=10.0,
+    )
+    if result.returncode != 0:
+        raise CommissionError("mqtt-stop-not-confirmed")
+
+
+def _enable_boot_target() -> None:
+    BOOT_WANTS.mkdir(parents=True, exist_ok=True)
+    info = os.lstat(BOOT_WANTS)
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != 0
+        or info.st_gid != 0
+        or stat.S_IMODE(info.st_mode) & 0o022
+    ):
+        raise CommissionError("boot-wants-unsafe")
+    temporary = BOOT_WANTS / ".eight-local-frank-control.target.new"
+    if temporary.exists() or temporary.is_symlink():
+        raise CommissionError("boot-link-temp-present")
+    os.symlink(BOOT_LINK_TARGET, temporary)
+    os.replace(temporary, BOOT_LINK)
+    if not BOOT_LINK.is_symlink() or os.readlink(BOOT_LINK) != BOOT_LINK_TARGET:
+        raise CommissionError("boot-link-invalid")
+    _systemctl("daemon-reload")
+    if _unit_value(TARGET, "UnitFileState") != "enabled":
+        raise CommissionError("boot-target-not-enabled")
+
+
+def _collect_evidence(started_wall: str) -> bool:
+    try:
+        _require_directory(EVIDENCE_DIR.parent, mode=0o700)
+        EVIDENCE_DIR.mkdir(exist_ok=True)
+        _require_directory(EVIDENCE_DIR, mode=None)
+        os.chown(EVIDENCE_DIR, 0, 0)
+        os.chmod(EVIDENCE_DIR, 0o700)
+        temporary = EVIDENCE_DIR / ".latest-journal.log.new"
+        if temporary.exists() or temporary.is_symlink():
+            return False
+        result = _run(
+            (
+                JOURNALCTL,
+                "-u",
+                RUNTIME,
+                "-u",
+                HARDWARE,
+                "-u",
+                WATCHDOG,
+                "-u",
+                BRIDGE,
+                "-u",
+                FRANK,
+                "-u",
+                MQTT,
+                "-u",
+                ESTOP,
+                "--since",
+                started_wall,
+                "-n",
+                "300",
+                "--no-pager",
+                "--output=short-precise",
+            ),
+            timeout=JOURNAL_TIMEOUT_SECONDS,
+            capture=True,
+            maximum_output=256 * 1024,
+        )
+        if (
+            result.returncode != 0
+            or result.stderr
+            or len(result.stdout) > 256 * 1024
+        ):
+            return False
+        temporary.write_bytes(result.stdout)
+        os.chown(temporary, 0, 0)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, EVIDENCE_FILE)
+        return (
+            stat.S_IMODE(os.lstat(EVIDENCE_FILE).st_mode) == 0o600
+            and os.lstat(EVIDENCE_FILE).st_uid == 0
+            and os.lstat(EVIDENCE_FILE).st_gid == 0
+        )
+    except BaseException:
+        return False
+
+
+def _default_summary() -> dict[str, str]:
+    return {
+        "account": "not-run",
+        "boot_enable": "not-run",
+        "broker_probe": "not-run",
+        "cleanup": "not-run",
+        "estop_alive": "not-run",
+        "estop_dead": "not-run",
+        "evidence": "not-run",
+        "expiry": "not-run",
+        "failure": "none",
+        "install": "not-run",
+        "last_stage": "preflight",
+        "mqtt_start": "not-run",
+        "read_only_preflight": "not-run",
+        "recovery": "power-off-required",
+        "restart_recovery": "not-run",
+        "start_limit": "not-run",
+        "status": "failed",
+        "stop": "not-run",
+        "watchdog_dispatch": "not-run",
+    }
+
+
+def _emit_summary(summary: dict[str, str]) -> None:
+    if tuple(sorted(summary)) != tuple(sorted(SUMMARY_KEYS)):
+        return
+    for key in SUMMARY_KEYS:
+        print(
+            "FRANK_CONTROL_COMMISSION_{}={}".format(
+                key.upper(),
+                summary[key],
+            )
+        )
+
+
+def main() -> int:
+    if sys.argv != [os.fspath(TRANSACTION_PATH), EXECUTE_TOKEN]:
+        return 64
+    original_umask = os.umask(0o077)
+    def interrupted(_signal_number, _frame) -> None:
+        raise CommissionError("signal")
+
+    signal.signal(signal.SIGHUP, interrupted)
+    signal.signal(signal.SIGINT, interrupted)
+    signal.signal(signal.SIGTERM, interrupted)
+    summary = _default_summary()
+    started_wall = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+    activation_started = False
+    preserve_activation = False
+    actuation_possible = False
+    try:
+        _require_root_platform()
+        summary["last_stage"] = "read-only-preflight"
+        activation_started = True
+        _run_read_only_preflight()
+        summary["read_only_preflight"] = "pass"
+
+        summary["last_stage"] = "install"
+        _install_artifacts()
+        summary["install"] = "pass"
+
+        summary["last_stage"] = "account"
+        mqtt_uid, mqtt_gid = _resolve_mqtt_account()
+        _install_mqtt_config(mqtt_gid)
+        summary["account"] = "pass"
+
+        summary["last_stage"] = "markers"
+        _arm_markers()
+        activation_started = True
+
+        summary["last_stage"] = "initial-start"
+        _start_initial_stack()
+
+        summary["last_stage"] = "restart-recovery"
+        _exercise_restart_limit()
+        summary["restart_recovery"] = "pass"
+        summary["start_limit"] = "pass"
+
+        summary["last_stage"] = "estop"
+        _exercise_estops()
+        summary["estop_alive"] = "pass"
+        summary["estop_dead"] = "pass"
+        summary["watchdog_dispatch"] = "pass"
+
+        summary["last_stage"] = "broker-probe"
+        _probe_broker(mqtt_uid, mqtt_gid)
+        summary["broker_probe"] = "pass"
+
+        summary["last_stage"] = "expiry"
+        actuation_possible = True
+        _probe_expiry()
+        actuation_possible = False
+        summary["expiry"] = "pass"
+
+        summary["last_stage"] = "mqtt-start"
+        actuation_possible = True
+        _exercise_mqtt_service()
+        actuation_possible = False
+        summary["mqtt_start"] = "pass"
+
+        summary["last_stage"] = "boot-enable"
+        _enable_boot_target()
+        summary["boot_enable"] = "pass"
+        preserve_activation = True
+        summary["last_stage"] = "pass"
+        summary["status"] = "pass"
+    except BaseException:
+        summary["failure"] = "{}-failed".format(summary["last_stage"])
+        summary["status"] = "failed"
+    finally:
+        if actuation_possible and activation_started:
+            try:
+                _systemctl("start", ESTOP, timeout=20.0)
+            except BaseException:
+                pass
+        stopped = _stop_all_units() if activation_started else True
+        summary["stop"] = "pass" if stopped else "failed"
+        evidence = _collect_evidence(started_wall) if activation_started else True
+        summary["evidence"] = "retained-bounded" if evidence else "failed"
+        if not stopped or not evidence:
+            summary["status"] = "failed"
+            if summary["failure"] == "none":
+                summary["failure"] = "finalization-failed"
+        keep_activation = (
+            preserve_activation
+            and summary["status"] == "pass"
+            and stopped
+            and evidence
+        )
+        if keep_activation or not activation_started:
+            cleanup = True
+        else:
+            cleanup = _remove_activation()
+        summary["cleanup"] = "pass" if cleanup else "failed"
+        if summary["cleanup"] != "pass":
+            summary["status"] = "failed"
+            if summary["failure"] == "none":
+                summary["failure"] = "finalization-failed"
+        if summary["status"] == "pass":
+            summary["failure"] = "none"
+        os.umask(original_umask)
+        _emit_summary(summary)
+    return 0 if summary["status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

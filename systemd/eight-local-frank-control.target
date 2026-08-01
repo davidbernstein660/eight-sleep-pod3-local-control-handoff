@@ -1,0 +1,18 @@
+[Unit]
+Description=Reviewed local Frank control stack
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
+Requires=eight-local-frank-runtime.service
+Requires=eight-local-frank-hardware.service
+Requires=eight-local-frank-watchdog.service
+Requires=eight-local-frank-bridge.service
+Requires=eight-local-frank.service
+Wants=eight-local-frank-mqtt.service
+After=eight-local-frank-runtime.service
+After=eight-local-frank-hardware.service
+After=eight-local-frank-watchdog.service
+After=eight-local-frank-bridge.service
+After=eight-local-frank.service
+After=eight-local-frank-mqtt.service
+
+[Install]
+WantedBy=multi-user.target

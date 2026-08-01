@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Fault-oriented tests for the one-boot Frank commissioning transaction."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import pathlib
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import commission_pod3_frank_control_once as commission  # noqa: E402
+
+
+def repository_source(basename: str) -> pathlib.Path:
+    if basename.endswith((".service", ".target")):
+        return ROOT / "systemd" / basename
+    if basename.endswith(".conf"):
+        return ROOT / "sysusers.d" / basename
+    return ROOT / "scripts" / basename
+
+
+class ArtifactAndSourceTests(unittest.TestCase):
+    def test_artifact_inventory_hashes_every_deployed_source(self) -> None:
+        self.assertEqual(len(commission.ARTIFACTS), 31)
+        destinations = set()
+        for basename, (expected_hash, destination, mode) in (
+            commission.ARTIFACTS.items()
+        ):
+            with self.subTest(basename=basename):
+                source = repository_source(basename)
+                self.assertTrue(source.is_file())
+                self.assertEqual(
+                    hashlib.sha256(source.read_bytes()).hexdigest(),
+                    expected_hash,
+                )
+                self.assertIn(mode, {0o644, 0o755})
+                self.assertNotIn(destination, destinations)
+                destinations.add(destination)
+
+    def test_target_source_parses_as_python39(self) -> None:
+        source = ROOT / "scripts/commission_pod3_frank_control_once.py"
+        text = source.read_text(encoding="utf-8")
+        ast.parse(text, filename=str(source), feature_version=(3, 9))
+        self.assertIn("from __future__ import annotations", text)
+
+    def test_only_final_success_can_preserve_boot_activation(self) -> None:
+        source = (
+            ROOT / "scripts/commission_pod3_frank_control_once.py"
+        ).read_text(encoding="utf-8")
+        self.assertLess(
+            source.index("_probe_expiry()"),
+            source.index("_enable_boot_target()"),
+        )
+        self.assertLess(
+            source.index("_exercise_mqtt_service()"),
+            source.index("_enable_boot_target()"),
+        )
+        self.assertIn(
+            'keep_activation = (\n'
+            "            preserve_activation\n"
+            '            and summary["status"] == "pass"\n'
+            "            and stopped\n"
+            "            and evidence\n",
+            source,
+        )
+
+
+class TransactionFlowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.calls = []
+        self.summary = None
+        self.patches = [
+            mock.patch.object(
+                commission.sys,
+                "argv",
+                [
+                    str(commission.TRANSACTION_PATH),
+                    commission.EXECUTE_TOKEN,
+                ],
+            ),
+            mock.patch.object(commission.signal, "signal"),
+            mock.patch.object(
+                commission,
+                "_require_root_platform",
+                side_effect=lambda: self.calls.append("preflight"),
+            ),
+            mock.patch.object(
+                commission,
+                "_install_artifacts",
+                side_effect=lambda: self.calls.append("install"),
+            ),
+            mock.patch.object(
+                commission,
+                "_run_read_only_preflight",
+                side_effect=lambda: self.calls.append("read-only"),
+            ),
+            mock.patch.object(
+                commission,
+                "_resolve_mqtt_account",
+                side_effect=lambda: (
+                    self.calls.append("account") or (123, 456)
+                ),
+            ),
+            mock.patch.object(
+                commission,
+                "_install_mqtt_config",
+                side_effect=lambda _gid: self.calls.append("config"),
+            ),
+            mock.patch.object(
+                commission,
+                "_arm_markers",
+                side_effect=lambda: self.calls.append("markers"),
+            ),
+            mock.patch.object(
+                commission,
+                "_start_initial_stack",
+                side_effect=lambda: self.calls.append("start"),
+            ),
+            mock.patch.object(
+                commission,
+                "_exercise_restart_limit",
+                side_effect=lambda: self.calls.append("restart"),
+            ),
+            mock.patch.object(
+                commission,
+                "_exercise_estops",
+                side_effect=lambda: self.calls.append("estops"),
+            ),
+            mock.patch.object(
+                commission,
+                "_probe_broker",
+                side_effect=lambda _uid, _gid: self.calls.append("broker"),
+            ),
+            mock.patch.object(
+                commission,
+                "_probe_expiry",
+                side_effect=lambda: self.calls.append("expiry"),
+            ),
+            mock.patch.object(
+                commission,
+                "_exercise_mqtt_service",
+                side_effect=lambda: self.calls.append("mqtt"),
+            ),
+            mock.patch.object(
+                commission,
+                "_enable_boot_target",
+                side_effect=lambda: self.calls.append("enable"),
+            ),
+            mock.patch.object(
+                commission,
+                "_stop_all_units",
+                side_effect=lambda: self.calls.append("stop") or True,
+            ),
+            mock.patch.object(
+                commission,
+                "_collect_evidence",
+                side_effect=lambda _started: (
+                    self.calls.append("evidence") or True
+                ),
+            ),
+            mock.patch.object(
+                commission,
+                "_remove_activation",
+                side_effect=lambda: self.calls.append("remove") or True,
+            ),
+            mock.patch.object(
+                commission,
+                "_emit_summary",
+                side_effect=self._capture_summary,
+            ),
+        ]
+        for patcher in self.patches:
+            patcher.start()
+
+    def tearDown(self) -> None:
+        for patcher in reversed(self.patches):
+            patcher.stop()
+
+    def _capture_summary(self, value) -> None:
+        self.summary = dict(value)
+
+    def test_success_orders_gates_and_keeps_activation(self) -> None:
+        self.assertEqual(commission.main(), 0)
+        self.assertEqual(
+            self.calls,
+            [
+                "preflight",
+                "read-only",
+                "install",
+                "account",
+                "config",
+                "markers",
+                "start",
+                "restart",
+                "estops",
+                "broker",
+                "expiry",
+                "mqtt",
+                "enable",
+                "stop",
+                "evidence",
+            ],
+        )
+        self.assertNotIn("remove", self.calls)
+        self.assertEqual(self.summary["status"], "pass")
+        self.assertEqual(self.summary["boot_enable"], "pass")
+        self.assertEqual(self.summary["cleanup"], "pass")
+
+    def test_broker_failure_blocks_actuation_and_removes_activation(self) -> None:
+        commission._probe_broker.side_effect = commission.CommissionError(
+            "broker"
+        )
+        self.assertEqual(commission.main(), 1)
+        self.assertNotIn("expiry", self.calls)
+        self.assertNotIn("mqtt", self.calls)
+        self.assertNotIn("enable", self.calls)
+        self.assertLess(self.calls.index("stop"), self.calls.index("remove"))
+        self.assertEqual(self.summary["failure"], "broker-probe-failed")
+        self.assertEqual(self.summary["status"], "failed")
+
+    def test_platform_failure_does_not_remove_unowned_activation(self) -> None:
+        commission._require_root_platform.side_effect = (
+            commission.CommissionError("activation-present")
+        )
+        self.assertEqual(commission.main(), 1)
+        self.assertEqual(self.calls, [])
+        self.assertNotIn("remove", self.calls)
+        self.assertEqual(self.summary["failure"], "preflight-failed")
+        self.assertEqual(self.summary["cleanup"], "pass")
+
+    def test_expiry_failure_dispatches_estop_before_stopping(self) -> None:
+        commission._probe_expiry.side_effect = commission.CommissionError(
+            "expiry"
+        )
+        systemctl_calls = []
+        with mock.patch.object(
+            commission,
+            "_systemctl",
+            side_effect=lambda *args, **_kwargs: systemctl_calls.append(args),
+        ):
+            self.assertEqual(commission.main(), 1)
+        self.assertEqual(systemctl_calls, [("start", commission.ESTOP)])
+        self.assertNotIn("mqtt", self.calls)
+        self.assertNotIn("enable", self.calls)
+        self.assertEqual(self.summary["failure"], "expiry-failed")
+
+    def test_evidence_failure_revokes_a_created_boot_link(self) -> None:
+        commission._collect_evidence.side_effect = lambda _started: (
+            self.calls.append("evidence") or False
+        )
+        self.assertEqual(commission.main(), 1)
+        self.assertIn("enable", self.calls)
+        self.assertIn("remove", self.calls)
+        self.assertEqual(self.summary["evidence"], "failed")
+        self.assertEqual(self.summary["status"], "failed")
+
+
+class FixedOutputTests(unittest.TestCase):
+    def test_probe_output_requires_exact_multiset(self) -> None:
+        completed = subprocess.CompletedProcess(
+            args=(),
+            returncode=0,
+            stdout=b"A=pass\nB=pass\n",
+            stderr=b"",
+        )
+        with mock.patch.object(commission, "_run", return_value=completed):
+            commission._run_fixed_probe(
+                pathlib.Path("/fixed/probe"),
+                (b"A=pass", b"B=pass"),
+                timeout=1.0,
+            )
+            with self.assertRaises(commission.CommissionError):
+                commission._run_fixed_probe(
+                    pathlib.Path("/fixed/probe"),
+                    (b"A=pass",),
+                    timeout=1.0,
+                )
+
+    def test_probe_output_rejects_duplicate_expected_lines(self) -> None:
+        completed = subprocess.CompletedProcess(
+            args=(),
+            returncode=0,
+            stdout=b"A=pass\nA=pass\nB=pass\n",
+            stderr=b"",
+        )
+        with mock.patch.object(commission, "_run", return_value=completed):
+            with self.assertRaises(commission.CommissionError):
+                commission._run_fixed_probe(
+                    pathlib.Path("/fixed/probe"),
+                    (b"A=pass", b"B=pass"),
+                    timeout=1.0,
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -875,8 +875,10 @@ must request MQTT 5 Retain As Published as well as QoS 1 and No Local.
 Without it, a broker may clear RETAIN on the first live forwarding of a
 retained command, making only the later replay recognizable as retained. The
 narrow follow-up changes the subscription option from `0x05` to `0x0d` and
-adds a reproducible real-broker integration runner. It remains an offline
-review candidate and grants no deployment authority.
+adds a reproducible real-broker integration runner. Independent review at
+`376dae3` decoded the option bits, reproduced the focused and full suites,
+confirmed the packet test discriminates against the old byte, and returned
+PASS with no findings. It grants no deployment authority.
 
 The adapter cannot choose a lease duration, access hardware, control a
 service, start prime, or write watchdog state. `heat`/`cool` mode messages
@@ -885,6 +887,22 @@ the current clean MQTT session is required. A recovered broker session starts
 without renewal intent. The public node ID is fixed to generic `pod3_local`
 and is not deployment input, preventing a Pod serial or label from entering
 topics or discovery through configuration.
+
+The combined commissioning candidate is intentionally one transaction, not
+another chain of diagnostic boots. It first reruns the accepted read-only
+command-14 boundary with the currently installed units. It then stops only
+Frank and the bridge, preserving the already-proven runtime and hardware
+oneshots so the cold-only initializer is not invoked twice. After atomic
+replacement and marker transition it exercises the bounded restart pair and
+three independent e-stop conditions without actuation. Only then does it
+authenticate to the broker without publishing and send one fixed left-side
+native `+1` control with a 30-second lease. Status-only polling must observe
+a non-increasing countdown and fully inactive zero before the separate
+40-second watchdog. MQTT is checked only after that probe; boot activation is
+created last, and all services are stopped before fixed output. The complete
+input contract and per-phase abort criteria are in
+`notes/pod3-frank-control-commissioning-candidate-20260801.md`. The candidate
+requires independent review and fresh owner authority; it has not run.
 
 ## Release 2: Measured Display Temperature
 
@@ -1025,12 +1043,14 @@ from this checkpoint is:
    bounded Frank/bridge topology passed independent review at `58c0635` but
    remain undeployed. Block 1 implements offline arm-before-control state,
    fixed 30-second renewal, an independent 40-second watchdog, and
-   systemd-to-e-stop failure dispatch; independent review remains. Keep the
-   later MQTT-facing process unprivileged.
-11. **Initial climate release:** build bidirectional MQTT with dedicated
-   credentials/ACL and native discovery for two climate entities,
-   level-derived effective values, native-level sensors, lease state,
-   availability, and faults.
+   systemd-to-e-stop failure dispatch and passed independent review at
+   `95d4bf4`. Keep the MQTT-facing process unprivileged.
+11. **Initial climate release:** Block 2 and its Retain-As-Published repair
+   implement the bidirectional MQTT surface with dedicated credentials/ACL
+   and native discovery for two climate entities, level-derived effective
+   values, native-level sensors, lease state, availability, and faults.
+   The combined deployment and attended qualification transaction is now the
+   offline review candidate.
 12. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
 13. **Measured display telemetry:** follow the release-2 decision sequence
@@ -1041,8 +1061,9 @@ consumed its one Pod/hardware-changing authority and item 7's one-use
 classifier authority is also consumed. The later exact-diagnostic authority
 is consumed as recorded in item 9, as is the later validation authority.
 The final command-14 validation authority is also consumed, but it passed.
-Item 10 is now the next offline implementation phase. Items 10–13 grant no
-standing live or actuator authority.
+The combined item-10/11 deployment and qualification candidate is now the
+next offline review phase. Items 10–13 grant no standing live or actuator
+authority.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

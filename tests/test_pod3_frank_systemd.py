@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static host checks for the installation-disabled local Frank units."""
+"""Static host checks for the gated local Frank unit graph."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SYSTEMD = ROOT / "systemd"
+SYSUSERS = ROOT / "sysusers.d/eight-local-frank.conf"
 RUNTIME = SYSTEMD / "eight-local-frank-runtime.service"
 BRIDGE = SYSTEMD / "eight-local-frank-bridge.service"
 HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
@@ -16,8 +17,9 @@ FRANK = SYSTEMD / "eight-local-frank.service"
 ESTOP = SYSTEMD / "eight-local-frank-estop.service"
 WATCHDOG = SYSTEMD / "eight-local-frank-watchdog.service"
 MQTT = SYSTEMD / "eight-local-frank-mqtt.service"
+CONTROL_TARGET = SYSTEMD / "eight-local-frank-control.target"
 NAMESPACE_PROBE = SYSTEMD / "eight-local-frank-namespace-probe.service"
-CANDIDATE_UNITS = (
+CANDIDATE_SERVICES = (
     RUNTIME,
     BRIDGE,
     HARDWARE,
@@ -27,6 +29,7 @@ CANDIDATE_UNITS = (
     MQTT,
     NAMESPACE_PROBE,
 )
+CANDIDATE_UNITS = CANDIDATE_SERVICES + (CONTROL_TARGET,)
 DEPENDENCY_KEYS = {
     "After",
     "Before",
@@ -43,15 +46,39 @@ DEPENDENCY_KEYS = {
 class FrankSystemdTests(unittest.TestCase):
     def test_candidate_set_covers_every_local_frank_unit(self) -> None:
         discovered = set(SYSTEMD.glob("eight-local-frank*.service"))
+        discovered.update(SYSTEMD.glob("eight-local-frank*.target"))
         self.assertEqual(discovered, set(CANDIDATE_UNITS))
 
-    def test_all_candidate_units_have_no_install_section(self) -> None:
-        for path in CANDIDATE_UNITS:
+    def test_only_control_target_has_an_install_section(self) -> None:
+        for path in CANDIDATE_SERVICES:
             with self.subTest(path=path.name):
                 self.assertNotIn(
                     "[Install]",
                     path.read_text(encoding="utf-8"),
                 )
+        target = CONTROL_TARGET.read_text(encoding="utf-8")
+        self.assertEqual(target.count("[Install]"), 1)
+        self.assertIn("WantedBy=multi-user.target", target)
+
+    def test_control_target_is_marker_gated_and_excludes_estop(self) -> None:
+        text = CONTROL_TARGET.read_text(encoding="utf-8")
+        self.assertIn(
+            "ConditionPathExists="
+            "/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL",
+            text,
+        )
+        for unit in (RUNTIME, HARDWARE, WATCHDOG, BRIDGE, FRANK):
+            self.assertIn("Requires={}".format(unit.name), text)
+        self.assertIn("Wants={}".format(MQTT.name), text)
+        self.assertNotIn(ESTOP.name, text)
+        self.assertNotIn("ENABLE_REVIEWED_FRANK_ESTOP", text)
+
+    def test_mqtt_sysusers_contract_is_fixed_and_unprivileged(self) -> None:
+        self.assertEqual(
+            SYSUSERS.read_text(encoding="utf-8"),
+            'u eight-local-mqtt - "Eight Local MQTT adapter" '
+            "/nonexistent /usr/sbin/nologin\n",
+        )
 
     def test_explicit_unit_dependencies_form_a_closed_subgraph(self) -> None:
         candidate_names = {path.name for path in CANDIDATE_UNITS}

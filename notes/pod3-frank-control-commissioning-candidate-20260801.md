@@ -1,0 +1,135 @@
+# Frank Control Commissioning Candidate — 2026-08-01
+
+## Boundary
+
+The Pod is off. This is an offline candidate for one later, separately
+authorized attended session. It grants no authority to power the Pod, open
+SSH, install files, create markers, operate services, touch UART/I2C, send a
+control, contact the production broker, or change Home Assistant.
+
+The purpose is to avoid the prior one-bit-per-boot diagnostic loop. One
+fixed transaction performs the final read-only baseline, deployment,
+non-actuating topology qualification, independent e-stop qualification,
+one minimal expiry observation, broker/service checks, and complete teardown.
+Only a full exact PASS creates the boot activation link.
+
+## Fixed Host Inputs
+
+The host wrapper accepts only
+`--execute-one-reviewed-frank-control-commission`. It source-pins and reuses
+the prior reviewed command-14 SSH/key/known-hosts boundary, then pins the
+target transaction and its exact 31-artifact inventory.
+
+Two deployment files must be prepared outside Git at:
+
+```text
+/home/ubuntu/Downloads/pod3-mqtt-control/config.json
+/home/ubuntu/Downloads/pod3-mqtt-control/credentials.json
+```
+
+The directory must be UID/GID 1000 mode `0700`; both files must be UID/GID
+1000 mode `0600` and canonical JSON ending in one newline. Their exact
+schemas are:
+
+```json
+{"broker_host":"<stable RFC1918 IPv4>","broker_port":1883}
+```
+
+```json
+{"password":"<20-to-128-character private value>","username":"eight-local-pod3"}
+```
+
+The password remains only in the protected local file, the encrypted SSH
+stdin archive, transient root-only target staging, and the installed
+root:`eight-local-mqtt` mode-`0640` credential file. It is never printed,
+committed, placed in argv, or converted to a hash in the remote bootstrap.
+The Home Assistant-side account and exact ACL must be prepared separately;
+no HA change is part of this transaction.
+
+## One-Boot Sequence And Abort Rules
+
+Every phase is fixed. A failure stops the sequence; there is no automatic
+retry.
+
+1. **Platform preflight:** require slot-A root, unmounted P3, masked/inactive
+   stock services, no vendor hardware owner, inactive custom units, and no
+   activation marker or link. Failure occurs before custom activation.
+2. **Final read-only baseline:** pin the currently installed command-14
+   stack, create only its old marker, start its four units, accept one fresh
+   sequenced fully inactive status, prove Frank alive across a non-vacuous
+   descriptor scan with zero `/dev/i2c-1` descriptors, then stop only Frank
+   and the bridge. Failure stops all units and removes the marker.
+3. **Cold-state handoff:** retain the proven active runtime/hardware
+   one-shots, atomically install the reviewed control stack, create the exact
+   `eight-local-mqtt` sysusers identity and protected broker files, switch to
+   distinct control/e-stop markers, daemon-reload, and adopt the still-active
+   cold preparation. The hardware initializer is not run twice. A partial
+   install remains marker-disabled and requires power-off plus review.
+4. **Non-actuating lifecycle:** start watchdog/bridge/Frank, kill the bridge
+   once and require both Frank peers to recover with new PIDs, then force
+   repeated failure and require a visible bounded start-limit result before
+   resetting and recovering the pair. Any mismatch stops the session.
+5. **Independent e-stop:** require the reset-hold helper to succeed first
+   while Frank is alive, again with bridge and Frank dead, and finally by
+   killing the watchdog and observing its `OnFailure=` dispatch with both
+   peer units down. Each safe hold is readback-confirmed and explicitly
+   released only by the separate fixed release helper before continuing.
+6. **Broker probe:** as the exact unprivileged service identity, authenticate,
+   require MQTT `PINGRESP`, and disconnect. It publishes and subscribes to
+   nothing. Failure occurs before actuation.
+7. **Only actuation:** with MQTT still stopped, send exactly one left-side
+   native `+1` set through the privileged IPC service. The fixed lease is 30
+   seconds. Send status requests only, require a non-increasing countdown and
+   a fully inactive zero state within 36 seconds, before the independent
+   40-second watchdog. Any ambiguity attempts confirmed stop and the outer
+   transaction dispatches the e-stop before teardown.
+8. **MQTT service check:** start the adapter for five seconds, then stop it
+   and require the privileged stop-all helper to confirm idle. Retained
+   commands are rejected with the reviewed Retain-As-Published repair. Any
+   uncertainty dispatches the e-stop.
+9. **Boot enable:** only after all earlier checks, create the single
+   `multi-user.target.wants/eight-local-frank-control.target` link and prove
+   systemd reports it enabled. The e-stop remains deliberately uninstalled
+   from the boot graph.
+10. **Final teardown:** stop all ordinary custom units, retain at most 300
+    journal lines in a root-only bounded evidence file, remove all target
+    staging including credentials, and require an exact 20-line remote PASS
+    plus two fixed host PASS lines. The owner then powers the Pod off.
+
+If an actuation-capable phase fails, the transaction attempts the independent
+e-stop before ordinary teardown. If stop, evidence retention, activation
+cleanup, staging cleanup, SSH, or exact output validation is uncertain, the
+only disposition is `power-off-required`. The upstream smart plug remains
+the final fallback whenever software state is uncertain.
+
+## Deliberate One-Way Transition
+
+Deployment replaces the four old marker-gated unit files. The prior
+command-14 runner expects `ENABLE_REVIEWED_FRANK_READ_ONLY`, while the new
+units require `ENABLE_REVIEWED_FRANK_CONTROL`; it is not a fallback after
+replacement. This is deliberate. The transaction runs the final known-good
+read-only check before replacement and enables normal boot only after all new
+qualification phases pass.
+
+## Offline Verification
+
+The candidate adds:
+
+- `scripts/commission_pod3_frank_control_once.py`;
+- `scripts/run_pod3_frank_control_commission_once.py`;
+- fixed autonomous-expiry and broker probes;
+- the sole installable control target and exact sysusers declaration; and
+- focused artifact, flow, output, deployment-input, signal, systemd, probe,
+  and failure-path tests.
+
+The staging harness passes all six HUP/INT/TERM cases delivered to either the
+outer PID or its process group with exact 129/130/143 exits, staging removal,
+and no surviving transaction. The first full-suite run correctly failed four
+new expiry tests because a separately reloaded enum could violate the IPC
+module's exact type identity; importing `Side` through that same validating
+IPC module fixed the candidate. After adding the explicit preactivation
+ownership regression and the signal-harness synchronization fix, the current
+full suite is 723/723.
+
+Independent review of the exact candidate diff, including fault injection,
+is required before the owner can decide whether to authorize the session.

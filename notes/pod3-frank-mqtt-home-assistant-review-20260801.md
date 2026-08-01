@@ -98,5 +98,25 @@ MOSQUITTO_INTEROP_STATUS=pass
 
 This is real-broker wire interoperability with synthetic local inputs. It is
 not a production-ACL test, a Home Assistant UI test, a deployment result, or
-live authority. The repair and runner require independent review before they
-can be incorporated into the later attended-session candidate.
+live authority.
+
+## Retain-As-Published Follow-up Review
+
+The repair was committed and merged at
+`376dae32a1139d6195c935cba6e451da770990ba`. Independent review returned
+PASS with no blocking defects or findings. The reviewer:
+
+- decoded `0x05` and `0x0d` against MQTT 5.0 subscription-option semantics
+  and confirmed that only Retain As Published changes;
+- reproduced 29 focused tests, the 694-test full suite, 422/422 manifest
+  entries, generic systemd verification, and a clean diff;
+- confirmed the deterministic packet test fails against the prior byte and
+  passes the repaired byte; and
+- confirmed the integration runner explicitly checks both live retained
+  delivery and reconnect replay.
+
+The review host still lacked Mosquitto, so the real-broker result above
+remains a reported local result rather than an independently repeated one.
+The byte-level repair and its discriminating tests were independently
+verified. This closes the Block-2 retained-command defect but grants no
+deployment or live authority.

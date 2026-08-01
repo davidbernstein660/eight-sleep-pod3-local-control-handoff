@@ -180,8 +180,21 @@ that measurement.
   ephemeral real-Mosquitto run exposed one broker-semantic defect: the
   subscription did not request Retain As Published, so a newly published
   retained command was not recognizable as retained on its first live
-  delivery. The narrow offline follow-up changes only that subscription
-  option and adds a reproducible real-broker runner; it is not yet reviewed.
+  delivery. The one-byte repair was merged at `376dae3`; independent review
+  decoded the exact MQTT option bits, reproduced 29 focused and 694 full-suite
+  tests plus the 422-entry manifest and systemd verifier, and returned PASS
+  with no findings. Block 2 is now complete offline and remains undeployed.
+- The combined commissioning candidate performs the last known-good
+  read-only command-14 preflight before replacing the old marker-gated units,
+  retains the proven cold runtime/hardware preparation, and completes
+  deployment, non-actuating restart/start-limit checks, three independent
+  e-stop exercises, an authenticated no-publish broker probe, one fixed
+  left-side `+1` 30-second autonomous-expiry observation, a bounded MQTT
+  service check, enablement, evidence retention, and teardown in one boot.
+  The first full-suite run exposed and fixed an IPC enum-identity issue; the
+  corrected candidate passes 723 tests and all six direct-PID/process-group
+  staging signal cases. It has not been independently reviewed and grants no
+  live authority.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -193,14 +206,15 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review Real-Broker Retained-Command Follow-up
+## Single Next Action — Review Combined Commissioning Candidate
 
-Keep the Pod powered off. Independently review the exact unprivileged peer
-subscription change from `0x05` to `0x0d`, its deterministic packet
-assertion, and the ephemeral Mosquitto runner and recorded result in
-`notes/pod3-frank-mqtt-home-assistant-review-20260801.md`. Confirm that
-Retain As Published makes retained commands rejectable on both live delivery
-and reconnect replay without widening topics, commands, or authority.
+Keep the Pod powered off. Independently review the exact candidate described
+in `notes/pod3-frank-control-commissioning-candidate-20260801.md`. Confirm
+the cold read-only handoff, exact artifact/config staging, per-phase abort
+criteria, restart and e-stop fault paths, fixed minimal expiry probe, broker
+and MQTT boundaries, activation-last rule, full teardown, exact-output gate,
+and all six signal cases. Review must include mutation/fault checks rather
+than trusting the green suite alone.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -225,10 +239,11 @@ reviewed design and fresh owner authority.
 1. Changes A and B and privileged control/watchdog Block 1 are complete
    offline and independently reviewed. All remain undeployed.
 2. Unprivileged MQTT/Home Assistant Block 2 is complete offline and
-   independently reviewed at `14db575`. Its two native climate entities label
-   `current_temperature` as the documented level-derived effective value,
-   not a physical measurement, and expose native levels separately. A narrow
-   real-broker retained-command visibility repair is pending review.
+   independently reviewed at `14db575`; the later retained-command repair is
+   independently reviewed and merged at `376dae3`. Its two native climate
+   entities label `current_temperature` as the documented level-derived
+   effective value, not a physical measurement, and expose native levels
+   separately.
 3. Validate command 18 in an attended reset-protected test before exposing
    prime. Prime is not required to ship the initial climate-control surface.
 4. Add measured display-only temperatures for release 2. First inspect the

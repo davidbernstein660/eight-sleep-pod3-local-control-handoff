@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Tests for the fixed minimal autonomous-expiry commissioning probe."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import probe_pod3_frank_autonomous_expiry_once as probe  # noqa: E402
+
+
+def status(
+    remaining: int,
+    *,
+    target: int = 1,
+    water: bool = True,
+) -> dict[str, object]:
+    return {
+        "available": True,
+        "current_level_left": 0,
+        "current_level_right": 0,
+        "priming": False,
+        "result": "ok",
+        "schema": 1,
+        "seconds_remaining_left": remaining,
+        "seconds_remaining_right": 0,
+        "target_level_left": target,
+        "target_level_right": 0,
+        "water_level_ok": water,
+    }
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def wait(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class ExpiryProbeTests(unittest.TestCase):
+    def test_one_set_then_status_only_reaches_autonomous_zero(self) -> None:
+        responses = [
+            status(0, target=0),
+            status(30),
+            status(29),
+            status(8),
+            status(0),
+        ]
+        requests = []
+
+        def request(value):
+            requests.append(value)
+            return responses.pop(0)
+
+        clock = FakeClock()
+        result = probe._run_expiry_probe(
+            request,
+            monotonic=clock.monotonic,
+            wait=clock.wait,
+        )
+        self.assertEqual(result["FRANK_EXPIRY_STATUS"], "pass")
+        self.assertEqual(result["FRANK_EXPIRY_RECOVERY_STOP_SENT"], "no")
+        self.assertEqual(
+            [item.operation for item in requests],
+            ["status", "set", "status", "status", "status"],
+        )
+        self.assertEqual(requests[1].side.value, "left")
+        self.assertEqual(requests[1].level, 1)
+
+    def test_countdown_increase_fails_and_stop_can_be_confirmed(self) -> None:
+        responses = [
+            status(0, target=0),
+            status(20),
+            status(21),
+        ]
+        clock = FakeClock()
+        with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+            probe._run_expiry_probe(
+                lambda _value: responses.pop(0),
+                monotonic=clock.monotonic,
+                wait=clock.wait,
+            )
+        self.assertEqual(caught.exception.reason, "countdown-increased")
+        self.assertEqual(
+            probe._attempt_stop(lambda _request: status(0)),
+            "confirmed",
+        )
+
+    def test_no_expiry_before_deadline_fails_without_renewing(self) -> None:
+        operations = []
+
+        def request(value):
+            operations.append(value.operation)
+            if len(operations) == 1:
+                return status(0, target=0)
+            return status(30)
+
+        clock = FakeClock()
+        with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+            probe._run_expiry_probe(
+                request,
+                monotonic=clock.monotonic,
+                wait=clock.wait,
+            )
+        self.assertEqual(caught.exception.reason, "expiry-not-observed")
+        self.assertEqual(operations.count("set"), 1)
+        self.assertNotIn("stop", operations)
+        self.assertNotIn("stop-all", operations)
+
+    def test_initial_or_later_unsafe_status_fails_closed(self) -> None:
+        for responses, reason in (
+            ([status(0, target=0, water=False)], "initial-not-safe"),
+            (
+                [
+                    status(0, target=0),
+                    status(30),
+                    status(29, water=False),
+                ],
+                "status-became-unsafe",
+            ),
+        ):
+            with self.subTest(reason=reason):
+                clock = FakeClock()
+                with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+                    probe._run_expiry_probe(
+                        lambda _value: responses.pop(0),
+                        monotonic=clock.monotonic,
+                        wait=clock.wait,
+                    )
+                self.assertEqual(caught.exception.reason, reason)
+
+    def test_constants_preserve_watchdog_margin(self) -> None:
+        self.assertEqual(probe.PROBE_LEVEL, 1)
+        self.assertEqual(probe.FIXED_LEASE_SECONDS, 30)
+        self.assertEqual(probe.CLIENT_LIVENESS_SECONDS, 40)
+        self.assertLess(
+            probe.EXPIRY_DEADLINE_SECONDS,
+            probe.CLIENT_LIVENESS_SECONDS,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

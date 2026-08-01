@@ -47,9 +47,13 @@ fixed control socket, publishes two level-derived native climate entities
 plus bounded sensors, and clears renewal on broker/control loss. The MCU
 countdown is not yet proven to enforce autonomous expiry. No code is
 deployed. A later ephemeral real-Mosquitto run exposed a retained-command
-visibility defect; the narrow Retain As Published repair is the exact next
-review action. Any later powered or actuator-affecting step requires fresh
-owner authority.
+visibility defect; the narrow Retain As Published repair passed independent
+review and was merged at `376dae3`. The exact next action is independent
+review of the combined one-boot commissioning candidate, which preserves one
+last read-only command-14 check before deployment, qualifies restart and
+e-stop behavior without actuation, and only then runs one fixed 30-second
+minimal expiry observation. Any later powered or actuator-affecting step
+requires fresh owner authority after that review.
 
 ## Release Scope
 

@@ -51,6 +51,7 @@ for unit in \
   eight-local-frank-watchdog.service \
   eight-local-frank-mqtt.service \
   eight-local-frank-namespace-probe.service \
+  eight-local-frank-control.target \
   eight-local-frank.service
 do
   install -m 0644 "$REPO_ROOT/systemd/$unit" \
@@ -95,6 +96,7 @@ verify_output="$(
     eight-local-frank-watchdog.service \
     eight-local-frank-mqtt.service \
     eight-local-frank-namespace-probe.service \
+    eight-local-frank-control.target \
     eight-local-frank.service 2>&1
 )"
 verify_rc=$?

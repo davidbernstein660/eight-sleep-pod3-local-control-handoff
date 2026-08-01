@@ -21,6 +21,11 @@ another boot or retry. Do not power the Pod, SSH to it, create a marker,
 start any custom unit, mount a backup drive, attach J10, or execute the
 runner.
 
+The control/watchdog, e-stop topology, MQTT/Home Assistant adapter, and
+Retain-As-Published correction are now complete offline and independently
+reviewed. A single combined commissioning transaction exists only as an
+offline review candidate. Its presence does not modify this boundary.
+
 ## Offline Exit Gate
 
 Physical work remains blocked until all of these are true:
@@ -207,15 +212,46 @@ as an established failsafe.
    stop-all. A subsequent ephemeral real-Mosquitto run found that the
    subscription needed MQTT 5 Retain As Published to keep a newly published
    retained command recognizable on its first live delivery. The narrow
-   one-byte option repair and reproducible broker runner are pending
-   independent review. Everything remains undeployed and grants no live
-   authority.
+   one-byte option repair was merged at `376dae3`; independent review
+   reproduced 29 focused tests, the 694-test suite, the 422-entry manifest
+   and verifier, decoded the exact option bits, and returned PASS with no
+   findings. Everything remains undeployed and grants no live authority.
 4. Validate command 18 in a bounded attended test with independent reset and
    smart-plug fallback before exposing prime. Prime is not required for the
    initial climate entities.
 5. Pursue measured display-only temperatures after the Frank baseline is
    stable. Inspect protected Frank evidence first. Then separately choose and
    review either a local raw-stream sink or an external RX-only J10 tap.
+
+## Combined Commissioning Candidate
+
+The next offline review object is
+`notes/pod3-frank-control-commissioning-candidate-20260801.md`. If and only
+if its later exact commit receives independent PASS, the owner may separately
+decide whether to authorize one combined powered session. That session is
+fixed to this order:
+
+1. final read-only command-14 and zero-I2C-descriptor preflight using the
+   currently installed stack;
+2. same-boot cold-state handoff and atomic deployment;
+3. non-actuating restart recovery and visible start-limit qualification;
+4. e-stop proof with Frank alive, with bridge/Frank dead, and through
+   watchdog failure;
+5. authenticated no-publish MQTT broker probe;
+6. exactly one left-side native `+1`, fixed 30-second lease with status-only
+   polling to autonomous zero before the 40-second watchdog;
+7. brief MQTT service start followed by positively confirmed stop;
+8. boot-link creation only after all prior gates; then complete teardown,
+   bounded evidence retention, staging removal, owner power-off, and result
+   review.
+
+Each phase has a prewritten abort. There is no automatic retry. Any
+actuation ambiguity dispatches the independent e-stop before ordinary
+teardown; any remaining uncertainty requires the smart-plug power-off. The
+old read-only runner is deliberately unavailable after unit replacement, so
+its final check occurs first. Production broker address, dedicated
+credentials, and ACL must be supplied through the reviewed protected-file
+contract before any authorization decision.
 
 ## J10 Boundary
 
