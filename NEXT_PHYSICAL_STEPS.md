@@ -261,10 +261,18 @@ The canonical sanitized ACL artifact is
 runtime and defines four exact read topics and twenty-three exact write
 topics from the `eight-local-pod3` broker account's perspective, with no
 wildcards. The target accepts only a stable numeric RFC1918 broker address;
-the HAOS automatic-DHCP address is not sufficient until a reservation is
-confirmed. Production credential creation remains blocked until an
-owner-approved secret handoff can place the same value in the broker and the
-protected host input without chat, Git, argv, or ordinary terminal output.
+the owner has now confirmed its Firewalla reservation. The owner also
+confirmed KeePass as the encrypted handoff between the broker and protected
+host input. The read-only HA cutover preflight reported PASS with
+current-client preservation, exact ACL rendering, rollback, and
+delivery-based positive/negative checks. It is recorded in
+`notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`.
+
+That result grants no provisioning authority. The later cutover must store
+only a locally derived password hash in add-on options with
+`password_pre_hashed: true`; every ACL probe must be non-retained, and
+SUBACK/PUBACK alone is not acceptance evidence. Chat, Git, argv, and ordinary
+terminal output remain forbidden for the plaintext credential.
 
 ## J10 Boundary
 

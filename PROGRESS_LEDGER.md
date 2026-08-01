@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: HA broker handoff; Pod off; no live authority.
-Next completion target: validate exact ACL, stable address, and secret channel.
+Current phase: commissioning and HA handoff review; Pod off; no live authority.
+Next completion target: independent review and merge of the final handoff.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

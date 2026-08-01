@@ -76,6 +76,12 @@ Chat, Git, issue text, command-line arguments, and ordinary terminal output
 are forbidden. Do not generate the production secret until that channel and
 the stable broker address are confirmed.
 
+Those prerequisites are now owner-confirmed, and the HA agent's read-only
+cutover preflight reported PASS. The sanitized disposition is
+`notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`. It does not grant
+broker provisioning authority. The broker cutover remains a separate,
+owner-authorized operation before this Pod transaction may be considered.
+
 ## One-Boot Sequence And Abort Rules
 
 Every phase is fixed. A failure stops the sequence; there is no automatic

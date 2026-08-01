@@ -868,6 +868,17 @@ wildcards. Its test derives the inventory and QoS/retain semantics from the
 reviewed runtime so an ACL based only on discovery documents cannot omit the
 additional published state topics.
 
+The later read-only HA-side cutover preflight reported PASS and is recorded
+without deployment identities or secret values in
+`notes/pod3-ha-mosquitto-cutover-preflight-20260801.md`. The owner confirmed
+the stable-address reservation and KeePass handoff. The future cutover
+preserves the current client set, excludes an obsolete historical identity,
+stores only a locally derived password hash with
+`password_pre_hashed: true`, and validates ACLs by observed delivery and
+non-delivery with independent clients. QoS and retain semantics remain
+runtime requirements rather than ACL claims. No broker change or restart is
+authorized by that preflight.
+
 Privileged control/watchdog Block 1 passed independent review at `95d4bf4`.
 The unprivileged MQTT/Home Assistant Block 2 passed independent review at
 `14db575` and implements the above surface with eight retained discovery
