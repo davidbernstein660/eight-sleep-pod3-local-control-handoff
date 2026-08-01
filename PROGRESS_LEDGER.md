@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: offline command-14 transaction hardening.
-Next completion target: `NEXT_PHYSICAL_STEPS.md` gates 2–5 and 8–10.
+Current phase: offline exit gate complete; no live authority granted.
+Next completion target: separately authorized attended command-14 transaction.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -29,3 +29,13 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   fixture status 2, 583 tests, and 379/379 manifest entries; independent
   loaded capture repetition, fixture inspection, fault injection, and review
   returned PASS (Claude).
+- 2026-08-01 — `NEXT_PHYSICAL_STEPS.md` offline exit gates 2–10 and 13
+  completed — commit `6b81c56` — 51 focused tests,
+  `python3 -B -m unittest discover -s tests -p 'test_*.py'`,
+  `tests/verify_pod3_frank_systemd.sh`, and
+  `sha256sum --check --quiet MANIFEST.sha256` — 603 tests, verifier PASS,
+  and 382/382 manifest entries; independent review reproduced the gates and
+  fault-injected all six direct-PID/process-group signal cases with exact
+  129/130/143 exits, complete cleanup, and no survivors, then returned PASS
+  (Claude). Together with the prior entries, all 13 offline exit gates are
+  satisfied; this records readiness only and grants no live authority.

@@ -1,21 +1,26 @@
 # Next Physical Steps
 
-## Current Boundary — 2026-07-31
+## Current Boundary — 2026-08-01
 
 **There is no authorized physical or Pod-side next step.**
 
-The namespace gate, persistent installation, bridge diagnosis, target import
-probe, and offline Python compatibility fix are historical completions. Frank
-has not successfully started, command 14 has not returned live status, and the
-committed transaction failed independent review before execution.
+All 13 offline exit gates are satisfied. Gates 2–10 and 13 passed independent
+review at `6b81c56`; the earlier reviewed commits shown below cover gates 1,
+11, and 12. This is readiness evidence, not live authority. Frank has not
+successfully started and command 14 has not returned live status.
 
-Do not power-cycle for commissioning, SSH to stage the transaction, create its
-marker, start any custom unit, mount a backup drive, attach J10, or execute the
-current runner.
+Until the owner grants fresh authority for the exact reviewed transaction, do
+not power-cycle for commissioning, SSH to stage it, create its marker, start
+any custom unit, mount a backup drive, attach J10, or execute the runner.
 
 ## Offline Exit Gate
 
 Physical work remains blocked until all of these are true:
+
+**Completed:** all 13 conditions below are satisfied by the reviewed commits
+and verification recorded in `PROGRESS_LEDGER.md`. The list remains the
+acceptance mapping for the reviewed transaction, not standing permission to
+run it.
 
 1. **Completed and independently reviewed at `5c64c2a`:** both passive Frozen
    capture tools verify descriptor identity/access, set
@@ -60,7 +65,9 @@ Physical work remains blocked until all of these are true:
     verifier reports `PASS`, not `SKIP`, against that generic graph; this is
     offline syntax/order lint and does not claim to detect Pod-specific name
     collisions or external live enablement links; and
-13. the exact code and procedure receive independent review PASS.
+13. **Completed and independently reviewed at `6b81c56`:** the exact code
+    and procedure received PASS, including targeted fault injection of direct
+    and process-group HUP, INT, and TERM delivery.
 
 Gate 1 repaired offline capture correctness and removed the long known
 kernel-echo window. It does not certify either helper as physically

@@ -8,7 +8,7 @@ that measurement.
 
 # Start Here
 
-## Current State — 2026-07-31
+## Current State — 2026-08-01
 
 - The selected hybrid path is stock Frank connecting to the owner bridge at
   `/run/eight-local/dac.sock`, followed by a separate unprivileged MQTT
@@ -39,13 +39,14 @@ that measurement.
   preflight.
 - The current branch replaces the nine static installed-runner assertions
   with an executable transaction/staging harness and adds fresh sequence/time
-  status fields plus bounded identity-free bridge failure classes. Independent
-  review passed gates 2 and 4–10 at `0504892` but demonstrated that a signal
-  sent only to the outer staging-shell PID could return zero and leave a
-  blocking child alive. The narrow follow-up gives the staging layer explicit
-  129/130/143 outcomes, terminates and reaps its owned transaction group, and
-  tests all three signals by direct-PID and process-group delivery. It remains
-  offline-only pending targeted review of that follow-up.
+  status fields plus bounded identity-free bridge failure classes.
+  Independent review passed gates 2 and 4–10 at `0504892` and identified a
+  gate-3 signal defect. Follow-up `6b81c56` gives the staging layer explicit
+  129/130/143 outcomes and terminates and reaps its owned transaction group.
+  Targeted independent fault injection passed all three signals by direct-PID
+  and process-group delivery with complete cleanup and no survivors. Gates
+  2–10 and 13 therefore passed review at `6b81c56`; together with the earlier
+  reviewed work, all 13 offline exit gates are satisfied.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -58,9 +59,8 @@ that measurement.
   separate reviewed decision.
 - Frank has not successfully started under the custom stack. No live command
   14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
-- Independent review found the preceding command-14 runner unsafe to execute.
-  The replacement has a partial offline PASS as described above but no live
-  authority.
+- The preceding command-14 runner remains retired. Its reviewed replacement
+  has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
   small reviewed commits and push promptly, or move the working tree to
   persistent storage before larger implementation work.
@@ -70,40 +70,19 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Finish Offline Verification And Review Only
+## Single Next Action — Owner Authorization Decision
 
-Finish local verification and targeted independent review of the staging
-signal follow-up. The complete reviewed change must:
+The offline exit gate is complete. Decide whether to grant fresh, explicit
+authority for the one attended command-14-only transaction defined in
+`NEXT_PHYSICAL_STEPS.md`. Authorization must cover the exact reviewed commit
+and separately acknowledge the power cycle, SSH/staging, marker, service,
+UART/I2C, evidence, teardown, and final power-off boundary.
 
-1. make cleanup precede evidence output and bound service stop and journal
-   collection;
-2. arm cleanup before marker creation and give signals explicit failing exit
-   status;
-3. install the core by verified same-filesystem atomic rename;
-4. verify the pinned stock Frank binary, machine configuration, stock unit,
-   installed helpers, units, candidate core, and staged transaction;
-5. replace the vacuous `/proc/$pid/fd/*` scan with a positive live-process
-   gate and character-device identity comparison, rechecking Frank afterward;
-6. require correct `ActiveState` and `SubState` and a fresh, sequenced status;
-7. log bounded bridge failure reasons without status values or identity;
-8. capture raw journals only into protected bounded evidence and print only an
-   allowlisted/redacted summary;
-9. define and test both failure cleanup and success teardown; and
-10. replace the nine static runner assertions with executable success,
-    failure, signal, stale-status, missing-process, and cleanup tests,
-    explicitly replacing
-    `test_success_is_explicit_and_leaves_services_active`, which enforces the
-    retired leave-active behavior.
-
-The generic systemd verifier remains required offline syntax/order lint.
-Pod-specific name collisions and unexpected live enablement links must be
-checked read-only in the later authorized commissioning preflight; that
-higher-fidelity check does not require or justify touching the backup drive.
-Then run the focused and full suites and obtain independent review of the
-exact diff.
-
-No power cycle, SSH session, staging, service action, or command-14
-commissioning belongs in this step.
+Until that authority is granted, do not power-cycle, open an SSH session,
+stage files, create the marker, operate services, run command 14, or touch the
+backup drive. Pod-specific unit-name collisions and unexpected live
+enablement links remain a read-only preflight inside the later authorized
+transaction; they do not justify touching the backup drive.
 
 ## Later Live Gate
 

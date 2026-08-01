@@ -4,8 +4,7 @@ Date: 2026-07-31
 
 Review base: `90ceebf`
 
-Status: gates 2 and 4–10 independently passed; gate-3 follow-up awaiting
-targeted review; no live authority
+Status: gates 2–10 and 13 independently passed at `6b81c56`; no live authority
 
 ## Independent Review — 2026-08-01
 
@@ -35,6 +34,22 @@ not mixed into the targeted gate-3 repair: removal/relocation of the retired
 monolithic implementation's unreachable body, reconciliation of historical
 key-derived hashes with `PUSH_SCOPE.md` wording, and clarification or
 tightening of the pattern-based remote-output allowlist.
+
+### Targeted Gate-3 Re-review
+
+Claude independently reviewed `0504892..6b81c56` and fault-injected HUP, INT,
+and TERM against both the outer bootstrap PID and its process group. All six
+cases returned the exact 129/130/143 status in about 0.01 seconds, removed all
+staged and fixed artifacts, and left no transaction or worker survivor.
+
+The reviewer also checked the background-wait change outside the signal
+cases: a clean transaction still returned zero, an ordinary status 7 still
+propagated, and a TERM-ignoring child was killed after the configured
+escalation interval and cleaned up. The staging module passed 13 tests, the
+focused set passed 51, the full suite passed 603, the systemd verifier
+reported PASS, and all 382 manifest entries verified. Gate 3 and the exact
+procedure review in gate 13 therefore passed. No live authority follows from
+this offline disposition.
 
 ## Scope
 
