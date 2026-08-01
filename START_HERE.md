@@ -66,6 +66,13 @@ that measurement.
   `indeterminate` when none occur. Its host wrapper permits only the ten-line
   validated classifier result to cross SSH; raw evidence never leaves the
   Pod.
+- The classifier and host owner at `3df372f` received independent review
+  PASS. The reviewer reproduced 21 focused tests, the 624-test full suite,
+  the 388-entry manifest, and the systemd verifier, then rejected fourteen
+  adversarial summaries. The six counts form an accepted bounded outward
+  channel. `indeterminate` means only that no recognized token survived in
+  the retained bounded file; it neither proves another cause nor authorizes
+  raw retrieval or retry.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -90,21 +97,16 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Offline Evidence Classifier
+## Single Next Action — Review And Merge The Classifier Checkpoint
 
-Keep the Pod powered off. Verify and independently review
-`scripts/classify_pod3_frank_command14_evidence.py`, its fixed SSH owner
-`scripts/run_pod3_frank_command14_evidence_classifier_once.py`, and their
-executable tests. They may report only bounded counts of the bridge's existing
-allowlisted protocol, transport, and fatal failure categories. They must
-permit `indeterminate` and must report the vanished volatile status shape as
-`not-retained`, not infer it.
+Keep the Pod powered off. Independently review this documentation-only record
+of the classifier PASS, then merge the reviewed classifier checkpoint. Only
+after that merge may the owner separately decide whether to authorize one
+powered classifier run.
 
-Only after that offline review may the owner separately decide whether to
-authorize one powered classifier run. Only its validated fixed output—not the
-raw evidence file—may cross SSH. Do not power-cycle, open an SSH session,
-operate a service, rerun command 14, or touch the backup drive under the
-consumed authorization.
+That later run may return only the validated fixed output—not the raw evidence
+file. Do not power-cycle, open an SSH session, operate a service, rerun command
+14, or touch the backup drive under the consumed authorization.
 
 ## Later Live Gate
 

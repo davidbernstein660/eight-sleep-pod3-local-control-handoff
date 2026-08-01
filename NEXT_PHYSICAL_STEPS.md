@@ -100,12 +100,16 @@ traffic, or rejection of a present status document. Raw protected evidence
 must not be pasted into an AI or committed.
 
 Next, define and independently review an identity-safe, fixed-output
-classifier for that retained evidence. The candidate reports exact reviewed
-failure-token counts, permits `indeterminate`, and reports the lost volatile
-status shape only as `not-retained`. Any later powered retrieval means only
+classifier for that retained evidence. **Completed and independently reviewed
+at `3df372f`:** it reports exact reviewed failure-token counts, permits
+`indeterminate`, and reports the lost volatile status shape only as
+`not-retained`. The six counts are an accepted bounded outward channel.
+
+After the reviewed checkpoint is merged, any powered retrieval means only
 running that classifier and receiving its validated fixed output; it never
-means copying raw evidence. It requires fresh authority. A command-14 retry
-remains blocked.
+means copying raw evidence. It requires fresh authority. `indeterminate`
+means only that no recognized token survived in the bounded retained file,
+not that another cause is proven. A command-14 retry remains blocked.
 
 ## Work After Command 14
 

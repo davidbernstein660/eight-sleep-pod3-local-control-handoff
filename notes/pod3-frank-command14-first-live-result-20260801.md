@@ -117,7 +117,8 @@ described in
 The run's status document lived only in `/run` and was not retained, so the
 classifier must report its shape as `not-retained`. It reports bounded counts
 of only already-allowlisted bridge failure tokens and permits
-`indeterminate`. Only its validated fixed output may cross a later separately
-authorized SSH boundary; the raw evidence file may not. A retry remains
-blocked until the failure is established and any correction independently
-passes review.
+`indeterminate`. Classifier commit `3df372f` received independent review PASS.
+Only its validated fixed output may cross a later separately authorized SSH
+boundary; the raw evidence file may not. An indeterminate result proves no
+alternative cause. A retry remains blocked until the failure is established
+and any correction independently passes review.

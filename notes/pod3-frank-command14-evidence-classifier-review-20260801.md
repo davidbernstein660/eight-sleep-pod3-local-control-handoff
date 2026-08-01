@@ -2,7 +2,7 @@
 
 Date: 2026-08-01
 
-Status: offline candidate awaiting independent review; no live authority
+Status: independent review PASS at `3df372f`; no live authority; merge pending
 
 ## Trigger
 
@@ -114,6 +114,35 @@ status value, label, arbitrary exception, or raw journal text is emitted.
   authorizes raw retrieval or command-14 retry.
 - The status-shape loss can be corrected only prospectively in a separately
   reviewed future transaction; it cannot be recovered for this run.
+
+## Independent Review
+
+Claude independently resolved `f741194..3df372f`, reproduced the 21 focused
+tests, 624-test full suite, 388-entry manifest, systemd verifier, and clean
+diff, and returned PASS. The review verified the no-follow traversal and
+metadata gates, exact bounds and six-token vocabulary, Python 3.9
+compatibility, no target mutation, strict SSH/source pins, fixed status-shape
+value, and count-derived classification.
+
+Fourteen adversarial summaries were exercised independently. Inconsistent
+classifications, noncanonical or excessive counts, unknown classifications,
+failed-status smuggling, extra or duplicate keys, appended raw lines, and an
+inferred four-key status shape were all rejected.
+
+The six integers in `[0, 200]` are an accepted bounded outward channel. The
+derived classification adds no independent choice. This is the deliberate
+disclosure needed to diagnose the retained evidence and must not be expanded
+without review.
+
+Pre-decided `indeterminate` disposition:
+
+- it proves only that none of the six exact recognized tokens survived in
+  the retained bounded file;
+- it does not prove that the bridge wrote a particular status shape, rule out
+  bounded-tail omission, establish a schema/freshness cause, or authorize raw
+  evidence access; and
+- it stops the live path and returns diagnosis to a new offline-reviewed
+  design. It never authorizes command-14 retry.
 
 ## Required Verification
 

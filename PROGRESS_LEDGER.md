@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: first command-14 run failed closed; Pod off; no live authority.
-Next completion target: independent review of fixed-output evidence classifier.
+Current phase: evidence classifier passed review; Pod off; no live authority.
+Next completion target: review this record and merge the classifier checkpoint.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -39,3 +39,10 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   129/130/143 exits, complete cleanup, and no survivors, then returned PASS
   (Claude). Together with the prior entries, all 13 offline exit gates are
   satisfied; this records readiness only and grants no live authority.
+- 2026-08-01 — fixed-output command-14 evidence classifier completed —
+  commit `3df372f` — 21 focused tests,
+  `python3 -B -m unittest discover -s tests -p 'test_*.py'`, and
+  `sha256sum --check --quiet MANIFEST.sha256` — 624 tests and 388/388
+  manifest entries; independent metadata/path review and fourteen adversarial
+  output-parser cases returned PASS (Claude). Raw evidence remains on the
+  powered-off Pod, and this review grants no retrieval authority.
