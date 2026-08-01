@@ -8,8 +8,10 @@ import importlib.util
 import inspect
 import os
 import pathlib
+import stat
 import subprocess
 import sys
+import types
 import unittest
 from unittest import mock
 
@@ -431,6 +433,44 @@ class FrankPcalControlTests(unittest.TestCase):
                 ),
             ):
                 self.assertEqual(module._find_forbidden_executables(), [202])
+
+    def test_reset_hold_platform_accepts_bridge_and_frank_both_absent(
+        self,
+    ) -> None:
+        device = types.SimpleNamespace(
+            st_mode=stat.S_IFCHR,
+            st_rdev=os.makedev(HOLD.I2C_MAJOR, HOLD.I2C_MINOR),
+        )
+
+        def read_text(path: str) -> str:
+            if path == "/proc/cmdline":
+                return "root=/dev/mmcblk2p1 ro"
+            if path == HOLD.I2C_ADAPTER_NAME_PATH:
+                return HOLD.I2C_ADAPTER_NAME
+            raise AssertionError("unexpected read: {}".format(path))
+
+        with (
+            mock.patch.object(HOLD.sys, "argv", ["estop"]),
+            mock.patch.object(HOLD.os, "geteuid", return_value=0),
+            mock.patch.object(HOLD, "_validate_uapi_layout"),
+            mock.patch.object(HOLD, "_read_text", side_effect=read_text),
+            mock.patch.object(HOLD, "_require_exact_mask"),
+            mock.patch.object(
+                HOLD,
+                "_find_forbidden_executables",
+                return_value=[],
+            ),
+            mock.patch.object(HOLD.os, "lstat", return_value=device),
+            mock.patch.object(
+                HOLD.os.path,
+                "realpath",
+                return_value=HOLD.I2C_SYSFS_DEVICE,
+            ),
+            mock.patch.object(HOLD, "_require_no_kernel_binding"),
+        ):
+            observed = HOLD._validate_fixed_platform()
+
+        self.assertIs(observed, device)
 
     def test_production_clis_reject_arguments_before_platform_access(self) -> None:
         cases = (

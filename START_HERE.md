@@ -31,7 +31,8 @@ that measurement.
 - The reviewed systemd verifier at `6d94bea` defaults to a checked-in, non-Pod
   fixture containing the generic target set from Debian systemd 247. It
   fails with status 2 if that fixture is absent and passed independent
-  verification and fault injection. The five candidate units have no
+  verification and fault injection. The then-current five candidate units
+  have no
   `[Install]` section and all explicit dependencies
   stay in their closed `eight-local-frank-*` subgraph. This generic check does
   not prove absence of a Pod-specific unit-name collision or external live
@@ -136,7 +137,8 @@ that measurement.
   the custom stack, and the same transaction observed zero Frank
   `/dev/i2c-1` descriptors at its reviewed boundary. No actuator command,
   positive stop, lease, MQTT path, or Home Assistant entity has been tested.
-- Control-core Change A is now an offline candidate. It reduces the accepted
+- Control-core Change A passed independent review and was merged at
+  `fa939bb`. It reduces the accepted
   thermal lease ceiling from 7200 to 900 seconds and replaces both
   `set_side_level()` fire-and-forget recovery writes with the existing
   positively confirmed `stop_side()` path. The focused fault matrix covers
@@ -144,6 +146,11 @@ that measurement.
   active/unconfirmed recovery. The reported MCU countdown is not yet proof
   that Frozen autonomously expires actuation; the first attended actuation
   test must establish that before release 1.
+- Change B is now an offline review candidate. Its sixth custom unit is a
+  separately marker-gated direct-I2C e-stop with no dependency on the bridge
+  or Frank. The bridge and Frank are mutually bound, both restart on failure,
+  and both stop retrying after three starts in 60 seconds. The candidate does
+  not yet add watchdog dispatch, deployment, or live authority.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -155,13 +162,13 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review Control-Core Change A
+## Single Next Action — Review E-Stop/Topology Change B
 
-Keep the Pod powered off. Independently review the 900-second enforcement,
-both positively confirmed recovery-stop branches, the fault-injection tests,
-the current installed/candidate pin transition, and the autonomous-expiry
-test requirement in
-`notes/pod3-frank-control-core-hardening-candidate-20260801.md`.
+Keep the Pod powered off. Independently review the distinct-marker,
+stack-independent direct-I2C e-stop unit, the mocked bridge/Frank-absent
+platform case, mutual bridge/Frank binding, explicit restart limits, generic
+systemd-247 graph result, and smart-plug escalation boundary in
+`notes/pod3-frank-estop-topology-candidate-20260801.md`.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -183,9 +190,10 @@ reviewed design and fresh owner authority.
 
 ## Release Work After Command 14
 
-1. Build the control and safety layer: positively confirmed stop, an
-   independent I2C e-stop unit, smart-plug escalation, corrected service
-   restart behavior, and liveness-renewed leases no longer than 900 seconds.
+1. Independently review Change B. Change A is complete; the current offline
+   candidate adds the independent I2C e-stop and bounded paired restart
+   topology. Lease renewal and automatic watchdog dispatch remain future
+   control-service work.
 2. Put MQTT in a separate unprivileged, identity-blind process and publish two
    native climate entities. For release 1, `current_temperature` is the
    documented level-to-degree conversion used by Free Sleep, not a physical

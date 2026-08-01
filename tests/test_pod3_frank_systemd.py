@@ -13,12 +13,14 @@ RUNTIME = SYSTEMD / "eight-local-frank-runtime.service"
 BRIDGE = SYSTEMD / "eight-local-frank-bridge.service"
 HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
 FRANK = SYSTEMD / "eight-local-frank.service"
+ESTOP = SYSTEMD / "eight-local-frank-estop.service"
 NAMESPACE_PROBE = SYSTEMD / "eight-local-frank-namespace-probe.service"
 CANDIDATE_UNITS = (
     RUNTIME,
     BRIDGE,
     HARDWARE,
     FRANK,
+    ESTOP,
     NAMESPACE_PROBE,
 )
 DEPENDENCY_KEYS = {
@@ -34,6 +36,10 @@ DEPENDENCY_KEYS = {
 
 
 class FrankSystemdTests(unittest.TestCase):
+    def test_candidate_set_covers_every_local_frank_unit(self) -> None:
+        discovered = set(SYSTEMD.glob("eight-local-frank*.service"))
+        self.assertEqual(discovered, set(CANDIDATE_UNITS))
+
     def test_all_candidate_units_have_no_install_section(self) -> None:
         for path in CANDIDATE_UNITS:
             with self.subTest(path=path.name):
@@ -63,6 +69,18 @@ class FrankSystemdTests(unittest.TestCase):
                     "/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY",
                     text,
                 )
+
+        estop_text = ESTOP.read_text(encoding="utf-8")
+        self.assertNotIn("[Install]", estop_text)
+        self.assertIn(
+            "ConditionPathExists="
+            "/etc/eight-local/ENABLE_REVIEWED_FRANK_ESTOP",
+            estop_text,
+        )
+        self.assertNotIn(
+            "ENABLE_REVIEWED_FRANK_READ_ONLY",
+            estop_text,
+        )
 
     def test_runtime_preparer_is_separate_and_root_only(self) -> None:
         text = RUNTIME.read_text(encoding="utf-8")
@@ -198,10 +216,73 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertNotIn("/dev/i2c", text)
         self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
 
+    def test_frank_and_bridge_are_a_bounded_restart_pair(self) -> None:
+        bridge_text = BRIDGE.read_text(encoding="utf-8")
+        frank_text = FRANK.read_text(encoding="utf-8")
+        self.assertIn(
+            "BindsTo=eight-local-frank.service",
+            bridge_text,
+        )
+        self.assertIn(
+            "BindsTo=eight-local-frank-bridge.service",
+            frank_text,
+        )
+        self.assertIn(
+            "Before=eight-local-frank.service",
+            bridge_text,
+        )
+        self.assertIn(
+            "After=eight-local-frank-hardware.service "
+            "eight-local-frank-bridge.service",
+            frank_text,
+        )
+        for text in (bridge_text, frank_text):
+            self.assertIn("Restart=on-failure", text)
+            self.assertIn("RestartSec=5", text)
+            self.assertIn("StartLimitIntervalSec=60", text)
+            self.assertIn("StartLimitBurst=3", text)
+
+    def test_estop_is_root_only_direct_i2c_and_stack_independent(self) -> None:
+        text = ESTOP.read_text(encoding="utf-8")
+        self.assertIn("Type=oneshot", text)
+        self.assertIn("User=root", text)
+        self.assertIn("Group=root", text)
+        self.assertIn("RemainAfterExit=yes", text)
+        self.assertIn("SyslogIdentifier=eight-local-frank-estop", text)
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/"
+            "hold_pod3_frank_frozen_reset_once.py",
+            text,
+        )
+        self.assertIn("StandardOutput=null", text)
+        self.assertIn("DevicePolicy=closed", text)
+        self.assertIn("DeviceAllow=/dev/i2c-1 rw", text)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
+        dependency_keys = {
+            line.partition("=")[0]
+            for line in text.splitlines()
+            if "=" in line
+        } & DEPENDENCY_KEYS
+        self.assertEqual(dependency_keys, set())
+        for forbidden in (
+            "Restart=",
+            "ExecStop=",
+            "ttymxc",
+            "run_pod3_frank_read_only_service.py",
+            "frankenfirmware",
+            "eight-local-frank-bridge.service",
+            "eight-local-frank.service",
+            "AF_INET",
+            "mqtt",
+        ):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, text)
+
     def test_no_unit_enables_or_contacts_network_or_vendor_dependencies(self) -> None:
         combined = "\n".join(
             path.read_text(encoding="utf-8")
-            for path in (RUNTIME, BRIDGE, HARDWARE, FRANK)
+            for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, ESTOP)
         )
         for forbidden in (
             "WantedBy=",

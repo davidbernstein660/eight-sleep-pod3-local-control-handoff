@@ -1,7 +1,7 @@
 # Progress Ledger
 
 Current phase: offline control-and-safety layer; Pod off; no live authority.
-Next completion target: independent review of control-core Change A.
+Next completion target: independent review of e-stop/topology Change B.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -59,3 +59,9 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   owner-confirmed power-off; 392/392 manifest and clean diff independently
   reproduced, result claims traced to the merged success gate, and review
   returned PASS (Claude). No actuation or further live authority is granted.
+- 2026-08-01 — control-core Change A completed — commit `fa939bb` — 63
+  focused tests, 632 full-suite tests, systemd/shell/Python-3.9 checks, and
+  393/393 manifest entries; independent boundary probes, four recovery-stop
+  fault cases, and old-core discrimination returned PASS with no findings
+  (Claude). The 900-second request ceiling is established; autonomous MCU
+  expiry remains an attended-test requirement, not an established failsafe.

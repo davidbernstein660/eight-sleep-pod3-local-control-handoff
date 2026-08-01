@@ -29,6 +29,20 @@ CUSTOM_UNITS = (
     "eight-local-frank-bridge.service",
     "eight-local-frank.service",
 )
+RETAINED_UNIT_PINS = {
+    "eight-local-frank-runtime.service": (
+        "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228"
+    ),
+    "eight-local-frank-hardware.service": (
+        "e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38"
+    ),
+    "eight-local-frank-bridge.service": (
+        "fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4"
+    ),
+    "eight-local-frank.service": (
+        "14a2cdb741b154776d86f1f773efae6ed9005063ba5c11f950db69251fccaf17"
+    ),
+}
 RETAINED_HELPERS = (
     "prepare_pod3_frank_runtime_once.py",
     "pod3_frank_unix_runtime.py",
@@ -509,6 +523,10 @@ class TransactionHarness:
                 "b6bc4ffabd02d3641621bae8ba7a367"
             ): hashlib.sha256(self.stock_unit.read_bytes()).hexdigest(),
         }
+        for name, retained_digest in RETAINED_UNIT_PINS.items():
+            synthetic_hashes[retained_digest] = hashlib.sha256(
+                (self.unit_dir / name).read_bytes()
+            ).hexdigest()
         for old, new in synthetic_hashes.items():
             text = self._replace_once(text, old, new)
 
@@ -633,6 +651,7 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
         self.assertEqual(syntax.returncode, 0, syntax.stderr)
         text = SCRIPT.read_text(encoding="ascii")
         self.assertIn(TOKEN, text)
+        self.assertEqual(set(RETAINED_UNIT_PINS), set(CUSTOM_UNITS))
         for digest in (
             hashlib.sha256(CORE.read_bytes()).hexdigest(),
             hashlib.sha256(BRIDGE.read_bytes()).hexdigest(),
@@ -642,6 +661,7 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
             "0cebfa9f2e1e3b73c43cffc59d5a3470",
             "72f297c5c4a0a6a22809bded714f3e650"
             "b6bc4ffabd02d3641621bae8ba7a367",
+            *RETAINED_UNIT_PINS.values(),
         ):
             self.assertIn(digest, text)
         self.assertIn("mv -f \"$CORE_TEMP\" \"$CORE_PATH\"", text)

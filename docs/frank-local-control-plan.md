@@ -435,7 +435,7 @@ This is simpler and stronger than a UART proxy. No proxy is selected.
 The present custom-unit candidate contains the directory barrier, removes
 `CAP_SYS_ADMIN`, permits only the two known UART device nodes, and performs
 negative pre-start checks for all four selected Frozen/Sensor bundle names.
-The five candidate unit files have no `[Install]` section, and every explicit
+The six candidate unit files have no `[Install]` section, and every explicit
 dependency edge stays inside their closed `eight-local-frank-*` subgraph. A
 checked-in non-Pod fixture pins the 66 generic target files and aliases from
 Debian's systemd 247 package. Host `systemd-analyze verify` passes against
@@ -448,7 +448,8 @@ not committed, so its SHA-256 is a provenance claim rather than a test-time
 re-download verification; `MANIFEST.sha256` pins the reviewed extracted
 target content.
 
-The command-14-only failure posture is intentionally conservative:
+The preceding command-14-only failure posture was intentionally
+conservative, but unsuitable for actuation:
 
 - `BindsTo=eight-local-frank-bridge.service` deactivates Frank when the
   bridge fails;
@@ -466,13 +467,24 @@ The command-14-only failure posture is intentionally conservative:
   evidence. Network isolation rests on the previously validated Firewalla
   permanent-MAC policy, which must be reconfirmed before commissioning.
 
-This restart posture is acceptable only while no actuator command exists.
-Once thermal leases are exposed, a bridge crash can stop Frank while the
-Frozen MCU continues its last finite lease. The bridge may restart alone,
-leaving no Frank command channel. Before release-1 actuation, revise and
-test the Frank/bridge lifecycle, use a liveness-renewed operational lease no
-longer than 900 seconds, and keep the independently triggerable I2C e-stop and
-smart plug outside the network-facing process.
+Change B makes the bridge and Frank a mutually bound restart pair. Both use
+`Restart=on-failure`, a five-second delay, and an explicit three-starts-per-
+60-seconds limit. A crash of either deactivates its peer; restarting either
+pulls the pair back together; and repeated failure ends in a visible failed
+state rather than an indefinite loop. The checked-in systemd-247 verifier
+uses the pinned generic target fixture and accepts this graph without an
+ordering cycle; it does not execute the Pod's systemd binary. Target failure
+transitions therefore require a later attended non-actuating lifecycle test.
+
+Change B also adds `eight-local-frank-estop.service`. It is a separately
+marker-gated root-only oneshot with no bridge, Frank, runtime, MQTT, or UART
+dependency. It invokes the strict fixed `06fc` PCAL reset-hold helper
+directly, suppresses raw snapshot bytes, has no restart or release action,
+and remains active only after the helper confirms exact `fc7ffc75`. Any
+failure or ambiguous write requires upstream smart-plug power removal; it
+does not authorize a retry. The future control watchdog must dispatch this
+unit after an unconfirmed normal stop. Merely defining the unit does not
+create its marker or authorize execution.
 
 The capability setting is scoped to preventing accidental namespace
 teardown; it is not hostile-root containment. The private identity source is
@@ -784,12 +796,13 @@ permanent bridge must send command 18, confirm inactive command-14 state, and
 assert or confirm independent reset on any unconfirmed stop. A systemd stop
 alone must never discharge that obligation.
 
-Control-core Change A routes both `set_side_level()` failure branches through
+Reviewed control-core Change A at `fa939bb` routes both
+`set_side_level()` failure branches through
 `stop_side()`, which sends duration zero and requires a fresh zero-remaining
-status before recovery is called confirmed. The candidate also reduces every
+status before recovery is called confirmed. It also reduces every
 accepted thermal-duration boundary to 900 seconds. It is not production-ready
-without Change B: `run_bounded_prime()` still has no independent fallback,
-and no separate e-stop service yet survives bridge death or `SIGKILL`.
+until Change B receives independent review and the later watchdog dispatch is
+implemented. `run_bounded_prime()` still has no independent fallback.
 Coordinate any future prime through the external watchdog and root I2C
 e-stop; an in-process `try/finally` is not sufficient.
 
@@ -972,10 +985,11 @@ from this checkpoint is:
    transaction then accepted one fresh inactive status, observed zero Frank
    `/dev/i2c-1` descriptors at the reviewed boundary, returned diagnostic
    `none`, completed teardown, and was followed by owner-confirmed power-off.
-10. **Control and safety layer:** positively confirm side stop; add a separate
-   strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
-   renewable operational leases no longer than 900 seconds; and keep the
-   MQTT-facing process unprivileged.
+10. **Control and safety layer:** Change A positively confirms recovery stops
+   and caps accepted leases at 900 seconds. Change B adds the offline strict
+   I2C e-stop and bounded Frank/bridge topology candidate. Independent Change
+   B review, watchdog dispatch, lease renewal, and attended lifecycle/expiry
+   tests remain; keep the MQTT-facing process unprivileged.
 11. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
@@ -1013,7 +1027,8 @@ make the immediate offline runner work ambiguous:
 - an owner-approved initial level/degree command range before actuation; the
   900-second operational lease ceiling is already selected;
 - stable broker address plus dedicated MQTT credentials and ACL;
-- exact Frank/bridge recovery semantics under target systemd 247; and
+- attended confirmation of the reviewed Frank/bridge recovery semantics on
+  target systemd 247; and
 - local raw sink versus external J10 tap for release-2 measurement.
 
 Each live or actuator-affecting decision receives its own review and authority.

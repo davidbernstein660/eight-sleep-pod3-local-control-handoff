@@ -1,7 +1,10 @@
 [Unit]
 Description=Eight local Frank command-14-only bridge
 ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
+StartLimitIntervalSec=60
+StartLimitBurst=3
 Requires=eight-local-frank-runtime.service
+BindsTo=eight-local-frank.service
 After=eight-local-frank-runtime.service
 Before=eight-local-frank.service
 

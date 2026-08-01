@@ -66,8 +66,8 @@ run it.
     fixture contains only the pinned generic target set from
     Debian's systemd 247 package, with package provenance and license; the
     verifier returns a distinct nonzero failure when that fixture is absent;
-    executable tests enforce that all five candidate units lack `[Install]`
-    sections and that their explicit dependencies form a closed
+    executable tests enforce that the then-current five candidate units lack
+    `[Install]` sections and that their explicit dependencies form a closed
     `eight-local-frank-*` subgraph;
 12. **Completed and independently reviewed at `6d94bea`:** the systemd
     verifier reports `PASS`, not `SKIP`, against that generic graph; this is
@@ -173,18 +173,18 @@ stop, an I2C e-stop, a renewable lease, MQTT, or Home Assistant deployment.
 
 ## Work After Command 14
 
-Control-core Change A is an offline candidate: the 900-second ceiling is now
-enforced, and both failed-control recovery branches require a fresh
-zero-duration command-14 confirmation. The MCU reports a countdown, but the
-repository does not prove that expiry autonomously stops actuation. Treat
-that as the first attended actuation-test requirement, not as an established
-failsafe.
+Control-core Change A passed independent review and was merged at `fa939bb`:
+the 900-second ceiling is enforced, and both failed-control recovery branches
+require a fresh zero-duration command-14 confirmation. The MCU reports a
+countdown, but the repository does not prove that expiry autonomously stops
+actuation. Treat that as the first attended actuation-test requirement, not
+as an established failsafe.
 
-1. Independently review Change A. Then implement Change B as a separate
-   privileged topology diff: a root-only direct-I2C e-stop unit that remains
-   usable with both the bridge and Frank dead, smart-plug escalation,
-   corrected Frank/bridge restart behavior, and explicit systemd start
-   limits. Neither change authorizes actuation.
+1. Independently review Change B: a separately marker-gated root-only
+   direct-I2C e-stop with no bridge/Frank dependency, mutual bounded
+   bridge/Frank restart behavior, and explicit smart-plug escalation on an
+   unconfirmed I2C stop. The candidate does not yet add automatic watchdog
+   dispatch or authorize actuation.
 2. Add a separate unprivileged MQTT adapter and native Home Assistant climate
    discovery. Release-1 `current_temperature` is explicitly the
    level-derived effective value, not a measurement; publish the native level
