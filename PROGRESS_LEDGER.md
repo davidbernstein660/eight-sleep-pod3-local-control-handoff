@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: first command-14 PASS recorded; Pod off; no live authority.
-Next completion target: independent review of the live-result record.
+Current phase: offline control-and-safety layer; Pod off; no live authority.
+Next completion target: reviewed stop, e-stop, lease, and restart design.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -52,3 +52,10 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   `fffa3cc`, then targeted review mutation-tested the reason-set and both
   Python 3.9 guards across seven cases and returned PASS (Claude). The Pod
   remains off, and this review grants no live authority.
+- 2026-08-01 — first accepted live command-14 baseline completed — commit
+  `2a81312` records the transaction from merged `99b2843` — exact 12-line
+  remote success multiset plus two host lines, fresh inactive status, zero
+  Frank I2C descriptors at the reviewed boundary, complete teardown, and
+  owner-confirmed power-off; 392/392 manifest and clean diff independently
+  reproduced, result claims traced to the merged success gate, and review
+  returned PASS (Claude). No actuation or further live authority is granted.
