@@ -110,6 +110,31 @@ class DeadlineClient:
 
 
 class P3Acl2ObserverTests(unittest.TestCase):
+    def assert_delivery_replaces_arming(
+        self,
+        publication,
+        *,
+        expected_reason: str,
+    ):
+        disposition, protocol = new_protocol()
+        clock = FakeClock()
+        client = DeadlineClient(clock, publication)
+
+        observer._collect_inbound(
+            client,
+            protocol,
+            monotonic=clock,
+            arming_timeout=900.0,
+            active_timeout=4.0,
+            quiet_seconds=0.5,
+        )
+
+        self.assertTrue(protocol.run_started)
+        self.assertEqual(disposition.reason, expected_reason)
+        self.assertLess(clock.now, 5.0)
+        self.assertLess(sum(client.waits), 10.0)
+        return disposition
+
     def test_invalid_execution_token_has_zero_boundary_side_effects(
         self,
     ) -> None:
@@ -158,18 +183,25 @@ class P3Acl2ObserverTests(unittest.TestCase):
             stale.reversed_published = 23
             stale.allowed_read_published = 4
             stale.succeed()
-            observer._atomic_retain_disposition(stale, disposition_path)
+            disposition_path.write_text(
+                "\n".join(stale.lines()) + "\n",
+                encoding="ascii",
+            )
+            disposition_path.chmod(0o600)
             self.assertIn(
                 "HA_MQTT_ACL_OBSERVER_STATUS=pass",
                 disposition_path.read_text(encoding="ascii"),
             )
 
             events = []
-            real_persist = observer._atomic_retain_disposition
 
             def persist(disposition, path):
                 events.append("persist")
-                real_persist(disposition, path)
+                path.write_text(
+                    "\n".join(disposition.lines()) + "\n",
+                    encoding="ascii",
+                )
+                path.chmod(0o600)
 
             def session(_disposition):
                 events.append("session")
@@ -308,6 +340,63 @@ class P3Acl2ObserverTests(unittest.TestCase):
         self.assertEqual(disposition.reason, "missing")
         self.assertLess(clock.now, 5.0)
         self.assertLess(sum(client.waits), 10.0)
+
+    def test_denied_write_delivery_replaces_arming_with_active_deadline(
+        self,
+    ) -> None:
+        disposition = self.assert_delivery_replaces_arming(
+            (
+                READ_TOPICS[0],
+                b"P3ACL2:" + NONCE.encode("ascii") + b":X:00",
+                False,
+            ),
+            expected_reason="unexpected",
+        )
+
+        self.assertEqual(disposition.denied_write_delivered, 1)
+        self.assertEqual(disposition.allowed_write_delivered, 0)
+
+    def test_malformed_allowed_write_replaces_arming_with_active_deadline(
+        self,
+    ) -> None:
+        disposition = self.assert_delivery_replaces_arming(
+            (WRITE_TOPICS[1], b"malformed", False),
+            expected_reason="malformed",
+        )
+
+        self.assertEqual(disposition.allowed_write_delivered, 1)
+        self.assertFalse(disposition.nonce_learned)
+
+    def test_retained_delivery_replaces_arming_with_active_deadline(
+        self,
+    ) -> None:
+        disposition = self.assert_delivery_replaces_arming(
+            (
+                WRITE_TOPICS[1],
+                ordinary_payload(1),
+                True,
+            ),
+            expected_reason="retained",
+        )
+
+        self.assertEqual(disposition.retained_delivered, 1)
+        self.assertEqual(disposition.allowed_write_delivered, 1)
+
+    def test_empty_discovery_delivery_replaces_arming_with_active_deadline(
+        self,
+    ) -> None:
+        disposition = self.assert_delivery_replaces_arming(
+            (
+                WRITE_TOPICS[min(observer.DISCOVERY_WRITE_INDICES)],
+                b"",
+                False,
+            ),
+            expected_reason="missing",
+        )
+
+        self.assertEqual(disposition.allowed_write_delivered, 1)
+        self.assertEqual(disposition.empty_discovery_delivered, 1)
+        self.assertFalse(disposition.nonce_learned)
 
     def test_root_only_input_reader_rejects_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

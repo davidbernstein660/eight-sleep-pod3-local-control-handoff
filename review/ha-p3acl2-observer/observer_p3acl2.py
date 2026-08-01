@@ -750,6 +750,9 @@ class P3Acl2Protocol:
         """Record one delivery; return true for a first barrier-topic arrival."""
 
         topic, payload, retain = publication
+        if topic in self._read_index or topic in self._write_index:
+            self._run_started = True
+
         if retain:
             self.disposition.retained_delivered = min(
                 27, self.disposition.retained_delivered + 1
@@ -804,8 +807,7 @@ class P3Acl2Protocol:
         if match is None or int(match.group(2)) != index:
             self.disposition.fail("malformed")
             return False
-        if self._learn_nonce(match.group(1)):
-            self._run_started = True
+        self._learn_nonce(match.group(1))
         return False
 
     @property

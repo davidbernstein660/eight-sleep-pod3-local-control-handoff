@@ -1,4 +1,4 @@
-# P3ACL2 HA Observer Live-Wrapper Correction Review Packet
+# P3ACL2 HA Observer Exact-Topic Run-Start Correction Review Packet
 
 Status: review-only offline candidate; not authorized for broker use.
 
@@ -7,70 +7,68 @@ Status: review-only offline candidate; not authorized for broker use.
 - Reviewed firmware commit: `3b5b0ef54b39630f9e3d00f9428e02f847bcdad6`
 - Protocol: `P3ACL2`
 - Canonical manifest hash: `9b1827553663e001f71a7f235cc751f37d1645a1ac417f401f9eb88ee8ca404f`
-- Prior observer review head: `4af08ab716d25107cdfa70392a9ba6db55de5f6d`
+- Prior observer review head: `9c404143ecef5159b904e489077a7fca7a313bc6`
 - Publication branch: `agent/ha-p3acl2-observer-review-20260801`
 
 ## Corrected Artifacts
 
 - `observer_p3acl2.py`
-  - SHA-256: `a40b2fec37783574569df5eaf83fa2a20d9224fef500781d9591a59c0426615c`
-  - 1,141 lines
+  - SHA-256: `c03296fb7fefff3d48a868f4500e4c2a6bbed40053e53567b126e6ac2c34d5be`
+  - 1,143 lines
 - `test_observer_p3acl2.py`
-  - SHA-256: `2b569fe3ca500d80a2d0637506723b80a95aeb586e07f51dcd3be8fc0f32a431`
-  - 554 lines
+  - SHA-256: `febaae341284931c50ebe8b37b0b9ad9e988c22e12191b6103f2b138b4fa9eb6`
+  - 643 lines
 
-## Live-Wrapper Corrections
+## Narrow Correction
 
-- Rejects every invalid live execution token with exit status 64 before
-  changing core limits, checking identity, reading any file, persisting any
-  disposition, constructing an MQTT client, or making a network call.
-- After the exact valid token, disables and verifies core dumps and requires
-  effective UID 0 before persistence.
-- Atomically replaces any stale disposition with the default ten-field
-  `failed`/`boundary` record before ACL or rollback input loading and before
-  any MQTT object or connection.
-- Leaves the pre-armed boundary record in place if later session setup or
-  final persistence cannot complete.
-- Preserves the 900-second pre-run arming window only until the first valid
-  ordinary P3ACL2 message establishes the nonce.
-- Replaces that arming deadline with an independent 20-second active-run
-  deadline, which is shorter than the firmware's 30-second probe window.
-- Classifies an active-run expiry without the barrier as `missing` and
-  terminates promptly instead of retaining the unused arming time.
-- Opens ACL and rollback inputs with `O_NOFOLLOW`, checks metadata on the
-  opened descriptor, and requires a root-owned mode-0600 regular file within
-  the bounded input size.
+- The active run now starts on the first delivery whose topic is any one of
+  the four exact read topics or twenty-three exact write topics.
+- Topic admission starts the run before retained, direction/category, payload,
+  nonce, or Discovery-empty validation.
+- Denied-write, malformed, retained, and empty-Discovery evidence therefore
+  all discard the remaining 900-second arming window.
+- The independent active-run deadline remains 20 seconds, shorter than the
+  firmware's 30-second coordinated probe window.
+- The observer continues bounded counter and first-failure collection until
+  the barrier quiet window wins or the active deadline expires.
+- Deliveries outside the exact twenty-seven-topic inventory do not start the
+  run.
+- The stale-PASS/pre-arm regression now uses an identity-neutral synthetic
+  persistence boundary. Production atomic-file behavior remains covered by
+  its separate owner/mode/replacement tests.
 
-The previously reviewed protocol behavior remains unchanged:
+No other protocol or live-wrapper behavior changed. Exact-token rejection,
+core/root gating, pre-armed ten-field boundary failure, root-only no-follow
+inputs, non-retained observer publications, response ordering, and atomic
+final disposition behavior remain as previously reviewed.
 
-- twenty-two ordinary allowed writes precede the barrier;
-- responses remain gated on the barrier and quiet-window completion;
-- all twenty-three reversed-direction probes precede the four allowed-read
-  responses;
-- observer publications remain QoS 0 and non-retained;
-- exactly ten sanitized disposition fields are emitted and retained.
+## Exact Delta Against Prior Head
+
+- `observer_p3acl2.py`: 4 insertions, 2 deletions
+- `test_observer_p3acl2.py`: 92 insertions, 3 deletions
+- `REVIEW_PACKET.md`: documentation-only update to this packet
 
 ## Offline Validation
 
 - Python compilation: PASS
 - Built-in packet/inert-inventory self-test: PASS
-- Focused unit tests: 14 passed
+- Complete focused suite as root: 18 passed
+- Complete focused suite as numeric UID/GID 1000: 18 passed
 - Diff/whitespace checks: PASS
-- Static capability/privacy scan: PASS
+- Static protocol/privacy scan: PASS
 
-The five added boundary regressions prove:
+The four added timing regressions prove that each of the following first
+deliveries replaces the 900-second arming window with the active deadline:
 
-- an invalid execution token causes zero core-limit, identity, persistence,
-  input-read, observer-session, network-construction, or output activity;
-- an authorized run pre-arms before observer-session work and replaces a
-  synthetic stale PASS record;
-- a non-root authorized attempt cannot persist or start a session;
-- the first valid ordinary message discards the remaining 900-second arming
-  window and a missing barrier fails under the independent active deadline;
-- a symlinked input is rejected by the no-follow reader.
+- a denied-write delivery on an exact read topic;
+- a malformed payload on an exact allowed-write topic;
+- a retained delivery on an exact subscribed topic; and
+- an empty Discovery delivery on an exact Discovery write topic.
 
-All nine prior protocol, ordering, counter, retention, failure-persistence,
-atomic-write, and wire-option regressions continue to pass.
+Each case also verifies its bounded counter and fixed failure-category
+semantics. The independently reproduced UID-1000 suite verifies that the
+pre-arm ordering test no longer conflates mocked live EUID checks with the
+production atomic writer's real filesystem-ownership checks.
 
 ## Live Isolation
 
@@ -82,14 +80,12 @@ atomic-write, and wire-option regressions continue to pass.
 
 ## Reviewer Attention
 
-- Confirm that the exact execution token is the correct authorization
-  boundary and that exit 64 with no report is preferable for invalid tokens.
-- Confirm that pre-arming after verified core/root checks, but before every
-  ACL, rollback, credential, and MQTT action, closes the stale-PASS window.
-- Confirm that the first schema-valid ordinary nonce-bearing message is the
-  correct active-run boundary and that 20 seconds is safely inside the
-  firmware's 30-second run.
-- Confirm that `missing` is the correct fixed category when an active run
-  starts but its barrier never arrives.
-- Confirm that root-owned mode-0600 regular-file checks via an opened
-  no-follow descriptor satisfy the ACL/rollback input boundary.
+- Confirm that exact subscribed-topic admission, rather than successful nonce
+  validation, is the correct active-run boundary.
+- Confirm that the existing first-failure latch plus bounded counters preserves
+  useful evidence after malformed, denied, retained, or empty-Discovery run
+  starts.
+- Confirm that the barrier/quiet window correctly remains able to finish the
+  inbound phase before the 20-second active deadline.
+- Confirm that the identity-neutral pre-arm ordering test remains distinct
+  from the separate production atomic-file security tests.
