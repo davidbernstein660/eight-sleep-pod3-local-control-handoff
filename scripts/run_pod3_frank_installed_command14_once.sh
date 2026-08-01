@@ -58,6 +58,7 @@ STOP_RESULT=not-required
 EVIDENCE_RESULT=not-collected
 OBSERVED_INACTIVE=no
 I2C_DESCRIPTOR_COUNT=unknown
+RESPONSE_DIAGNOSTIC=none
 
 fail() {
     FAILURE=$1
@@ -225,6 +226,8 @@ finish() {
         "$OBSERVED_INACTIVE" >&3
     printf 'FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=%s\n' \
         "$I2C_DESCRIPTOR_COUNT" >&3
+    printf 'FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=%s\n' \
+        "$RESPONSE_DIAGNOSTIC" >&3
     printf 'FRANK_HOLD_HELPER_INVOKED=no\n' >&3
     if [ "$ACTIVATION_EVER_ARMED" -eq 1 ]; then
         printf 'FRANK_COMMAND14_RECOVERY=power-off-required\n' >&3
@@ -331,13 +334,13 @@ require_zero_stock_control_processes || fail unexpected-stock-control-process
 STAGE=retained-hashes
 require_sha256_one_of \
     "$CORE_PATH" \
-    aa0bf275a9ed64015fafadcde108f331e3fdc55d40bae4dd6f7d49c103839194 \
     ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7 \
+    255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba \
     || fail installed-core-baseline-hash
 require_sha256_one_of \
     "$BRIDGE_PATH" \
-    887f5dae536cdfbd5d7640e7266e396c6cbd3063e79872312137caf889a523a9 \
     6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb \
+    59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155 \
     || fail installed-bridge-baseline-hash
 sha256sum -c <<HASHES >/dev/null || fail retained-artifact-hash
 c2c9622a0dbf6d2d5570af342cc0f34ec5cad635795cd21826ed57054b0fc8ff  $APP/prepare_pod3_frank_runtime_once.py
@@ -355,30 +358,30 @@ HASHES
 
 STAGE=install-candidates
 printf '%s  %s\n' \
-    ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7 \
+    255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba \
     "$CORE_CANDIDATE" | sha256sum -c - >/dev/null \
     || fail core-candidate-hash
 printf '%s  %s\n' \
-    6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb \
+    59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155 \
     "$BRIDGE_CANDIDATE" | sha256sum -c - >/dev/null \
     || fail bridge-candidate-hash
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$CORE_CANDIDATE" "$CORE_TEMP" || fail core-copy
 printf '%s  %s\n' \
-    ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7 \
+    255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba \
     "$CORE_TEMP" | sha256sum -c - >/dev/null || fail core-temp-hash
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$BRIDGE_CANDIDATE" "$BRIDGE_TEMP" || fail bridge-copy
 printf '%s  %s\n' \
-    6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb \
+    59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155 \
     "$BRIDGE_TEMP" | sha256sum -c - >/dev/null || fail bridge-temp-hash
 mv -f "$CORE_TEMP" "$CORE_PATH" || fail core-atomic-rename
 printf '%s  %s\n' \
-    ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7 \
+    255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba \
     "$CORE_PATH" | sha256sum -c - >/dev/null || fail installed-core-hash
 mv -f "$BRIDGE_TEMP" "$BRIDGE_PATH" || fail bridge-atomic-rename
 printf '%s  %s\n' \
-    6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb \
+    59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155 \
     "$BRIDGE_PATH" | sha256sum -c - >/dev/null \
     || fail installed-bridge-hash
 
@@ -453,24 +456,82 @@ if not raw or len(raw) > 1024 or not raw.endswith(b"\n"):
 if raw.count(b"\n") != 1:
     raise SystemExit(1)
 value = json.loads(raw.decode("ascii"))
-expected = {
+common = {
     "available",
+    "generated_monotonic_ms",
+    "schema",
+    "sequence",
+}
+failure_expected = common | {"failure_reason"}
+available_expected = common | {
     "current_level_left",
     "current_level_right",
-    "generated_monotonic_ms",
     "priming",
-    "schema",
     "seconds_remaining_left",
     "seconds_remaining_right",
     "sensor_label_present",
-    "sequence",
     "target_level_left",
     "target_level_right",
     "water_level_ok",
 }
-if type(value) is not dict or set(value) != expected:
+# RESPONSE_FAILURE_REASONS_BEGIN
+failure_reasons = {
+    "protocol-boolean-format",
+    "protocol-integer-format",
+    "protocol-integer-range",
+    "protocol-optional-value-size",
+    "protocol-response-bom",
+    "protocol-response-forbidden-byte",
+    "protocol-response-frame-size",
+    "protocol-response-line-count",
+    "protocol-response-size",
+    "protocol-response-utf8",
+    "protocol-sensor-label-shape",
+    "protocol-settings-hex",
+    "protocol-settings-shape",
+    "protocol-status-key-duplicate",
+    "protocol-status-key-missing",
+    "protocol-status-key-shape",
+    "protocol-status-key-unknown",
+    "protocol-status-line-delimiter",
+    "transport-failed",
+}
+# RESPONSE_FAILURE_REASONS_END
+if type(value) is not dict:
     raise SystemExit(1)
-if value["schema"] != 2 or value["available"] is not True:
+keys = frozenset(value)
+if keys not in {
+    frozenset(common),
+    frozenset(failure_expected),
+    frozenset(available_expected),
+}:
+    raise SystemExit(1)
+if value["schema"] != 2 or type(value["available"]) is not bool:
+    raise SystemExit(1)
+sequence = value["sequence"]
+generated = value["generated_monotonic_ms"]
+now = time.monotonic_ns() // 1_000_000
+if type(sequence) is not int or not 1 <= sequence < 2**64:
+    raise SystemExit(1)
+if type(generated) is not int or not started <= generated <= now:
+    raise SystemExit(1)
+if now - generated > 15000:
+    raise SystemExit(1)
+if keys == common:
+    if value["available"] is not False:
+        raise SystemExit(1)
+    raise SystemExit(0)
+if keys == failure_expected:
+    if (
+        value["available"] is not False
+        or sequence < 2
+        or type(value["failure_reason"]) is not str
+        or value["failure_reason"] not in failure_reasons
+    ):
+        raise SystemExit(1)
+    print("failure {}".format(value["failure_reason"]))
+    raise SystemExit(0)
+if value["available"] is not True:
     raise SystemExit(1)
 for key in ("priming", "sensor_label_present", "water_level_ok"):
     if type(value[key]) is not bool:
@@ -486,24 +547,31 @@ for key in (
 for key in ("seconds_remaining_left", "seconds_remaining_right"):
     if type(value[key]) is not int or value[key] != 0:
         raise SystemExit(1)
-sequence = value["sequence"]
-generated = value["generated_monotonic_ms"]
-now = time.monotonic_ns() // 1_000_000
-if type(sequence) is not int or not 2 <= sequence < 2**64:
+if sequence < 2 or value["priming"] is not False:
     raise SystemExit(1)
-if type(generated) is not int or not started <= generated <= now:
-    raise SystemExit(1)
-if now - generated > 15000 or value["priming"] is not False:
-    raise SystemExit(1)
-print("{} {}".format(sequence, generated))
+print("status {} {}".format(sequence, generated))
 PY
         ) || status_fields=
     fi
-    [ -z "$status_fields" ] || break
+    case "$status_fields" in
+        "status "*) break ;;
+        "failure transport-failed")
+            RESPONSE_DIAGNOSTIC=transport-failed
+            status_fields=
+            ;;
+        "failure "*)
+            RESPONSE_DIAGNOSTIC=${status_fields#failure }
+            fail no-fresh-inactive-command14-status
+            ;;
+        *) status_fields= ;;
+    esac
     count=$((count + 1))
     sleep 1
 done
-[ -n "$status_fields" ] || fail no-fresh-inactive-command14-status
+case "$status_fields" in
+    "status "*) ;;
+    *) fail no-fresh-inactive-command14-status ;;
+esac
 
 STAGE=runtime-boundary
 frank_pid=$(unit_value "$FRANK" MainPID) || fail invalid-frank-pid

@@ -73,6 +73,26 @@ that measurement.
   channel. `indeterminate` means only that no recognized token survived in
   the retained bounded file; it neither proves another cause nor authorizes
   raw retrieval or retry.
+- The owner authorized exactly one powered classifier execution from merged
+  `8a1e1a6`. SSH and the classifier both succeeded. The validated result was
+  `protocol`: one retained
+  `FrankProtocolError:command14-protocol-invalid` poll token and zero counts
+  in the other five categories. No raw evidence crossed SSH, no retry ran,
+  and the owner powered the Pod off. This localizes the failed transaction
+  to strict command-14 response validation but does not identify the failed
+  check or justify relaxing it.
+- The offline diagnostic candidate now preserves every strict parser
+  decision while mapping each rejection to one of eighteen fixed,
+  identity-free reasons. A fresh unavailable status may carry only one
+  protocol reason or `transport-failed`; the transaction accepts only that
+  closed set and emits one same-run `RESPONSE_DIAGNOSTIC`. Success requires
+  `none`. The retired monolithic commissioning runner's unreachable
+  implementation was also removed after its stale pins broke the full suite.
+  Independent review returned PASS at `fffa3cc` and recommended two cheap
+  regression guards. Follow-up `d6aa709` ties the shell reason literal to the
+  core reason set and enforces Python 3.9 grammar plus deferred annotations
+  for both target-executed Python sources. Targeted review mutation-tested
+  all six adverse cases and returned PASS. No live authority is granted.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -97,23 +117,26 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review And Merge The Classifier Checkpoint
+## Single Next Action — Independently Review The Protocol Diagnostic
 
-Keep the Pod powered off. Independently review this documentation-only record
-of the classifier PASS, then merge the reviewed classifier checkpoint. Only
-after that merge may the owner separately decide whether to authorize one
-powered classifier run.
+Keep the Pod powered off. Independently review the exact diagnostic commit,
+including parser discrimination, arbitrary-reason rejection, same-run
+transaction output, teardown, artifact pins, Python 3.9 parsing, and the
+hard-retired predecessor. Do not relax unknown-key, value, range, framing, or
+privacy checks until a reviewed live category proves which boundary is
+incompatible.
 
-That later run may return only the validated fixed output—not the raw evidence
-file. Do not power-cycle, open an SSH session, operate a service, rerun command
-14, or touch the backup drive under the consumed authorization.
+Do not power-cycle, open an SSH session, operate a service, rerun command 14,
+or touch the backup drive under the consumed classifier authorization.
 
 ## Later Live Gate
 
 The first command-14 authority was consumed by the failed-closed result in
-`notes/pod3-frank-command14-first-live-result-20260801.md`. A later live step
-requires a new reviewed procedure and fresh owner authority. No retry is
-currently eligible.
+`notes/pod3-frank-command14-first-live-result-20260801.md`. The later
+classifier authority was consumed by
+`notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
+A later live step requires a new reviewed procedure and fresh owner authority.
+No retry is currently eligible.
 
 ## Release Work After Command 14
 

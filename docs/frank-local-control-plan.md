@@ -928,33 +928,50 @@ from this checkpoint is:
    fixed-output classifier counts only six reviewed bridge tokens, permits
    `indeterminate`, and states that the volatile status shape was not
    retained. Only its validated output may cross a later separately
-   authorized SSH boundary; raw evidence may not.
-8. **Control and safety layer:** positively confirm side stop; add a separate
+   authorized SSH boundary; raw evidence may not. The separately authorized
+   run from merged `8a1e1a6` returned one protocol-invalid poll count, zero
+   other recognized counts, and classification `protocol`; SSH and the
+   classifier succeeded, no raw evidence crossed, no retry ran, and the owner
+   powered the Pod off.
+8. **Protocol rejection diagnosis — reviewed candidate with follow-up:**
+   independent review returned PASS at `fffa3cc`. Eighteen fixed
+   identity-independent parser rejection categories feed an exact volatile
+   unavailable-status shape and one bounded same-run transaction result.
+   Parser acceptance is unchanged, arbitrary reasons fail closed, transport
+   remains retryable, and success requires diagnostic `none`. A narrow
+   offline follow-up at `d6aa709` ties the shell reason literal to the core
+   reason set and enforces Python 3.9 grammar plus deferred annotations for
+   both target sources. Targeted mutation testing returned PASS. This
+   reviewed result is not fresh command-14 authority. The broad protocol
+   count does not justify accepting unknown fields or malformed values.
+9. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
    MQTT-facing process unprivileged.
-9. **Initial climate release:** build bidirectional MQTT with dedicated
+10. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
    availability, and faults.
-10. **Prime gate:** validate command 18 in an attended reset-protected test
+11. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
-11. **Measured display telemetry:** follow the release-2 decision sequence
+12. **Measured display telemetry:** follow the release-2 decision sequence
    after the untapped Frank baseline is stable.
 
 These numbers are sequence positions, not equal effort estimates. Item 6
-consumed its one Pod/hardware-changing authority. Items 8–11 remain blocked
-until the command-14 failure is diagnosed and corrected through a separately
-reviewed path.
+consumed its one Pod/hardware-changing authority and item 7's one-use
+classifier authority is also consumed. Items 9–12 remain blocked until the
+command-14 failure is diagnosed and corrected through a separately reviewed
+path.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the
 old telemetry-contract review chain.
 
-The retired monolithic installer and bridge diagnostic remain executable in
-`scripts/` only as retained evidence. Do not invoke them. A later code change
-should move them to a retired path or add a hard refusal guard; documentation
-alone is not an execution boundary.
+The retired monolithic commissioning runner now contains only its argument
+gate and fixed nonzero retirement result; its unreachable implementation was
+removed after stale artifact pins demonstrated the maintenance hazard. The
+other retired installer/diagnostic artifacts remain historical and must not
+be invoked.
 
 ## Remaining Decision Gates
 

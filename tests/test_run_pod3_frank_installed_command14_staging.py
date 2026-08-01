@@ -427,6 +427,7 @@ class Command14StagingTests(unittest.TestCase):
             b"FRANK_COMMAND14_EVIDENCE=retained-bounded\n"
             b"FRANK_COMMAND14_OBSERVED_INACTIVE=yes\n"
             b"FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=0\n"
+            b"FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=none\n"
             b"FRANK_HOLD_HELPER_INVOKED=no\n"
             b"FRANK_COMMAND14_RECOVERY=power-off-required\n"
             b"FRANK_COMMAND14_CLEANUP=pass\n"

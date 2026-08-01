@@ -63,21 +63,21 @@ SSH_TIMEOUT_SECONDS: Final = 390.0
 ArtifactPin = Tuple[str, str, int, str, int]
 PINNED_ARTIFACTS: Final[Mapping[str, ArtifactPin]] = {
     "scripts/pod3_frank_local_control.py": (
-        "ad16e33bbae71f959bafd4230d484e01edb3822b3321b1dd8ae7d3bc0e343df7",
+        "255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba",
         "pod3_frank_local_control.py",
         0o600,
         REMOTE_CORE_CANDIDATE,
         0o600,
     ),
     "scripts/run_pod3_frank_read_only_service.py": (
-        "6ae149e9409aa114f019f53360ad7528a9aeac9b9b6f5e14d248fdb4efb80bdb",
+        "59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155",
         "run_pod3_frank_read_only_service.py",
         0o600,
         REMOTE_BRIDGE_CANDIDATE,
         0o600,
     ),
     "scripts/run_pod3_frank_installed_command14_once.sh": (
-        "c564da2059dd8c3a522d2c6bbcdec873badb7acaa6f0e5e16ba62b8edcfb2459",
+        "bbe88d0ef2952585e010374cf27c212e7973542d6eb7da5494d853ae5344aa8e",
         "run_pod3_frank_installed_command14_once.sh",
         0o700,
         REMOTE_TRANSACTION,
@@ -563,6 +563,7 @@ def _has_exact_success(result: subprocess.CompletedProcess) -> bool:
         b"FRANK_COMMAND14_EVIDENCE=retained-bounded\n",
         b"FRANK_COMMAND14_OBSERVED_INACTIVE=yes\n",
         b"FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=0\n",
+        b"FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=none\n",
         b"FRANK_HOLD_HELPER_INVOKED=no\n",
         b"FRANK_COMMAND14_RECOVERY=power-off-required\n",
         b"FRANK_COMMAND14_CLEANUP=pass\n",
