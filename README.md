@@ -60,15 +60,17 @@ Python lacks `dataclasses`. Commit `be40028` replaces those records with
 immutable `__slots__` classes and removes `decimal`. Its checkpoint passed
 558 tests.
 A read-only live probe then proved the remaining `enum` and `threading`
-imports. The target still needs the new core installed.
+imports. Subsequent reviewed transactions installed later pinned cores; the
+current target and validation state is maintained in `START_HERE.md`.
 
 The monolithic installer and bridge diagnostic are retired; the monolithic
 runner now rejects even its historical execution token before platform
-access. The current branch contains an offline-only replacement staging owner,
-installed-system command-14 transaction, sequenced/fresh status format,
-protected evidence path, and executable failure harness. This candidate
-still requires independent review of its exact commit before any live
-authority is considered. No MQTT or actuator control is installed.
+access. The replacement staging owner, installed-system command-14
+transaction, sequenced/fresh status format, protected evidence path, and
+executable failure harness passed offline review. A later bounded-extension
+repair allowed one authorized live transaction to accept a fresh inactive
+command-14 status and confirm zero Frank I2C descriptors at the reviewed
+boundary before complete teardown. No MQTT or actuator control is installed.
 
 The current verification state is maintained only in `START_HERE.md`.
 

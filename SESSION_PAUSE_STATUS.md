@@ -1,6 +1,6 @@
 # Session Pause Status
 
-## Checkpoint — 2026-07-31
+## Checkpoint — 2026-08-01
 
 The selected release-1 architecture is:
 
@@ -18,35 +18,27 @@ Stock Frank remains the only long-running owner of the Frozen and Sensor
 UARTs. Firewalla is the accepted external network boundary for this hybrid
 milestone. No fully open Frank replacement is part of release 1.
 
-Historical live evidence says the namespace probe and persistent installation
-completed. A real start prepared runtime and hardware, but the bridge failed
-before Frank started because target Python lacks `dataclasses`. The diagnostic
-bridge exposed that exception and cleaned up. Commit `be40028` removed
-`dataclasses` and `decimal`; a later no-change target probe returned `ok` for
-`enum` and `threading`.
-
-The four units were left stopped with no enable marker, and the target retained
-the preceding `aa0bf275…` core rather than candidate `ad16e33b…`. Those are
-historical target facts, not claims reverified from this live Linux session.
+The full command-14 offline gate passed independent review. Successive bounded
+diagnostics localized the live compatibility failure to a status body over the
+old sixteen-line ceiling. The reviewed bounded-extension repair was merged at
+`99b2843`; one authorized transaction then accepted a fresh inactive status,
+observed zero Frank `/dev/i2c-1` descriptors at the reviewed boundary, and
+completed stop, protected evidence retention, marker removal, staging cleanup,
+and host validation. The owner confirmed final power-off.
 
 `START_HERE.md` owns the current repository verification state and exact
 offline action. `NEXT_PHYSICAL_STEPS.md` owns the complete exit gate.
 
 ## Review Disposition
 
-The command-14 runner is **not ready and not authorized**. Independent review
-confirmed its cleanup, signal, raw-journal, atomic-install, hash-continuity,
-freshness, success-teardown, and executable-test gaps. It also found that the
-`/proc/$pid/fd/*` glob can report zero I2C descriptors when the process or
-directory is absent, vacuously passing a primary acceptance criterion.
+The read-only command-14 baseline is complete. Its runner is reviewed, but the
+successful one-use authority is consumed and grants no further Pod action.
 
-The exact next action is offline code work only: first restore reproducible
-repository validation, then complete the commissioning hardening and review
-defined by the two owner documents above.
-
-Only after that review may the owner consider Firewalla/smart-plug
-reconfirmation, a cold power cycle, fresh live authority, and one attended
-command-14-only transaction.
+The exact next action is offline code work only: build and review the control
+and safety layer—positive side stop, a separate I2C e-stop, renewable leases
+no longer than 900 seconds, and bounded restart/failure behavior. MQTT and
+Home Assistant remain downstream of that safety boundary. Any later powered
+or actuator-affecting step requires fresh owner authority.
 
 ## Release Scope
 

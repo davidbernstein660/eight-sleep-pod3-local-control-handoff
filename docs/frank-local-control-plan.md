@@ -963,7 +963,10 @@ from this checkpoint is:
    4-KiB frame bound, retains strict parsing of every required and known
    optional field, rejects malformed or duplicate keys, caps each discarded
    extension value at 512 bytes, and exposes no extension name or value.
-   Quick independent review is required.
+   Independent review returned PASS at `09f601e`. The merged `99b2843`
+   transaction then accepted one fresh inactive status, observed zero Frank
+   `/dev/i2c-1` descriptors at the reviewed boundary, returned diagnostic
+   `none`, completed teardown, and was followed by owner-confirmed power-off.
 10. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
@@ -981,8 +984,9 @@ These numbers are sequence positions, not equal effort estimates. Item 6
 consumed its one Pod/hardware-changing authority and item 7's one-use
 classifier authority is also consumed. The later exact-diagnostic authority
 is consumed as recorded in item 9, as is the later validation authority.
-Items 10–13 remain blocked until the bounded-extension repair passes review
-and one validation transaction accepts the inactive command-14 status.
+The final command-14 validation authority is also consumed, but it passed.
+Item 10 is now the next offline implementation phase. Items 10–13 grant no
+standing live or actuator authority.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the
@@ -999,8 +1003,6 @@ be invoked.
 These choices are intentionally deferred to their stated stages and do not
 make the immediate offline runner work ambiguous:
 
-- live confirmation of command-14 field shape, inactivity, and Frank's lack
-  of an I2C descriptor;
 - negative-only or reset-protected attended confirmation of stop-prime
   command 18 before prime;
 - an owner-approved initial level/degree command range before actuation; the
