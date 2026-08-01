@@ -11,9 +11,12 @@ review at `6b81c56`; the earlier reviewed commits shown below cover gates 1,
 the acceptance loop. Cleanup and evidence retention passed, no retry ran, and
 the owner confirmed the final power-off.
 
-The consumed authority grants no diagnostic boot or retry. Do not power the
-Pod, SSH to it, create a marker, start any custom unit, mount a backup drive,
-attach J10, or execute the runner.
+The later one-use classifier authority was also consumed. Its validated
+result was `protocol`: one broad protocol-invalid poll token and zero counts
+in the other five reviewed categories. The Pod is off. Neither consumed
+authority grants a diagnostic boot or retry. Do not power the Pod, SSH to it,
+create a marker, start any custom unit, mount a backup drive, attach J10, or
+execute the runner.
 
 ## Offline Exit Gate
 
@@ -105,11 +108,18 @@ at `3df372f`:** it reports exact reviewed failure-token counts, permits
 `indeterminate`, and reports the lost volatile status shape only as
 `not-retained`. The six counts are an accepted bounded outward channel.
 
-After the reviewed checkpoint is merged, any powered retrieval means only
-running that classifier and receiving its validated fixed output; it never
-means copying raw evidence. It requires fresh authority. `indeterminate`
-means only that no recognized token survived in the bounded retained file,
-not that another cause is proven. A command-14 retry remains blocked.
+The separately authorized classifier run completed from merged `8a1e1a6`.
+SSH succeeded and the result contained one protocol-invalid poll token, zero
+other recognized tokens, and classification `protocol`. The exact fixed
+output and its limits are recorded in
+`notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
+No raw evidence crossed SSH, no retry ran, and the owner powered the Pod off.
+
+The broad token does not identify which response validation check failed.
+Before any command-14 retry, add and independently review fixed,
+identity-independent parser rejection categories and a bounded same-run
+result path. Do not use the broad classification as authority to accept an
+unknown field or malformed value.
 
 ## Work After Command 14
 

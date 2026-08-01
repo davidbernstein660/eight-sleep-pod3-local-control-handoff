@@ -73,6 +73,14 @@ that measurement.
   channel. `indeterminate` means only that no recognized token survived in
   the retained bounded file; it neither proves another cause nor authorizes
   raw retrieval or retry.
+- The owner authorized exactly one powered classifier execution from merged
+  `8a1e1a6`. SSH and the classifier both succeeded. The validated result was
+  `protocol`: one retained
+  `FrankProtocolError:command14-protocol-invalid` poll token and zero counts
+  in the other five categories. No raw evidence crossed SSH, no retry ran,
+  and the owner powered the Pod off. This localizes the failed transaction
+  to strict command-14 response validation but does not identify the failed
+  check or justify relaxing it.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -97,23 +105,25 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review And Merge The Classifier Checkpoint
+## Single Next Action — Bound The Protocol Rejection Offline
 
-Keep the Pod powered off. Independently review this documentation-only record
-of the classifier PASS, then merge the reviewed classifier checkpoint. Only
-after that merge may the owner separately decide whether to authorize one
-powered classifier run.
+Keep the Pod powered off. Add and independently review fixed,
+identity-independent protocol rejection categories so a later command-14
+transaction can report the exact validator stage without returning the
+response. Do not relax unknown-key, value, range, framing, or privacy checks
+until a reviewed category proves which boundary is incompatible.
 
-That later run may return only the validated fixed output—not the raw evidence
-file. Do not power-cycle, open an SSH session, operate a service, rerun command
-14, or touch the backup drive under the consumed authorization.
+Do not power-cycle, open an SSH session, operate a service, rerun command 14,
+or touch the backup drive under the consumed classifier authorization.
 
 ## Later Live Gate
 
 The first command-14 authority was consumed by the failed-closed result in
-`notes/pod3-frank-command14-first-live-result-20260801.md`. A later live step
-requires a new reviewed procedure and fresh owner authority. No retry is
-currently eligible.
+`notes/pod3-frank-command14-first-live-result-20260801.md`. The later
+classifier authority was consumed by
+`notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
+A later live step requires a new reviewed procedure and fresh owner authority.
+No retry is currently eligible.
 
 ## Release Work After Command 14
 

@@ -928,24 +928,34 @@ from this checkpoint is:
    fixed-output classifier counts only six reviewed bridge tokens, permits
    `indeterminate`, and states that the volatile status shape was not
    retained. Only its validated output may cross a later separately
-   authorized SSH boundary; raw evidence may not.
-8. **Control and safety layer:** positively confirm side stop; add a separate
+   authorized SSH boundary; raw evidence may not. The separately authorized
+   run from merged `8a1e1a6` returned one protocol-invalid poll count, zero
+   other recognized counts, and classification `protocol`; SSH and the
+   classifier succeeded, no raw evidence crossed, no retry ran, and the owner
+   powered the Pod off.
+8. **Protocol rejection diagnosis:** add fixed identity-independent parser
+   rejection categories and a bounded same-run result path, review them
+   offline, and only then consider a fresh command-14 authority. The broad
+   protocol count does not justify accepting unknown fields or malformed
+   values.
+9. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
    MQTT-facing process unprivileged.
-9. **Initial climate release:** build bidirectional MQTT with dedicated
+10. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
    availability, and faults.
-10. **Prime gate:** validate command 18 in an attended reset-protected test
+11. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
-11. **Measured display telemetry:** follow the release-2 decision sequence
+12. **Measured display telemetry:** follow the release-2 decision sequence
    after the untapped Frank baseline is stable.
 
 These numbers are sequence positions, not equal effort estimates. Item 6
-consumed its one Pod/hardware-changing authority. Items 8–11 remain blocked
-until the command-14 failure is diagnosed and corrected through a separately
-reviewed path.
+consumed its one Pod/hardware-changing authority and item 7's one-use
+classifier authority is also consumed. Items 9–12 remain blocked until the
+command-14 failure is diagnosed and corrected through a separately reviewed
+path.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

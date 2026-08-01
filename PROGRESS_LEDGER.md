@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: evidence classifier passed review; Pod off; no live authority.
-Next completion target: review this record and merge the classifier checkpoint.
+Current phase: classifier returned protocol; Pod off; no live authority.
+Next completion target: independently review a bounded parser-reason design.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
