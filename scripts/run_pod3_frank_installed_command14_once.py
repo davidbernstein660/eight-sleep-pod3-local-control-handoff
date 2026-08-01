@@ -63,7 +63,7 @@ SSH_TIMEOUT_SECONDS: Final = 390.0
 ArtifactPin = Tuple[str, str, int, str, int]
 PINNED_ARTIFACTS: Final[Mapping[str, ArtifactPin]] = {
     "scripts/pod3_frank_local_control.py": (
-        "255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba",
+        "7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433",
         "pod3_frank_local_control.py",
         0o600,
         REMOTE_CORE_CANDIDATE,
@@ -77,7 +77,7 @@ PINNED_ARTIFACTS: Final[Mapping[str, ArtifactPin]] = {
         0o600,
     ),
     "scripts/run_pod3_frank_installed_command14_once.sh": (
-        "bbe88d0ef2952585e010374cf27c212e7973542d6eb7da5494d853ae5344aa8e",
+        "cb90fae01aeb8fe2e1d67cea3610754813655974d61e5fdb75be54b50d87ea14",
         "run_pod3_frank_installed_command14_once.sh",
         0o700,
         REMOTE_TRANSACTION,

@@ -93,6 +93,16 @@ that measurement.
   core reason set and enforces Python 3.9 grammar plus deferred annotations
   for both target-executed Python sources. Targeted review mutation-tested
   all six adverse cases and returned PASS. No live authority is granted.
+- The owner authorized one transaction from merged `45dd6ab`. A first local
+  invocation omitted the SSH agent socket and failed before SSH or activation;
+  the reviewed invocation then ran once. It again reached `first-status` and
+  failed closed, now with the exact diagnostic
+  `protocol-response-line-count`. Stop, evidence retention, marker/staging
+  cleanup, and final owner power-off passed; no I2C check or retry ran. The
+  narrow offline candidate accepts exactly one leading framing LF and leaves
+  all field, key, range, line-count, and privacy gates intact. Deterministic
+  consecutive-response coverage reproduces the old failure and passes the
+  candidate. Quick independent review is next.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -117,14 +127,13 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Independently Review The Protocol Diagnostic
+## Single Next Action — Review The Residual-Newline Fix
 
-Keep the Pod powered off. Independently review the exact diagnostic commit,
-including parser discrimination, arbitrary-reason rejection, same-run
-transaction output, teardown, artifact pins, Python 3.9 parsing, and the
-hard-retired predecessor. Do not relax unknown-key, value, range, framing, or
-privacy checks until a reviewed live category proves which boundary is
-incompatible.
+Keep the Pod powered off. Independently review the narrow one-leading-LF
+normalization, its consecutive-response reproducer, updated candidate and
+installed-baseline pins, and the exact live-result record. The review should
+confirm that a second leading LF and every unknown-key, value, range,
+delimiter, size, and privacy violation still fail closed.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 or touch the backup drive under the consumed classifier authorization.
@@ -135,8 +144,10 @@ The first command-14 authority was consumed by the failed-closed result in
 `notes/pod3-frank-command14-first-live-result-20260801.md`. The later
 classifier authority was consumed by
 `notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
-A later live step requires a new reviewed procedure and fresh owner authority.
-No retry is currently eligible.
+The later exact-diagnostic authority was consumed by
+`notes/pod3-frank-command14-response-line-count-result-20260801.md`. A later
+live step requires the narrow candidate to pass review and merge, followed by
+fresh owner authority. No retry is currently eligible.
 
 ## Release Work After Command 14
 

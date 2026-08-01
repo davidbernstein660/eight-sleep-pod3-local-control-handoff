@@ -211,6 +211,15 @@ class StatusParserTests(unittest.TestCase):
         self.assertTrue(status.sensor_label_present)
         self.assertNotIn("private-device-label", repr(status))
 
+    def test_one_leading_frame_newline_is_ignored_but_two_are_rejected(
+        self,
+    ) -> None:
+        status = control.parse_status_response(b"\n" + STATUS_TEXT)
+        self.assertEqual(status.target_level_left, -40)
+        with self.assertRaises(control.FrankProtocolError) as raised:
+            control.parse_status_response(b"\n\n" + STATUS_TEXT)
+        self.assertEqual(raised.exception.reason, "response-line-count")
+
     def test_quoted_settings_are_normalized_to_upper_hex(self) -> None:
         payload = replace_status_line(STATUS_TEXT, "settings", '"a1626c6200"')
         self.assertEqual(
@@ -332,6 +341,20 @@ class ImmutableRecordTests(unittest.TestCase):
 
 
 class SessionTests(unittest.TestCase):
+    def test_repeated_newline_terminated_frames_do_not_leak_separator_bytes(
+        self,
+    ) -> None:
+        fake = FakeFrank([STATUS_TEXT + b"\n", STATUS_TEXT + b"\n"])
+        try:
+            session = control.FrankSession(fake.client)
+            first = session.get_status()
+            second = session.get_status()
+            self.assertEqual(first.target_level_left, -40)
+            self.assertEqual(second.target_level_left, -40)
+            self.assertEqual(fake.requests, [b"14\n\n", b"14\n\n"])
+        finally:
+            fake.close()
+
     def test_unix_session_discards_control_ack_and_parses_status(self) -> None:
         fake = FakeFrank([b"opaque-control-ack", STATUS_TEXT])
         try:

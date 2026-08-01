@@ -11,10 +11,11 @@ review at `6b81c56`; the earlier reviewed commits shown below cover gates 1,
 the acceptance loop. Cleanup and evidence retention passed, no retry ran, and
 the owner confirmed the final power-off.
 
-The later one-use classifier authority was also consumed. Its validated
-result was `protocol`: one broad protocol-invalid poll token and zero counts
-in the other five reviewed categories. The Pod is off. Neither consumed
-authority grants a diagnostic boot or retry. Do not power the Pod, SSH to it,
+The later classifier and exact-diagnostic authorities were also consumed.
+The classifier returned one broad protocol-invalid token. The exact
+transaction then returned `protocol-response-line-count`. Stop, evidence,
+cleanup, and final owner power-off passed. The Pod is off. No consumed
+authority grants another boot or retry. Do not power the Pod, SSH to it,
 create a marker, start any custom unit, mount a backup drive, attach J10, or
 execute the runner.
 
@@ -125,6 +126,15 @@ PASS. The reviewed diagnostic is not live authority; its disposition record
 must be reviewed and merged before the owner separately decides whether to
 authorize another transaction. Do not use the broad classification as
 authority to accept an unknown field or malformed value.
+
+The separately authorized exact-diagnostic run from merged `45dd6ab` returned
+`protocol-response-line-count`. The exact allowlisted output and boundary are
+recorded in
+`notes/pod3-frank-command14-response-line-count-result-20260801.md`.
+The narrow offline candidate accepts exactly one leading LF as inter-frame
+residue, keeps the sixteen-line and exact-key gates, and has deterministic
+two-response coverage that fails on the old parser. It requires quick
+independent review and merge before any fresh validation authority.
 
 ## Work After Command 14
 
