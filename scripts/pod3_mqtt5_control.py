@@ -136,9 +136,11 @@ def build_subscribe(
         ):
             raise ValueError("MQTT subscription topic is invalid")
         payload.extend(base._utf8_field(topic, "subscription topic"))
-        # Maximum QoS 1 plus No Local. Retained command replay is rejected
-        # independently at the application boundary.
-        payload.append(0x05)
+        # Maximum QoS 1, No Local, and Retain As Published.  The final flag is
+        # load-bearing: without it a broker clears RETAIN on the first live
+        # delivery, preventing the application boundary from rejecting a
+        # retained command until its later replay.
+        payload.append(0x0D)
     body = (
         packet_identifier.to_bytes(2, "big")
         + b"\x00"

@@ -72,9 +72,11 @@ repair allowed one authorized live transaction to accept a fresh inactive
 command-14 status and confirm zero Frank I2C descriptors at the reviewed
 boundary before complete teardown. No MQTT or actuator control is installed.
 The repository now contains an undeployed, independently reviewed,
-installation-disabled privileged control/watchdog Block 1 and an undeployed
-unprivileged MQTT/Home Assistant Block-2 review candidate. Neither describes
-the currently installed Pod bridge or grants deployment/actuation authority.
+installation-disabled privileged control/watchdog Block 1 and an undeployed,
+independently reviewed unprivileged MQTT/Home Assistant Block 2. A narrow
+real-broker retained-command visibility follow-up remains under review.
+None describes the currently installed Pod bridge or grants
+deployment/actuation authority.
 
 The current verification state is maintained only in `START_HERE.md`.
 

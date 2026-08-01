@@ -40,12 +40,15 @@ distinct-marker root-I2C e-stop is stack-independent, and bridge/Frank form a
 mutually bound, explicitly rate-limited restart pair. Those unit files remain
 undeployed and their target restart behavior has not run. Privileged
 control/watchdog Block 1 passed independent review and was merged at
-`95d4bf4`. Unprivileged MQTT/Home Assistant Block 2 is the exact next review
-action. It gives the dedicated `eight-local-mqtt` account access only to the
+`95d4bf4`. Unprivileged MQTT/Home Assistant Block 2 passed independent review
+and was merged at `14db575`. It gives the dedicated `eight-local-mqtt`
+account access only to the
 fixed control socket, publishes two level-derived native climate entities
 plus bounded sensors, and clears renewal on broker/control loss. The MCU
 countdown is not yet proven to enforce autonomous expiry. No code is
-deployed, and any later powered or actuator-affecting step requires fresh
+deployed. A later ephemeral real-Mosquitto run exposed a retained-command
+visibility defect; the narrow Retain As Published repair is the exact next
+review action. Any later powered or actuator-affecting step requires fresh
 owner authority.
 
 ## Release Scope

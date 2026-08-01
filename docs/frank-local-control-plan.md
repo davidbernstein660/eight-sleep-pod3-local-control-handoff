@@ -860,14 +860,23 @@ local DNS) and the dedicated credentials/ACL. They do not block the Pod-side
 offline implementation.
 
 Privileged control/watchdog Block 1 passed independent review at `95d4bf4`.
-The unprivileged MQTT/Home Assistant Block-2 candidate implements the above
-surface with eight retained discovery documents, ordinary non-retained
-confirmed state, an exact four-topic subscription, ten-second renewal of the
-privileged fixed 30-second lease, latest-only debounce, cross-side renewal
-fairness, retained/QoS-1 duplicate rejection, and stop/non-renewal on broker
-loss. Its control socket is separate from the root-only watchdog/identity
-tree and is mode 0660 for only root and the exact `eight-local-mqtt` account,
-with `SO_PEERCRED` enforced at both ends.
+The unprivileged MQTT/Home Assistant Block 2 passed independent review at
+`14db575` and implements the above surface with eight retained discovery
+documents, ordinary non-retained confirmed state, an exact four-topic
+subscription, ten-second renewal of the privileged fixed 30-second lease,
+latest-only debounce, cross-side renewal fairness, retained/QoS-1 duplicate
+rejection, and stop/non-renewal on broker loss. Its control socket is
+separate from the root-only watchdog/identity tree and is mode 0660 for only
+root and the exact `eight-local-mqtt` account, with `SO_PEERCRED` enforced at
+both ends.
+
+An offline ephemeral-Mosquitto run then established that the subscription
+must request MQTT 5 Retain As Published as well as QoS 1 and No Local.
+Without it, a broker may clear RETAIN on the first live forwarding of a
+retained command, making only the later replay recognizable as retained. The
+narrow follow-up changes the subscription option from `0x05` to `0x0d` and
+adds a reproducible real-broker integration runner. It remains an offline
+review candidate and grants no deployment authority.
 
 The adapter cannot choose a lease duration, access hardware, control a
 service, start prime, or write watchdog state. `heat`/`cool` mode messages

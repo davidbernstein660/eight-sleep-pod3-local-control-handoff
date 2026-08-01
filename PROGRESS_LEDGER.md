@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: offline MQTT/Home Assistant adapter; Pod off; no live authority.
-Next completion target: independent review of unprivileged MQTT/HA Block 2.
+Current phase: offline real-broker MQTT follow-up; Pod off; no live authority.
+Next completion target: independent review of retained-command visibility fix.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -80,3 +80,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   unavailable after deployment; the later session therefore runs its final
   non-actuating command-14 preflight before replacement. Nothing is deployed
   and no live authority is granted.
+- 2026-08-01 — unprivileged MQTT/Home Assistant Block 2 completed — commit
+  `14db575` — 694 full-suite tests, generic systemd verification, Python-3.9
+  checks on five target sources, and 420/420 manifest entries; independent
+  peer-boundary, renewal/failure, discovery, and containment review returned
+  PASS with no findings (Claude). The real-broker limitation then exposed a
+  retained-command visibility defect in an offline Mosquitto run; its narrow
+  follow-up remains pending review. Nothing is deployed and no live authority
+  is granted.

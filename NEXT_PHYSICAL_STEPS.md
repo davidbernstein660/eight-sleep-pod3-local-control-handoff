@@ -198,12 +198,18 @@ as an established failsafe.
    reproduced the 663-test suite, 17 retained transaction tests, 408-entry
    manifest, Python-3.9 gates, and systemd verifier and returned PASS. The
    implementation remains undeployed.
-3. **Offline review candidate:** Block 2 adds a separate exact-account,
+3. **Completed and independently reviewed at `14db575`:** Block 2 adds a
+   separate exact-account,
    unprivileged MQTT adapter and native Home Assistant climate discovery.
    Release-1 `current_temperature` is explicitly the level-derived effective
    value, not a measurement; native levels, lease remaining, and fixed-slug
    faults are separate sensors. Broker loss clears renewal and attempts
-   stop-all. This remains undeployed and grants no live authority.
+   stop-all. A subsequent ephemeral real-Mosquitto run found that the
+   subscription needed MQTT 5 Retain As Published to keep a newly published
+   retained command recognizable on its first live delivery. The narrow
+   one-byte option repair and reproducible broker runner are pending
+   independent review. Everything remains undeployed and grants no live
+   authority.
 4. Validate command 18 in a bounded attended test with independent reset and
    smart-plug fallback before exposing prime. Prime is not required for the
    initial climate entities.

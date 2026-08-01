@@ -94,7 +94,7 @@ class Factory:
 
 
 class CodecTests(unittest.TestCase):
-    def test_subscribe_is_exact_topic_qos1_no_local(self) -> None:
+    def test_subscribe_is_exact_topic_qos1_no_local_retain_visible(self) -> None:
         topics = (
             "eight_sleep/pod/v1/control/left/command/mode",
             "eight_sleep/pod/v1/control/left/command/temperature",
@@ -103,7 +103,20 @@ class CodecTests(unittest.TestCase):
         packet_type, flags, body = mqtt.base.split_complete_packet(packet)
         self.assertEqual((packet_type, flags), (8, 2))
         self.assertEqual(body[:3], b"\x00\x09\x00")
-        self.assertEqual(body.count(b"\x05"), 2)
+        offset = 3
+        subscription_options = []
+        decoded_topics = []
+        while offset < len(body):
+            topic_length = int.from_bytes(body[offset:offset + 2], "big")
+            topic_start = offset + 2
+            topic_end = topic_start + topic_length
+            decoded_topics.append(body[topic_start:topic_end].decode("utf-8"))
+            subscription_options.append(body[topic_end])
+            offset = topic_end + 1
+        self.assertEqual(tuple(decoded_topics), topics)
+        # QoS 1 | No Local | Retain As Published.  The last property ensures
+        # a live retained command remains recognizable and rejectable.
+        self.assertEqual(subscription_options, [0x0D, 0x0D])
         self.assertEqual(mqtt.parse_suback(suback(9, 2), 9, 2), (1, 1))
         for invalid in (
             ("eight_sleep/+/command",),

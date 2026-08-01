@@ -167,8 +167,8 @@ that measurement.
   affected tests, 17 retained runner tests, the 663-test full suite, and the
   generic systemd verifier passed. The reviewer returned PASS with no
   blocking findings. The reviewed version remains undeployed.
-- Unprivileged MQTT/Home Assistant Block 2 is now an offline review
-  candidate. It adds an exact `eight-local-mqtt` peer boundary without
+- Unprivileged MQTT/Home Assistant Block 2 passed independent review and was
+  merged at `14db575`. It adds an exact `eight-local-mqtt` peer boundary without
   exposing the root-only watchdog/identity tree, a separate bidirectional
   MQTT 5 codec and adapter, eight retained native-discovery documents,
   non-retained confirmed state, latest-only command debounce, ten-second
@@ -176,8 +176,12 @@ that measurement.
   suppression, and broker-loss stop/non-renewal. The candidate has no
   hardware, service-control, prime, or lease-duration authority. Fifty-nine
   affected tests, the 694-test full suite, and generic systemd verification
-  pass. The host lacks a Mosquitto executable, so real-broker validation
-  remains part of later reviewed deployment.
+  passed, and independent review returned PASS with no findings. A later
+  ephemeral real-Mosquitto run exposed one broker-semantic defect: the
+  subscription did not request Retain As Published, so a newly published
+  retained command was not recognizable as retained on its first live
+  delivery. The narrow offline follow-up changes only that subscription
+  option and adds a reproducible real-broker runner; it is not yet reviewed.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -189,13 +193,14 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review Unprivileged MQTT / HA Block 2
+## Single Next Action — Review Real-Broker Retained-Command Follow-up
 
 Keep the Pod powered off. Independently review the exact unprivileged peer
-boundary, MQTT packet/command allowlists, Home Assistant discovery and
-level-derived labeling, latest-only debounce, cross-side renewal fairness,
-broker-loss stop/non-renewal, config metadata gates, and systemd sandbox in
-`notes/pod3-frank-mqtt-home-assistant-candidate-20260801.md`.
+subscription change from `0x05` to `0x0d`, its deterministic packet
+assertion, and the ephemeral Mosquitto runner and recorded result in
+`notes/pod3-frank-mqtt-home-assistant-review-20260801.md`. Confirm that
+Retain As Published makes retained commands rejectable on both live delivery
+and reconnect replay without widening topics, commands, or authority.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -219,10 +224,11 @@ reviewed design and fresh owner authority.
 
 1. Changes A and B and privileged control/watchdog Block 1 are complete
    offline and independently reviewed. All remain undeployed.
-2. Unprivileged MQTT/Home Assistant Block 2 is implemented offline and
-   pending independent review. Its two native climate entities label
+2. Unprivileged MQTT/Home Assistant Block 2 is complete offline and
+   independently reviewed at `14db575`. Its two native climate entities label
    `current_temperature` as the documented level-derived effective value,
-   not a physical measurement, and expose native levels separately.
+   not a physical measurement, and expose native levels separately. A narrow
+   real-broker retained-command visibility repair is pending review.
 3. Validate command 18 in an attended reset-protected test before exposing
    prime. Prime is not required to ship the initial climate-control surface.
 4. Add measured display-only temperatures for release 2. First inspect the
