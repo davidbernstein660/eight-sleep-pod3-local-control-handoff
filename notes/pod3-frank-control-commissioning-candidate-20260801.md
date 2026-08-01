@@ -133,3 +133,34 @@ full suite is 723/723.
 
 Independent review of the exact candidate diff, including fault injection,
 is required before the owner can decide whether to authorize the session.
+
+## Independent Review Result
+
+Independent review of
+`324d9872d969cc3d7d00e66202a1172ecd3cf090` against merged base `376dae3`
+returned PASS with no blocking defects or findings. The reviewer reproduced:
+
+- 723 full-suite tests;
+- 27 tests in its selected commissioning modules;
+- 433/433 manifest entries;
+- the generic systemd-247 verifier and a clean diff; and
+- Python 3.9 grammar plus deferred annotations on all three new
+  target-executed Python sources.
+
+The review traced all eight requested focus areas: exact old-state hashes and
+the cold handoff; activation ownership before mutation but not before the
+absence gate; e-stop-before-teardown failure ordering; restart recovery and
+bounded visible failure; the 30/36/40-second lease/probe/watchdog ordering;
+credential metadata and unprivileged readability; boot enablement last; and
+the corrected signal-cleanup pattern.
+
+The reviewer also confirmed that the procedure encodes three e-stop
+exercises and both restart claims as live gates. Those target-systemd and
+I2C behaviors remain requirements to be executed by the later transaction;
+the offline review did not itself contact the Pod or operate target systemd.
+
+The per-phase abort criteria are already written above. A successful run
+will leave the boot target enabled, so the first later normal power-on is a
+separate watched event, not part of the commissioning authority. This PASS
+approves the candidate code only. It does not merge the branch, supply broker
+inputs, or authorize a powered session.

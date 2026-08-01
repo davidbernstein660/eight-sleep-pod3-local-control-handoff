@@ -24,7 +24,10 @@ runner.
 The control/watchdog, e-stop topology, MQTT/Home Assistant adapter, and
 Retain-As-Published correction are now complete offline and independently
 reviewed. A single combined commissioning transaction exists only as an
-offline review candidate. Its presence does not modify this boundary.
+offline reviewed candidate at `324d987`; independent review returned PASS
+with no findings. The branch is not merged, the broker inputs are not
+resolved here, and no live authority exists. Its presence does not modify
+this boundary.
 
 ## Offline Exit Gate
 
@@ -223,13 +226,13 @@ as an established failsafe.
    stable. Inspect protected Frank evidence first. Then separately choose and
    review either a local raw-stream sink or an external RX-only J10 tap.
 
-## Combined Commissioning Candidate
+## Reviewed Combined Commissioning Candidate
 
-The next offline review object is
-`notes/pod3-frank-control-commissioning-candidate-20260801.md`. If and only
-if its later exact commit receives independent PASS, the owner may separately
-decide whether to authorize one combined powered session. That session is
-fixed to this order:
+The exact candidate at `324d987` received independent PASS. The reviewed
+record is `notes/pod3-frank-control-commissioning-candidate-20260801.md`.
+Only after the branch and disposition are merged and the protected broker
+inputs are resolved may the owner separately decide whether to authorize one
+combined powered session. That session is fixed to this order:
 
 1. final read-only command-14 and zero-I2C-descriptor preflight using the
    currently installed stack;

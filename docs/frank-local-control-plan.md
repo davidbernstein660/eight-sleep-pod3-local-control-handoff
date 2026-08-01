@@ -902,7 +902,9 @@ a non-increasing countdown and fully inactive zero before the separate
 created last, and all services are stopped before fixed output. The complete
 input contract and per-phase abort criteria are in
 `notes/pod3-frank-control-commissioning-candidate-20260801.md`. The candidate
-requires independent review and fresh owner authority; it has not run.
+received independent PASS at `324d987` with no findings. It still requires a
+merged disposition, protected broker inputs, and fresh owner authority; it
+has not run.
 
 ## Release 2: Measured Display Temperature
 
@@ -1049,8 +1051,9 @@ from this checkpoint is:
    implement the bidirectional MQTT surface with dedicated credentials/ACL
    and native discovery for two climate entities, level-derived effective
    values, native-level sensors, lease state, availability, and faults.
-   The combined deployment and attended qualification transaction is now the
-   offline review candidate.
+   The combined deployment and attended qualification transaction passed
+   independent offline review at `324d987` and remains unmerged and
+   undeployed.
 12. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
 13. **Measured display telemetry:** follow the release-2 decision sequence
@@ -1061,9 +1064,10 @@ consumed its one Pod/hardware-changing authority and item 7's one-use
 classifier authority is also consumed. The later exact-diagnostic authority
 is consumed as recorded in item 9, as is the later validation authority.
 The final command-14 validation authority is also consumed, but it passed.
-The combined item-10/11 deployment and qualification candidate is now the
-next offline review phase. Items 10–13 grant no standing live or actuator
-authority.
+The combined item-10/11 deployment and qualification candidate passed
+independent offline review. Preserving that disposition and resolving
+protected broker inputs are the next offline phase. Items 10–13 grant no
+standing live or actuator authority.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

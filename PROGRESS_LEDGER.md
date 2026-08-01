@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: combined control commissioning review; Pod off; no live authority.
-Next completion target: independent review of the one-boot transaction.
+Current phase: commissioning disposition and broker inputs; Pod off; no live authority.
+Next completion target: merge the reviewed gate and resolve protected HA inputs.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -96,3 +96,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   reported Mosquitto run on its host, but independently established the
   one-byte Retain-As-Published repair. Nothing is deployed and no live
   authority is granted.
+- 2026-08-01 — combined control commissioning offline gate completed —
+  commit `324d987` — 723 full-suite tests, 27 reviewer-selected commissioning
+  tests, generic systemd verification, Python-3.9 checks, clean diff, and
+  433/433 manifest entries; independent review traced the eight requested
+  cold-handoff, ownership, e-stop, restart, expiry, credential, enablement,
+  and signal boundaries and returned PASS with no findings (Claude). Nothing
+  is deployed; target-systemd/I2C gates remain live requirements, and this
+  record grants no live authority.

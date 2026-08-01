@@ -193,8 +193,11 @@ that measurement.
   service check, enablement, evidence retention, and teardown in one boot.
   The first full-suite run exposed and fixed an IPC enum-identity issue; the
   corrected candidate passes 723 tests and all six direct-PID/process-group
-  staging signal cases. It has not been independently reviewed and grants no
-  live authority.
+  staging signal cases. Independent review at `324d987` reproduced the
+  723-test suite, 27 selected commissioning tests, 433-entry manifest,
+  systemd verifier, diff and Python-3.9 checks, traced all eight requested
+  safety focus areas, and returned PASS with no findings. The branch remains
+  unmerged and grants no live authority.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -206,15 +209,15 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review Combined Commissioning Candidate
+## Single Next Action — Preserve Review And Resolve Broker Inputs
 
-Keep the Pod powered off. Independently review the exact candidate described
-in `notes/pod3-frank-control-commissioning-candidate-20260801.md`. Confirm
-the cold read-only handoff, exact artifact/config staging, per-phase abort
-criteria, restart and e-stop fault paths, fixed minimal expiry probe, broker
-and MQTT boundaries, activation-last rule, full teardown, exact-output gate,
-and all six signal cases. Review must include mutation/fault checks rather
-than trusting the green suite alone.
+Keep the Pod powered off. Review and merge the documentation-only disposition
+record for the PASS at `324d987`. In parallel, obtain the Home Assistant
+agent's identity-free broker report and prepare the two protected local JSON
+inputs exactly as specified in
+`notes/pod3-frank-control-commissioning-candidate-20260801.md`. Do not paste
+the password, broker address, live ACL export, or other secret deployment
+value into chat or Git.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
