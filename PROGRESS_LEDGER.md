@@ -1,7 +1,8 @@
 # Progress Ledger
 
 Current phase: offline control-and-safety layer; Pod off; no live authority.
-Next completion target: independent review of e-stop/topology Change B.
+Next completion target: privileged control watchdog and one-session
+deployment/lifecycle/expiry design.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -65,3 +66,9 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   fault cases, and old-core discrimination returned PASS with no findings
   (Claude). The 900-second request ceiling is established; autonomous MCU
   expiry remains an attended-test requirement, not an established failsafe.
+- 2026-08-01 — independent e-stop and bounded failure-topology Change B
+  completed — commit `58c0635` — 27 PCAL/systemd/verifier tests, 17 retained
+  command-14 runner tests, 636 full-suite tests, generic systemd verification,
+  and 396/396 manifest entries; independent unit, helper, graph, and restart-
+  semantics review returned PASS with no findings (Claude). The topology is
+  not installed, and offline review did not execute target restart behavior.

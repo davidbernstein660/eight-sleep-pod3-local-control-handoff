@@ -800,9 +800,12 @@ Reviewed control-core Change A at `fa939bb` routes both
 `set_side_level()` failure branches through
 `stop_side()`, which sends duration zero and requires a fresh zero-remaining
 status before recovery is called confirmed. It also reduces every
-accepted thermal-duration boundary to 900 seconds. It is not production-ready
-until Change B receives independent review and the later watchdog dispatch is
-implemented. `run_bounded_prime()` still has no independent fallback.
+accepted thermal-duration boundary to 900 seconds. Change B passed
+independent review at `58c0635`; its repository unit topology is not yet
+installed, and target restart propagation remains an attended-test
+requirement. The control path is not production-ready until the later
+watchdog dispatch is implemented. `run_bounded_prime()` still has no
+independent fallback.
 Coordinate any future prime through the external watchdog and root I2C
 e-stop; an in-process `try/finally` is not sufficient.
 
@@ -986,10 +989,11 @@ from this checkpoint is:
    `/dev/i2c-1` descriptors at the reviewed boundary, returned diagnostic
    `none`, completed teardown, and was followed by owner-confirmed power-off.
 10. **Control and safety layer:** Change A positively confirms recovery stops
-   and caps accepted leases at 900 seconds. Change B adds the offline strict
-   I2C e-stop and bounded Frank/bridge topology candidate. Independent Change
-   B review, watchdog dispatch, lease renewal, and attended lifecycle/expiry
-   tests remain; keep the MQTT-facing process unprivileged.
+   and caps accepted leases at 900 seconds. Change B's strict I2C e-stop and
+   bounded Frank/bridge topology passed independent review at `58c0635` but
+   remain undeployed. Watchdog dispatch, lease renewal, and one attended
+   deployment/lifecycle/expiry procedure remain; keep the MQTT-facing
+   process unprivileged.
 11. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,

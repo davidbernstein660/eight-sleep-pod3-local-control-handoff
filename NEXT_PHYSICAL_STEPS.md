@@ -180,19 +180,27 @@ countdown, but the repository does not prove that expiry autonomously stops
 actuation. Treat that as the first attended actuation-test requirement, not
 as an established failsafe.
 
-1. Independently review Change B: a separately marker-gated root-only
-   direct-I2C e-stop with no bridge/Frank dependency, mutual bounded
-   bridge/Frank restart behavior, and explicit smart-plug escalation on an
-   unconfirmed I2C stop. The candidate does not yet add automatic watchdog
-   dispatch or authorize actuation.
-2. Add a separate unprivileged MQTT adapter and native Home Assistant climate
+1. **Completed and independently reviewed at `58c0635`:** Change B adds a
+   separately marker-gated root-only direct-I2C e-stop with no bridge/Frank
+   dependency and mutual bounded bridge/Frank restart behavior. Review
+   reproduced 27 PCAL/systemd/verifier tests, 17 retained command-14 runner
+   tests, the 636-test full suite, and the 396-entry manifest, then returned
+   PASS with no findings. These unit files remain undeployed; offline
+   verification did not execute restart propagation on target systemd.
+2. Build and independently review automatic watchdog dispatch, finite-lease
+   renewal, and a single attended deployment/lifecycle/expiry procedure.
+   That future procedure must first install and validate the independent
+   e-stop and paired topology, exercise restart and start-limit behavior
+   without actuation, and only then test autonomous lease expiry with the
+   e-stop and smart plug ready.
+3. Add a separate unprivileged MQTT adapter and native Home Assistant climate
    discovery. Release-1 `current_temperature` is explicitly the
    level-derived effective value, not a measurement; publish the native level
    separately.
-3. Validate command 18 in a bounded attended test with independent reset and
+4. Validate command 18 in a bounded attended test with independent reset and
    smart-plug fallback before exposing prime. Prime is not required for the
    initial climate entities.
-4. Pursue measured display-only temperatures after the Frank baseline is
+5. Pursue measured display-only temperatures after the Frank baseline is
    stable. Inspect protected Frank evidence first. Then separately choose and
    review either a local raw-stream sink or an external RX-only J10 tap.
 

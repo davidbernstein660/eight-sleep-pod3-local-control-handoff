@@ -146,11 +146,16 @@ that measurement.
   active/unconfirmed recovery. The reported MCU countdown is not yet proof
   that Frozen autonomously expires actuation; the first attended actuation
   test must establish that before release 1.
-- Change B is now an offline review candidate. Its sixth custom unit is a
+- Change B passed independent review and was merged at `58c0635`. Its sixth
+  repository unit is a
   separately marker-gated direct-I2C e-stop with no dependency on the bridge
   or Frank. The bridge and Frank are mutually bound, both restart on failure,
-  and both stop retrying after three starts in 60 seconds. The candidate does
-  not yet add watchdog dispatch, deployment, or live authority.
+  and both stop retrying after three starts in 60 seconds. Independent review
+  reproduced 27 PCAL/systemd/verifier tests, 17 retained command-14 runner
+  tests, the 636-test full suite, and the 396-entry manifest, and returned
+  PASS with no findings. These are repository properties only: the new unit
+  files are not installed on the Pod, target restart propagation has not run,
+  and watchdog dispatch and autonomous MCU expiry remain unproved.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -162,13 +167,15 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review E-Stop/Topology Change B
+## Single Next Action — Build The Privileged Control Watchdog Offline
 
-Keep the Pod powered off. Independently review the distinct-marker,
-stack-independent direct-I2C e-stop unit, the mocked bridge/Frank-absent
-platform case, mutual bridge/Frank binding, explicit restart limits, generic
-systemd-247 graph result, and smart-plug escalation boundary in
-`notes/pod3-frank-estop-topology-candidate-20260801.md`.
+Keep the Pod powered off. Implement and independently review the privileged
+control-service/watchdog boundary that renews only finite leases while its
+local client remains healthy, positively confirms ordinary stop, and invokes
+the independent e-stop unit after any unconfirmed stop. Design the later
+deployment, non-actuating restart test, and autonomous-expiry test as phases
+of one attended powered session with explicit stop conditions, rather than
+as a chain of routine diagnostic boots.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -190,10 +197,10 @@ reviewed design and fresh owner authority.
 
 ## Release Work After Command 14
 
-1. Independently review Change B. Change A is complete; the current offline
-   candidate adds the independent I2C e-stop and bounded paired restart
-   topology. Lease renewal and automatic watchdog dispatch remain future
-   control-service work.
+1. Changes A and B are complete offline. Build the privileged local
+   control-service/watchdog boundary, lease renewal, automatic e-stop
+   dispatch, and one-session deployment/lifecycle/expiry procedure. The
+   reviewed Change-B topology remains undeployed until that later procedure.
 2. Put MQTT in a separate unprivileged, identity-blind process and publish two
    native climate entities. For release 1, `current_temperature` is the
    documented level-to-degree conversion used by Free Sleep, not a physical

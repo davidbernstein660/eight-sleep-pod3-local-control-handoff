@@ -35,12 +35,16 @@ The read-only command-14 baseline is complete. Its runner is reviewed, but the
 successful one-use authority is consumed and grants no further Pod action.
 
 Control-core Change A passed independent review and was merged at `fa939bb`.
-The exact next action is offline review of Change B: the distinct-marker
-root-I2C e-stop, bridge/Frank-absent helper case, mutually bound restart pair,
-explicit start limits, and smart-plug escalation boundary. The MCU countdown
-is not yet proven to enforce autonomous expiry. MQTT and Home Assistant
-remain downstream of the unfinished safety boundary. Any later powered or
-actuator-affecting step requires fresh owner authority.
+Change B passed independent review and was merged at `58c0635`: the
+distinct-marker root-I2C e-stop is stack-independent, and bridge/Frank form a
+mutually bound, explicitly rate-limited restart pair. Those unit files remain
+undeployed and their target restart behavior has not run. The exact next
+action is offline implementation and review of the privileged control
+watchdog, lease renewal, automatic e-stop dispatch, and a single attended
+deployment/lifecycle/expiry procedure. The MCU countdown is not yet proven
+to enforce autonomous expiry. MQTT and Home Assistant remain downstream of
+that unfinished safety boundary. Any later powered or actuator-affecting
+step requires fresh owner authority.
 
 ## Release Scope
 
