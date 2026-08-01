@@ -1,8 +1,7 @@
 # Progress Ledger
 
-Current phase: offline control-and-safety layer; Pod off; no live authority.
-Next completion target: independent review of privileged control/watchdog
-Block 1.
+Current phase: offline MQTT/Home Assistant adapter; Pod off; no live authority.
+Next completion target: independent review of unprivileged MQTT/HA Block 2.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -72,3 +71,12 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   and 396/396 manifest entries; independent unit, helper, graph, and restart-
   semantics review returned PASS with no findings (Claude). The topology is
   not installed, and offline review did not execute target restart behavior.
+- 2026-08-01 — privileged finite-lease control/watchdog Block 1 completed —
+  commit `95d4bf4` — 663 full-suite tests, 17 retained command-14 transaction
+  tests, generic systemd verification, Python-3.9 checks, and 408/408
+  manifest entries; independent review traced all ten renewal/watchdog
+  properties and returned PASS with no blocking findings (Claude). The
+  reviewer noted that new marker-gated units make the prior read-only runner
+  unavailable after deployment; the later session therefore runs its final
+  non-actuating command-14 preflight before replacement. Nothing is deployed
+  and no live authority is granted.

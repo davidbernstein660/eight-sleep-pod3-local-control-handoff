@@ -15,6 +15,9 @@ Include:
   contain no broker address, credential, hardware identity, raw UART frame,
   or Home Assistant runtime state.
 - The helper scripts in `scripts/`.
+- Sanitized MQTT/Home Assistant adapter source, discovery contract, disabled
+  unit source, broker socket doubles, and host-only tests. They contain no
+  deployed broker address, account identity number, password, or live ACL.
 - Non-device mock and rendered-template safety tests in `tests/`.
 - The pinned non-Pod systemd-247 generic target-only test fixture, package
   provenance, and license in `tests/fixtures/systemd-247-base/`.
@@ -46,9 +49,10 @@ Exclude:
 - `/etc/shadow` extracts, actual SSH key material (including public owner
   keys), literal owner-key fingerprints or other identifying key-derived
   values, Wi-Fi credentials, generated payload directories, local NTP
-  addresses, device MAC addresses, WireGuard configs, provisioning archives,
-  and actual NetworkManager profiles. The committed profile-related files
-  are non-secret static policy templates only.
+  addresses, device MAC addresses, MQTT broker addresses/credentials/live ACL
+  exports, WireGuard configs, provisioning archives, and actual
+  NetworkManager profiles. The committed profile-related files are
+  non-secret static policy templates only.
 - Anything copied from `/mnt`, `/run`, `/media`, or attached backup drives,
   except the two explicit inspected 512-byte-sector/partition-table recovery
   artifacts allowed above.

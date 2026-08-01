@@ -156,7 +156,8 @@ that measurement.
   PASS with no findings. These are repository properties only: the new unit
   files are not installed on the Pod, target restart propagation has not run,
   and watchdog dispatch and autonomous MCU expiry remain unproved.
-- Privileged control/watchdog Block 1 is now an offline review candidate. It
+- Privileged control/watchdog Block 1 passed independent review and was
+  merged at `95d4bf4`. It
   uses a fixed 30-second MCU lease and a separate 40-second liveness deadline;
   only a new validated, rate-limited, command-14-confirmed set request renews
   liveness. A distinct no-control watchdog process fails on stale, corrupt,
@@ -164,8 +165,19 @@ that measurement.
   dispatches the independent e-stop. The service arms state before control
   and disarms only after confirmed zero-duration/non-prime status. Forty-two
   affected tests, 17 retained runner tests, the 663-test full suite, and the
-  generic systemd verifier pass. This remains root-only, undeployed, and
-  pending independent review.
+  generic systemd verifier passed. The reviewer returned PASS with no
+  blocking findings. The reviewed version remains undeployed.
+- Unprivileged MQTT/Home Assistant Block 2 is now an offline review
+  candidate. It adds an exact `eight-local-mqtt` peer boundary without
+  exposing the root-only watchdog/identity tree, a separate bidirectional
+  MQTT 5 codec and adapter, eight retained native-discovery documents,
+  non-retained confirmed state, latest-only command debounce, ten-second
+  confirmed renewal, cross-side anti-starvation, retained/duplicate command
+  suppression, and broker-loss stop/non-renewal. The candidate has no
+  hardware, service-control, prime, or lease-duration authority. Fifty-nine
+  affected tests, the 694-test full suite, and generic systemd verification
+  pass. The host lacks a Mosquitto executable, so real-broker validation
+  remains part of later reviewed deployment.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -177,14 +189,13 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review Privileged Control Watchdog Block 1
+## Single Next Action — Review Unprivileged MQTT / HA Block 2
 
-Keep the Pod powered off. Independently review the arm-before-control state,
-30-second fixed renewal, 40-second independent watchdog, root-only fixed IPC,
-confirmed shutdown helper, the watchdog's systemd `OnFailure=` e-stop edge,
-and the ordered
-single-session abort plan in
-`notes/pod3-frank-control-watchdog-candidate-20260801.md`.
+Keep the Pod powered off. Independently review the exact unprivileged peer
+boundary, MQTT packet/command allowlists, Home Assistant discovery and
+level-derived labeling, latest-only debounce, cross-side renewal fairness,
+broker-loss stop/non-renewal, config metadata gates, and systemd sandbox in
+`notes/pod3-frank-mqtt-home-assistant-candidate-20260801.md`.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -206,13 +217,12 @@ reviewed design and fresh owner authority.
 
 ## Release Work After Command 14
 
-1. Changes A and B are complete offline. Privileged control/watchdog Block 1
-   is implemented offline and pending independent review. The Change-B
-   topology and this candidate remain undeployed.
-2. Put MQTT in a separate unprivileged, identity-blind process and publish two
-   native climate entities. For release 1, `current_temperature` is the
-   documented level-to-degree conversion used by Free Sleep, not a physical
-   measurement; also publish each native effective level.
+1. Changes A and B and privileged control/watchdog Block 1 are complete
+   offline and independently reviewed. All remain undeployed.
+2. Unprivileged MQTT/Home Assistant Block 2 is implemented offline and
+   pending independent review. Its two native climate entities label
+   `current_temperature` as the documented level-derived effective value,
+   not a physical measurement, and expose native levels separately.
 3. Validate command 18 in an attended reset-protected test before exposing
    prime. Prime is not required to ship the initial climate-control surface.
 4. Add measured display-only temperatures for release 2. First inspect the

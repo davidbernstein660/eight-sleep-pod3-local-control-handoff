@@ -15,7 +15,7 @@ from pod3_frank_local_control import (
 
 
 DEFAULT_CONTROL_SOCKET_PATH: Final = pathlib.Path(
-    "/run/eight-local/frank-control.sock"
+    "/run/eight-local-frank-control.sock"
 )
 IPC_SCHEMA: Final = 1
 MAX_REQUEST_BYTES: Final = 256

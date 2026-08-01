@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import pwd
 import signal
 import socket
 import stat
@@ -68,9 +69,10 @@ from run_pod3_frank_read_only_service import (
 )
 
 
-CONTROL_SOCKET_MODE: Final = 0o600
+CONTROL_SOCKET_MODE: Final = 0o660
 CONTROL_ACCEPT_TIMEOUT_SECONDS: Final = 0.5
 CONTROL_IO_TIMEOUT_SECONDS: Final = 2.0
+MQTT_SERVICE_ACCOUNT: Final = "eight-local-mqtt"
 
 
 class FrankControlServiceError(RuntimeError):
@@ -79,6 +81,30 @@ class FrankControlServiceError(RuntimeError):
 
 class FrankControlRateLimited(FrankControlIpcError):
     """A valid set request arrived before the fixed renewal interval."""
+
+
+def _resolve_mqtt_peer(
+    account_name: str = MQTT_SERVICE_ACCOUNT,
+) -> tuple[int, int]:
+    if type(account_name) is not str or account_name != MQTT_SERVICE_ACCOUNT:
+        raise FrankControlServiceError(
+            "MQTT service account name is not exact"
+        )
+    try:
+        account = pwd.getpwnam(account_name)
+    except KeyError as error:
+        raise FrankControlServiceError(
+            "MQTT service account is unavailable"
+        ) from error
+    if (
+        account.pw_name != account_name
+        or account.pw_uid <= 0
+        or account.pw_gid <= 0
+    ):
+        raise FrankControlServiceError(
+            "MQTT service identity is invalid"
+        )
+    return account.pw_uid, account.pw_gid
 
 
 def _same_inode(left: os.stat_result, right: os.stat_result) -> bool:
@@ -90,7 +116,7 @@ def _same_inode(left: os.stat_result, right: os.stat_result) -> bool:
 
 
 class RootControlListener:
-    """One-request-per-connection root-only AF_UNIX listener."""
+    """One-request-per-connection exact-peer AF_UNIX listener."""
 
     def __init__(
         self,
@@ -98,6 +124,8 @@ class RootControlListener:
         *,
         expected_uid: int = 0,
         expected_gid: int = 0,
+        socket_gid: int | None = None,
+        allowed_peers: frozenset[tuple[int, int]] | None = None,
     ) -> None:
         if not isinstance(path, pathlib.Path) or not path.is_absolute():
             raise TypeError("control path must be an absolute pathlib.Path")
@@ -108,9 +136,30 @@ class RootControlListener:
             or expected_gid < 0
         ):
             raise ValueError("expected peer identity is invalid")
+        if socket_gid is None:
+            socket_gid = expected_gid
+        if type(socket_gid) is not int or socket_gid < 0:
+            raise ValueError("control socket group is invalid")
+        if allowed_peers is None:
+            allowed_peers = frozenset({(expected_uid, expected_gid)})
+        if (
+            type(allowed_peers) is not frozenset
+            or not allowed_peers
+            or any(
+                type(peer) is not tuple
+                or len(peer) != 2
+                or type(peer[0]) is not int
+                or peer[0] < 0
+                or type(peer[1]) is not int
+                or peer[1] < 0
+                for peer in allowed_peers
+            )
+        ):
+            raise ValueError("allowed control peers are invalid")
         self._path = path
-        self._expected_uid = expected_uid
-        self._expected_gid = expected_gid
+        self._socket_uid = expected_uid
+        self._socket_gid = socket_gid
+        self._allowed_peers = allowed_peers
         self._listener: socket.socket | None = None
         self._bound_stat: os.stat_result | None = None
         self._closed = False
@@ -124,13 +173,14 @@ class RootControlListener:
                 raise FrankControlServiceError(
                     "control path is not a socket"
                 )
+            os.chown(path, expected_uid, socket_gid)
             os.chmod(path, CONTROL_SOCKET_MODE)
             listener.listen(4)
             ready = os.lstat(path)
             if (
                 not _same_inode(bound, ready)
                 or ready.st_uid != expected_uid
-                or ready.st_gid != expected_gid
+                or ready.st_gid != socket_gid
                 or stat.S_IMODE(ready.st_mode) != CONTROL_SOCKET_MODE
             ):
                 raise FrankControlServiceError(
@@ -173,8 +223,7 @@ class RootControlListener:
             peer_pid, peer_uid, peer_gid = struct.unpack("3i", peer)
             if (
                 peer_pid < 1
-                or peer_uid != self._expected_uid
-                or peer_gid != self._expected_gid
+                or (peer_uid, peer_gid) not in self._allowed_peers
             ):
                 raise FrankControlIpcError(
                     "control peer credentials are not exact"
@@ -482,6 +531,14 @@ def main() -> int:
         )
         return 1
     stop_event = threading.Event()
+    try:
+        mqtt_uid, mqtt_gid = _resolve_mqtt_peer()
+    except FrankControlServiceError:
+        print(
+            "FRANK_CONTROL_FATAL=control-boundary-failed",
+            file=sys.stderr,
+        )
+        return 1
 
     def request_stop(_signal_number, _frame) -> None:
         stop_event.set()
@@ -499,7 +556,15 @@ def main() -> int:
         with FrankUnixListener(
             accept_timeout_seconds=2.0,
             exchange_timeout_seconds=2.0,
-        ) as frank_listener, RootControlListener() as control_listener, (
+        ) as frank_listener, RootControlListener(
+            socket_gid=mqtt_gid,
+            allowed_peers=frozenset(
+                {
+                    (0, 0),
+                    (mqtt_uid, mqtt_gid),
+                }
+            ),
+        ) as control_listener, (
             FrankControlConnectionManager(frank_listener)
         ) as manager:
             coordinator = ControlCoordinator(

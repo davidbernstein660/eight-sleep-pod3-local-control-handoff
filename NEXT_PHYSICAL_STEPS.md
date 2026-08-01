@@ -187,18 +187,23 @@ as an established failsafe.
    tests, the 636-test full suite, and the 396-entry manifest, then returned
    PASS with no findings. These unit files remain undeployed; offline
    verification did not execute restart propagation on target systemd.
-2. **Offline review candidate:** Block 1 adds arm-before-control state, a
-   fixed 30-second MCU lease renewed only by a fresh confirmed client
-   request, and a separate 40-second watchdog whose systemd failure edge
-   invokes the e-stop. The later single attended procedure must first install
-   and validate the independent e-stop and paired topology, exercise restart
-   and start-limit behavior without actuation, prove the e-stop with the
-   stack alive and dead, and only then test autonomous lease expiry at the
-   smallest useful level. Independent review remains pending.
-3. Add a separate unprivileged MQTT adapter and native Home Assistant climate
-   discovery. Release-1 `current_temperature` is explicitly the
-   level-derived effective value, not a measurement; publish the native level
-   separately.
+2. **Completed and independently reviewed at `95d4bf4`:** Block 1 adds
+   arm-before-control state, a fixed 30-second MCU lease renewed only by a
+   fresh confirmed client request, and a separate 40-second watchdog whose
+   systemd failure edge invokes the e-stop. The later single attended
+   procedure must first install and validate the independent e-stop and
+   paired topology, exercise restart and start-limit behavior without
+   actuation, prove the e-stop with the stack alive and dead, and only then
+   test autonomous lease expiry at the smallest useful level. Review
+   reproduced the 663-test suite, 17 retained transaction tests, 408-entry
+   manifest, Python-3.9 gates, and systemd verifier and returned PASS. The
+   implementation remains undeployed.
+3. **Offline review candidate:** Block 2 adds a separate exact-account,
+   unprivileged MQTT adapter and native Home Assistant climate discovery.
+   Release-1 `current_temperature` is explicitly the level-derived effective
+   value, not a measurement; native levels, lease remaining, and fixed-slug
+   faults are separate sensors. Broker loss clears renewal and attempts
+   stop-all. This remains undeployed and grants no live authority.
 4. Validate command 18 in a bounded attended test with independent reset and
    smart-plug fallback before exposing prime. Prime is not required for the
    initial climate entities.

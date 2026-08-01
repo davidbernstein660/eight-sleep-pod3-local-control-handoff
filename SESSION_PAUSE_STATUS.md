@@ -38,15 +38,15 @@ Control-core Change A passed independent review and was merged at `fa939bb`.
 Change B passed independent review and was merged at `58c0635`: the
 distinct-marker root-I2C e-stop is stack-independent, and bridge/Frank form a
 mutually bound, explicitly rate-limited restart pair. Those unit files remain
-undeployed and their target restart behavior has not run. The exact next
-action is independent offline review of privileged control/watchdog Block 1.
-It uses a fixed 30-second MCU lease, separate 40-second liveness deadline,
-arm-before-control state, and systemd `OnFailure=` e-stop dispatch from an
-independent no-control watchdog process. The local client socket remains
-root-only pending Block 2's separate unprivileged identity boundary. The MCU
-countdown is not yet proven to enforce autonomous expiry. MQTT and Home
-Assistant remain downstream. Any later powered or actuator-affecting step
-requires fresh owner authority.
+undeployed and their target restart behavior has not run. Privileged
+control/watchdog Block 1 passed independent review and was merged at
+`95d4bf4`. Unprivileged MQTT/Home Assistant Block 2 is the exact next review
+action. It gives the dedicated `eight-local-mqtt` account access only to the
+fixed control socket, publishes two level-derived native climate entities
+plus bounded sensors, and clears renewal on broker/control loss. The MCU
+countdown is not yet proven to enforce autonomous expiry. No code is
+deployed, and any later powered or actuator-affecting step requires fresh
+owner authority.
 
 ## Release Scope
 

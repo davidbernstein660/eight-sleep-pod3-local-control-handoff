@@ -15,6 +15,7 @@ HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
 FRANK = SYSTEMD / "eight-local-frank.service"
 ESTOP = SYSTEMD / "eight-local-frank-estop.service"
 WATCHDOG = SYSTEMD / "eight-local-frank-watchdog.service"
+MQTT = SYSTEMD / "eight-local-frank-mqtt.service"
 NAMESPACE_PROBE = SYSTEMD / "eight-local-frank-namespace-probe.service"
 CANDIDATE_UNITS = (
     RUNTIME,
@@ -23,6 +24,7 @@ CANDIDATE_UNITS = (
     FRANK,
     ESTOP,
     WATCHDOG,
+    MQTT,
     NAMESPACE_PROBE,
 )
 DEPENDENCY_KEYS = {
@@ -63,7 +65,7 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertLessEqual(observed_dependencies, candidate_names)
 
     def test_units_are_installation_disabled_and_marker_gated(self) -> None:
-        for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, WATCHDOG):
+        for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, WATCHDOG, MQTT):
             with self.subTest(path=path.name):
                 text = path.read_text(encoding="utf-8")
                 self.assertNotIn("[Install]", text)
@@ -88,6 +90,23 @@ class FrankSystemdTests(unittest.TestCase):
             "ENABLE_REVIEWED_FRANK_READ_ONLY",
             estop_text,
         )
+
+    def test_mqtt_adapter_is_unprivileged_and_has_no_safety_edge(self) -> None:
+        text = MQTT.read_text(encoding="utf-8")
+        self.assertIn("After=eight-local-frank-bridge.service", text)
+        self.assertNotIn("Requires=", text)
+        self.assertIn("User=eight-local-mqtt", text)
+        self.assertIn("Group=eight-local-mqtt", text)
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/run_pod3_frank_mqtt_service.py",
+            text,
+        )
+        self.assertIn("RestrictAddressFamilies=AF_UNIX AF_INET", text)
+        self.assertIn("DevicePolicy=closed", text)
+        self.assertNotIn("DeviceAllow=", text)
+        self.assertNotIn("OnFailure=", text)
+        self.assertNotIn("BindsTo=", text)
 
     def test_runtime_preparer_is_separate_and_root_only(self) -> None:
         text = RUNTIME.read_text(encoding="utf-8")

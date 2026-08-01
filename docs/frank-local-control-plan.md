@@ -859,6 +859,24 @@ facts still needed later are a stable broker address (DHCP reservation or
 local DNS) and the dedicated credentials/ACL. They do not block the Pod-side
 offline implementation.
 
+Privileged control/watchdog Block 1 passed independent review at `95d4bf4`.
+The unprivileged MQTT/Home Assistant Block-2 candidate implements the above
+surface with eight retained discovery documents, ordinary non-retained
+confirmed state, an exact four-topic subscription, ten-second renewal of the
+privileged fixed 30-second lease, latest-only debounce, cross-side renewal
+fairness, retained/QoS-1 duplicate rejection, and stop/non-renewal on broker
+loss. Its control socket is separate from the root-only watchdog/identity
+tree and is mode 0660 for only root and the exact `eight-local-mqtt` account,
+with `SO_PEERCRED` enforced at both ends.
+
+The adapter cannot choose a lease duration, access hardware, control a
+service, start prime, or write watchdog state. `heat`/`cool` mode messages
+alone do not actuate; a fresh non-retained effective-temperature command in
+the current clean MQTT session is required. A recovered broker session starts
+without renewal intent. The public node ID is fixed to generic `pod3_local`
+and is not deployment input, preventing a Pod serial or label from entering
+topics or discovery through configuration.
+
 ## Release 2: Measured Display Temperature
 
 Retained live evidence already proves that physical measurements exist

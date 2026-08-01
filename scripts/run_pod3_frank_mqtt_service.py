@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Unprivileged MQTT/Home Assistant adapter for finite-lease Frank control.
+
+The adapter is a thin translator.  It cannot choose lease duration, touch
+UART/I2C, start services, read Pod identity, or suppress the independent
+watchdog.  Broker loss clears every renewal intent and positively attempts a
+confirmed stop-all; if that attempt fails, non-renewal and the watchdog remain
+the safety path.
+"""
+
+from __future__ import annotations
+
+import collections
+import os
+import signal
+import sys
+import threading
+import time
+from typing import Callable, Final
+
+from pod3_frank_control_ipc import ControlRequest
+from pod3_frank_local_control import Side
+from pod3_frank_mqtt_contract import (
+    SIDES,
+    Command,
+    FrankMqttContractError,
+    command_topics,
+    discovery_messages,
+    parse_command,
+    state_messages,
+    topic_map,
+)
+from pod3_frank_mqtt_platform import (
+    FrankMqttPlatformError,
+    MqttDeploymentConfig,
+    control_request,
+    load_deployment_config,
+    require_running_service_identity,
+)
+import pod3_mqtt5_control as mqtt_codec
+from pod3_mqtt5_control_transport import (
+    ControlMqttClient,
+    MqttControlConnectionLost,
+    MqttControlProtocolError,
+    MqttControlTimeout,
+    MqttControlTransportError,
+)
+
+
+STATUS_INTERVAL_SECONDS: Final = 5.0
+RENEWAL_INTERVAL_SECONDS: Final = 10.0
+SET_SPACING_SECONDS: Final = 5.0
+LOOP_RECEIVE_SECONDS: Final = 0.5
+PING_RESPONSE_SECONDS: Final = 3.5
+MAX_RECENT_PACKET_IDENTIFIERS: Final = 32
+RECONNECT_BACKOFF_SECONDS: Final = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
+
+
+class FrankMqttServiceError(RuntimeError):
+    """The MQTT adapter could not preserve its fixed safety boundary."""
+
+
+class AdapterCoordinator:
+    """Own latest-only commands, renewal cadence, and confirmed state."""
+
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        expected_gid: int,
+        request: Callable[[ControlRequest], dict[str, object]],
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if type(expected_gid) is not int or expected_gid <= 0:
+            raise ValueError("expected adapter group is invalid")
+        if not callable(request) or not callable(monotonic):
+            raise TypeError("coordinator dependencies must be callable")
+        self.node_id = node_id
+        self.topics = topic_map(node_id)
+        self.expected_gid = expected_gid
+        self._request = request
+        self._monotonic = monotonic
+        self._desired = {side: None for side in SIDES}
+        self._pending = {side: None for side in SIDES}
+        self._renew_at = {side: None for side in SIDES}
+        self._last_set_at = None
+        self._next_status_at = 0.0
+        self._recent_identifiers = collections.deque()
+        self._recent_identifier_set = set()
+
+    @property
+    def has_renewal_intent(self) -> bool:
+        return any(value is not None for value in self._desired.values())
+
+    def clear_renewal_intent(self) -> None:
+        for side in SIDES:
+            self._desired[side] = None
+            self._pending[side] = None
+            self._renew_at[side] = None
+
+    def mark_control_unavailable(self) -> None:
+        self.clear_renewal_intent()
+        self._next_status_at = self._monotonic() + STATUS_INTERVAL_SECONDS
+
+    def _side(self, side: str) -> Side:
+        return Side(side)
+
+    def status(self) -> dict[str, object]:
+        response = self._request(ControlRequest("status"))
+        self._require_success(response)
+        self._reconcile(response)
+        self._next_status_at = self._monotonic() + STATUS_INTERVAL_SECONDS
+        return response
+
+    def stop_side(self, side: str) -> dict[str, object]:
+        self._desired[side] = None
+        self._pending[side] = None
+        self._renew_at[side] = None
+        response = self._request(
+            ControlRequest("stop", side=self._side(side))
+        )
+        self._require_success(response)
+        self._reconcile(response)
+        return response
+
+    def stop_all(self) -> dict[str, object]:
+        self.clear_renewal_intent()
+        response = self._request(ControlRequest("stop-all"))
+        self._require_success(response)
+        self._reconcile(response)
+        return response
+
+    def admit_command(
+        self,
+        command: Command,
+    ) -> dict[str, object] | None:
+        if not isinstance(command, Command):
+            raise TypeError("command must be a Command")
+        if command.kind == "mode":
+            if command.mode == "off":
+                return self.stop_side(command.side)
+            # Heat/cool are deliberately non-actuating.  A fresh temperature
+            # command is required before any finite lease can begin.
+            return None
+        self._pending[command.side] = command.level
+        return None
+
+    def process_due(self) -> list[dict[str, object]]:
+        now = self._monotonic()
+        results = []
+        if now >= self._next_status_at:
+            results.append(self.status())
+            now = self._monotonic()
+        candidate = None
+        # A due renewal always wins over new chatter.  If that side also has
+        # a newer pending target, the newer target satisfies the same slot.
+        due_renewals = [
+            (due, side)
+            for side, due in self._renew_at.items()
+            if (
+                self._desired[side] is not None
+                and due is not None
+                and now >= due
+            )
+        ]
+        if due_renewals:
+            _due, side = min(due_renewals)
+            level = (
+                self._desired[side]
+                if self._pending[side] is None
+                else self._pending[side]
+            )
+            candidate = (side, level)
+        for side in SIDES:
+            if candidate is None and self._pending[side] is not None:
+                candidate = (side, self._pending[side])
+                break
+        if candidate is None:
+            return results
+        if (
+            self._last_set_at is not None
+            and now - self._last_set_at < SET_SPACING_SECONDS
+        ):
+            return results
+        side, level = candidate
+        response = self._request(
+            ControlRequest(
+                "set",
+                side=self._side(side),
+                level=level,
+            )
+        )
+        self._require_success(response)
+        confirmed_at = self._monotonic()
+        self._last_set_at = confirmed_at
+        self._desired[side] = level
+        self._pending[side] = None
+        self._renew_at[side] = confirmed_at + RENEWAL_INTERVAL_SECONDS
+        self._reconcile(response)
+        results.append(response)
+        return results
+
+    def next_due_in(self) -> float:
+        now = self._monotonic()
+        deadlines = [self._next_status_at]
+        if any(value is not None for value in self._pending.values()):
+            deadlines.append(
+                now
+                if self._last_set_at is None
+                else self._last_set_at + SET_SPACING_SECONDS
+            )
+        deadlines.extend(
+            due
+            for side, due in self._renew_at.items()
+            if self._desired[side] is not None and due is not None
+        )
+        return max(0.0, min(deadlines) - now)
+
+    def is_qos1_duplicate(
+        self,
+        packet_identifier: int,
+        duplicate: bool,
+    ) -> bool:
+        if (
+            type(packet_identifier) is not int
+            or not 1 <= packet_identifier <= 65535
+            or type(duplicate) is not bool
+        ):
+            raise ValueError("MQTT packet identity is invalid")
+        if duplicate and packet_identifier in self._recent_identifier_set:
+            return True
+        if packet_identifier not in self._recent_identifier_set:
+            self._recent_identifiers.append(packet_identifier)
+            self._recent_identifier_set.add(packet_identifier)
+            while (
+                len(self._recent_identifiers)
+                > MAX_RECENT_PACKET_IDENTIFIERS
+            ):
+                removed = self._recent_identifiers.popleft()
+                self._recent_identifier_set.remove(removed)
+        return False
+
+    @staticmethod
+    def _require_success(response: dict[str, object]) -> None:
+        if type(response) is not dict or response.get("result") != "ok":
+            raise FrankMqttServiceError(
+                "privileged control request was not confirmed"
+            )
+
+    def _reconcile(self, response: dict[str, object]) -> None:
+        for side in SIDES:
+            desired = self._desired[side]
+            if desired is None:
+                continue
+            remaining = response["seconds_remaining_{}".format(side)]
+            target = response["target_level_{}".format(side)]
+            if remaining <= 0 or target != desired:
+                self._desired[side] = None
+                self._renew_at[side] = None
+
+
+def _publish_status(
+    client: ControlMqttClient,
+    coordinator: AdapterCoordinator,
+    status: dict[str, object],
+) -> None:
+    for topic, payload in state_messages(coordinator.node_id, status):
+        client.publish_state(topic, payload)
+    client.publish_state(
+        coordinator.topics["availability"],
+        b"online",
+        retain=True,
+    )
+
+
+def _publish_offline(
+    client: ControlMqttClient,
+    coordinator: AdapterCoordinator,
+) -> None:
+    if client.connected:
+        client.publish_state(
+            coordinator.topics["availability"],
+            b"offline",
+            retain=True,
+        )
+
+
+def _handle_packet(
+    client: ControlMqttClient,
+    coordinator: AdapterCoordinator,
+    packet: bytes,
+) -> bool:
+    kind = mqtt_codec.packet_type(packet)
+    if kind == mqtt_codec.PACKET_TYPE_PINGRESP:
+        mqtt_codec.parse_pingresp(packet)
+        return True
+    if kind == mqtt_codec.PACKET_TYPE_DISCONNECT:
+        mqtt_codec.parse_server_disconnect(packet)
+        raise MqttControlConnectionLost("broker sent DISCONNECT")
+    if kind != mqtt_codec.PACKET_TYPE_PUBLISH:
+        raise MqttControlProtocolError(
+            "broker sent an unexpected MQTT packet"
+        )
+    publication = mqtt_codec.parse_inbound_publish(packet)
+    duplicate = False
+    if publication.qos == 1:
+        if publication.packet_identifier is None:
+            raise MqttControlProtocolError(
+                "QoS-1 command lacks a packet identifier"
+            )
+        duplicate = coordinator.is_qos1_duplicate(
+            publication.packet_identifier,
+            publication.duplicate,
+        )
+        client.acknowledge(publication.packet_identifier)
+    if publication.retain or duplicate:
+        return False
+    command = parse_command(
+        coordinator.node_id,
+        publication.topic,
+        publication.payload,
+    )
+    status = coordinator.admit_command(command)
+    if status is not None:
+        _publish_status(client, coordinator, status)
+    return False
+
+
+def _safe_stop_all(coordinator: AdapterCoordinator) -> None:
+    coordinator.clear_renewal_intent()
+    try:
+        coordinator.stop_all()
+    except (FrankMqttPlatformError, FrankMqttServiceError, OSError):
+        pass
+
+
+def _run_connected(
+    client: ControlMqttClient,
+    coordinator: AdapterCoordinator,
+    config: MqttDeploymentConfig,
+    stop_event: threading.Event,
+) -> None:
+    client.connect(
+        config.broker_host,
+        config.broker_port,
+        "eight_local_{}_control".format(config.node_id),
+        config.username,
+        config.password,
+        coordinator.topics["availability"],
+    )
+    for topic, payload in discovery_messages(config.node_id):
+        client.publish_retained(topic, payload)
+    client.subscribe(tuple(sorted(command_topics(config.node_id))))
+    coordinator.clear_renewal_intent()
+    try:
+        _publish_status(client, coordinator, coordinator.status())
+    except (FrankMqttPlatformError, FrankMqttServiceError):
+        coordinator.mark_control_unavailable()
+        _publish_offline(client, coordinator)
+
+    ping_interval = max(5.0, client.server_keep_alive_seconds / 2.0)
+    next_ping = time.monotonic() + ping_interval
+    ping_deadline = None
+    while not stop_event.is_set():
+        try:
+            for status in coordinator.process_due():
+                _publish_status(client, coordinator, status)
+                next_ping = time.monotonic() + ping_interval
+        except (FrankMqttPlatformError, FrankMqttServiceError):
+            coordinator.mark_control_unavailable()
+            _publish_offline(client, coordinator)
+        now = time.monotonic()
+        if ping_deadline is not None and now >= ping_deadline:
+            raise MqttControlTimeout("MQTT PINGRESP timed out")
+        if ping_deadline is None and now >= next_ping:
+            client.send_ping()
+            ping_deadline = now + PING_RESPONSE_SECONDS
+        wait = min(
+            LOOP_RECEIVE_SECONDS,
+            max(0.01, coordinator.next_due_in()),
+        )
+        packet = client.receive(wait)
+        if packet is None:
+            continue
+        ping_received = _handle_packet(client, coordinator, packet)
+        if ping_received:
+            if ping_deadline is None:
+                raise MqttControlProtocolError(
+                    "unsolicited PINGRESP is forbidden"
+                )
+            ping_deadline = None
+        next_ping = time.monotonic() + ping_interval
+
+
+def _run_service(
+    config: MqttDeploymentConfig,
+    expected_gid: int,
+    stop_event: threading.Event,
+    *,
+    client_factory: Callable[[], ControlMqttClient] = ControlMqttClient,
+    request_function: Callable[..., dict[str, object]] = control_request,
+) -> None:
+    coordinator = AdapterCoordinator(
+        config.node_id,
+        expected_gid=expected_gid,
+        request=lambda request: request_function(
+            request,
+            expected_client_gid=expected_gid,
+        ),
+    )
+    failure_index = 0
+    while not stop_event.is_set():
+        client = client_factory()
+        try:
+            _run_connected(client, coordinator, config, stop_event)
+            failure_index = 0
+        except (
+            FrankMqttContractError,
+            FrankMqttPlatformError,
+            FrankMqttServiceError,
+            MqttControlTransportError,
+            mqtt_codec.MqttControlCodecError,
+        ):
+            failure_index += 1
+        finally:
+            _safe_stop_all(coordinator)
+            try:
+                _publish_offline(client, coordinator)
+            except MqttControlTransportError:
+                pass
+            client.graceful_disconnect()
+        if not stop_event.is_set():
+            delay = RECONNECT_BACKOFF_SECONDS[
+                min(failure_index - 1, len(RECONNECT_BACKOFF_SECONDS) - 1)
+            ]
+            stop_event.wait(delay)
+
+
+def main() -> int:
+    if len(sys.argv) != 1:
+        print("FRANK_MQTT_ERROR=service-arguments", file=sys.stderr)
+        return 64
+    try:
+        _uid, gid = require_running_service_identity()
+        config = load_deployment_config(expected_gid=gid)
+    except FrankMqttPlatformError:
+        print("FRANK_MQTT_FATAL=platform-boundary", file=sys.stderr)
+        return 1
+    stop_event = threading.Event()
+
+    def request_stop(_signal_number, _frame) -> None:
+        stop_event.set()
+
+    signal.signal(signal.SIGHUP, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    try:
+        _run_service(config, gid, stop_event)
+    except BaseException:
+        print("FRANK_MQTT_FATAL=adapter-boundary", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

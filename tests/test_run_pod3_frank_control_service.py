@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -373,6 +374,45 @@ class ControlCoordinatorTests(unittest.TestCase):
 
 
 class ControlServiceBoundaryTests(unittest.TestCase):
+    def test_mqtt_peer_identity_is_named_positive_and_exact(self) -> None:
+        entry = type(
+            "Entry",
+            (),
+            {
+                "pw_name": service.MQTT_SERVICE_ACCOUNT,
+                "pw_uid": 2345,
+                "pw_gid": 2346,
+            },
+        )()
+        with mock.patch.object(service.pwd, "getpwnam", return_value=entry):
+            self.assertEqual(service._resolve_mqtt_peer(), (2345, 2346))
+        for bad in (
+            type(
+                "Entry",
+                (),
+                {"pw_name": "other", "pw_uid": 2345, "pw_gid": 2346},
+            )(),
+            type(
+                "Entry",
+                (),
+                {
+                    "pw_name": service.MQTT_SERVICE_ACCOUNT,
+                    "pw_uid": 0,
+                    "pw_gid": 2346,
+                },
+            )(),
+        ):
+            with self.subTest(bad=bad.pw_name):
+                with mock.patch.object(
+                    service.pwd,
+                    "getpwnam",
+                    return_value=bad,
+                ):
+                    with self.assertRaises(
+                        service.FrankControlServiceError
+                    ):
+                        service._resolve_mqtt_peer()
+
     def test_startup_transport_wait_does_not_fabricate_actuation_or_trip(
         self,
     ) -> None:

@@ -1,0 +1,32 @@
+[Unit]
+Description=Unprivileged MQTT and Home Assistant adapter for local Frank
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
+StartLimitIntervalSec=60
+StartLimitBurst=3
+After=eight-local-frank-bridge.service
+
+[Service]
+Type=simple
+User=eight-local-mqtt
+Group=eight-local-mqtt
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/eight-local/frank/run_pod3_frank_mqtt_service.py
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=15
+TimeoutStopSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+DevicePolicy=closed
+InaccessiblePaths=/etc/eight-local/private
+ReadOnlyPaths=/etc/eight-local/mqtt-control
+ReadOnlyPaths=/run
