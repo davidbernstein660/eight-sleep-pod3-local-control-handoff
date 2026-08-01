@@ -924,9 +924,11 @@ from this checkpoint is:
    `b2ce1ae` reached `first-status`, proving all four units ready, but no fresh
    inactive status passed in 30 seconds. Stop, cleanup, evidence retention,
    and final owner power-off passed. No retry ran.
-7. **Protected-evidence diagnosis:** offline-design and independently review
-   a fixed-output classifier before considering one separately authorized
-   powered read-only retrieval.
+7. **Protected-evidence diagnosis — candidate awaiting review:** the
+   fixed-output classifier counts only six reviewed bridge tokens, permits
+   `indeterminate`, and states that the volatile status shape was not
+   retained. Only its validated output may cross a later separately
+   authorized SSH boundary; raw evidence may not.
 8. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the

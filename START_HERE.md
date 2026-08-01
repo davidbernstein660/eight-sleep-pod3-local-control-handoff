@@ -57,6 +57,15 @@ that measurement.
   and protected bounded evidence retention all passed; the runtime-boundary
   `/dev/i2c-1` check was not reached. No retry ran, and the owner confirmed
   the Pod fully powered off.
+- Result recording commit `f741194` received independent review PASS. The
+  reviewer correctly noted that a four-key unavailable status is one possible
+  rejected document shape. That run's actual status file was volatile `/run`
+  state and was not retained, so its shape cannot be recovered honestly. The
+  new offline classifier candidate reports `status-shape=not-retained`, fixed
+  counts of only the bridge's six reviewed failure tokens, and an explicit
+  `indeterminate` when none occur. Its host wrapper permits only the ten-line
+  validated classifier result to cross SSH; raw evidence never leaves the
+  Pod.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -83,17 +92,19 @@ that measurement.
 
 ## Single Next Action — Offline Evidence Classifier
 
-Keep the Pod powered off. Design and independently review a fixed-output,
-read-only classifier for the retained protected journal. It may report only
-bounded counts of the bridge's existing allowlisted protocol, transport, and
-fatal failure categories plus explicitly reviewed non-identity service state.
-It must not print raw journal lines, timestamps, hostnames, device identity,
-status values, or arbitrary exception text.
+Keep the Pod powered off. Verify and independently review
+`scripts/classify_pod3_frank_command14_evidence.py`, its fixed SSH owner
+`scripts/run_pod3_frank_command14_evidence_classifier_once.py`, and their
+executable tests. They may report only bounded counts of the bridge's existing
+allowlisted protocol, transport, and fatal failure categories. They must
+permit `indeterminate` and must report the vanished volatile status shape as
+`not-retained`, not infer it.
 
 Only after that offline review may the owner separately decide whether to
-authorize one powered read-only evidence retrieval. Do not power-cycle, open
-an SSH session, operate a service, rerun command 14, or touch the backup drive
-under the consumed authorization.
+authorize one powered classifier run. Only its validated fixed output—not the
+raw evidence file—may cross SSH. Do not power-cycle, open an SSH session,
+operate a service, rerun command 14, or touch the backup drive under the
+consumed authorization.
 
 ## Later Live Gate
 

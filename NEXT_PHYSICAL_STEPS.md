@@ -100,8 +100,12 @@ traffic, or rejection of a present status document. Raw protected evidence
 must not be pasted into an AI or committed.
 
 Next, define and independently review an identity-safe, fixed-output
-classifier for that retained evidence. Any later powered retrieval requires
-fresh authority. A command-14 retry remains blocked.
+classifier for that retained evidence. The candidate reports exact reviewed
+failure-token counts, permits `indeterminate`, and reports the lost volatile
+status shape only as `not-retained`. Any later powered retrieval means only
+running that classifier and receiving its validated fixed output; it never
+means copying raw evidence. It requires fresh authority. A command-14 retry
+remains blocked.
 
 ## Work After Command 14
 

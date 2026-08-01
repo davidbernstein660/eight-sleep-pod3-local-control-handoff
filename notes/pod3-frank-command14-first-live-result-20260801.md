@@ -109,9 +109,15 @@ print it to an ordinary terminal, or commit it.
 Keep the Pod powered off. The consumed authorization grants no retry,
 diagnostic boot, SSH session, service action, or evidence retrieval.
 
-The next work is offline: define and independently review a fixed-output,
-read-only evidence classifier that reports only bounded counts of already
-allowlisted bridge failure categories and necessary non-identity service
-state. Only after that review may the owner separately decide whether to
-authorize one powered read-only retrieval. A retry remains blocked until the
-failure is established and any correction independently passes review.
+Result recording commit `f741194` received independent review PASS. The next
+work remains offline: independently review the fixed-output classifier
+described in
+`notes/pod3-frank-command14-evidence-classifier-review-20260801.md`.
+
+The run's status document lived only in `/run` and was not retained, so the
+classifier must report its shape as `not-retained`. It reports bounded counts
+of only already-allowlisted bridge failure tokens and permits
+`indeterminate`. Only its validated fixed output may cross a later separately
+authorized SSH boundary; the raw evidence file may not. A retry remains
+blocked until the failure is established and any correction independently
+passes review.
