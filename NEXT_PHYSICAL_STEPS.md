@@ -12,12 +12,14 @@ the acceptance loop. Cleanup and evidence retention passed, no retry ran, and
 the owner confirmed the final power-off.
 
 The later classifier and exact-diagnostic authorities were also consumed.
-The classifier returned one broad protocol-invalid token. The exact
-transaction then returned `protocol-response-line-count`. Stop, evidence,
-cleanup, and final owner power-off passed. The Pod is off. No consumed
-authority grants another boot or retry. Do not power the Pod, SSH to it,
-create a marker, start any custom unit, mount a backup drive, attach J10, or
-execute the runner.
+After the resulting bounded-extension repair passed review at `09f601e` and
+was merged at `99b2843`, one separately authorized validation transaction
+passed: fresh inactive status accepted, response diagnostic `none`, checked
+Frank `/dev/i2c-1` descriptor count zero, and complete teardown. The owner
+confirmed final power-off. The Pod is off. No consumed authority grants
+another boot or retry. Do not power the Pod, SSH to it, create a marker,
+start any custom unit, mount a backup drive, attach J10, or execute the
+runner.
 
 ## Offline Exit Gate
 
@@ -144,12 +146,30 @@ returns only bytes before the first `\n\n`, so after the merged one-leading-LF
 normalization it cannot deliver a leading, trailing, or interior empty line.
 The repeated live broad rejection therefore crossed the sixteen-line ceiling.
 
-The current offline candidate accepts at most 64 lines within the unchanged
+The bounded-extension candidate accepts at most 64 lines within the unchanged
 4-KiB response bound. It continues to require and strictly parse every known
 safety/status field, rejects duplicate or malformed extension keys, caps each
 unknown extension value at 512 bytes, and neither retains nor exposes unknown
-extension names or values. It requires quick independent review and merge
-before one fresh validation authority.
+extension names or values. Independent review returned PASS at `09f601e`.
+
+## Successful Command-14 Validation
+
+The reviewed repair was merged and pushed at `99b2843`. One authorized
+transaction then returned full host and remote PASS:
+
+- one fresh, sequenced, schema-2 inactive status passed;
+- `FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=none`;
+- `FRANK_COMMAND14_I2C_DESCRIPTOR_COUNT=0`;
+- Frank remained alive across the descriptor boundary;
+- the reset-hold helper was not invoked;
+- stop, protected evidence retention, marker removal, staging cleanup, and
+  host validation passed; and
+- the owner confirmed the final power-off.
+
+The exact allowlisted result and its limits are in
+`notes/pod3-frank-command14-success-result-20260801.md`. This completes the
+read-only command-14 baseline. It does not authorize actuation, positive
+stop, an I2C e-stop, a renewable lease, MQTT, or Home Assistant deployment.
 
 ## Work After Command 14
 

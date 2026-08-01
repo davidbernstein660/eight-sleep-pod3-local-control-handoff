@@ -112,10 +112,16 @@ that measurement.
   frame-reader analysis then ruled out all three empty-line categories for a
   returned live payload after the merged one-LF normalization, establishing
   that the repeated live rejection crossed the sixteen-line ceiling. The
-  current bounded-extension candidate raises that ceiling to 64, requires and
+  bounded-extension candidate raises that ceiling to 64, requires and
   strictly validates every known safety field, validates all key shapes and
   duplicates, caps an unknown extension value at 512 bytes, and discards
   extension names and values instead of retaining or exposing them.
+  Independent review passed at `09f601e`. It was merged and pushed at
+  `99b2843`, and the owner's one authorized validation transaction returned
+  full PASS: a fresh inactive status was accepted, the checked Frank
+  `/dev/i2c-1` descriptor count was zero, the diagnostic was `none`, and
+  stop, evidence, marker, staging, and host cleanup all passed. The owner
+  confirmed the final power-off.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -126,9 +132,10 @@ that measurement.
   quarantined and the full suite blocking for now: a red run remains red and
   must be recorded, not repaired, excluded, or counted as a pass without a
   separate reviewed decision.
-- Frank has successfully reached systemd readiness under the custom stack,
-  but no accepted live command-14 inactive-state or Frank `/dev/i2c-1`
-  ownership result exists.
+- Stock Frank has now produced an accepted inactive command-14 status under
+  the custom stack, and the same transaction observed zero Frank
+  `/dev/i2c-1` descriptors at its reviewed boundary. No actuator command,
+  positive stop, lease, MQTT path, or Home Assistant entity has been tested.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -140,16 +147,15 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review The Bounded-Extension Repair
+## Single Next Action — Record And Review The Command-14 PASS
 
-Keep the Pod powered off. Independently verify the frame-reader deduction,
-the 64-line/4-KiB/512-byte bounds, strict required and known-optional field
-validation, duplicate and malformed-key rejection, suppression of unknown
-extension fields, reason-set synchronization, and current installed/candidate
-pins. Mutation-test the new >16-line regression against the merged parser.
+Keep the Pod powered off. Independently verify that
+`notes/pod3-frank-command14-success-result-20260801.md` reproduces the exact
+allowlisted result, bounds each claim to the reviewed transaction, records the
+owner-confirmed power-off, and grants no control or further live authority.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
-or touch the backup drive under the consumed classifier authorization.
+or touch the backup drive under the consumed validation authorization.
 
 ## Later Live Gate
 
@@ -160,9 +166,11 @@ classifier authority was consumed by
 The later exact-diagnostic authority was consumed by
 `notes/pod3-frank-command14-response-line-count-result-20260801.md`. A later
 validation authority from merged `2e7ceea` was also consumed and is recorded
-in that note. A later live step requires the bounded-extension candidate to
-pass review and merge, followed by fresh owner authority. No retry is
-currently eligible.
+in that note. The successful authority from merged `99b2843` is consumed and
+recorded in
+`notes/pod3-frank-command14-success-result-20260801.md`. Command 14 is no
+longer the blocker. Any later control/safety live step still requires its own
+reviewed design and fresh owner authority.
 
 ## Release Work After Command 14
 

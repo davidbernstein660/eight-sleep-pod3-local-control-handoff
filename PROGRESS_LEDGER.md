@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: bounded command-14 extension repair; Pod off; no live authority.
-Next completion target: quick independent review of the extension-safe parser.
+Current phase: first command-14 PASS recorded; Pod off; no live authority.
+Next completion target: independent review of the live-result record.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

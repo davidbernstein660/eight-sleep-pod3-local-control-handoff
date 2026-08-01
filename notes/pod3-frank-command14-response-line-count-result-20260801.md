@@ -2,8 +2,8 @@
 
 Date: 2026-08-01
 
-Status: two live results recorded; bounded-extension repair candidate; Pod
-off; no live authority
+Status: two failed live results recorded; bounded-extension repair later
+reviewed and validated; Pod off; no live authority
 
 ## Authority And Execution
 
@@ -189,5 +189,6 @@ Local verification:
   and control commands remain strict and unchanged.
 - Review grants no power, SSH, service, command-14, UART, I2C, or Home
   Assistant authority.
-- After one quick independent review and merge, the owner may separately
-  authorize one validation transaction.
+- Independent review later returned PASS at `09f601e`; the merged validation
+  result is recorded separately in
+  `notes/pod3-frank-command14-success-result-20260801.md`.
