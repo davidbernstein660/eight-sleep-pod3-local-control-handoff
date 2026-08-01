@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import pathlib
+import resource
 import stat
 import tempfile
 import unittest
+from unittest import mock
 
 
 SOURCE = pathlib.Path(__file__).with_name("observer_p3acl2.py")
@@ -76,7 +80,248 @@ class FakePublisher:
         self.published.append((topic, payload))
 
 
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class DeadlineClient:
+    def __init__(self, clock: FakeClock, publication) -> None:
+        self.clock = clock
+        self.publication = publication
+        self.waits: list[float] = []
+        self.keepalives = 0
+
+    def receive(self, timeout: float):
+        self.waits.append(timeout)
+        if self.publication is not None:
+            publication = self.publication
+            self.publication = None
+            self.clock.now += 0.01
+            return publication
+        self.clock.now += timeout
+        return None
+
+    def keepalive(self) -> None:
+        self.keepalives += 1
+
+
 class P3Acl2ObserverTests(unittest.TestCase):
+    def test_invalid_execution_token_has_zero_boundary_side_effects(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            disposition_path = pathlib.Path(directory) / "disposition"
+            with (
+                mock.patch.object(observer.resource, "setrlimit") as setrlimit,
+                mock.patch.object(observer.resource, "getrlimit") as getrlimit,
+                mock.patch.object(observer.os, "geteuid") as geteuid,
+                mock.patch.object(
+                    observer, "_atomic_retain_disposition"
+                ) as persist,
+                mock.patch.object(
+                    observer, "_require_root_only_regular"
+                ) as file_read,
+                mock.patch.object(
+                    observer, "_run_observer_session"
+                ) as session,
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                result = observer.main(
+                    [observer.sys.argv[0], "--invalid-token"],
+                    disposition_path=disposition_path,
+                )
+
+            self.assertEqual(result, 64)
+            self.assertEqual(output.getvalue(), "")
+            setrlimit.assert_not_called()
+            getrlimit.assert_not_called()
+            geteuid.assert_not_called()
+            persist.assert_not_called()
+            file_read.assert_not_called()
+            session.assert_not_called()
+            self.assertFalse(disposition_path.exists())
+
+    def test_authorized_run_prearms_before_network_and_replaces_stale_pass(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            disposition_path = pathlib.Path(directory) / "disposition"
+            stale = observer.ObserverDisposition()
+            stale.nonce_learned = True
+            stale.write_barrier_delivered = True
+            stale.allowed_write_delivered = 23
+            stale.empty_discovery_delivered = 8
+            stale.reversed_published = 23
+            stale.allowed_read_published = 4
+            stale.succeed()
+            observer._atomic_retain_disposition(stale, disposition_path)
+            self.assertIn(
+                "HA_MQTT_ACL_OBSERVER_STATUS=pass",
+                disposition_path.read_text(encoding="ascii"),
+            )
+
+            events = []
+            real_persist = observer._atomic_retain_disposition
+
+            def persist(disposition, path):
+                events.append("persist")
+                real_persist(disposition, path)
+
+            def session(_disposition):
+                events.append("session")
+                prearmed = disposition_path.read_text(encoding="ascii")
+                self.assertEqual(len(prearmed.splitlines()), 10)
+                self.assertIn(
+                    "HA_MQTT_ACL_OBSERVER_STATUS=failed",
+                    prearmed,
+                )
+                self.assertIn(
+                    "HA_MQTT_ACL_OBSERVER_REASON=boundary",
+                    prearmed,
+                )
+                self.assertNotIn(
+                    "HA_MQTT_ACL_OBSERVER_STATUS=pass",
+                    prearmed,
+                )
+                raise observer.ObserverFailure("broker")
+
+            def set_core(*_args):
+                events.append("core-set")
+
+            def get_core(*_args):
+                events.append("core-get")
+                return (0, 0)
+
+            def get_euid():
+                events.append("euid")
+                return 0
+
+            with (
+                mock.patch.object(
+                    observer.resource,
+                    "setrlimit",
+                    side_effect=set_core,
+                ),
+                mock.patch.object(
+                    observer.resource,
+                    "getrlimit",
+                    side_effect=get_core,
+                ),
+                mock.patch.object(
+                    observer.os,
+                    "geteuid",
+                    side_effect=get_euid,
+                ),
+                mock.patch.object(
+                    observer,
+                    "_atomic_retain_disposition",
+                    side_effect=persist,
+                ),
+                mock.patch.object(
+                    observer,
+                    "_run_observer_session",
+                    side_effect=session,
+                ),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                result = observer.main(
+                    [observer.sys.argv[0], observer.EXECUTE_TOKEN],
+                    disposition_path=disposition_path,
+                )
+
+            self.assertEqual(result, 1)
+            first_persist = events.index("persist")
+            session_index = events.index("session")
+            last_persist = len(events) - 1 - events[::-1].index("persist")
+            self.assertEqual(events[:3], ["core-set", "core-get", "euid"])
+            self.assertEqual(events.count("persist"), 2)
+            self.assertLess(first_persist, session_index)
+            self.assertLess(session_index, last_persist)
+            final = disposition_path.read_text(encoding="ascii")
+            self.assertIn("HA_MQTT_ACL_OBSERVER_REASON=broker", final)
+            self.assertEqual(len(final.splitlines()), 10)
+            self.assertEqual(len(output.getvalue().splitlines()), 10)
+
+    def test_non_root_authorized_run_cannot_persist_or_start_network(
+        self,
+    ) -> None:
+        with (
+            mock.patch.object(observer.resource, "setrlimit"),
+            mock.patch.object(
+                observer.resource,
+                "getrlimit",
+                return_value=(0, 0),
+            ),
+            mock.patch.object(observer.os, "geteuid", return_value=1000),
+            mock.patch.object(
+                observer, "_atomic_retain_disposition"
+            ) as persist,
+            mock.patch.object(
+                observer, "_run_observer_session"
+            ) as session,
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            result = observer.main(
+                [observer.sys.argv[0], observer.EXECUTE_TOKEN]
+            )
+
+        self.assertEqual(result, 1)
+        persist.assert_not_called()
+        session.assert_not_called()
+        self.assertEqual(len(output.getvalue().splitlines()), 10)
+        self.assertIn(
+            "HA_MQTT_ACL_OBSERVER_REASON=boundary",
+            output.getvalue(),
+        )
+
+    def test_first_valid_ordinary_message_replaces_arming_with_active_deadline(
+        self,
+    ) -> None:
+        disposition, protocol = new_protocol()
+        clock = FakeClock()
+        client = DeadlineClient(
+            clock,
+            (
+                WRITE_TOPICS[1],
+                ordinary_payload(1),
+                False,
+            ),
+        )
+
+        observer._collect_inbound(
+            client,
+            protocol,
+            monotonic=clock,
+            arming_timeout=900.0,
+            active_timeout=4.0,
+            quiet_seconds=0.5,
+        )
+
+        self.assertTrue(protocol.run_started)
+        self.assertTrue(disposition.nonce_learned)
+        self.assertFalse(disposition.write_barrier_delivered)
+        self.assertEqual(disposition.allowed_write_delivered, 1)
+        self.assertEqual(disposition.reason, "missing")
+        self.assertLess(clock.now, 5.0)
+        self.assertLess(sum(client.waits), 10.0)
+
+    def test_root_only_input_reader_rejects_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            target = root / "input"
+            target.write_bytes(b"synthetic")
+            target.chmod(0o600)
+            link = root / "link"
+            link.symlink_to(target)
+
+            with self.assertRaises(observer.ObserverFailure) as caught:
+                observer._require_root_only_regular(link)
+            self.assertEqual(caught.exception.reason, "boundary")
+
     def test_complete_barrier_sequence_waits_for_quiet_then_reports_all_fields(
         self,
     ) -> None:

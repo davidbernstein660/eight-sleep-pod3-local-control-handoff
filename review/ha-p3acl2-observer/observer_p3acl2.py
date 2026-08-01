@@ -45,12 +45,16 @@ DISPOSITION_PATH = pathlib.Path(
     "/share/mosquitto/.eight-local-pod3-observer-disposition"
 )
 MAX_PACKET_BYTES = 8192
+MAX_INPUT_BYTES = 1048576
 HANDOFF_SECONDS = 0.5
-START_TIMEOUT_SECONDS = 900.0
+ARMING_TIMEOUT_SECONDS = 900.0
+ACTIVE_RUN_TIMEOUT_SECONDS = 20.0
 DENIED_QUIET_SECONDS = 1.5
 POST_RESPONSE_QUIET_SECONDS = 2.0
 RETAINED_AUDIT_SECONDS = 2.0
 KEEPALIVE_SECONDS = 60
+EXECUTE_TOKEN = "--execute-reviewed-observer"
+SELF_TEST_TOKEN = "--self-test"
 
 
 class ObserverFailure(RuntimeError):
@@ -270,19 +274,42 @@ def _atomic_retain_disposition(
 
 
 def _require_root_only_regular(path: pathlib.Path) -> bytes:
+    descriptor = None
     try:
-        info = path.stat()
+        no_follow = getattr(os, "O_NOFOLLOW", 0)
+        if not no_follow:
+            raise ObserverFailure("boundary")
+        flags = os.O_RDONLY | no_follow | getattr(os, "O_CLOEXEC", 0)
+        descriptor = os.open(os.fspath(path), flags)
+        info = os.fstat(descriptor)
         if (
             not stat.S_ISREG(info.st_mode)
             or info.st_uid != 0
             or stat.S_IMODE(info.st_mode) != 0o600
+            or info.st_size > MAX_INPUT_BYTES
         ):
             raise ObserverFailure("boundary")
-        return path.read_bytes()
+        result = bytearray()
+        while True:
+            block = os.read(
+                descriptor,
+                min(65536, MAX_INPUT_BYTES + 1 - len(result)),
+            )
+            if not block:
+                return bytes(result)
+            result.extend(block)
+            if len(result) > MAX_INPUT_BYTES:
+                raise ObserverFailure("boundary")
     except (OSError, ObserverFailure) as error:
         if isinstance(error, ObserverFailure):
             raise
         raise ObserverFailure("boundary") from error
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
 
 
 def _load_inventory() -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -670,6 +697,7 @@ class P3Acl2Protocol:
         "_seen_writes",
         "_nonce",
         "_inbound_finished",
+        "_run_started",
     )
 
     def __init__(
@@ -701,6 +729,7 @@ class P3Acl2Protocol:
         self._seen_writes: set[str] = set()
         self._nonce: str | None = None
         self._inbound_finished = False
+        self._run_started = False
 
     def _learn_nonce(self, raw_nonce: bytes) -> bool:
         try:
@@ -775,14 +804,31 @@ class P3Acl2Protocol:
         if match is None or int(match.group(2)) != index:
             self.disposition.fail("malformed")
             return False
-        self._learn_nonce(match.group(1))
+        if self._learn_nonce(match.group(1)):
+            self._run_started = True
         return False
 
-    def finish_inbound(self, *, timed_out: bool) -> None:
+    @property
+    def run_started(self) -> bool:
+        return self._run_started
+
+    def finish_inbound(
+        self,
+        *,
+        timed_out: bool,
+        active_run: bool = False,
+    ) -> None:
         self._inbound_finished = True
+        if timed_out:
+            if not self.disposition.failed:
+                if active_run and not self.disposition.write_barrier_delivered:
+                    self.disposition.fail("missing")
+                else:
+                    self.disposition.fail("timeout")
+            return
         if not self.disposition.write_barrier_delivered:
             if not self.disposition.failed:
-                self.disposition.fail("timeout" if timed_out else "missing")
+                self.disposition.fail("missing")
             return
         if (
             self.disposition.allowed_write_delivered != EXPECTED_WRITES
@@ -859,31 +905,46 @@ def _collect_inbound(
     protocol: P3Acl2Protocol,
     *,
     monotonic=time.monotonic,
-    start_timeout: float = START_TIMEOUT_SECONDS,
+    arming_timeout: float = ARMING_TIMEOUT_SECONDS,
+    active_timeout: float = ACTIVE_RUN_TIMEOUT_SECONDS,
     quiet_seconds: float = DENIED_QUIET_SECONDS,
 ) -> None:
-    start_deadline = monotonic() + start_timeout
+    if (
+        not 0 < active_timeout < 30.0
+        or arming_timeout <= active_timeout
+        or quiet_seconds <= 0
+    ):
+        raise ObserverFailure("boundary")
+    arming_deadline = monotonic() + arming_timeout
+    active_deadline = None
     quiet_deadline = None
     while True:
         now = monotonic()
-        if quiet_deadline is None:
-            remaining = start_deadline - now
-            if remaining <= 0:
-                protocol.finish_inbound(timed_out=True)
-                return
-            wait = min(5.0, remaining)
-        else:
-            remaining = quiet_deadline - now
-            if remaining <= 0:
-                protocol.finish_inbound(timed_out=False)
-                return
-            wait = remaining
+        run_deadline = (
+            active_deadline
+            if active_deadline is not None
+            else arming_deadline
+        )
+        deadline = run_deadline
+        quiet_wins = False
+        if quiet_deadline is not None and quiet_deadline <= deadline:
+            deadline = quiet_deadline
+            quiet_wins = True
+        remaining = deadline - now
+        if remaining <= 0:
+            protocol.finish_inbound(
+                timed_out=not quiet_wins,
+                active_run=active_deadline is not None,
+            )
+            return
 
-        publication = client.receive(wait)
+        publication = client.receive(min(5.0, remaining))
         if publication is None:
             client.keepalive()
             continue
         barrier_arrival = protocol.observe(publication)
+        if protocol.run_started and active_deadline is None:
+            active_deadline = monotonic() + active_timeout
         if barrier_arrival and quiet_deadline is None:
             quiet_deadline = monotonic() + quiet_seconds
 
@@ -943,6 +1004,43 @@ def _fresh_retained_audit(
         audit.disconnect()
 
 
+def _run_observer_session(disposition: ObserverDisposition) -> None:
+    client = None
+    try:
+        read_topics, write_topics = _load_inventory()
+        username, password = _load_observer_credential()
+        topics = read_topics + write_topics
+        protocol = P3Acl2Protocol(
+            disposition,
+            read_topics,
+            write_topics,
+        )
+        client = MqttClient(username, password)
+        client.connect()
+        client.subscribe(topics)
+        _collect_inbound(client, protocol)
+        if protocol.can_publish_responses:
+            _send_responses(client, protocol)
+            _collect_post_response(
+                client,
+                protocol,
+                POST_RESPONSE_QUIET_SECONDS,
+            )
+        client.disconnect()
+        client = None
+        if not disposition.failed:
+            _fresh_retained_audit(
+                username,
+                password,
+                topics,
+                protocol,
+            )
+        protocol.finish_success()
+    finally:
+        if client is not None:
+            client.abort()
+
+
 def _self_test() -> None:
     for value in (0, 1, 127, 128, 16383, 16384, 268435455):
         encoded = _encode_vbi(value)
@@ -975,9 +1073,18 @@ def _self_test() -> None:
         raise ObserverFailure("boundary")
 
 
-def main(argv: list[str]) -> int:
-    os.umask(0o077)
-    if argv == [sys.argv[0], "--self-test"]:
+def _emit_disposition(disposition: ObserverDisposition) -> None:
+    for line in disposition.lines():
+        print(line)
+
+
+def main(
+    argv: list[str],
+    *,
+    disposition_path: pathlib.Path | None = None,
+) -> int:
+    if argv == [sys.argv[0], SELF_TEST_TOKEN]:
+        os.umask(0o077)
         try:
             resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
             _self_test()
@@ -987,56 +1094,46 @@ def main(argv: list[str]) -> int:
             print("HA_MQTT_ACL_OBSERVER_SELF_TEST=failed")
             return 1
 
+    # Reject an invalid live token before persistence, input loading, or
+    # construction of any MQTT object.
+    if argv != [sys.argv[0], EXECUTE_TOKEN]:
+        return 64
+
+    os.umask(0o077)
     disposition = ObserverDisposition()
-    client = None
     try:
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        if argv != [sys.argv[0], "--execute-reviewed-observer"]:
+        if resource.getrlimit(resource.RLIMIT_CORE) != (0, 0):
             raise ObserverFailure("boundary")
-        read_topics, write_topics = _load_inventory()
-        username, password = _load_observer_credential()
-        topics = read_topics + write_topics
-        protocol = P3Acl2Protocol(
-            disposition,
-            read_topics,
-            write_topics,
-        )
-        client = MqttClient(username, password)
-        client.connect()
-        client.subscribe(topics)
-        _collect_inbound(client, protocol)
-        if protocol.can_publish_responses:
-            _send_responses(client, protocol)
-            _collect_post_response(
-                client,
-                protocol,
-                POST_RESPONSE_QUIET_SECONDS,
-            )
-        client.disconnect()
-        client = None
-        if not disposition.failed:
-            _fresh_retained_audit(
-                username,
-                password,
-                topics,
-                protocol,
-            )
-        protocol.finish_success()
-    except ObserverFailure as error:
-        disposition.fail(error.reason)
-        if client is not None:
-            client.abort()
-    except BaseException:
-        disposition.fail("boundary")
-        if client is not None:
-            client.abort()
+        if os.geteuid() != 0:
+            raise ObserverFailure("boundary")
+    except (OSError, ValueError, ObserverFailure):
+        disposition.force_boundary()
+        _emit_disposition(disposition)
+        return 1
 
+    path = DISPOSITION_PATH if disposition_path is None else disposition_path
     try:
-        _atomic_retain_disposition(disposition)
+        # Replace stale evidence before any ACL, credential, or network read.
+        _atomic_retain_disposition(disposition, path)
     except ObserverFailure:
         disposition.force_boundary()
-    for line in disposition.lines():
-        print(line)
+        _emit_disposition(disposition)
+        return 1
+
+    try:
+        _run_observer_session(disposition)
+    except ObserverFailure as error:
+        disposition.fail(error.reason)
+    except BaseException:
+        disposition.fail("boundary")
+
+    try:
+        _atomic_retain_disposition(disposition, path)
+    except ObserverFailure:
+        # The already-persisted pre-arm boundary remains fail-closed.
+        disposition.force_boundary()
+    _emit_disposition(disposition)
     return 0 if disposition.status == "pass" else 1
 
 
