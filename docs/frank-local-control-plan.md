@@ -933,11 +933,14 @@ from this checkpoint is:
    other recognized counts, and classification `protocol`; SSH and the
    classifier succeeded, no raw evidence crossed, no retry ran, and the owner
    powered the Pod off.
-8. **Protocol rejection diagnosis:** add fixed identity-independent parser
-   rejection categories and a bounded same-run result path, review them
-   offline, and only then consider a fresh command-14 authority. The broad
-   protocol count does not justify accepting unknown fields or malformed
-   values.
+8. **Protocol rejection diagnosis — offline candidate:** eighteen fixed
+   identity-independent parser rejection categories feed an exact volatile
+   unavailable-status shape and one bounded same-run transaction result.
+   Parser acceptance is unchanged, arbitrary reasons fail closed, transport
+   remains retryable, and success requires diagnostic `none`. Independent
+   review is still required before considering fresh command-14 authority.
+   The broad protocol count does not justify accepting unknown fields or
+   malformed values.
 9. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
@@ -961,10 +964,11 @@ There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the
 old telemetry-contract review chain.
 
-The retired monolithic installer and bridge diagnostic remain executable in
-`scripts/` only as retained evidence. Do not invoke them. A later code change
-should move them to a retired path or add a hard refusal guard; documentation
-alone is not an execution boundary.
+The retired monolithic commissioning runner now contains only its argument
+gate and fixed nonzero retirement result; its unreachable implementation was
+removed after stale artifact pins demonstrated the maintenance hazard. The
+other retired installer/diagnostic artifacts remain historical and must not
+be invoked.
 
 ## Remaining Decision Gates
 

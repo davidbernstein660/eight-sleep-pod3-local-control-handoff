@@ -116,10 +116,11 @@ output and its limits are recorded in
 No raw evidence crossed SSH, no retry ran, and the owner powered the Pod off.
 
 The broad token does not identify which response validation check failed.
-Before any command-14 retry, add and independently review fixed,
-identity-independent parser rejection categories and a bounded same-run
-result path. Do not use the broad classification as authority to accept an
-unknown field or malformed value.
+An offline candidate now adds fixed, identity-independent parser rejection
+categories and a bounded same-run result path without changing parser
+acceptance. It is not live-eligible until independent review passes and the
+review is recorded and merged. Do not use the broad classification as
+authority to accept an unknown field or malformed value.
 
 ## Work After Command 14
 

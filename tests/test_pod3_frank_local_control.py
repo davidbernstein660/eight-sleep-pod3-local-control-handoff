@@ -217,6 +217,74 @@ class StatusParserTests(unittest.TestCase):
                 with self.assertRaises(control.FrankProtocolError):
                     control.parse_status_response(payload)
 
+    def test_each_rejection_has_a_fixed_identity_free_reason(self) -> None:
+        mutations = {
+            "status-key-duplicate": STATUS_TEXT + b"\nwaterLevel = false",
+            "status-key-unknown": STATUS_TEXT + b"\nserialNumber = private",
+            "boolean-format": replace_status_line(STATUS_TEXT, "priming", "1"),
+            "integer-range": replace_status_line(
+                STATUS_TEXT,
+                "heatLevelL",
+                "-101",
+            ),
+            "integer-format": replace_status_line(
+                STATUS_TEXT,
+                "heatTimeL",
+                "012",
+            ),
+            "settings-hex": replace_status_line(
+                STATUS_TEXT,
+                "settings",
+                '"xyz0"',
+            ),
+            "settings-shape": replace_status_line(
+                STATUS_TEXT,
+                "settings",
+                '"abc"',
+            ),
+            "response-bom": b"\xef\xbb\xbf" + STATUS_TEXT,
+            "response-forbidden-byte": STATUS_TEXT + b"\x00",
+            "response-utf8": STATUS_TEXT + b"\xff",
+            "response-size": b"x" * (control.MAX_RESPONSE_BYTES + 1),
+            "response-line-count": STATUS_TEXT + b"\n",
+            "status-line-delimiter": STATUS_TEXT.replace(
+                b"waterLevel = true",
+                b"waterLevel=true",
+            ),
+            "status-key-shape": STATUS_TEXT.replace(
+                b"waterLevel = true",
+                b"water-Level = true",
+            ),
+            "status-key-missing": b"\n".join(
+                line
+                for line in STATUS_TEXT.splitlines()
+                if not line.startswith(b"waterLevel = ")
+            ),
+            "optional-value-size": STATUS_TEXT
+            + b"\ndoubleTap = "
+            + b"x" * 513,
+            "sensor-label-shape": replace_status_line(
+                STATUS_TEXT,
+                "sensorLabel",
+                "private\x01label",
+            ),
+        }
+        self.assertEqual(
+            set(mutations),
+            control.PROTOCOL_ERROR_REASONS - {"response-frame-size"},
+        )
+        for expected, payload in mutations.items():
+            with self.subTest(expected=expected):
+                with self.assertRaises(control.FrankProtocolError) as raised:
+                    control.parse_status_response(payload)
+                self.assertEqual(raised.exception.reason, expected)
+                self.assertEqual(str(raised.exception), expected)
+                self.assertNotIn("private", str(raised.exception))
+
+    def test_protocol_reason_constructor_rejects_arbitrary_text(self) -> None:
+        with self.assertRaisesRegex(ValueError, "fixed allowlist"):
+            control.FrankProtocolError("private-payload-value")
+
 
 class ImmutableRecordTests(unittest.TestCase):
     def test_status_and_plan_are_slot_only_immutable_value_records(self) -> None:
@@ -286,8 +354,9 @@ class SessionTests(unittest.TestCase):
         fake = FakeFrank([b"x" * (control.MAX_RESPONSE_BYTES + 1)])
         try:
             session = control.FrankSession(fake.client)
-            with self.assertRaises(control.FrankProtocolError):
+            with self.assertRaises(control.FrankProtocolError) as raised:
                 session.send_control(control.level_request(control.Side.LEFT, 0))
+            self.assertEqual(raised.exception.reason, "response-frame-size")
             self.assertTrue(session.closed)
         finally:
             fake.close()

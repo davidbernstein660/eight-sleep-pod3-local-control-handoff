@@ -30,6 +30,7 @@ from pod3_frank_local_control import (
     FrankProtocolError,
     FrankStatus,
     FrankTransportError,
+    PROTOCOL_ERROR_REASONS,
 )
 from pod3_frank_unix_runtime import (
     FrankConnectionManager,
@@ -46,6 +47,10 @@ EXCHANGE_TIMEOUT_SECONDS: Final = 2.0
 MAX_STATUS_DOCUMENT_BYTES: Final = 1024
 STATUS_SCHEMA: Final = 2
 MAX_STATUS_SEQUENCE: Final = (1 << 64) - 1
+RESPONSE_FAILURE_REASONS: Final = frozenset(
+    {"protocol-{}".format(reason) for reason in PROTOCOL_ERROR_REASONS}
+    | {"transport-failed"}
+)
 
 
 class FrankReadOnlyServiceError(RuntimeError):
@@ -65,6 +70,7 @@ def _status_document(
     *,
     sequence: int,
     generated_monotonic_ms: int,
+    failure_reason: str | None = None,
 ) -> bytes:
     for name, number in (
         ("sequence", sequence),
@@ -78,6 +84,17 @@ def _status_document(
             raise FrankReadOnlyServiceError(
                 "{} is outside the fixed unsigned range".format(name)
             )
+    if failure_reason is not None and (
+        type(failure_reason) is not str
+        or failure_reason not in RESPONSE_FAILURE_REASONS
+    ):
+        raise FrankReadOnlyServiceError(
+            "response failure reason is outside the fixed allowlist"
+        )
+    if status is not None and failure_reason is not None:
+        raise FrankReadOnlyServiceError(
+            "available status cannot carry a response failure reason"
+        )
     if status is None:
         value = {
             "available": False,
@@ -85,6 +102,8 @@ def _status_document(
             "schema": STATUS_SCHEMA,
             "sequence": sequence,
         }
+        if failure_reason is not None:
+            value["failure_reason"] = failure_reason
     else:
         if not isinstance(status, FrankStatus):
             raise TypeError("status must be a FrankStatus")
@@ -294,6 +313,20 @@ def _monotonic_ms() -> int:
     return time.monotonic_ns() // 1_000_000
 
 
+def _response_failure_reason(error: BaseException) -> str:
+    if isinstance(error, FrankProtocolError):
+        reason = "protocol-{}".format(error.reason)
+    elif isinstance(error, FrankTransportError):
+        reason = "transport-failed"
+    else:
+        raise TypeError("response failure type is not allowlisted")
+    if reason not in RESPONSE_FAILURE_REASONS:
+        raise FrankReadOnlyServiceError(
+            "response failure reason is outside the fixed allowlist"
+        )
+    return reason
+
+
 def _report_poll_failure(error: BaseException) -> None:
     if isinstance(error, FrankProtocolError):
         error_name = "FrankProtocolError"
@@ -362,10 +395,12 @@ def _run_read_only_loop(
     with manager_factory(listener) as manager:
         notify_ready()
         while not stop_event.is_set():
+            failure_reason = None
             try:
                 status = manager.read_status()
             except (FrankProtocolError, FrankTransportError) as error:
                 report_failure(error)
+                failure_reason = _response_failure_reason(error)
                 status = None
             if sequence == MAX_STATUS_SEQUENCE:
                 raise FrankReadOnlyServiceError(
@@ -377,6 +412,7 @@ def _run_read_only_loop(
                     None,
                     sequence=sequence,
                     generated_monotonic_ms=monotonic_ms(),
+                    failure_reason=failure_reason,
                 )
             else:
                 document = _status_document(

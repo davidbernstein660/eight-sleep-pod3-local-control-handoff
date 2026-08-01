@@ -81,6 +81,15 @@ that measurement.
   and the owner powered the Pod off. This localizes the failed transaction
   to strict command-14 response validation but does not identify the failed
   check or justify relaxing it.
+- The offline diagnostic candidate now preserves every strict parser
+  decision while mapping each rejection to one of eighteen fixed,
+  identity-free reasons. A fresh unavailable status may carry only one
+  protocol reason or `transport-failed`; the transaction accepts only that
+  closed set and emits one same-run `RESPONSE_DIAGNOSTIC`. Success requires
+  `none`. The retired monolithic commissioning runner's unreachable
+  implementation was also removed after its stale pins broke the full suite.
+  This candidate still requires independent review and grants no live
+  authority.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -105,13 +114,14 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Bound The Protocol Rejection Offline
+## Single Next Action — Independently Review The Protocol Diagnostic
 
-Keep the Pod powered off. Add and independently review fixed,
-identity-independent protocol rejection categories so a later command-14
-transaction can report the exact validator stage without returning the
-response. Do not relax unknown-key, value, range, framing, or privacy checks
-until a reviewed category proves which boundary is incompatible.
+Keep the Pod powered off. Independently review the exact diagnostic commit,
+including parser discrimination, arbitrary-reason rejection, same-run
+transaction output, teardown, artifact pins, Python 3.9 parsing, and the
+hard-retired predecessor. Do not relax unknown-key, value, range, framing, or
+privacy checks until a reviewed live category proves which boundary is
+incompatible.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 or touch the backup drive under the consumed classifier authorization.

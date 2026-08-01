@@ -47,9 +47,38 @@ _REQUIRED_STATUS_KEYS: Final = frozenset(
 )
 _OPTIONAL_STATUS_KEYS: Final = frozenset({"doubleTap", "tripleTap", "quadTap"})
 
+PROTOCOL_ERROR_REASONS: Final = frozenset(
+    {
+        "boolean-format",
+        "integer-format",
+        "integer-range",
+        "optional-value-size",
+        "response-bom",
+        "response-forbidden-byte",
+        "response-frame-size",
+        "response-line-count",
+        "response-size",
+        "response-utf8",
+        "sensor-label-shape",
+        "settings-hex",
+        "settings-shape",
+        "status-key-duplicate",
+        "status-key-missing",
+        "status-key-shape",
+        "status-key-unknown",
+        "status-line-delimiter",
+    }
+)
+
 
 class FrankProtocolError(ValueError):
     """Frank emitted data outside the documented, bounded protocol."""
+
+    def __init__(self, reason: str) -> None:
+        if type(reason) is not str or reason not in PROTOCOL_ERROR_REASONS:
+            raise ValueError("protocol reason is outside the fixed allowlist")
+        self.reason = reason
+        super().__init__(reason)
 
 
 class FrankTransportError(RuntimeError):
@@ -355,17 +384,17 @@ def _parse_integer(
 ) -> int:
     raw = values[key]
     if not raw or raw[0] == "+":
-        raise FrankProtocolError(f"{key} is not a canonical integer")
+        raise FrankProtocolError("integer-format")
     if raw == "-0" or (raw[0] == "0" and len(raw) > 1):
-        raise FrankProtocolError(f"{key} is not a canonical integer")
+        raise FrankProtocolError("integer-format")
     if raw.startswith("-0"):
-        raise FrankProtocolError(f"{key} is not a canonical integer")
+        raise FrankProtocolError("integer-format")
     digits = raw[1:] if raw.startswith("-") else raw
     if not digits.isascii() or not digits.isdigit():
-        raise FrankProtocolError(f"{key} is not a canonical integer")
+        raise FrankProtocolError("integer-format")
     value = int(raw, 10)
     if not minimum <= value <= maximum:
-        raise FrankProtocolError(f"{key} is out of range")
+        raise FrankProtocolError("integer-range")
     return value
 
 
@@ -375,16 +404,16 @@ def _parse_bool(values: dict[str, str], key: str) -> bool:
         return True
     if raw == "false":
         return False
-    raise FrankProtocolError(f"{key} is not true or false")
+    raise FrankProtocolError("boolean-format")
 
 
 def _parse_settings(raw: str) -> str:
     if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"'):
         raw = raw[1:-1]
     if not raw or len(raw) > 2048 or len(raw) % 2:
-        raise FrankProtocolError("settings is not bounded even-length hex")
+        raise FrankProtocolError("settings-shape")
     if any(character not in "0123456789abcdefABCDEF" for character in raw):
-        raise FrankProtocolError("settings is not hexadecimal")
+        raise FrankProtocolError("settings-hex")
     return raw.upper()
 
 
@@ -392,24 +421,24 @@ def parse_status_response(payload: bytes) -> FrankStatus:
     if type(payload) is not bytes:
         raise TypeError("payload must be bytes")
     if not payload or len(payload) > MAX_RESPONSE_BYTES:
-        raise FrankProtocolError("status response size is invalid")
+        raise FrankProtocolError("response-size")
     if payload.startswith(b"\xef\xbb\xbf"):
-        raise FrankProtocolError("status response has a UTF-8 BOM")
+        raise FrankProtocolError("response-bom")
     if b"\x00" in payload or b"\r" in payload:
-        raise FrankProtocolError("status response contains a forbidden byte")
+        raise FrankProtocolError("response-forbidden-byte")
     try:
         text = payload.decode("utf-8", errors="strict")
     except UnicodeDecodeError as error:
-        raise FrankProtocolError("status response is not strict UTF-8") from error
+        raise FrankProtocolError("response-utf8") from error
 
     lines = text.split("\n")
     if not 1 <= len(lines) <= MAX_STATUS_LINES or any(not line for line in lines):
-        raise FrankProtocolError("status response line count is invalid")
+        raise FrankProtocolError("response-line-count")
 
     values: dict[str, str] = {}
     for line in lines:
         if " = " not in line:
-            raise FrankProtocolError("status line lacks the exact delimiter")
+            raise FrankProtocolError("status-line-delimiter")
         key, value = line.split(" = ", 1)
         if (
             not key
@@ -417,29 +446,27 @@ def parse_status_response(payload: bytes) -> FrankStatus:
             or not key[0].isalpha()
             or not key.replace("_", "").isalnum()
         ):
-            raise FrankProtocolError("status key is malformed")
+            raise FrankProtocolError("status-key-shape")
         if key in values:
-            raise FrankProtocolError(f"duplicate status key: {key}")
+            raise FrankProtocolError("status-key-duplicate")
         if key not in _REQUIRED_STATUS_KEYS and key not in _OPTIONAL_STATUS_KEYS:
-            raise FrankProtocolError(f"unknown status key: {key}")
+            raise FrankProtocolError("status-key-unknown")
         values[key] = value
 
     missing = _REQUIRED_STATUS_KEYS - values.keys()
     if missing:
-        raise FrankProtocolError(
-            f"status response is missing: {', '.join(sorted(missing))}"
-        )
+        raise FrankProtocolError("status-key-missing")
 
     for optional_key in _OPTIONAL_STATUS_KEYS & values.keys():
         optional_value = values[optional_key]
         if len(optional_value.encode("utf-8")) > 512:
-            raise FrankProtocolError(f"{optional_key} is too large")
+            raise FrankProtocolError("optional-value-size")
 
     sensor_label = values["sensorLabel"]
     if len(sensor_label.encode("utf-8")) > 256 or any(
         ord(character) < 0x20 for character in sensor_label
     ):
-        raise FrankProtocolError("sensorLabel is malformed")
+        raise FrankProtocolError("sensor-label-shape")
 
     return FrankStatus(
         target_level_left=_parse_integer(
@@ -511,10 +538,10 @@ class FrankSession:
                 payload = bytes(self._buffer[:separator_at])
                 del self._buffer[: separator_at + len(MESSAGE_SEPARATOR)]
                 if len(payload) > MAX_RESPONSE_BYTES:
-                    raise FrankProtocolError("Frank response is too large")
+                    raise FrankProtocolError("response-frame-size")
                 return payload
             if len(self._buffer) > MAX_RESPONSE_BYTES + len(MESSAGE_SEPARATOR):
-                raise FrankProtocolError("Frank response is too large")
+                raise FrankProtocolError("response-frame-size")
             chunk = self._connection.recv(1024)
             if not chunk:
                 raise FrankTransportError("Frank closed before responding")

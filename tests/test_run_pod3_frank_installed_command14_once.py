@@ -95,6 +95,30 @@ def write_status():
     generated = time.monotonic_ns() // 1_000_000
     sequence = 2
     priming = False
+    if mode in {
+        "protocol_reason_status",
+        "transport_reason_status",
+        "arbitrary_reason_status",
+    }:
+        reason = {
+            "protocol_reason_status": "protocol-status-key-unknown",
+            "transport_reason_status": "transport-failed",
+            "arbitrary_reason_status": "private-payload-value",
+        }[mode]
+        value = {
+            "available": False,
+            "failure_reason": reason,
+            "generated_monotonic_ms": generated,
+            "schema": 2,
+            "sequence": sequence,
+        }
+        path = pathlib.Path(os.environ["FAKE_STATUS"])
+        path.write_text(
+            json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n",
+            encoding="ascii",
+        )
+        path.chmod(0o600)
+        return
     if mode == "stale_status":
         generated -= 20000
     elif mode == "unsequenced_status":
@@ -460,14 +484,14 @@ class TransactionHarness:
 
         synthetic_hashes = {
             (
-                "aa0bf275a9ed64015fafadcde108f331e3"
-                "fdc55d40bae4dd6f7d49c103839194"
+                "ad16e33bbae71f959bafd4230d484e01"
+                "edb3822b3321b1dd8ae7d3bc0e343df7"
             ): hashlib.sha256(
                 (self.app / CORE.name).read_bytes()
             ).hexdigest(),
             (
-                "887f5dae536cdfbd5d7640e7266e396c6"
-                "cbd3063e79872312137caf889a523a9"
+                "6ae149e9409aa114f019f53360ad7528"
+                "a9aeac9b9b6f5e14d248fdb4efb80bdb"
             ): hashlib.sha256(
                 (self.app / BRIDGE.name).read_bytes()
             ).hexdigest(),
@@ -592,6 +616,10 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
             "FRANK_COMMAND14_EVIDENCE=retained-bounded\n",
             result.stdout,
         )
+        self.assertIn(
+            "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=none\n",
+            result.stdout,
+        )
         calls = harness.log_path.read_text(encoding="utf-8")
         self.assertLess(
             calls.index("systemctl stop"),
@@ -691,6 +719,48 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
                 )
                 self.assertIn("FRANK_COMMAND14_STOP=pass\n", result.stdout)
                 self.assertFalse(harness.marker.exists())
+
+    def test_fixed_protocol_reason_fails_closed_in_the_same_run(self) -> None:
+        harness, result = self.run_case("protocol_reason_status")
+        self.assertEqual(result.returncode, 1)
+        self.assert_allowlisted_output(result)
+        self.assertIn(
+            "FRANK_COMMAND14_FAILURE=no-fresh-inactive-command14-status\n",
+            result.stdout,
+        )
+        self.assertIn(
+            "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC="
+            "protocol-status-key-unknown\n",
+            result.stdout,
+        )
+        self.assertIn("FRANK_COMMAND14_STOP=pass\n", result.stdout)
+        self.assertFalse(harness.marker.exists())
+
+    def test_unallowlisted_protocol_reason_cannot_cross_output(self) -> None:
+        harness, result = self.run_case("arbitrary_reason_status")
+        self.assertEqual(result.returncode, 1)
+        self.assert_allowlisted_output(result)
+        self.assertIn(
+            "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=none\n",
+            result.stdout,
+        )
+        self.assertNotIn("private-payload-value", result.stdout)
+        self.assertNotIn("private-payload-value", result.stderr)
+
+    def test_transport_reason_remains_retryable_until_deadline(self) -> None:
+        harness, result = self.run_case("transport_reason_status")
+        self.assertEqual(result.returncode, 1)
+        self.assert_allowlisted_output(result)
+        self.assertIn(
+            "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=transport-failed\n",
+            result.stdout,
+        )
+        sleep_calls = [
+            line
+            for line in harness.log_path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("sleep ")
+        ]
+        self.assertEqual(len(sleep_calls), 30)
 
     def test_process_and_descriptor_failures_are_nonvacuous(self) -> None:
         for mode, expected in (

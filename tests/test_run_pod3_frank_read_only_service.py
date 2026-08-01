@@ -118,6 +118,21 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 "sequence": 8,
             },
         )
+        self.assertEqual(
+            json.loads(service._status_document(
+                None,
+                sequence=9,
+                generated_monotonic_ms=123458,
+                failure_reason="protocol-status-key-unknown",
+            )),
+            {
+                "available": False,
+                "failure_reason": "protocol-status-key-unknown",
+                "generated_monotonic_ms": 123458,
+                "schema": 2,
+                "sequence": 9,
+            },
+        )
         for invalid in (-1, True, service.MAX_STATUS_SEQUENCE + 1):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(service.FrankReadOnlyServiceError):
@@ -126,6 +141,22 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                         sequence=invalid,
                         generated_monotonic_ms=1,
                     )
+        for invalid in ("private-payload-value", "", 1):
+            with self.subTest(failure_reason=invalid):
+                with self.assertRaises(service.FrankReadOnlyServiceError):
+                    service._status_document(
+                        None,
+                        sequence=1,
+                        generated_monotonic_ms=1,
+                        failure_reason=invalid,
+                    )
+        with self.assertRaises(service.FrankReadOnlyServiceError):
+            service._status_document(
+                STATUS,
+                sequence=1,
+                generated_monotonic_ms=1,
+                failure_reason="transport-failed",
+            )
 
     def test_ready_follows_unavailable_file_then_only_status_is_read(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -203,6 +234,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                         json.loads(status_path.read_bytes()),
                         {
                             "available": False,
+                            "failure_reason": "transport-failed",
                             "generated_monotonic_ms": 2001,
                             "schema": 2,
                             "sequence": 2,
@@ -237,6 +269,22 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 json.loads(status_path.read_bytes())["sequence"],
                 3,
             )
+
+    def test_protocol_failure_reason_is_fixed_and_identity_free(self) -> None:
+        error = control.FrankProtocolError("status-key-unknown")
+        self.assertEqual(
+            service._response_failure_reason(error),
+            "protocol-status-key-unknown",
+        )
+        self.assertNotIn("private", service._response_failure_reason(error))
+        self.assertEqual(
+            service._response_failure_reason(
+                control.FrankTransportError("private-address")
+            ),
+            "transport-failed",
+        )
+        with self.assertRaises(TypeError):
+            service._response_failure_reason(RuntimeError("private"))
 
     def test_status_symlink_is_refused_and_never_unlinked(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -326,7 +374,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         output = io.StringIO()
         for error, expected in (
             (
-                control.FrankProtocolError("private-payload-value"),
+                control.FrankProtocolError("status-key-unknown"),
                 "FrankProtocolError:command14-protocol-invalid",
             ),
             (
@@ -351,7 +399,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         output = io.StringIO()
         for error, expected in (
             (
-                control.FrankProtocolError("private-payload-value"),
+                control.FrankProtocolError("status-key-unknown"),
                 "FrankProtocolError:command14-protocol-invalid",
             ),
             (

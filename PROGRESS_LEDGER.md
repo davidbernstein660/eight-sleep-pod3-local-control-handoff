@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: classifier returned protocol; Pod off; no live authority.
-Next completion target: independently review a bounded parser-reason design.
+Current phase: protocol diagnostic candidate; Pod off; no live authority.
+Next completion target: independent review of exact diagnostic commit.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
