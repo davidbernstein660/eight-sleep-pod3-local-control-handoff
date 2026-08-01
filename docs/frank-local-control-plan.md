@@ -944,7 +944,7 @@ from this checkpoint is:
    both target sources. Targeted mutation testing returned PASS. This
    reviewed result is not fresh command-14 authority. The broad protocol
    count does not justify accepting unknown fields or malformed values.
-9. **Response-line-count compatibility and shape diagnosis:** the separately
+9. **Response-line-count compatibility and bounded extensions:** the separately
    authorized run from merged `45dd6ab` returned
    `protocol-response-line-count`, then stopped and cleaned up before the
    owner powered off. A deterministic two-response reproducer shows how one
@@ -953,8 +953,16 @@ from this checkpoint is:
    a second LF and all existing line-count, exact-key, value, range, and
    privacy violations still fail. Independent review passed and the fix was
    merged at `2e7ceea`, but its validation returned the same broad category.
-   The next candidate changes no acceptance decision and divides the broad
-   gate into high count, leading blank, trailing blank, or interior blank.
+   A four-way high-count/leading/trailing/interior diagnostic then received
+   independent review PASS at `f740a25` with zero acceptance mismatches across
+   337 differential payloads. The frame reader's first-blank-line boundary
+   rules out the three empty-line categories for a returned live payload
+   after the one-LF normalization, so another diagnostic boot is unnecessary:
+   the repeated rejection crossed the sixteen-line ceiling. The current
+   bounded-extension candidate accepts at most 64 lines inside the unchanged
+   4-KiB frame bound, retains strict parsing of every required and known
+   optional field, rejects malformed or duplicate keys, caps each discarded
+   extension value at 512 bytes, and exposes no extension name or value.
    Quick independent review is required.
 10. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
@@ -973,8 +981,8 @@ These numbers are sequence positions, not equal effort estimates. Item 6
 consumed its one Pod/hardware-changing authority and item 7's one-use
 classifier authority is also consumed. The later exact-diagnostic authority
 is consumed as recorded in item 9, as is the later validation authority.
-Items 10–13 remain blocked until the bounded line-shape diagnostic identifies
-the exact structural cause.
+Items 10–13 remain blocked until the bounded-extension repair passes review
+and one validation transaction accepts the inactive command-14 status.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

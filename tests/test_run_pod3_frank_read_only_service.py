@@ -142,11 +142,11 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
                 None,
                 sequence=9,
                 generated_monotonic_ms=123458,
-                failure_reason="protocol-status-key-unknown",
+                failure_reason="protocol-extension-value-size",
             )),
             {
                 "available": False,
-                "failure_reason": "protocol-status-key-unknown",
+                "failure_reason": "protocol-extension-value-size",
                 "generated_monotonic_ms": 123458,
                 "schema": 2,
                 "sequence": 9,
@@ -290,10 +290,10 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
             )
 
     def test_protocol_failure_reason_is_fixed_and_identity_free(self) -> None:
-        error = control.FrankProtocolError("status-key-unknown")
+        error = control.FrankProtocolError("extension-value-size")
         self.assertEqual(
             service._response_failure_reason(error),
-            "protocol-status-key-unknown",
+            "protocol-extension-value-size",
         )
         self.assertNotIn("private", service._response_failure_reason(error))
         self.assertEqual(
@@ -393,7 +393,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         output = io.StringIO()
         for error, expected in (
             (
-                control.FrankProtocolError("status-key-unknown"),
+                control.FrankProtocolError("extension-value-size"),
                 "FrankProtocolError:command14-protocol-invalid",
             ),
             (
@@ -418,7 +418,7 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
         output = io.StringIO()
         for error, expected in (
             (
-                control.FrankProtocolError("status-key-unknown"),
+                control.FrankProtocolError("extension-value-size"),
                 "FrankProtocolError:command14-protocol-invalid",
             ),
             (

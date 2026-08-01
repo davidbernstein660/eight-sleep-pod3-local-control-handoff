@@ -102,7 +102,7 @@ def write_status():
         "arbitrary_reason_status",
     }:
         reason = {
-            "protocol_reason_status": "protocol-status-key-unknown",
+            "protocol_reason_status": "protocol-extension-value-size",
             "transport_reason_status": "transport-failed",
             "arbitrary_reason_status": "private-payload-value",
         }[mode]
@@ -775,7 +775,7 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
         )
         self.assertIn(
             "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC="
-            "protocol-status-key-unknown\n",
+            "protocol-extension-value-size\n",
             result.stdout,
         )
         self.assertIn("FRANK_COMMAND14_STOP=pass\n", result.stdout)

@@ -18,7 +18,8 @@ from typing import Callable, Final
 
 MESSAGE_SEPARATOR: Final = b"\n\n"
 MAX_RESPONSE_BYTES: Final = 4096
-MAX_STATUS_LINES: Final = 16
+MAX_STATUS_LINES: Final = 64
+MAX_EXTENSION_VALUE_BYTES: Final = 512
 MAX_CONTROL_LEASE_SECONDS: Final = 7200
 MAX_PRIME_INTERVAL_SECONDS: Final = 120
 MAX_REPORTED_DURATION_SECONDS: Final = 2_147_483_647
@@ -50,6 +51,7 @@ _OPTIONAL_STATUS_KEYS: Final = frozenset({"doubleTap", "tripleTap", "quadTap"})
 PROTOCOL_ERROR_REASONS: Final = frozenset(
     {
         "boolean-format",
+        "extension-value-size",
         "integer-format",
         "integer-range",
         "optional-value-size",
@@ -68,7 +70,6 @@ PROTOCOL_ERROR_REASONS: Final = frozenset(
         "status-key-duplicate",
         "status-key-missing",
         "status-key-shape",
-        "status-key-unknown",
         "status-line-delimiter",
     }
 )
@@ -452,6 +453,7 @@ def parse_status_response(payload: bytes) -> FrankStatus:
         raise FrankProtocolError("response-line-empty-interior")
 
     values: dict[str, str] = {}
+    seen_keys: set[str] = set()
     for line in lines:
         if " = " not in line:
             raise FrankProtocolError("status-line-delimiter")
@@ -463,11 +465,20 @@ def parse_status_response(payload: bytes) -> FrankStatus:
             or not key.replace("_", "").isalnum()
         ):
             raise FrankProtocolError("status-key-shape")
-        if key in values:
+        if key in seen_keys:
             raise FrankProtocolError("status-key-duplicate")
-        if key not in _REQUIRED_STATUS_KEYS and key not in _OPTIONAL_STATUS_KEYS:
-            raise FrankProtocolError("status-key-unknown")
-        values[key] = value
+        seen_keys.add(key)
+        if key in _REQUIRED_STATUS_KEYS or key in _OPTIONAL_STATUS_KEYS:
+            values[key] = value
+            continue
+
+        # Stock Frank may add status fields independently of this local
+        # client.  Unknown fields are bounded and structurally validated, but
+        # their names and values are neither retained nor exposed.  Required
+        # safety fields and every known optional field remain strictly parsed
+        # below.
+        if len(value.encode("utf-8")) > MAX_EXTENSION_VALUE_BYTES:
+            raise FrankProtocolError("extension-value-size")
 
     missing = _REQUIRED_STATUS_KEYS - values.keys()
     if missing:

@@ -137,10 +137,19 @@ two-response coverage that fails on the old parser. Review passed and the fix
 was merged at `2e7ceea`, but its one authorized validation returned the same
 broad category. Cleanup passed and the owner powered off.
 
-The next candidate changes no acceptance decision. It partitions the broad
-gate into high line count, leading blank, trailing blank, or interior blank,
-with no count or content disclosure. It requires quick independent review and
-merge before one fresh bounded shape-diagnostic authority.
+The four-way line-shape partition received independent review PASS at
+`f740a25`, including a 337-payload differential corpus with zero acceptance
+mismatches. A further powered shape run is unnecessary: the frame reader
+returns only bytes before the first `\n\n`, so after the merged one-leading-LF
+normalization it cannot deliver a leading, trailing, or interior empty line.
+The repeated live broad rejection therefore crossed the sixteen-line ceiling.
+
+The current offline candidate accepts at most 64 lines within the unchanged
+4-KiB response bound. It continues to require and strictly parse every known
+safety/status field, rejects duplicate or malformed extension keys, caps each
+unknown extension value at 512 bytes, and neither retains nor exposes unknown
+extension names or values. It requires quick independent review and merge
+before one fresh validation authority.
 
 ## Work After Command 14
 
