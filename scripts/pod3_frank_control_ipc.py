@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Fixed identity-blind local IPC contract for privileged Frank control."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+from typing import Final
+
+from pod3_frank_local_control import (
+    MAX_CONTROL_LEASE_SECONDS,
+    FrankStatus,
+    Side,
+)
+
+
+DEFAULT_CONTROL_SOCKET_PATH: Final = pathlib.Path(
+    "/run/eight-local/frank-control.sock"
+)
+IPC_SCHEMA: Final = 1
+MAX_REQUEST_BYTES: Final = 256
+MAX_RESPONSE_BYTES: Final = 512
+FIXED_LEASE_SECONDS: Final = 30
+# This deadline is deliberately longer than the MCU lease.  If renewal stops,
+# Frozen gets one bounded opportunity to expire autonomously; the independent
+# watchdog then trips ten seconds later if confirmed idle state never arrives.
+CLIENT_LIVENESS_SECONDS: Final = 40
+MINIMUM_SET_INTERVAL_SECONDS: Final = 5
+OPERATION_DEADLINE_SECONDS: Final = 5
+STATUS_POLL_SECONDS: Final = 5
+OPERATIONS: Final = frozenset({"set", "status", "stop", "stop-all"})
+ERRORS: Final = frozenset({"invalid-request", "rate-limited"})
+
+
+class FrankControlIpcError(ValueError):
+    """One local IPC message violated the fixed schema."""
+
+
+class ControlRequest:
+    __slots__ = ("level", "operation", "side")
+
+    def __init__(
+        self,
+        operation: str,
+        *,
+        side: Side | None = None,
+        level: int | None = None,
+    ) -> None:
+        if type(operation) is not str or operation not in OPERATIONS:
+            raise FrankControlIpcError(
+                "operation is outside the fixed allowlist"
+            )
+        if operation == "set":
+            if type(side) is not Side:
+                raise FrankControlIpcError("set requires one exact side")
+            if type(level) is not int or not -100 <= level <= 100:
+                raise FrankControlIpcError(
+                    "set level is outside the fixed range"
+                )
+        elif operation == "stop":
+            if type(side) is not Side or level is not None:
+                raise FrankControlIpcError("stop requires one exact side")
+        elif side is not None or level is not None:
+            raise FrankControlIpcError(
+                "operation carries an unexpected field"
+            )
+        object.__setattr__(self, "operation", operation)
+        object.__setattr__(self, "side", side)
+        object.__setattr__(self, "level", level)
+
+    def __setattr__(self, _name: str, _value: object) -> None:
+        raise AttributeError("ControlRequest is immutable")
+
+    def __eq__(self, other: object) -> bool:
+        if type(other) is not ControlRequest:
+            return NotImplemented
+        return (
+            self.operation == other.operation
+            and self.side is other.side
+            and self.level == other.level
+        )
+
+
+def _canonical_json(value: dict[str, object], maximum: int) -> bytes:
+    encoded = (
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode(
+            "ascii"
+        )
+        + b"\n"
+    )
+    if len(encoded) > maximum:
+        raise FrankControlIpcError("IPC message exceeds its fixed bound")
+    return encoded
+
+
+def encode_request(request: ControlRequest) -> bytes:
+    if not isinstance(request, ControlRequest):
+        raise TypeError("request must be a ControlRequest")
+    value: dict[str, object] = {
+        "operation": request.operation,
+        "schema": IPC_SCHEMA,
+    }
+    if request.side is not None:
+        value["side"] = request.side.value
+    if request.level is not None:
+        value["level"] = request.level
+    return _canonical_json(value, MAX_REQUEST_BYTES)
+
+
+def parse_request(document: bytes) -> ControlRequest:
+    if (
+        type(document) is not bytes
+        or not document
+        or len(document) > MAX_REQUEST_BYTES
+        or not document.endswith(b"\n")
+        or document.count(b"\n") != 1
+    ):
+        raise FrankControlIpcError("request framing is invalid")
+    try:
+        value = json.loads(document.decode("ascii", errors="strict"))
+    except (UnicodeError, json.JSONDecodeError) as error:
+        raise FrankControlIpcError("request JSON is invalid") from error
+    if type(value) is not dict or value.get("schema") != IPC_SCHEMA:
+        raise FrankControlIpcError("request schema is invalid")
+    if type(value["schema"]) is not int:
+        raise FrankControlIpcError("request schema is invalid")
+    operation = value.get("operation")
+    if type(operation) is not str or operation not in OPERATIONS:
+        raise FrankControlIpcError(
+            "request operation is outside the allowlist"
+        )
+    expected = {"operation", "schema"}
+    side = None
+    level = None
+    if operation in {"set", "stop"}:
+        expected.add("side")
+        raw_side = value.get("side")
+        try:
+            side = Side(raw_side)
+        except (TypeError, ValueError) as error:
+            raise FrankControlIpcError("request side is invalid") from error
+    if operation == "set":
+        expected.add("level")
+        level = value.get("level")
+    if set(value) != expected:
+        raise FrankControlIpcError("request keys are not exact")
+    request = ControlRequest(operation, side=side, level=level)
+    if encode_request(request) != document:
+        raise FrankControlIpcError("request is not canonical")
+    return request
+
+
+def encode_status(status: FrankStatus) -> bytes:
+    if not isinstance(status, FrankStatus):
+        raise TypeError("status must be a FrankStatus")
+    return _canonical_json(
+        {
+            "available": True,
+            "current_level_left": status.current_level_left,
+            "current_level_right": status.current_level_right,
+            "priming": status.priming,
+            "result": "ok",
+            "schema": IPC_SCHEMA,
+            "seconds_remaining_left": status.seconds_remaining_left,
+            "seconds_remaining_right": status.seconds_remaining_right,
+            "target_level_left": status.target_level_left,
+            "target_level_right": status.target_level_right,
+            "water_level_ok": status.water_level_ok,
+        },
+        MAX_RESPONSE_BYTES,
+    )
+
+
+def encode_error(reason: str) -> bytes:
+    if type(reason) is not str or reason not in ERRORS:
+        raise FrankControlIpcError(
+            "response error is outside the fixed allowlist"
+        )
+    return _canonical_json(
+        {
+            "error": reason,
+            "result": "error",
+            "schema": IPC_SCHEMA,
+        },
+        MAX_RESPONSE_BYTES,
+    )
+
+
+def parse_response(document: bytes) -> dict[str, object]:
+    if (
+        type(document) is not bytes
+        or not document
+        or len(document) > MAX_RESPONSE_BYTES
+        or not document.endswith(b"\n")
+        or document.count(b"\n") != 1
+    ):
+        raise FrankControlIpcError("response framing is invalid")
+    try:
+        value = json.loads(document.decode("ascii", errors="strict"))
+    except (UnicodeError, json.JSONDecodeError) as error:
+        raise FrankControlIpcError("response JSON is invalid") from error
+    if (
+        type(value) is not dict
+        or type(value.get("schema")) is not int
+        or value.get("schema") != IPC_SCHEMA
+    ):
+        raise FrankControlIpcError("response schema is invalid")
+    if value.get("result") == "error":
+        if (
+            set(value) != {"error", "result", "schema"}
+            or value.get("error") not in ERRORS
+            or type(value.get("error")) is not str
+        ):
+            raise FrankControlIpcError("error response is invalid")
+        canonical = encode_error(value["error"])
+    elif value.get("result") == "ok":
+        expected = {
+            "available",
+            "current_level_left",
+            "current_level_right",
+            "priming",
+            "result",
+            "schema",
+            "seconds_remaining_left",
+            "seconds_remaining_right",
+            "target_level_left",
+            "target_level_right",
+            "water_level_ok",
+        }
+        if set(value) != expected or value["available"] is not True:
+            raise FrankControlIpcError("status response keys are invalid")
+        for name in (
+            "current_level_left",
+            "current_level_right",
+            "target_level_left",
+            "target_level_right",
+        ):
+            if type(value[name]) is not int or not -100 <= value[name] <= 100:
+                raise FrankControlIpcError(
+                    "status response integer is invalid"
+                )
+        for name in (
+            "seconds_remaining_left",
+            "seconds_remaining_right",
+        ):
+            if (
+                type(value[name]) is not int
+                or not 0 <= value[name] <= MAX_CONTROL_LEASE_SECONDS
+            ):
+                raise FrankControlIpcError(
+                    "status response duration is invalid"
+                )
+        if (
+            type(value["priming"]) is not bool
+            or type(value["water_level_ok"]) is not bool
+        ):
+            raise FrankControlIpcError(
+                "status response boolean is invalid"
+            )
+        # Re-encode directly after structural/type checks. Range enforcement
+        # remains in FrankStatus before the service can emit this document.
+        canonical = _canonical_json(value, MAX_RESPONSE_BYTES)
+    else:
+        raise FrankControlIpcError("response result is invalid")
+    if canonical != document:
+        raise FrankControlIpcError("response is not canonical")
+    return value

@@ -1,6 +1,6 @@
 [Unit]
 Description=Initialize fixed Pod 3 hardware state for local Frank
-ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
 Before=eight-local-frank.service
 
 [Service]

@@ -187,12 +187,14 @@ as an established failsafe.
    tests, the 636-test full suite, and the 396-entry manifest, then returned
    PASS with no findings. These unit files remain undeployed; offline
    verification did not execute restart propagation on target systemd.
-2. Build and independently review automatic watchdog dispatch, finite-lease
-   renewal, and a single attended deployment/lifecycle/expiry procedure.
-   That future procedure must first install and validate the independent
-   e-stop and paired topology, exercise restart and start-limit behavior
-   without actuation, and only then test autonomous lease expiry with the
-   e-stop and smart plug ready.
+2. **Offline review candidate:** Block 1 adds arm-before-control state, a
+   fixed 30-second MCU lease renewed only by a fresh confirmed client
+   request, and a separate 40-second watchdog whose systemd failure edge
+   invokes the e-stop. The later single attended procedure must first install
+   and validate the independent e-stop and paired topology, exercise restart
+   and start-limit behavior without actuation, prove the e-stop with the
+   stack alive and dead, and only then test autonomous lease expiry at the
+   smallest useful level. Independent review remains pending.
 3. Add a separate unprivileged MQTT adapter and native Home Assistant climate
    discovery. Release-1 `current_temperature` is explicitly the
    level-derived effective value, not a measurement; publish the native level

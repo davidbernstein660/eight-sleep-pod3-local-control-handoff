@@ -1,0 +1,32 @@
+[Unit]
+Description=Independent Frank finite-lease liveness watchdog
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
+After=eight-local-frank-runtime.service
+Before=eight-local-frank-bridge.service eight-local-frank.service
+OnFailure=eight-local-frank-estop.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+SyslogIdentifier=eight-local-frank-watchdog
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/eight-local/frank/run_pod3_frank_control_watchdog.py
+Restart=no
+TimeoutStartSec=10
+TimeoutStopSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+InaccessiblePaths=/etc/eight-local
+ReadOnlyPaths=/run/eight-local

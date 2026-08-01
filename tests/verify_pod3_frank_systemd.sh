@@ -48,6 +48,7 @@ for unit in \
   eight-local-frank-bridge.service \
   eight-local-frank-hardware.service \
   eight-local-frank-estop.service \
+  eight-local-frank-watchdog.service \
   eight-local-frank-namespace-probe.service \
   eight-local-frank.service
 do
@@ -62,7 +63,9 @@ for path in \
   "$VERIFY_ROOT/usr/bin/test" \
   "$VERIFY_ROOT/opt/eight/bin/frankenfirmware" \
   "$VERIFY_ROOT/opt/eight-local/frank/prepare_pod3_frank_runtime_once.py" \
-  "$VERIFY_ROOT/opt/eight-local/frank/run_pod3_frank_read_only_service.py" \
+  "$VERIFY_ROOT/opt/eight-local/frank/run_pod3_frank_control_service.py" \
+  "$VERIFY_ROOT/opt/eight-local/frank/run_pod3_frank_control_watchdog.py" \
+  "$VERIFY_ROOT/opt/eight-local/frank/stop_pod3_frank_control_once.py" \
   "$VERIFY_ROOT/opt/eight-local/frank/initialize_pod3_frank_hardware_once.py" \
   "$VERIFY_ROOT/opt/eight-local/frank/hold_pod3_frank_frozen_reset_once.py" \
   "$VERIFY_ROOT/run/eight-local-namespace-probe/check_pod3_frank_namespace_once.py"
@@ -87,6 +90,7 @@ verify_output="$(
     eight-local-frank-bridge.service \
     eight-local-frank-hardware.service \
     eight-local-frank-estop.service \
+    eight-local-frank-watchdog.service \
     eight-local-frank-namespace-probe.service \
     eight-local-frank.service 2>&1
 )"

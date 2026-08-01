@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+"""Privileged finite-lease Frank control service with no MQTT or network.
+
+Each accepted ``set`` request sends and confirms a fixed 30-second MCU lease.
+No background task renews it: continued actuation requires a new validated
+client request.  Before any potentially actuator-affecting exchange, this
+process arms the separate watchdog state; only confirmed command-14 state may
+disarm it.
+
+The client socket is root-only in this phase.  A later unprivileged MQTT
+adapter must receive a separately reviewed identity/permission boundary; it
+must not weaken this service's request validation or safety authority.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import signal
+import socket
+import stat
+import struct
+import sys
+import threading
+import time
+from typing import Callable, Final, Mapping
+
+from pod3_frank_control_ipc import (
+    CLIENT_LIVENESS_SECONDS,
+    DEFAULT_CONTROL_SOCKET_PATH,
+    FIXED_LEASE_SECONDS,
+    MAX_REQUEST_BYTES,
+    MINIMUM_SET_INTERVAL_SECONDS,
+    OPERATION_DEADLINE_SECONDS,
+    STATUS_POLL_SECONDS,
+    ControlRequest,
+    FrankControlIpcError,
+    encode_error,
+    encode_status,
+    parse_request,
+)
+from pod3_frank_control_runtime import FrankControlConnectionManager
+from pod3_frank_local_control import (
+    FrankControlError,
+    FrankProtocolError,
+    FrankStatus,
+    FrankTransportError,
+)
+from pod3_frank_unix_runtime import (
+    FrankUnixListener,
+    _remove_verified_stale_socket,
+)
+from pod3_frank_watchdog_state import (
+    ARMED,
+    DEFAULT_STATE_PATH,
+    IDLE,
+    SAFE_STATES,
+    UNCERTAIN,
+    UNARMED,
+    FrankWatchdogStateError,
+    WatchdogStateWriter,
+)
+from run_pod3_frank_read_only_service import (
+    STATUS_PATH,
+    _response_failure_reason,
+    _status_document,
+    _write_status_atomic,
+)
+
+
+CONTROL_SOCKET_MODE: Final = 0o600
+CONTROL_ACCEPT_TIMEOUT_SECONDS: Final = 0.5
+CONTROL_IO_TIMEOUT_SECONDS: Final = 2.0
+
+
+class FrankControlServiceError(RuntimeError):
+    """The privileged service could not preserve its fixed safety boundary."""
+
+
+class FrankControlRateLimited(FrankControlIpcError):
+    """A valid set request arrived before the fixed renewal interval."""
+
+
+def _same_inode(left: os.stat_result, right: os.stat_result) -> bool:
+    return (
+        left.st_dev == right.st_dev
+        and left.st_ino == right.st_ino
+        and stat.S_IFMT(left.st_mode) == stat.S_IFMT(right.st_mode)
+    )
+
+
+class RootControlListener:
+    """One-request-per-connection root-only AF_UNIX listener."""
+
+    def __init__(
+        self,
+        path: pathlib.Path = DEFAULT_CONTROL_SOCKET_PATH,
+        *,
+        expected_uid: int = 0,
+        expected_gid: int = 0,
+    ) -> None:
+        if not isinstance(path, pathlib.Path) or not path.is_absolute():
+            raise TypeError("control path must be an absolute pathlib.Path")
+        if (
+            type(expected_uid) is not int
+            or expected_uid < 0
+            or type(expected_gid) is not int
+            or expected_gid < 0
+        ):
+            raise ValueError("expected peer identity is invalid")
+        self._path = path
+        self._expected_uid = expected_uid
+        self._expected_gid = expected_gid
+        self._listener: socket.socket | None = None
+        self._bound_stat: os.stat_result | None = None
+        self._closed = False
+        _remove_verified_stale_socket(path)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            listener.settimeout(CONTROL_ACCEPT_TIMEOUT_SECONDS)
+            listener.bind(os.fspath(path))
+            bound = os.lstat(path)
+            if not stat.S_ISSOCK(bound.st_mode):
+                raise FrankControlServiceError(
+                    "control path is not a socket"
+                )
+            os.chmod(path, CONTROL_SOCKET_MODE)
+            listener.listen(4)
+            ready = os.lstat(path)
+            if (
+                not _same_inode(bound, ready)
+                or ready.st_uid != expected_uid
+                or ready.st_gid != expected_gid
+                or stat.S_IMODE(ready.st_mode) != CONTROL_SOCKET_MODE
+            ):
+                raise FrankControlServiceError(
+                    "control socket metadata is not exact"
+                )
+        except BaseException:
+            listener.close()
+            try:
+                current = os.lstat(path)
+            except FileNotFoundError:
+                current = None
+            if (
+                current is not None
+                and "bound" in locals()
+                and _same_inode(bound, current)
+            ):
+                os.unlink(path)
+            raise
+        self._listener = listener
+        self._bound_stat = bound
+
+    def accept_request(self) -> tuple[socket.socket, ControlRequest] | None:
+        if self._closed or self._listener is None:
+            raise FrankControlServiceError("control listener is closed")
+        try:
+            connection, _address = self._listener.accept()
+        except socket.timeout:
+            return None
+        except OSError as error:
+            raise FrankControlServiceError(
+                "control accept failed"
+            ) from error
+        try:
+            connection.settimeout(CONTROL_IO_TIMEOUT_SECONDS)
+            peer = connection.getsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_PEERCRED,
+                struct.calcsize("3i"),
+            )
+            peer_pid, peer_uid, peer_gid = struct.unpack("3i", peer)
+            if (
+                peer_pid < 1
+                or peer_uid != self._expected_uid
+                or peer_gid != self._expected_gid
+            ):
+                raise FrankControlIpcError(
+                    "control peer credentials are not exact"
+                )
+            document = bytearray()
+            while b"\n" not in document and len(document) <= MAX_REQUEST_BYTES:
+                chunk = connection.recv(
+                    min(128, MAX_REQUEST_BYTES + 1 - len(document))
+                )
+                if not chunk:
+                    break
+                document.extend(chunk)
+            request = parse_request(bytes(document))
+            return connection, request
+        except BaseException:
+            connection.close()
+            raise
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._listener is not None:
+            self._listener.close()
+            self._listener = None
+        if self._bound_stat is None:
+            return
+        try:
+            current = os.lstat(self._path)
+        except FileNotFoundError:
+            return
+        if _same_inode(self._bound_stat, current):
+            os.unlink(self._path)
+
+    def __enter__(self) -> "RootControlListener":
+        return self
+
+    def __exit__(self, _type, _value, _traceback) -> None:
+        self.close()
+
+
+class ControlCoordinator:
+    """Couple typed Frank operations to independently monitored state."""
+
+    def __init__(
+        self,
+        manager: FrankControlConnectionManager,
+        state_writer: WatchdogStateWriter,
+        *,
+        monotonic_ms: Callable[[], int],
+    ) -> None:
+        if not callable(monotonic_ms):
+            raise TypeError("monotonic_ms must be callable")
+        self._manager = manager
+        self._writer = state_writer
+        self._monotonic_ms = monotonic_ms
+        self._active_deadline_ms = 0
+        self._last_set_ms = None
+        # Frank cannot connect until this notify service reports ready.  This
+        # startup record means only that this process has issued no local
+        # actuation; it does not fabricate a confirmed inactive MCU status.
+        self._writer.write(UNARMED, 0)
+
+    @property
+    def watchdog_state(self) -> str:
+        current = self._writer.current
+        if current is None:
+            raise FrankControlServiceError(
+                "watchdog state was not initialized"
+            )
+        return current.state
+
+    def _operation_deadline(self, now: int) -> int:
+        return now + OPERATION_DEADLINE_SECONDS * 1000
+
+    def _begin_uncertain(self, now: int) -> None:
+        self._writer.write(UNCERTAIN, self._operation_deadline(now))
+
+    def _record_confirmed(
+        self,
+        status: FrankStatus,
+        *,
+        now: int,
+        new_client_lease: bool,
+    ) -> FrankStatus:
+        if not isinstance(status, FrankStatus):
+            raise TypeError("status must be a FrankStatus")
+        active = (
+            status.priming
+            or status.seconds_remaining_left > 0
+            or status.seconds_remaining_right > 0
+        )
+        if not active:
+            self._active_deadline_ms = 0
+            self._writer.write(IDLE, 0)
+            return status
+        if status.priming:
+            self._begin_uncertain(now)
+            raise FrankControlServiceError(
+                "unowned prime state is not accepted"
+            )
+        if new_client_lease:
+            self._active_deadline_ms = (
+                now + CLIENT_LIVENESS_SECONDS * 1000
+            )
+        if (
+            self._active_deadline_ms == 0
+            or now >= self._active_deadline_ms
+        ):
+            self._begin_uncertain(now)
+            raise FrankControlServiceError(
+                "active state lacks current client liveness"
+            )
+        self._writer.write(ARMED, self._active_deadline_ms)
+        return status
+
+    def handle(self, request: ControlRequest) -> FrankStatus:
+        if not isinstance(request, ControlRequest):
+            raise TypeError("request must be a ControlRequest")
+        now = self._monotonic_ms()
+        if request.operation == "status":
+            status = self._manager.status()
+            return self._record_confirmed(
+                status,
+                now=now,
+                new_client_lease=False,
+            )
+        if request.operation == "set":
+            if (
+                self._last_set_ms is not None
+                and now - self._last_set_ms
+                < MINIMUM_SET_INTERVAL_SECONDS * 1000
+            ):
+                raise FrankControlRateLimited(
+                    "set request arrived before its renewal interval"
+                )
+            self._begin_uncertain(now)
+            status = self._manager.set_side_level(
+                request.side,
+                request.level,
+                FIXED_LEASE_SECONDS,
+            )
+            confirmed_at = self._monotonic_ms()
+            result = self._record_confirmed(
+                status,
+                now=confirmed_at,
+                new_client_lease=True,
+            )
+            self._last_set_ms = confirmed_at
+            return result
+        if request.operation == "stop":
+            self._begin_uncertain(now)
+            status = self._manager.stop_side(request.side)
+            return self._record_confirmed(
+                status,
+                now=self._monotonic_ms(),
+                new_client_lease=False,
+            )
+        if request.operation == "stop-all":
+            self._begin_uncertain(now)
+            status = self._manager.stop_all()
+            return self._record_confirmed(
+                status,
+                now=self._monotonic_ms(),
+                new_client_lease=False,
+            )
+        raise FrankControlServiceError("request operation became invalid")
+
+    def poll(self) -> FrankStatus:
+        status = self._manager.status()
+        return self._record_confirmed(
+            status,
+            now=self._monotonic_ms(),
+            new_client_lease=False,
+        )
+
+    def shutdown(self) -> None:
+        if self.watchdog_state in SAFE_STATES:
+            return
+        self.handle(ControlRequest("stop-all"))
+        if self.watchdog_state != IDLE:
+            raise FrankControlServiceError(
+                "shutdown did not leave watchdog idle"
+            )
+
+
+def _monotonic_ms() -> int:
+    return time.monotonic_ns() // 1_000_000
+
+
+def _notify_ready(environment: Mapping[str, str] = os.environ) -> None:
+    raw_address = environment.get("NOTIFY_SOCKET")
+    if not raw_address or "\x00" in raw_address:
+        raise FrankControlServiceError(
+            "systemd notify socket is unavailable"
+        )
+    if raw_address.startswith("@"):
+        address = "\x00" + raw_address[1:]
+    elif raw_address.startswith("/"):
+        address = raw_address
+    else:
+        raise FrankControlServiceError(
+            "systemd notify socket path is invalid"
+        )
+    notifier = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    try:
+        notifier.sendto(
+            b"READY=1\nSTATUS=Waiting for bounded local control requests",
+            address,
+        )
+    except OSError as error:
+        raise FrankControlServiceError(
+            "systemd readiness notification failed"
+        ) from error
+    finally:
+        notifier.close()
+
+
+def _publish_status(status: FrankStatus | None, failure_reason=None) -> None:
+    _publish_status.sequence += 1
+    _write_status_atomic(
+        STATUS_PATH,
+        _status_document(
+            status,
+            sequence=_publish_status.sequence,
+            generated_monotonic_ms=_monotonic_ms(),
+            failure_reason=failure_reason,
+        ),
+        expected_uid=0,
+        expected_gid=0,
+    )
+
+
+_publish_status.sequence = 0
+
+
+def _run_control_loop(
+    control_listener: RootControlListener,
+    coordinator: ControlCoordinator,
+    stop_event: threading.Event,
+    *,
+    notify_ready: Callable[[], None],
+    monotonic_ms: Callable[[], int] = _monotonic_ms,
+    publish_status: Callable[[FrankStatus | None, str | None], None]
+    | None = None,
+) -> None:
+    if publish_status is None:
+        publish_status = lambda status, reason=None: _publish_status(  # noqa: E731
+            status,
+            reason,
+        )
+    publish_status(None, None)
+    notify_ready()
+    next_poll_ms = monotonic_ms() + STATUS_POLL_SECONDS * 1000
+    while not stop_event.is_set():
+        accepted = None
+        try:
+            accepted = control_listener.accept_request()
+        except FrankControlIpcError:
+            continue
+        if accepted is not None:
+            connection, request = accepted
+            try:
+                try:
+                    status = coordinator.handle(request)
+                except FrankControlRateLimited:
+                    connection.sendall(encode_error("rate-limited"))
+                else:
+                    publish_status(status, None)
+                    connection.sendall(encode_status(status))
+            finally:
+                connection.close()
+        now = monotonic_ms()
+        if now < next_poll_ms:
+            continue
+        next_poll_ms = now + STATUS_POLL_SECONDS * 1000
+        try:
+            status = coordinator.poll()
+        except (FrankProtocolError, FrankTransportError) as error:
+            if coordinator.watchdog_state not in SAFE_STATES:
+                current = coordinator._writer.current
+                deadline = (
+                    now + OPERATION_DEADLINE_SECONDS * 1000
+                    if current is None or current.state in SAFE_STATES
+                    else current.deadline_monotonic_ms
+                )
+                coordinator._writer.write(UNCERTAIN, deadline)
+                raise
+            publish_status(None, _response_failure_reason(error))
+        else:
+            publish_status(status, None)
+
+
+def main() -> int:
+    if len(sys.argv) != 1:
+        print(
+            "FRANK_CONTROL_ERROR=service accepts no arguments",
+            file=sys.stderr,
+        )
+        return 64
+    if os.geteuid() != 0 or os.getegid() != 0:
+        print(
+            "FRANK_CONTROL_ERROR=service must run as root",
+            file=sys.stderr,
+        )
+        return 1
+    stop_event = threading.Event()
+
+    def request_stop(_signal_number, _frame) -> None:
+        stop_event.set()
+
+    signal.signal(signal.SIGHUP, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    coordinator = None
+    try:
+        state_writer = WatchdogStateWriter(
+            DEFAULT_STATE_PATH,
+            expected_uid=0,
+            expected_gid=0,
+        )
+        with FrankUnixListener(
+            accept_timeout_seconds=2.0,
+            exchange_timeout_seconds=2.0,
+        ) as frank_listener, RootControlListener() as control_listener, (
+            FrankControlConnectionManager(frank_listener)
+        ) as manager:
+            coordinator = ControlCoordinator(
+                manager,
+                state_writer,
+                monotonic_ms=_monotonic_ms,
+            )
+            _run_control_loop(
+                control_listener,
+                coordinator,
+                stop_event,
+                notify_ready=_notify_ready,
+            )
+            coordinator.shutdown()
+    except (
+        FrankControlError,
+        FrankControlIpcError,
+        FrankControlServiceError,
+        FrankProtocolError,
+        FrankTransportError,
+        FrankWatchdogStateError,
+        OSError,
+    ):
+        print(
+            "FRANK_CONTROL_FATAL=control-boundary-failed",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

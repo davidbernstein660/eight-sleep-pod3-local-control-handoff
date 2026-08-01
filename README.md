@@ -71,6 +71,10 @@ executable failure harness passed offline review. A later bounded-extension
 repair allowed one authorized live transaction to accept a fresh inactive
 command-14 status and confirm zero Frank I2C descriptors at the reviewed
 boundary before complete teardown. No MQTT or actuator control is installed.
+The repository now also contains an undeployed, installation-disabled
+privileged control/watchdog Block-1 candidate. It does not describe the
+currently installed Pod bridge, grants no actuation authority, and remains
+behind independent review.
 
 The current verification state is maintained only in `START_HERE.md`.
 

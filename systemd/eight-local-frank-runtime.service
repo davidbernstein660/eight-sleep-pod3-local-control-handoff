@@ -1,7 +1,7 @@
 [Unit]
 Description=Prepare private volatile runtime for local Frank
-ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
-Before=eight-local-frank-bridge.service eight-local-frank.service
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
+Before=eight-local-frank-watchdog.service eight-local-frank-bridge.service eight-local-frank.service
 
 [Service]
 Type=oneshot

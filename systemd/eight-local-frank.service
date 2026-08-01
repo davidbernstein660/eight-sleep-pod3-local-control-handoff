@@ -1,6 +1,6 @@
 [Unit]
 Description=Stock Frank under owner-local isolation
-ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY
+ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
 StartLimitIntervalSec=60
 StartLimitBurst=3
 Requires=eight-local-frank-hardware.service
@@ -23,6 +23,7 @@ ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor
 ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor.bbin
 ExecStartPre=/usr/bin/test ! -e /opt/eight/lib/subsystem_updates/firmware-sensor-g0.bbin
 ExecStart=/opt/eight/bin/frankenfirmware
+ExecStop=/usr/bin/python3 -B /opt/eight-local/frank/stop_pod3_frank_control_once.py
 Restart=on-failure
 RestartSec=5
 KillMode=control-group

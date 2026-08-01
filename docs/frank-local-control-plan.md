@@ -804,8 +804,13 @@ accepted thermal-duration boundary to 900 seconds. Change B passed
 independent review at `58c0635`; its repository unit topology is not yet
 installed, and target restart propagation remains an attended-test
 requirement. The control path is not production-ready until the later
-watchdog dispatch is implemented. `run_bounded_prime()` still has no
-independent fallback.
+watchdog dispatch is reviewed and deployed. The current Block-1 candidate
+uses arm-before-control state, a fixed 30-second MCU lease, a separate
+40-second watchdog deadline, and the watchdog unit's systemd failure edge to
+the independent e-stop. Only a fresh validated and command-14-confirmed set request extends
+liveness; status polling and stop requests cannot. The client IPC remains
+root-only until Block 2 receives its separate unprivileged identity boundary.
+`run_bounded_prime()` still has no independent fallback.
 Coordinate any future prime through the external watchdog and root I2C
 e-stop; an in-process `try/finally` is not sufficient.
 
@@ -991,9 +996,10 @@ from this checkpoint is:
 10. **Control and safety layer:** Change A positively confirms recovery stops
    and caps accepted leases at 900 seconds. Change B's strict I2C e-stop and
    bounded Frank/bridge topology passed independent review at `58c0635` but
-   remain undeployed. Watchdog dispatch, lease renewal, and one attended
-   deployment/lifecycle/expiry procedure remain; keep the MQTT-facing
-   process unprivileged.
+   remain undeployed. Block 1 implements offline arm-before-control state,
+   fixed 30-second renewal, an independent 40-second watchdog, and
+   systemd-to-e-stop failure dispatch; independent review remains. Keep the
+   later MQTT-facing process unprivileged.
 11. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,

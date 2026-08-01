@@ -156,6 +156,16 @@ that measurement.
   PASS with no findings. These are repository properties only: the new unit
   files are not installed on the Pod, target restart propagation has not run,
   and watchdog dispatch and autonomous MCU expiry remain unproved.
+- Privileged control/watchdog Block 1 is now an offline review candidate. It
+  uses a fixed 30-second MCU lease and a separate 40-second liveness deadline;
+  only a new validated, rate-limited, command-14-confirmed set request renews
+  liveness. A distinct no-control watchdog process fails on stale, corrupt,
+  regressed, or missing-after-arm state, and its systemd `OnFailure=` edge
+  dispatches the independent e-stop. The service arms state before control
+  and disarms only after confirmed zero-duration/non-prime status. Forty-two
+  affected tests, 17 retained runner tests, the 663-test full suite, and the
+  generic systemd verifier pass. This remains root-only, undeployed, and
+  pending independent review.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -167,15 +177,14 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Build The Privileged Control Watchdog Offline
+## Single Next Action — Review Privileged Control Watchdog Block 1
 
-Keep the Pod powered off. Implement and independently review the privileged
-control-service/watchdog boundary that renews only finite leases while its
-local client remains healthy, positively confirms ordinary stop, and invokes
-the independent e-stop unit after any unconfirmed stop. Design the later
-deployment, non-actuating restart test, and autonomous-expiry test as phases
-of one attended powered session with explicit stop conditions, rather than
-as a chain of routine diagnostic boots.
+Keep the Pod powered off. Independently review the arm-before-control state,
+30-second fixed renewal, 40-second independent watchdog, root-only fixed IPC,
+confirmed shutdown helper, the watchdog's systemd `OnFailure=` e-stop edge,
+and the ordered
+single-session abort plan in
+`notes/pod3-frank-control-watchdog-candidate-20260801.md`.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 send a nonzero control, or touch the backup drive.
@@ -197,10 +206,9 @@ reviewed design and fresh owner authority.
 
 ## Release Work After Command 14
 
-1. Changes A and B are complete offline. Build the privileged local
-   control-service/watchdog boundary, lease renewal, automatic e-stop
-   dispatch, and one-session deployment/lifecycle/expiry procedure. The
-   reviewed Change-B topology remains undeployed until that later procedure.
+1. Changes A and B are complete offline. Privileged control/watchdog Block 1
+   is implemented offline and pending independent review. The Change-B
+   topology and this candidate remain undeployed.
 2. Put MQTT in a separate unprivileged, identity-blind process and publish two
    native climate entities. For release 1, `current_temperature` is the
    documented level-to-degree conversion used by Free Sleep, not a physical

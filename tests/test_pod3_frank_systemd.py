@@ -14,6 +14,7 @@ BRIDGE = SYSTEMD / "eight-local-frank-bridge.service"
 HARDWARE = SYSTEMD / "eight-local-frank-hardware.service"
 FRANK = SYSTEMD / "eight-local-frank.service"
 ESTOP = SYSTEMD / "eight-local-frank-estop.service"
+WATCHDOG = SYSTEMD / "eight-local-frank-watchdog.service"
 NAMESPACE_PROBE = SYSTEMD / "eight-local-frank-namespace-probe.service"
 CANDIDATE_UNITS = (
     RUNTIME,
@@ -21,6 +22,7 @@ CANDIDATE_UNITS = (
     HARDWARE,
     FRANK,
     ESTOP,
+    WATCHDOG,
     NAMESPACE_PROBE,
 )
 DEPENDENCY_KEYS = {
@@ -29,6 +31,7 @@ DEPENDENCY_KEYS = {
     "BindsTo",
     "Conflicts",
     "PartOf",
+    "OnFailure",
     "Requires",
     "Requisite",
     "Wants",
@@ -60,13 +63,17 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertLessEqual(observed_dependencies, candidate_names)
 
     def test_units_are_installation_disabled_and_marker_gated(self) -> None:
-        for path in (RUNTIME, BRIDGE, HARDWARE, FRANK):
+        for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, WATCHDOG):
             with self.subTest(path=path.name):
                 text = path.read_text(encoding="utf-8")
                 self.assertNotIn("[Install]", text)
                 self.assertIn(
                     "ConditionPathExists="
-                    "/etc/eight-local/ENABLE_REVIEWED_FRANK_READ_ONLY",
+                    "/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL",
+                    text,
+                )
+                self.assertNotIn(
+                    "ENABLE_REVIEWED_FRANK_READ_ONLY",
                     text,
                 )
 
@@ -99,13 +106,21 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertIn("CapabilityBoundingSet=\n", text)
         self.assertIn("DevicePolicy=closed", text)
 
-    def test_bridge_requires_prepared_runtime_then_notifies_ready(self) -> None:
+    def test_bridge_requires_watchdog_and_notifies_ready(self) -> None:
         text = BRIDGE.read_text(encoding="utf-8")
-        self.assertIn("Requires=eight-local-frank-runtime.service", text)
-        self.assertIn("After=eight-local-frank-runtime.service", text)
+        self.assertIn(
+            "Requires=eight-local-frank-runtime.service "
+            "eight-local-frank-watchdog.service",
+            text,
+        )
+        self.assertIn(
+            "After=eight-local-frank-runtime.service "
+            "eight-local-frank-watchdog.service",
+            text,
+        )
         self.assertIn(
             "ExecStart=/usr/bin/python3 -B "
-            "/opt/eight-local/frank/run_pod3_frank_read_only_service.py",
+            "/opt/eight-local/frank/run_pod3_frank_control_service.py",
             text,
         )
         self.assertIn("Type=notify", text)
@@ -121,6 +136,7 @@ class FrankSystemdTests(unittest.TestCase):
             text,
         )
         self.assertNotIn("prepare_pod3_frank_runtime_once.py", text)
+        self.assertNotIn("OnFailure=", text)
 
     def test_hardware_initializer_is_separate_and_only_i2c_capable(self) -> None:
         text = HARDWARE.read_text(encoding="utf-8")
@@ -160,6 +176,12 @@ class FrankSystemdTests(unittest.TestCase):
             "eight-local-frank-bridge.service",
             text,
         )
+        self.assertIn(
+            "ExecStop=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/stop_pod3_frank_control_once.py",
+            text,
+        )
+        self.assertNotIn("OnFailure=", text)
         self.assertIn(
             "Environment=DAC_SOCKET=/run/eight-local/dac.sock",
             text,
@@ -220,7 +242,8 @@ class FrankSystemdTests(unittest.TestCase):
         bridge_text = BRIDGE.read_text(encoding="utf-8")
         frank_text = FRANK.read_text(encoding="utf-8")
         self.assertIn(
-            "BindsTo=eight-local-frank.service",
+            "BindsTo=eight-local-frank.service "
+            "eight-local-frank-watchdog.service",
             bridge_text,
         )
         self.assertIn(
@@ -241,6 +264,37 @@ class FrankSystemdTests(unittest.TestCase):
             self.assertIn("RestartSec=5", text)
             self.assertIn("StartLimitIntervalSec=60", text)
             self.assertIn("StartLimitBurst=3", text)
+
+    def test_watchdog_is_separate_and_failure_dispatches_estop(self) -> None:
+        text = WATCHDOG.read_text(encoding="utf-8")
+        self.assertIn("Type=notify", text)
+        self.assertIn("Restart=no", text)
+        self.assertIn(
+            "ExecStart=/usr/bin/python3 -B "
+            "/opt/eight-local/frank/"
+            "run_pod3_frank_control_watchdog.py",
+            text,
+        )
+        self.assertIn(
+            "OnFailure=eight-local-frank-estop.service",
+            text,
+        )
+        self.assertIn("DevicePolicy=closed", text)
+        self.assertIn("CapabilityBoundingSet=\n", text)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
+        for forbidden in (
+            "DeviceAllow=",
+            "Restart=on-",
+            "frankenfirmware",
+            "run_pod3_frank_control_service.py",
+            "hold_pod3_frank_frozen_reset_once.py",
+            "AF_INET",
+            "mqtt",
+            "ttymxc",
+            "/dev/i2c",
+        ):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, text)
 
     def test_estop_is_root_only_direct_i2c_and_stack_independent(self) -> None:
         text = ESTOP.read_text(encoding="utf-8")
@@ -282,7 +336,7 @@ class FrankSystemdTests(unittest.TestCase):
     def test_no_unit_enables_or_contacts_network_or_vendor_dependencies(self) -> None:
         combined = "\n".join(
             path.read_text(encoding="utf-8")
-            for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, ESTOP)
+            for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, ESTOP, WATCHDOG)
         )
         for forbidden in (
             "WantedBy=",
@@ -293,9 +347,15 @@ class FrankSystemdTests(unittest.TestCase):
             "AF_INET",
             "mqtt",
             "ExecStartPost=",
-            "ExecStop=",
         ):
             self.assertNotIn(forbidden, combined)
+        self.assertEqual(combined.count("ExecStop="), 1)
+        self.assertEqual(
+            combined.count(
+                "OnFailure=eight-local-frank-estop.service"
+            ),
+            1,
+        )
 
 
 if __name__ == "__main__":

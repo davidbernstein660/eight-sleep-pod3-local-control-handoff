@@ -1,8 +1,8 @@
 # Progress Ledger
 
 Current phase: offline control-and-safety layer; Pod off; no live authority.
-Next completion target: privileged control watchdog and one-session
-deployment/lifecycle/expiry design.
+Next completion target: independent review of privileged control/watchdog
+Block 1.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
