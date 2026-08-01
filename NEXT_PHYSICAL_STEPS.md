@@ -120,10 +120,11 @@ An offline candidate now adds fixed, identity-independent parser rejection
 categories and a bounded same-run result path without changing parser
 acceptance. Independent review returned PASS at `fffa3cc`; a narrow offline
 follow-up adds the reviewer's reason-set drift invariant and Python 3.9
-guards. It is not live-eligible until that follow-up receives targeted
-independent review and the disposition is recorded and merged. Do not use
-the broad classification as authority to accept an unknown field or
-malformed value.
+guards. Targeted review of `d6aa709` mutation-tested both guards and returned
+PASS. The reviewed diagnostic is not live authority; its disposition record
+must be reviewed and merged before the owner separately decides whether to
+authorize another transaction. Do not use the broad classification as
+authority to accept an unknown field or malformed value.
 
 ## Work After Command 14
 

@@ -939,11 +939,11 @@ from this checkpoint is:
    unavailable-status shape and one bounded same-run transaction result.
    Parser acceptance is unchanged, arbitrary reasons fail closed, transport
    remains retryable, and success requires diagnostic `none`. A narrow
-   offline follow-up ties the shell reason literal to the core reason set and
-   enforces Python 3.9 grammar plus deferred annotations for both target
-   sources; targeted review is still required before considering fresh
-   command-14 authority. The broad protocol count does not justify accepting
-   unknown fields or malformed values.
+   offline follow-up at `d6aa709` ties the shell reason literal to the core
+   reason set and enforces Python 3.9 grammar plus deferred annotations for
+   both target sources. Targeted mutation testing returned PASS. This
+   reviewed result is not fresh command-14 authority. The broad protocol
+   count does not justify accepting unknown fields or malformed values.
 9. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the

@@ -1,9 +1,8 @@
-# Pod 3 Command-14 Protocol Diagnostic — Offline Review Candidate
+# Pod 3 Command-14 Protocol Diagnostic — Offline Review Record
 
 Date: 2026-08-01
 
-Status: independent review PASS at `fffa3cc`; narrow offline follow-up pending
-targeted review; Pod off; no live authority
+Status: independent review PASS through `d6aa709`; Pod off; no live authority
 
 ## Trigger
 
@@ -172,28 +171,23 @@ Follow-up local results:
 - manifest: 390/390, PASS;
 - shell syntax and diff whitespace checks: PASS.
 
-## Follow-Up Review Required
+## Targeted Follow-Up Review
 
-Targeted independent review should:
+Independent review of `fffa3cc..d6aa709` returned PASS with no new findings.
+The reviewer reproduced the 72 focused tests, 623-test full suite, 390-entry
+manifest, systemd verifier, shell syntax check, and clean diff. The remote
+branch head matched the reviewed commit exactly.
 
-1. prove the shell reason literal equals the core-derived protocol set plus
-   `transport-failed`;
-2. prove both installed Python sources parse with the Python 3.9 grammar and
-   retain deferred annotations; and
-3. reproduce the focused suite, full suite, systemd verifier, manifest, and
-   clean diff.
+The reviewer then mutation-tested the guards rather than relying on their
+green baseline:
 
-Suggested commands:
+- adding a core reason without changing the shell failed;
+- removing a shell reason failed;
+- removing deferred annotations from either target source failed; and
+- adding a Python 3.10-only match statement to either target source failed.
 
-```text
-python3 -B -m unittest \
-  tests.test_pod3_frank_local_control \
-  tests.test_run_pod3_frank_read_only_service \
-  tests.test_run_pod3_frank_installed_command14_once \
-  tests.test_run_pod3_frank_installed_command14_staging \
-  tests.test_run_pod3_frank_read_only_commission_once
-python3 -B -m unittest discover -s tests -p 'test_*.py'
-tests/verify_pod3_frank_systemd.sh
-sha256sum --check --quiet MANIFEST.sha256
-git diff --check fffa3cc..HEAD
-```
+Together with the unmodified baseline, all seven cases behaved correctly.
+The reviewer also recomputed the changed shell pin and confirmed that the
+only production-source change was two inert test-anchor comments plus that
+pin update. Both previously identified gaps are closed. Review and merge
+still grant no live authority.

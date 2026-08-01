@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: protocol diagnostic review follow-up; Pod off; no live authority.
-Next completion target: targeted review of reason-set and Python 3.9 guards.
+Current phase: reviewed protocol diagnostic; Pod off; no live authority.
+Next completion target: review this disposition record, then merge.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -46,3 +46,9 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   manifest entries; independent metadata/path review and fourteen adversarial
   output-parser cases returned PASS (Claude). Raw evidence remains on the
   powered-off Pod, and this review grants no retrieval authority.
+- 2026-08-01 — command-14 protocol rejection diagnostic completed — commit
+  `d6aa709` — 72 focused tests, 623 full-suite tests, systemd and shell
+  verification, and 390/390 manifest entries; initial review returned PASS at
+  `fffa3cc`, then targeted review mutation-tested the reason-set and both
+  Python 3.9 guards across seven cases and returned PASS (Claude). The Pod
+  remains off, and this review grants no live authority.
