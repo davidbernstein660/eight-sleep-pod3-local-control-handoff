@@ -676,10 +676,9 @@ offline candidate adds:
 
 The current
 `scripts/run_pod3_frank_installed_command14_once.sh` and its host-side staging
-owner `scripts/run_pod3_frank_installed_command14_once.py` are offline
-implementation candidates, not live-authorized transactions. Their exact
-commit must receive independent review against all of these before any live
-review:
+owner `scripts/run_pod3_frank_installed_command14_once.py` passed independent
+offline review and were executed once under separate live authority. That
+authority is consumed. The reviewed acceptance requirements were:
 
 1. perform service stop and marker removal before any potentially blocking
    evidence output, with external time bounds;
@@ -709,20 +708,20 @@ every transaction stage, all three handled signals, a missing or dead Frank
 process, empty/unreadable descriptor state, stale/unsequenced/mis-mode status,
 core-copy failure, blocked/bounded evidence commands, cleanup failure,
 historical/new installed-state retry, and successful teardown. Independent
-review must prove these tests discriminate rather than merely pass. The
+review proved these tests discriminate rather than merely pass. The
 generic systemd graph check reports `PASS`; it must remain fail-closed rather
 than ever treating a missing fixture as `SKIP`.
 
 No backup-derived stock root is needed for offline graph lint. The pinned
 generic systemd-247 target fixture contains no Pod material and is safe to
-commit with its provenance and license. Keep the backup untouched. Before a
-later authorized transaction, list the live `eight-local-frank-*` unit files
-read-only to exclude the Pod-specific collision or enablement state that a
-generic fixture cannot represent.
+commit with its provenance and license. Keep the backup untouched. Before the
+first transaction, the live `eight-local-frank-*` unit files were listed
+read-only and the Pod-specific collision and external enablement checks
+passed.
 
-The protected raw journal may be inspected locally for temperature-bearing
-records, but temperature discovery is not an acceptance criterion and raw
-output must not be pasted into an AI or committed.
+The first transaction's protected raw journal must initially be handled only
+by a separately reviewed fixed-output classifier. It must not be pasted into
+an AI, printed to an ordinary terminal, or committed.
 
 ## Independent Stop Requirement
 
@@ -906,41 +905,45 @@ from this checkpoint is:
 1. **Offline reproducibility repair — complete at reviewed `5c64c2a`:**
    deterministically test the two passive-capture termios boundaries and meet
    the repeated-run gate in `NEXT_PHYSICAL_STEPS.md`.
-2. **Offline transaction hardening and executable tests — candidate awaiting
-   review:** satisfy gates 2–5 and 8–10 with fail-closed runner behavior,
+2. **Offline transaction hardening and executable tests — complete at
+   reviewed `6b81c56`:** gates 2–5 and 8–10 have fail-closed runner behavior,
    non-vacuous process/descriptor proof, protected evidence, success teardown,
    and executable failure-path tests.
-3. **Offline bridge diagnosability and freshness — candidate awaiting
-   review:** satisfy gates 6–7 so a failed run reports a bounded
+3. **Offline bridge diagnosability and freshness — complete at reviewed
+   `6b81c56`:** gates 6–7 give a failed run a bounded
    identity-free reason and stale or wrong-process status cannot pass.
 4. **Offline generic systemd-247 fixture and verifier — complete at reviewed
    `6d94bea`:** gates 11–12 use the checked-in non-Pod target fixture and a
    fail-closed real verifier `PASS`. Pod-specific collision/enablement
    inspection remains in the read-only live preflight; do not touch the
    backup for this check.
-5. **Offline verification and review:** satisfy gate 13 by running the
-   required focused, repeated, full, manifest, and unit-graph checks and
-   obtaining independent review of the exact diff.
-6. **One authorized live command-14 observation:** reconfirm Firewalla and the
-   smart plug, cold power-cycle, run once, retain protected evidence, cleanly
-   tear down even on success, and power off.
-7. **Control and safety layer:** positively confirm side stop; add a separate
+5. **Offline verification and review — complete at reviewed `6b81c56`:**
+   gate 13 passed the focused, repeated, full, manifest, unit-graph,
+   fault-injection, and independent-review checks.
+6. **First authorized live command-14 observation — failed closed:** merged
+   `b2ce1ae` reached `first-status`, proving all four units ready, but no fresh
+   inactive status passed in 30 seconds. Stop, cleanup, evidence retention,
+   and final owner power-off passed. No retry ran.
+7. **Protected-evidence diagnosis:** offline-design and independently review
+   a fixed-output classifier before considering one separately authorized
+   powered read-only retrieval.
+8. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the
    MQTT-facing process unprivileged.
-8. **Initial climate release:** build bidirectional MQTT with dedicated
+9. **Initial climate release:** build bidirectional MQTT with dedicated
    credentials/ACL and native discovery for two climate entities,
    level-derived effective values, native-level sensors, lease state,
    availability, and faults.
-9. **Prime gate:** validate command 18 in an attended reset-protected test
+10. **Prime gate:** validate command 18 in an attended reset-protected test
    before exposing bounded prime as a maintenance action.
-10. **Measured display telemetry:** follow the release-2 decision sequence
+11. **Measured display telemetry:** follow the release-2 decision sequence
    after the untapped Frank baseline is stable.
 
-These numbers are sequence positions, not equal effort estimates. Items 1–5
-are offline and fully reversible; item 2 contains most of the remaining
-offline implementation. Item 6 is the first Pod/hardware-changing boundary
-and requires fresh owner authority.
+These numbers are sequence positions, not equal effort estimates. Item 6
+consumed its one Pod/hardware-changing authority. Items 8–11 remain blocked
+until the command-14 failure is diagnosed and corrected through a separately
+reviewed path.
 
 There is no need to learn the live Sensor firmware version, build a Frank
 UART emulator, revive the custom Home Assistant integration, or reopen the

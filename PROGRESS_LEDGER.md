@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: offline exit gate complete; no live authority granted.
-Next completion target: separately authorized attended command-14 transaction.
+Current phase: first command-14 run failed closed; Pod off; no live authority.
+Next completion target: reviewed safe classification of retained evidence.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

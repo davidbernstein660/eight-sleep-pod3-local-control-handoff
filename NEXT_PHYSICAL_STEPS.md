@@ -6,12 +6,14 @@
 
 All 13 offline exit gates are satisfied. Gates 2–10 and 13 passed independent
 review at `6b81c56`; the earlier reviewed commits shown below cover gates 1,
-11, and 12. This is readiness evidence, not live authority. Frank has not
-successfully started and command 14 has not returned live status.
+11, and 12. The first authorized transaction subsequently reached
+`first-status` and failed because no fresh inactive command-14 status passed
+the acceptance loop. Cleanup and evidence retention passed, no retry ran, and
+the owner confirmed the final power-off.
 
-Until the owner grants fresh authority for the exact reviewed transaction, do
-not power-cycle for commissioning, SSH to stage it, create its marker, start
-any custom unit, mount a backup drive, attach J10, or execute the runner.
+The consumed authority grants no diagnostic boot or retry. Do not power the
+Pod, SSH to it, create a marker, start any custom unit, mount a backup drive,
+attach J10, or execute the runner.
 
 ## Offline Exit Gate
 
@@ -76,35 +78,30 @@ listed in `docs/frank-local-control-plan.md` remain quarantined by a
 self-maintaining repository policy test and require separate repair and
 review before any future execution or integration.
 
-## Future Command-14 Commissioning Sequence
+## First Command-14 Commissioning Result
 
-After the offline exit gate, and only with fresh owner authority:
+The reviewed sequence was executed once from merged `b2ce1ae`:
 
-1. verify the reviewed Git commit and staged artifact hashes, then read-only
-   list the live `eight-local-frank-*` unit files to exclude a name collision
-   or unexpected enablement link that the generic offline fixture cannot
-   detect;
-2. reconfirm the Firewalla WAN block and independently switchable upstream
-   smart plug;
-3. power the Pod off and then on to restore the exact cold PCAL preimage;
-4. run one attended command-14-only transaction;
-5. require a fresh status with `priming=false` and both durations zero;
-6. require Frank alive and ready with no `/dev/i2c-1` character-device
-   descriptor before and after the scan;
-7. retain protected raw evidence and a separately safe redacted summary;
-8. stop all four custom units, remove the marker, and prove the stopped state
-   even after a successful observation; and
-9. power the Pod off after teardown because stopping services does not restore
-   PCAL hardware state.
+1. local hashes and the exact pinned host-key set passed;
+2. the live unit-name collision and external enablement checks passed;
+3. the owner reconfirmed Firewalla and smart-plug readiness and completed the
+   cold power cycle;
+4. all four custom units reached their required ready state;
+5. no fresh inactive command-14 status passed within 30 seconds;
+6. the later Frank `/dev/i2c-1` descriptor scan was not reached;
+7. bounded protected evidence was retained;
+8. all four units stopped and the marker and staged inputs were removed; and
+9. the owner powered the Pod off and confirmed every LED dark.
 
-Any failed gate stops the transaction, performs the same cleanup, and requires
-power-off before diagnosis or retry. Evidence collection must never delay
-cleanup. The smart plug is the final stop when software state is uncertain.
+The exact allowlisted result and its limits are in
+`notes/pod3-frank-command14-first-live-result-20260801.md`. The terminal
+failure class does not distinguish unavailable transport, protocol-invalid
+traffic, or rejection of a present status document. Raw protected evidence
+must not be pasted into an AI or committed.
 
-The transaction is command-14-only, not physically read-only. It may update
-the installed core, write the marker and PCAL, start Frank, and use both UARTs,
-but it must issue no prime, level, duration, command-18, or other actuator
-request.
+Next, define and independently review an identity-safe, fixed-output
+classifier for that retained evidence. Any later powered retrieval requires
+fresh authority. A command-14 retry remains blocked.
 
 ## Work After Command 14
 

@@ -37,7 +37,7 @@ that measurement.
   not prove absence of a Pod-specific unit-name collision or external live
   enablement link; check those read-only during a later authorized live
   preflight.
-- The current branch replaces the nine static installed-runner assertions
+- The reviewed command-14 path replaces nine static installed-runner assertions
   with an executable transaction/staging harness and adds fresh sequence/time
   status fields plus bounded identity-free bridge failure classes.
   Independent review passed gates 2 and 4–10 at `0504892` and identified a
@@ -47,6 +47,16 @@ that measurement.
   and process-group delivery with complete cleanup and no survivors. Gates
   2–10 and 13 therefore passed review at `6b81c56`; together with the earlier
   reviewed work, all 13 offline exit gates are satisfied.
+- The first authorized command-14 transaction ran once from merged
+  `b2ce1ae`. The read-only live preflight excluded candidate unit-name
+  collisions and external enablement links, and the cold power-cycle was
+  completed. The transaction reached `first-status`, proving all four custom
+  units passed their required readiness gates and Frank started under the
+  custom stack. It then failed closed because no fresh inactive command-14
+  status passed the 30-second acceptance loop. Stop, marker/stage cleanup,
+  and protected bounded evidence retention all passed; the runtime-boundary
+  `/dev/i2c-1` check was not reached. No retry ran, and the owner confirmed
+  the Pod fully powered off.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -57,8 +67,9 @@ that measurement.
   quarantined and the full suite blocking for now: a red run remains red and
   must be recorded, not repaired, excluded, or counted as a pass without a
   separate reviewed decision.
-- Frank has not successfully started under the custom stack. No live command
-  14, inactive-state result, or Frank `/dev/i2c-1` ownership result exists.
+- Frank has successfully reached systemd readiness under the custom stack,
+  but no accepted live command-14 inactive-state or Frank `/dev/i2c-1`
+  ownership result exists.
 - The preceding command-14 runner remains retired. Its reviewed replacement
   has a complete offline PASS but no live authority.
 - This live Linux root is a non-persistent `/cow` overlay. Keep new work in
@@ -70,32 +81,26 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Owner Authorization Decision
+## Single Next Action — Offline Evidence Classifier
 
-The offline exit gate is complete. Decide whether to grant fresh, explicit
-authority for the one attended command-14-only transaction defined in
-`NEXT_PHYSICAL_STEPS.md`. Authorization must cover the exact reviewed commit
-and separately acknowledge the power cycle, SSH/staging, marker, service,
-UART/I2C, evidence, teardown, and final power-off boundary.
+Keep the Pod powered off. Design and independently review a fixed-output,
+read-only classifier for the retained protected journal. It may report only
+bounded counts of the bridge's existing allowlisted protocol, transport, and
+fatal failure categories plus explicitly reviewed non-identity service state.
+It must not print raw journal lines, timestamps, hostnames, device identity,
+status values, or arbitrary exception text.
 
-Until that authority is granted, do not power-cycle, open an SSH session,
-stage files, create the marker, operate services, run command 14, or touch the
-backup drive. Pod-specific unit-name collisions and unexpected live
-enablement links remain a read-only preflight inside the later authorized
-transaction; they do not justify touching the backup drive.
+Only after that offline review may the owner separately decide whether to
+authorize one powered read-only evidence retrieval. Do not power-cycle, open
+an SSH session, operate a service, rerun command 14, or touch the backup drive
+under the consumed authorization.
 
 ## Later Live Gate
 
-Only after the offline change passes review:
-
-1. reconfirm Firewalla isolation and upstream smart-plug control;
-2. power-cycle to restore the exact cold PCAL preimage;
-3. obtain fresh authority for one attended command-14-only transaction; and
-4. follow the success or failure disposition in `NEXT_PHYSICAL_STEPS.md`.
-
-The transaction is command-14-only, not physically read-only. It changes the
-installed core, marker, PCAL state, services, and UART activity, but must issue
-no prime, level, duration, command-18, or other actuator request.
+The first command-14 authority was consumed by the failed-closed result in
+`notes/pod3-frank-command14-first-live-result-20260801.md`. A later live step
+requires a new reviewed procedure and fresh owner authority. No retry is
+currently eligible.
 
 ## Release Work After Command 14
 
