@@ -102,7 +102,7 @@ def write_status():
         "arbitrary_reason_status",
     }:
         reason = {
-            "protocol_reason_status": "protocol-status-key-unknown",
+            "protocol_reason_status": "protocol-extension-value-size",
             "transport_reason_status": "transport-failed",
             "arbitrary_reason_status": "private-payload-value",
         }[mode]
@@ -485,8 +485,8 @@ class TransactionHarness:
 
         synthetic_hashes = {
             (
-                "255c291f9400301b9aecf6c201d19e89"
-                "e47a276a5893270ad35c3f2949c4b1ba"
+                "7bef994ebbab31f55e4d98eccb6516cd"
+                "c2b8787e82c5bdfa056604a0eca79433"
             ): hashlib.sha256(
                 (self.app / CORE.name).read_bytes()
             ).hexdigest(),
@@ -775,7 +775,7 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
         )
         self.assertIn(
             "FRANK_COMMAND14_RESPONSE_DIAGNOSTIC="
-            "protocol-status-key-unknown\n",
+            "protocol-extension-value-size\n",
             result.stdout,
         )
         self.assertIn("FRANK_COMMAND14_STOP=pass\n", result.stdout)

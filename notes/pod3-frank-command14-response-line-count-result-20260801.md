@@ -2,8 +2,8 @@
 
 Date: 2026-08-01
 
-Status: live result recorded; narrow offline compatibility candidate; Pod off;
-no live authority
+Status: two live results recorded; bounded-extension repair candidate; Pod
+off; no live authority
 
 ## Authority And Execution
 
@@ -76,6 +76,82 @@ newline before the normal `\n\n` separator. The old code accepts the first
 response and rejects the second; the candidate accepts both. Separate parser
 coverage proves exactly one leading LF is accepted and two are rejected.
 
+## Validation Result
+
+After independent review PASS and merge at `2e7ceea`, the owner authorized
+one validation transaction and powered the Pod on. The exact allowlisted
+result matched the block above, including:
+
+```text
+FRANK_COMMAND14_LAST_STAGE=first-status
+FRANK_COMMAND14_RESPONSE_DIAGNOSTIC=protocol-response-line-count
+FRANK_COMMAND14_STOP=pass
+FRANK_COMMAND14_CLEANUP=pass
+FRANK_COMMAND14_STAGE_CLEANUP=pass
+```
+
+The one-leading-LF compatibility change was therefore insufficient for this
+Pod. That does not establish whether the remaining condition is a second
+leading blank, a trailing blank, an interior blank, or more than sixteen
+lines. No status was accepted, the I2C boundary was not reached, no retry ran,
+and the owner powered the Pod off.
+
+The next diagnostic candidate made no acceptance change. It replaced the
+broad `response-line-count` reason with four fixed, identity-free categories:
+
+```text
+response-line-count-high
+response-line-empty-leading
+response-line-empty-trailing
+response-line-empty-interior
+```
+
+The existing core-to-shell reason-set invariant covers the expanded set.
+Each category has a deterministic parser test.
+
+## Offline Deduction And Repair
+
+Independent review of the four-way diagnostic at `f740a25` differential-tested
+337 systematic and randomized payloads and found zero acceptance mismatches.
+All 67 changed outcomes were reason refinements of the old broad rejection;
+the reviewer returned PASS.
+
+A further powered shape run is unnecessary. The reviewed source establishes
+the remaining category without inspecting response content:
+
+1. `_read_response()` returns the bytes before the first `\n\n`;
+2. a returned nonempty payload therefore cannot begin with `\n\n` or contain
+   an interior `\n\n`;
+3. a payload cannot end in LF because that LF and the first separator LF
+   would form an earlier `\n\n` boundary; and
+4. after the merged parser removes exactly one leading framing LF, the three
+   empty-line categories are therefore unreachable for a live frame.
+
+The repeated live `response-line-count` rejection consequently crossed the
+sixteen-line ceiling. More than sixteen nonempty lines also cannot fit the
+ten required plus three known optional keys without either duplicates or
+extension fields. Merely raising the line ceiling would therefore expose the
+same response to the next exact-unknown-key rejection rather than repair the
+compatibility boundary.
+
+The current candidate makes that boundary extension-safe and bounded:
+
+- the unchanged total response bound is 4096 bytes;
+- the line ceiling is 64;
+- all ten required fields remain mandatory and strictly parsed;
+- all three known optional fields retain their existing validation;
+- every key must retain the existing ASCII shape and be unique, including
+  discarded extension keys;
+- each unknown extension value is capped at 512 UTF-8 bytes; and
+- unknown extension names and values are not stored in `FrankStatus`, emitted
+  as diagnostics, or published in the bridge status document.
+
+The candidate does not weaken booleans, integer formats or ranges, settings,
+sensor-label privacy, framing, delimiters, duplicate detection, freshness,
+sequence, or inactive-state acceptance. An oversized extension produces the
+new fixed identity-free reason `extension-value-size`; the core-to-shell
+reason-set invariant covers that replacement.
+
 Pinned public references:
 
 - Free Sleep message framing:
@@ -91,15 +167,15 @@ Pinned public references:
 
 | Artifact | SHA-256 |
 |---|---|
-| `scripts/pod3_frank_local_control.py` | `7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433` |
+| `scripts/pod3_frank_local_control.py` | `aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8` |
 | `scripts/run_pod3_frank_read_only_service.py` | `59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155` |
-| `scripts/run_pod3_frank_installed_command14_once.sh` | `cb90fae01aeb8fe2e1d67cea3610754813655974d61e5fdb75be54b50d87ea14` |
-| `scripts/run_pod3_frank_installed_command14_once.py` | `f25507015714734032690b4f6cdd59b5c89fcd1a438268801e47930655c21e4c` |
+| `scripts/run_pod3_frank_installed_command14_once.sh` | `2e99cb5a05dc8cef1606687b7650841b0533a7b3bc41961d83e496fa3486a8aa` |
+| `scripts/run_pod3_frank_installed_command14_once.py` | `5106b0a0450fd6a6f2c8ab32b68d94a037177d9b3373b95a6a9e33e1d9ffc5fd` |
 
 Local verification:
 
-- five-module focused suite: 74 tests, PASS;
-- full suite: 625 tests, PASS;
+- five-module focused suite: 75 tests, PASS;
+- full suite: 626 tests, PASS;
 - generic systemd-247 verifier: PASS;
 - target shell syntax: PASS; and
 - diff whitespace check: PASS.
@@ -107,9 +183,11 @@ Local verification:
 ## Boundary
 
 - Raw response bytes and protected evidence remain inaccessible.
-- The candidate changes no accepted key, value, range, or control command.
+- The candidate intentionally accepts only bounded, structurally valid
+  extension fields; it never retains or emits their names or values.
+- Known fields, values, ranges, privacy filtering, inactive-state acceptance,
+  and control commands remain strict and unchanged.
 - Review grants no power, SSH, service, command-14, UART, I2C, or Home
   Assistant authority.
 - After one quick independent review and merge, the owner may separately
-  authorize one validation transaction. A passing command-14 result moves
-  directly to the control/safety layer rather than another diagnostic gate.
+  authorize one validation transaction.

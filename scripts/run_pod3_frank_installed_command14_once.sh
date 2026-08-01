@@ -334,8 +334,8 @@ require_zero_stock_control_processes || fail unexpected-stock-control-process
 STAGE=retained-hashes
 require_sha256_one_of \
     "$CORE_PATH" \
-    255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba \
     7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433 \
+    aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8 \
     || fail installed-core-baseline-hash
 require_sha256_one_of \
     "$BRIDGE_PATH" \
@@ -358,7 +358,7 @@ HASHES
 
 STAGE=install-candidates
 printf '%s  %s\n' \
-    7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433 \
+    aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8 \
     "$CORE_CANDIDATE" | sha256sum -c - >/dev/null \
     || fail core-candidate-hash
 printf '%s  %s\n' \
@@ -368,7 +368,7 @@ printf '%s  %s\n' \
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$CORE_CANDIDATE" "$CORE_TEMP" || fail core-copy
 printf '%s  %s\n' \
-    7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433 \
+    aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8 \
     "$CORE_TEMP" | sha256sum -c - >/dev/null || fail core-temp-hash
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$BRIDGE_CANDIDATE" "$BRIDGE_TEMP" || fail bridge-copy
@@ -377,7 +377,7 @@ printf '%s  %s\n' \
     "$BRIDGE_TEMP" | sha256sum -c - >/dev/null || fail bridge-temp-hash
 mv -f "$CORE_TEMP" "$CORE_PATH" || fail core-atomic-rename
 printf '%s  %s\n' \
-    7bef994ebbab31f55e4d98eccb6516cdc2b8787e82c5bdfa056604a0eca79433 \
+    aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8 \
     "$CORE_PATH" | sha256sum -c - >/dev/null || fail installed-core-hash
 mv -f "$BRIDGE_TEMP" "$BRIDGE_PATH" || fail bridge-atomic-rename
 printf '%s  %s\n' \
@@ -477,13 +477,17 @@ available_expected = common | {
 # RESPONSE_FAILURE_REASONS_BEGIN
 failure_reasons = {
     "protocol-boolean-format",
+    "protocol-extension-value-size",
     "protocol-integer-format",
     "protocol-integer-range",
     "protocol-optional-value-size",
     "protocol-response-bom",
     "protocol-response-forbidden-byte",
     "protocol-response-frame-size",
-    "protocol-response-line-count",
+    "protocol-response-line-count-high",
+    "protocol-response-line-empty-interior",
+    "protocol-response-line-empty-leading",
+    "protocol-response-line-empty-trailing",
     "protocol-response-size",
     "protocol-response-utf8",
     "protocol-sensor-label-shape",
@@ -492,7 +496,6 @@ failure_reasons = {
     "protocol-status-key-duplicate",
     "protocol-status-key-missing",
     "protocol-status-key-shape",
-    "protocol-status-key-unknown",
     "protocol-status-line-delimiter",
     "transport-failed",
 }

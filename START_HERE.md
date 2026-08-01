@@ -102,7 +102,20 @@ that measurement.
   narrow offline candidate accepts exactly one leading framing LF and leaves
   all field, key, range, line-count, and privacy gates intact. Deterministic
   consecutive-response coverage reproduces the old failure and passes the
-  candidate. Quick independent review is next.
+  candidate. Independent review passed and it was merged at `2e7ceea`.
+  The authorized validation transaction still returned
+  `protocol-response-line-count`; teardown passed and the owner powered off.
+  The next candidate divided that one broad reason into high line count,
+  leading blank, trailing blank, or interior blank without changing parser
+  acceptance. Independent review at `f740a25` differential-tested 337
+  payloads with zero acceptance mismatches and returned PASS. Source-level
+  frame-reader analysis then ruled out all three empty-line categories for a
+  returned live payload after the merged one-LF normalization, establishing
+  that the repeated live rejection crossed the sixteen-line ceiling. The
+  current bounded-extension candidate raises that ceiling to 64, requires and
+  strictly validates every known safety field, validates all key shapes and
+  duplicates, caps an unknown extension value at 512 bytes, and discards
+  extension names and values instead of retaining or exposing them.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review
@@ -127,13 +140,13 @@ that measurement.
   separately reviewed read-only mount procedure. Never rely on a prior
   session's `/dev/sdX` name or read-only setting.
 
-## Single Next Action — Review The Residual-Newline Fix
+## Single Next Action — Review The Bounded-Extension Repair
 
-Keep the Pod powered off. Independently review the narrow one-leading-LF
-normalization, its consecutive-response reproducer, updated candidate and
-installed-baseline pins, and the exact live-result record. The review should
-confirm that a second leading LF and every unknown-key, value, range,
-delimiter, size, and privacy violation still fail closed.
+Keep the Pod powered off. Independently verify the frame-reader deduction,
+the 64-line/4-KiB/512-byte bounds, strict required and known-optional field
+validation, duplicate and malformed-key rejection, suppression of unknown
+extension fields, reason-set synchronization, and current installed/candidate
+pins. Mutation-test the new >16-line regression against the merged parser.
 
 Do not power-cycle, open an SSH session, operate a service, rerun command 14,
 or touch the backup drive under the consumed classifier authorization.
@@ -146,8 +159,10 @@ classifier authority was consumed by
 `notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
 The later exact-diagnostic authority was consumed by
 `notes/pod3-frank-command14-response-line-count-result-20260801.md`. A later
-live step requires the narrow candidate to pass review and merge, followed by
-fresh owner authority. No retry is currently eligible.
+validation authority from merged `2e7ceea` was also consumed and is recorded
+in that note. A later live step requires the bounded-extension candidate to
+pass review and merge, followed by fresh owner authority. No retry is
+currently eligible.
 
 ## Release Work After Command 14
 

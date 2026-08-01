@@ -42,6 +42,14 @@ def replace_status_line(payload: bytes, key: str, value: str) -> bytes:
     ).encode("ascii")
 
 
+def add_status_extensions(payload: bytes, count: int) -> bytes:
+    extensions = [
+        "futureField{} = bounded-value-{}".format(index, index).encode("ascii")
+        for index in range(count)
+    ]
+    return b"\n".join([payload, *extensions])
+
+
 class FakeFrank:
     def __init__(self, responses: list[bytes]) -> None:
         self.client, self.server = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -218,7 +226,10 @@ class StatusParserTests(unittest.TestCase):
         self.assertEqual(status.target_level_left, -40)
         with self.assertRaises(control.FrankProtocolError) as raised:
             control.parse_status_response(b"\n\n" + STATUS_TEXT)
-        self.assertEqual(raised.exception.reason, "response-line-count")
+        self.assertEqual(
+            raised.exception.reason,
+            "response-line-empty-leading",
+        )
 
     def test_quoted_settings_are_normalized_to_upper_hex(self) -> None:
         payload = replace_status_line(STATUS_TEXT, "settings", '"a1626c6200"')
@@ -230,7 +241,6 @@ class StatusParserTests(unittest.TestCase):
     def test_malformed_states_fail_closed(self) -> None:
         mutations = {
             "duplicate": STATUS_TEXT + b"\nwaterLevel = false",
-            "unknown": STATUS_TEXT + b"\nserialNumber = private",
             "bad_bool": replace_status_line(STATUS_TEXT, "priming", "1"),
             "level_range": replace_status_line(STATUS_TEXT, "heatLevelL", "-101"),
             "leading_zero": replace_status_line(STATUS_TEXT, "heatTimeL", "012"),
@@ -245,10 +255,48 @@ class StatusParserTests(unittest.TestCase):
                 with self.assertRaises(control.FrankProtocolError):
                     control.parse_status_response(payload)
 
+    def test_bounded_extension_fields_are_validated_then_suppressed(
+        self,
+    ) -> None:
+        extended = add_status_extensions(STATUS_TEXT, 53)
+        extended += b"\nserialNumber = PRIVATE-SERIAL"
+        self.assertEqual(
+            len(extended.splitlines()),
+            control.MAX_STATUS_LINES,
+        )
+
+        status = control.parse_status_response(extended)
+        self.assertEqual(status.target_level_left, -40)
+        self.assertFalse(hasattr(status, "serialNumber"))
+        self.assertNotIn("serialNumber", repr(status))
+        self.assertNotIn("PRIVATE-SERIAL", repr(status))
+
+        for expected, payload in (
+            (
+                "status-key-duplicate",
+                add_status_extensions(STATUS_TEXT, 1)
+                + b"\nfutureField0 = second-value",
+            ),
+            (
+                "status-key-shape",
+                STATUS_TEXT + b"\nfuture-field = value",
+            ),
+            (
+                "boolean-format",
+                replace_status_line(extended, "priming", "1"),
+            ),
+        ):
+            with self.subTest(expected=expected):
+                with self.assertRaises(control.FrankProtocolError) as raised:
+                    control.parse_status_response(payload)
+                self.assertEqual(raised.exception.reason, expected)
+
     def test_each_rejection_has_a_fixed_identity_free_reason(self) -> None:
         mutations = {
             "status-key-duplicate": STATUS_TEXT + b"\nwaterLevel = false",
-            "status-key-unknown": STATUS_TEXT + b"\nserialNumber = private",
+            "extension-value-size": STATUS_TEXT
+            + b"\nfutureField = "
+            + b"x" * (control.MAX_EXTENSION_VALUE_BYTES + 1),
             "boolean-format": replace_status_line(STATUS_TEXT, "priming", "1"),
             "integer-range": replace_status_line(
                 STATUS_TEXT,
@@ -274,7 +322,16 @@ class StatusParserTests(unittest.TestCase):
             "response-forbidden-byte": STATUS_TEXT + b"\x00",
             "response-utf8": STATUS_TEXT + b"\xff",
             "response-size": b"x" * (control.MAX_RESPONSE_BYTES + 1),
-            "response-line-count": STATUS_TEXT + b"\n",
+            "response-line-count-high": b"\n".join(
+                "boundedKey{} = value".format(index).encode("ascii")
+                for index in range(control.MAX_STATUS_LINES + 1)
+            ),
+            "response-line-empty-leading": b"\n\n" + STATUS_TEXT,
+            "response-line-empty-trailing": STATUS_TEXT + b"\n",
+            "response-line-empty-interior": STATUS_TEXT.replace(
+                b"\nwaterLevel = true",
+                b"\n\nwaterLevel = true",
+            ),
             "status-line-delimiter": STATUS_TEXT.replace(
                 b"waterLevel = true",
                 b"waterLevel=true",
@@ -344,7 +401,12 @@ class SessionTests(unittest.TestCase):
     def test_repeated_newline_terminated_frames_do_not_leak_separator_bytes(
         self,
     ) -> None:
-        fake = FakeFrank([STATUS_TEXT + b"\n", STATUS_TEXT + b"\n"])
+        extended = add_status_extensions(STATUS_TEXT, 7)
+        self.assertGreater(
+            len(extended.splitlines()),
+            16,
+        )
+        fake = FakeFrank([extended + b"\n", extended + b"\n"])
         try:
             session = control.FrankSession(fake.client)
             first = session.get_status()
