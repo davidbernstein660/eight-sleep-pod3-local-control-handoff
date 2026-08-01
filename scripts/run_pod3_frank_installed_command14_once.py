@@ -77,7 +77,7 @@ PINNED_ARTIFACTS: Final[Mapping[str, ArtifactPin]] = {
         0o600,
     ),
     "scripts/run_pod3_frank_installed_command14_once.sh": (
-        "14b723097be44d4eb9c8eeca9a12362e8e8fedc6cd6741085d4a4787341a918d",
+        "bbe88d0ef2952585e010374cf27c212e7973542d6eb7da5494d853ae5344aa8e",
         "run_pod3_frank_installed_command14_once.sh",
         0o700,
         REMOTE_TRANSACTION,

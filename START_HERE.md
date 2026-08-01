@@ -88,8 +88,11 @@ that measurement.
   closed set and emits one same-run `RESPONSE_DIAGNOSTIC`. Success requires
   `none`. The retired monolithic commissioning runner's unreachable
   implementation was also removed after its stale pins broke the full suite.
-  This candidate still requires independent review and grants no live
-  authority.
+  Independent review returned PASS at `fffa3cc` and recommended two cheap
+  regression guards. The offline follow-up now ties the shell reason literal
+  to the core reason set and enforces Python 3.9 grammar plus deferred
+  annotations for both target-executed Python sources. Targeted review of
+  that follow-up is still required. No live authority is granted.
 - The retired prime test module has at least three load-sensitive tests. One
   ordinary full-suite run exposed
   `test_signal_during_final_prestart_parse_prevents_start`; independent review

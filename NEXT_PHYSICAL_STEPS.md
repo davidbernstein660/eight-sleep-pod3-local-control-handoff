@@ -118,9 +118,12 @@ No raw evidence crossed SSH, no retry ran, and the owner powered the Pod off.
 The broad token does not identify which response validation check failed.
 An offline candidate now adds fixed, identity-independent parser rejection
 categories and a bounded same-run result path without changing parser
-acceptance. It is not live-eligible until independent review passes and the
-review is recorded and merged. Do not use the broad classification as
-authority to accept an unknown field or malformed value.
+acceptance. Independent review returned PASS at `fffa3cc`; a narrow offline
+follow-up adds the reviewer's reason-set drift invariant and Python 3.9
+guards. It is not live-eligible until that follow-up receives targeted
+independent review and the disposition is recorded and merged. Do not use
+the broad classification as authority to accept an unknown field or
+malformed value.
 
 ## Work After Command 14
 

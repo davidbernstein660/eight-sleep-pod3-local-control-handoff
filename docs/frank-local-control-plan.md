@@ -933,14 +933,17 @@ from this checkpoint is:
    other recognized counts, and classification `protocol`; SSH and the
    classifier succeeded, no raw evidence crossed, no retry ran, and the owner
    powered the Pod off.
-8. **Protocol rejection diagnosis — offline candidate:** eighteen fixed
+8. **Protocol rejection diagnosis — reviewed candidate with follow-up:**
+   independent review returned PASS at `fffa3cc`. Eighteen fixed
    identity-independent parser rejection categories feed an exact volatile
    unavailable-status shape and one bounded same-run transaction result.
    Parser acceptance is unchanged, arbitrary reasons fail closed, transport
-   remains retryable, and success requires diagnostic `none`. Independent
-   review is still required before considering fresh command-14 authority.
-   The broad protocol count does not justify accepting unknown fields or
-   malformed values.
+   remains retryable, and success requires diagnostic `none`. A narrow
+   offline follow-up ties the shell reason literal to the core reason set and
+   enforces Python 3.9 grammar plus deferred annotations for both target
+   sources; targeted review is still required before considering fresh
+   command-14 authority. The broad protocol count does not justify accepting
+   unknown fields or malformed values.
 9. **Control and safety layer:** positively confirm side stop; add a separate
    strict I2C e-stop unit; resolve and test Frank/bridge restart behavior; use
    renewable operational leases no longer than 900 seconds; and keep the

@@ -1,7 +1,7 @@
 # Progress Ledger
 
-Current phase: protocol diagnostic candidate; Pod off; no live authority.
-Next completion target: independent review of exact diagnostic commit.
+Current phase: protocol diagnostic review follow-up; Pod off; no live authority.
+Next completion target: targeted review of reason-set and Python 3.9 guards.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

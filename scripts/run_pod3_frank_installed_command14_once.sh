@@ -474,6 +474,7 @@ available_expected = common | {
     "target_level_right",
     "water_level_ok",
 }
+# RESPONSE_FAILURE_REASONS_BEGIN
 failure_reasons = {
     "protocol-boolean-format",
     "protocol-integer-format",
@@ -495,6 +496,7 @@ failure_reasons = {
     "protocol-status-line-delimiter",
     "transport-failed",
 }
+# RESPONSE_FAILURE_REASONS_END
 if type(value) is not dict:
     raise SystemExit(1)
 keys = frozenset(value)

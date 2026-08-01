@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -83,6 +84,24 @@ class FrankReadOnlyServiceTests(unittest.TestCase):
     def _status_path(self, base: pathlib.Path) -> pathlib.Path:
         os.chmod(base, 0o700)
         return base / "frank-status.json"
+
+    def test_target_module_parses_as_python39_and_defers_annotations(
+        self,
+    ) -> None:
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        tree = ast.parse(
+            source,
+            filename=str(MODULE_PATH),
+            feature_version=(3, 9),
+        )
+        future_names = {
+            alias.name
+            for node in tree.body
+            if isinstance(node, ast.ImportFrom)
+            and node.module == "__future__"
+            for alias in node.names
+        }
+        self.assertIn("annotations", future_names)
 
     def test_status_document_is_bounded_and_identity_filtered(self) -> None:
         document = service._status_document(

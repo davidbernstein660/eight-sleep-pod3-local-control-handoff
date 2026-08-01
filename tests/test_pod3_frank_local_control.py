@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import pathlib
 import socket
@@ -100,6 +101,24 @@ class CloseAfterRequestFrank:
 
 
 class RequestEncodingTests(unittest.TestCase):
+    def test_target_module_parses_as_python39_and_defers_annotations(
+        self,
+    ) -> None:
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        tree = ast.parse(
+            source,
+            filename=str(MODULE_PATH),
+            feature_version=(3, 9),
+        )
+        future_names = {
+            alias.name
+            for node in tree.body
+            if isinstance(node, ast.ImportFrom)
+            and node.module == "__future__"
+            for alias in node.names
+        }
+        self.assertIn("annotations", future_names)
+
     def test_exact_documented_request_bytes(self) -> None:
         self.assertEqual(control.status_request(), b"14\n\n")
         self.assertEqual(

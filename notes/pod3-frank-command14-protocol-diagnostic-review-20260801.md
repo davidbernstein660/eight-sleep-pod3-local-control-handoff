@@ -2,7 +2,8 @@
 
 Date: 2026-08-01
 
-Status: offline candidate; independent review required; Pod off; no live authority
+Status: independent review PASS at `fffa3cc`; narrow offline follow-up pending
+targeted review; Pod off; no live authority
 
 ## Trigger
 
@@ -115,14 +116,14 @@ functions/imports. This does not change the active installed-command14 path.
 
 ## Local Verification
 
-Candidate artifact hashes:
+Current candidate artifact hashes:
 
 | Artifact | SHA-256 |
 |---|---|
 | `scripts/pod3_frank_local_control.py` | `255c291f9400301b9aecf6c201d19e89e47a276a5893270ad35c3f2949c4b1ba` |
 | `scripts/run_pod3_frank_read_only_service.py` | `59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155` |
-| `scripts/run_pod3_frank_installed_command14_once.sh` | `14b723097be44d4eb9c8eeca9a12362e8e8fedc6cd6741085d4a4787341a918d` |
-| `scripts/run_pod3_frank_installed_command14_once.py` | `ae4b9040666c0f1ac037d79a5f42cd7013aa282fcdc5ac4b4c111112ade76552` |
+| `scripts/run_pod3_frank_installed_command14_once.sh` | `bbe88d0ef2952585e010374cf27c212e7973542d6eb7da5494d853ae5344aa8e` |
+| `scripts/run_pod3_frank_installed_command14_once.py` | `3f0669f187b7713d6d2fbcea09316e8270c4e3d36ca9af9bc05150963caf140c` |
 
 Local results before independent review:
 
@@ -134,23 +135,52 @@ Local results before independent review:
 - shell syntax: PASS; and
 - diff whitespace check: PASS.
 
-## Required Review
+## Independent Review
 
-Independent review should:
+Independent review of `8a1e1a6..fffa3cc` returned PASS. The reviewer
+reproduced 69 focused tests, the 620-test full suite, the 390-entry manifest,
+the systemd verifier, and the clean diff. The review independently verified
+the closed reason mappings, status shapes, retry semantics, same-run
+freshness, exact artifact pins, success condition, and retired-runner
+boundary.
 
-1. prove each existing parser rejection still rejects and maps to exactly one
-   fixed identity-free reason;
-2. verify arbitrary reason text cannot enter the status document or terminal
-   output;
-3. verify available status cannot carry a failure reason;
-4. fault the transaction with protocol, transport, and arbitrary reasons and
-   confirm same-run output, retry semantics, cleanup, and no raw disclosure;
-5. verify success requires the new diagnostic to be `none`;
-6. verify candidate and installed hashes are exact and retry baselines accept
-   only the currently installed reviewed pair or this candidate pair;
-7. verify the retired runner cannot reach any former implementation surface;
-8. parse target Python with the Python 3.9 grammar; and
-9. reproduce the focused suite, full suite, systemd verifier, manifest, and
+The result identifies a protocol-layer rejection. It does not directly retain
+the volatile status document and therefore does not prove that a particular
+four- or five-key document was present at the instant of transaction
+inspection.
+
+The reviewer identified two non-blocking regression gaps:
+
+1. the transaction's literal nineteen-reason set was not tied mechanically to
+   the core's eighteen protocol reasons; and
+2. the two target-executed Python sources lacked explicit Python 3.9 grammar
+   and deferred-annotation guards.
+
+The narrow offline follow-up adds those three tests. It does not alter the
+core parser, bridge, accepted response shapes, retry decisions, control
+surface, or live procedure. The two source guards require both Python 3.9
+grammar compatibility and `from __future__ import annotations`. The
+transaction test derives the expected nineteen values from
+`PROTOCOL_ERROR_REASONS` and compares them with the exact embedded shell
+literal.
+
+Follow-up local results:
+
+- five-module focused suite: 72 tests, PASS;
+- complete suite: 623 tests, PASS;
+- generic systemd-247 verifier: PASS;
+- manifest: 390/390, PASS;
+- shell syntax and diff whitespace checks: PASS.
+
+## Follow-Up Review Required
+
+Targeted independent review should:
+
+1. prove the shell reason literal equals the core-derived protocol set plus
+   `transport-failed`;
+2. prove both installed Python sources parse with the Python 3.9 grammar and
+   retain deferred annotations; and
+3. reproduce the focused suite, full suite, systemd verifier, manifest, and
    clean diff.
 
 Suggested commands:
@@ -165,5 +195,5 @@ python3 -B -m unittest \
 python3 -B -m unittest discover -s tests -p 'test_*.py'
 tests/verify_pod3_frank_systemd.sh
 sha256sum --check --quiet MANIFEST.sha256
-git diff --check b668f96..HEAD
+git diff --check fffa3cc..HEAD
 ```

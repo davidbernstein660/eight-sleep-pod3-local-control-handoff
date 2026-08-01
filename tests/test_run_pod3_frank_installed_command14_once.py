@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -576,6 +577,50 @@ class FrankInstalledCommand14Tests(unittest.TestCase):
         harness = TransactionHarness(mode)
         self.addCleanup(harness.close)
         return harness, harness.run()
+
+    def test_transaction_failure_reason_set_tracks_protocol_core(self) -> None:
+        core_tree = ast.parse(
+            CORE.read_text(encoding="utf-8"),
+            filename=str(CORE),
+        )
+        core_assignments = [
+            node
+            for node in core_tree.body
+            if isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "PROTOCOL_ERROR_REASONS"
+        ]
+        self.assertEqual(len(core_assignments), 1)
+        core_value = core_assignments[0].value
+        self.assertIsInstance(core_value, ast.Call)
+        assert isinstance(core_value, ast.Call)
+        self.assertIsInstance(core_value.func, ast.Name)
+        assert isinstance(core_value.func, ast.Name)
+        self.assertEqual(core_value.func.id, "frozenset")
+        self.assertEqual(len(core_value.args), 1)
+        protocol_reasons = frozenset(ast.literal_eval(core_value.args[0]))
+
+        text = SCRIPT.read_text(encoding="ascii")
+        begin = "# RESPONSE_FAILURE_REASONS_BEGIN\n"
+        end = "# RESPONSE_FAILURE_REASONS_END\n"
+        self.assertEqual(text.count(begin), 1)
+        self.assertEqual(text.count(end), 1)
+        assignment_text = text.split(begin, 1)[1].split(end, 1)[0]
+        assignment_tree = ast.parse(assignment_text)
+        self.assertEqual(len(assignment_tree.body), 1)
+        assignment = assignment_tree.body[0]
+        self.assertIsInstance(assignment, ast.Assign)
+        assert isinstance(assignment, ast.Assign)
+        self.assertEqual(len(assignment.targets), 1)
+        self.assertIsInstance(assignment.targets[0], ast.Name)
+        assert isinstance(assignment.targets[0], ast.Name)
+        self.assertEqual(assignment.targets[0].id, "failure_reasons")
+        transaction_reasons = frozenset(ast.literal_eval(assignment.value))
+
+        expected = {
+            "protocol-{}".format(reason) for reason in protocol_reasons
+        } | {"transport-failed"}
+        self.assertEqual(transaction_reasons, expected)
 
     def test_shell_syntax_token_gate_and_fixed_live_pins(self) -> None:
         syntax = subprocess.run(
