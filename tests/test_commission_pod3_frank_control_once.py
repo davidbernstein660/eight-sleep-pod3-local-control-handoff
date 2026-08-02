@@ -403,6 +403,33 @@ class ArtifactAndSourceTests(unittest.TestCase):
             commission.BRIDGE,
         )
 
+    def test_pair_recovery_resets_loaded_pair_including_inactive_frank(
+        self,
+    ) -> None:
+        with (
+            mock.patch.object(
+                commission,
+                "_unit_value",
+                return_value="inactive",
+            ),
+            mock.patch.object(commission, "_systemctl") as systemctl,
+            mock.patch.object(commission, "_wait_until") as wait_until,
+        ):
+            commission._start_pair()
+        self.assertEqual(
+            [call.args for call in systemctl.call_args_list],
+            [
+                ("reset-failed", commission.BRIDGE, commission.FRANK),
+                ("start", commission.WATCHDOG),
+                ("start", commission.BRIDGE),
+                ("start", commission.FRANK),
+            ],
+        )
+        wait_until.assert_called_once_with(
+            commission._stack_ready,
+            commission.READY_TIMEOUT_SECONDS,
+        )
+
 
 class TransactionFlowTests(unittest.TestCase):
     def setUp(self) -> None:

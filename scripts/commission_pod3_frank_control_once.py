@@ -1159,7 +1159,11 @@ def _start_initial_stack(*, resume_after_install: bool) -> None:
 
 
 def _start_pair() -> None:
-    _reset_failed_units(WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
+    # Both members are loaded after the bounded restart exercise.  Frank may
+    # be inactive (rather than failed) while still carrying an exhausted
+    # start-rate counter, so reset the pair together before restarting it.
+    _systemctl("reset-failed", BRIDGE, FRANK)
+    _reset_failed_units(WATCHDOG, MQTT, ESTOP)
     _systemctl("start", WATCHDOG)
     _systemctl("start", BRIDGE)
     _systemctl("start", FRANK)
