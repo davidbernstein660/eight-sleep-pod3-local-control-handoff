@@ -154,3 +154,23 @@ prime forms; status keeps its live-proven bare form.  Nothing else
 changes.  The next attempt is decisive for command 13; the first
 prime-stop (command 18) remains the known open risk, with the
 watchdog/e-stop as the designed backstop should it be ignored.
+
+## Live Result 2026-08-02: Reference Framing Also Refuted
+
+The fifth authorized run validated the hardened restart path
+(`RESTART=pass`) and reached the prime probe with the exact reference
+framing (`13\nempty\n\n`).  It returned the same token again
+(`prime-start-native-prime-confirm-mismatch`, recovery confirmed, clean
+teardown), and the owner heard no pump at any point across all runs.
+Further source inspection confirmed the pinned reference invokes prime as
+`executeFunction('PRIME')` with the default `empty` argument and no
+HELLO or other handshake — byte-identical to what this stack now sends.
+
+Conclusion: native command 13 does not act on this Pod's firmware in
+either framing.  The remaining hypotheses are a firmware-version
+difference in the command surface or a device-state gate, and the
+highest-value untouched evidence is stock Frank's own journal lines from
+the five retained transaction windows (Frank logs firmware messages such
+as pump interlocks; a bounded identity-free classifier over the retained
+update evidence is the reviewed-path way to read them).  No further
+prime attempts are justified until that evidence is classified.
