@@ -39,7 +39,7 @@ SSH_BOUNDARY_SOURCE_SHA256: Final = "ba1cd1dd0dac0544aa662e4bed55d77d1200d0ecfc3
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/update_pod3_frank_control_once.py"
 )
-TRANSACTION_SHA256: Final = "e9784568de65b31c5a0df7bf6b8bb17184bc6a47561fab1de1522aa3af44bde2"
+TRANSACTION_SHA256: Final = "c09d600732954874aa7d3d1dd4d1b18a8140b644996cdd16cfe51e88a9cd2a97"
 
 REMOTE_STAGE: Final = "/run/eight-local-control-update-stage"
 REMOTE_TRANSACTION: Final = "/run/eight-local-control-update-once.py"

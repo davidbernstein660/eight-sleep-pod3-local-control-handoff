@@ -237,6 +237,9 @@ FAILURE_REASONS: Final = frozenset(
         "preflight-stock-frank-active",
         "preflight-stock-frank-unmasked",
         "preflight-wrong-root",
+        "restart-not-ready",
+        "restart-reload-failed",
+        "restart-start-failed",
         "stop-not-confirmed",
         "stop-unit-still-active",
         "systemctl-failed",
@@ -400,6 +403,13 @@ def _stop_stack() -> None:
     for unit in CONTROL_SERVICES:
         if _unit_value(unit, "ActiveState") == "active":
             raise UpdateError("stop-unit-still-active")
+    # Clear any failed-state residue (for example a boot-time restart-pair
+    # race) so a later start is judged on its own merits.  Best effort:
+    # reset-failed on units with nothing to reset is not an error here.
+    _run(
+        (SYSTEMCTL, "reset-failed", *CONTROL_SERVICES),
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    )
 
 
 def _install_artifacts() -> None:
@@ -446,16 +456,35 @@ def _install_artifacts() -> None:
 
 
 def _restart_stack() -> None:
-    _systemctl("daemon-reload")
-    _systemctl("start", WATCHDOG, BRIDGE, FRANK)
-    _wait_until(
-        lambda: (
+    result = _run((SYSTEMCTL, "daemon-reload"), timeout=COMMAND_TIMEOUT_SECONDS)
+    if result.returncode != 0:
+        raise UpdateError("restart-reload-failed")
+
+    def ready() -> bool:
+        return (
             _unit_state(WATCHDOG) == ("active", "running")
             and _unit_state(BRIDGE) == ("active", "running")
             and _unit_state(FRANK) == ("active", "running")
-        ),
-        READY_TIMEOUT_SECONDS,
-    )
+        )
+
+    for attempt in (1, 2):
+        _run(
+            (SYSTEMCTL, "reset-failed", WATCHDOG, BRIDGE, FRANK),
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
+        result = _run(
+            (SYSTEMCTL, "start", WATCHDOG, BRIDGE, FRANK),
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
+        if result.returncode == 0:
+            break
+        if attempt == 2:
+            raise UpdateError("restart-start-failed")
+        time.sleep(10.0)
+    try:
+        _wait_until(ready, READY_TIMEOUT_SECONDS)
+    except UpdateError as error:
+        raise UpdateError("restart-not-ready") from error
 
 
 def _probe_prime() -> None:
