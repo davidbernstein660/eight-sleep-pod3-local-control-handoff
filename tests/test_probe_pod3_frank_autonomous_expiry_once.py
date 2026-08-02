@@ -139,6 +139,35 @@ class ExpiryProbeTests(unittest.TestCase):
                     )
                 self.assertEqual(caught.exception.reason, reason)
 
+    def test_ipc_failures_are_attributed_to_exact_probe_stage(self) -> None:
+        cases = (
+            (0, "initial-ipc-failed"),
+            (1, "set-ipc-failed"),
+            (2, "poll-ipc-failed"),
+        )
+        for fail_at, reason in cases:
+            with self.subTest(reason=reason):
+                calls = 0
+
+                def request(_value):
+                    nonlocal calls
+                    current = calls
+                    calls += 1
+                    if current == fail_at:
+                        raise OSError("simulated IPC failure")
+                    if current == 0:
+                        return status(0, target=0)
+                    return status(30)
+
+                clock = FakeClock()
+                with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+                    probe._run_expiry_probe(
+                        request,
+                        monotonic=clock.monotonic,
+                        wait=clock.wait,
+                    )
+                self.assertEqual(caught.exception.reason, reason)
+
     def test_constants_preserve_watchdog_margin(self) -> None:
         self.assertEqual(probe.PROBE_LEVEL, 1)
         self.assertEqual(probe.FIXED_LEASE_SECONDS, 30)

@@ -40,9 +40,12 @@ FAILURE_REASONS: Final = frozenset(
     {
         "countdown-increased",
         "expiry-not-observed",
+        "initial-ipc-failed",
         "initial-not-safe",
         "ipc-failed",
         "lease-not-confirmed",
+        "poll-ipc-failed",
+        "set-ipc-failed",
         "status-became-unsafe",
     }
 )
@@ -79,7 +82,7 @@ def _run_expiry_probe(
     try:
         initial = request(ControlRequest("status"))
     except BaseException as error:
-        raise FrankExpiryProbeError("ipc-failed") from error
+        raise FrankExpiryProbeError("initial-ipc-failed") from error
     if (
         not _fully_inactive(initial)
         or initial.get("water_level_ok") is not True
@@ -95,7 +98,7 @@ def _run_expiry_probe(
             )
         )
     except BaseException as error:
-        raise FrankExpiryProbeError("ipc-failed") from error
+        raise FrankExpiryProbeError("set-ipc-failed") from error
     remaining = armed.get("seconds_remaining_left")
     if (
         armed.get("result") != "ok"
@@ -117,7 +120,7 @@ def _run_expiry_probe(
         try:
             status = request(ControlRequest("status"))
         except BaseException as error:
-            raise FrankExpiryProbeError("ipc-failed") from error
+            raise FrankExpiryProbeError("poll-ipc-failed") from error
         current = status.get("seconds_remaining_left")
         if (
             status.get("result") != "ok"

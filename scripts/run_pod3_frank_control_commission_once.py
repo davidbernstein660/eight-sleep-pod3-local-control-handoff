@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "ed559423656f56ee0e2c0f1010b547b2388a33dbea42366fbf59309d76af4650"
+    "6a3fe0bf991dfd06c57b535937c70dfebb7a56b178c7b33c18a4c3fdb2f9a559"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -93,12 +93,18 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"expiry-countdown-increased-stop-unconfirmed",
             b"expiry-expiry-not-observed",
             b"expiry-expiry-not-observed-stop-unconfirmed",
+            b"expiry-initial-ipc-failed",
+            b"expiry-initial-ipc-failed-stop-unconfirmed",
             b"expiry-initial-not-safe",
             b"expiry-initial-not-safe-stop-unconfirmed",
             b"expiry-ipc-failed",
             b"expiry-ipc-failed-stop-unconfirmed",
             b"expiry-lease-not-confirmed",
             b"expiry-lease-not-confirmed-stop-unconfirmed",
+            b"expiry-poll-ipc-failed",
+            b"expiry-poll-ipc-failed-stop-unconfirmed",
+            b"expiry-set-ipc-failed",
+            b"expiry-set-ipc-failed-stop-unconfirmed",
             b"expiry-status-became-unsafe",
             b"expiry-status-became-unsafe-stop-unconfirmed",
             b"finalization-failed",

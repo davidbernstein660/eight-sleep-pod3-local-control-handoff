@@ -198,7 +198,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "probe_pod3_frank_autonomous_expiry_once.py": (
-        "d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a",
+        "32139037f2342acc61bf6838d90a4be4c2c4226ab9fb5b661992f30201237d08",
         APP / "probe_pod3_frank_autonomous_expiry_once.py",
         0o755,
     ),
@@ -379,9 +379,12 @@ EXPIRY_FAILURE_REASONS: Final = frozenset(
         for reason in (
             "countdown-increased",
             "expiry-not-observed",
+            "initial-ipc-failed",
             "initial-not-safe",
             "ipc-failed",
             "lease-not-confirmed",
+            "poll-ipc-failed",
+            "set-ipc-failed",
             "status-became-unsafe",
         )
         for suffix in ("", "-stop-unconfirmed")
@@ -1408,9 +1411,12 @@ def _probe_expiry() -> None:
                 and reason in {
                     "countdown-increased",
                     "expiry-not-observed",
+                    "initial-ipc-failed",
                     "initial-not-safe",
                     "ipc-failed",
                     "lease-not-confirmed",
+                    "poll-ipc-failed",
+                    "set-ipc-failed",
                     "status-became-unsafe",
                 }
                 and recovery in {b"confirmed", b"unconfirmed"}
