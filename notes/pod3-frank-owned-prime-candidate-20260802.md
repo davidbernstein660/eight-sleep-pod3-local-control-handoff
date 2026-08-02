@@ -250,3 +250,15 @@ Expected field effect after deployment: continuous pump operation at a
 held setpoint, TEC power ramping to demand (hundreds of watts at high
 delta), rear fan engaging under load, and survival of renewal gaps up to
 ninety seconds.
+
+## Field Acceptance 2026-08-02: Steady-State Thermal Confirmed
+
+Owner acceptance test after the `9ed6bc7` deployment, max-demand
+setpoint: power ramped smoothly from ~65 W through ~200 W with no
+sawtooth, settling at 247 W; pump operation continuous; rear fan engaged
+and fan speeds ramped with load; heat exhausting normally.  All three
+original field observations (single low-RPM fan, burst-cycling pumps,
+~20 W ceiling) are resolved by the uninterrupted-renewal repair.  The
+observed multi-minute ramp confirms the firmware's TEC soft-start whose
+interaction with the old 10-second renewal interruption produced the
+original symptoms.
