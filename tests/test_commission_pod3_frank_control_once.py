@@ -271,17 +271,18 @@ class ArtifactAndSourceTests(unittest.TestCase):
                 0o755,
             )
 
-    def test_candidate_resume_requires_every_exact_installed_artifact(
+    def test_candidate_resume_requires_every_reviewed_installed_artifact(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             destination = pathlib.Path(temporary) / "candidate.py"
-            content = b"fixed candidate\n"
-            destination.write_bytes(content)
+            candidate = b"fixed candidate\n"
+            reviewed_prior = b"reviewed prior\n"
+            destination.write_bytes(reviewed_prior)
             destination.chmod(0o755)
             inventory = {
                 "candidate.py": (
-                    hashlib.sha256(content).hexdigest(),
+                    hashlib.sha256(candidate).hexdigest(),
                     destination,
                     0o755,
                 )
@@ -293,17 +294,30 @@ class ArtifactAndSourceTests(unittest.TestCase):
                     inventory,
                 ),
                 mock.patch.object(
+                    commission,
+                    "BASELINES",
+                    {
+                        destination: frozenset(
+                            {
+                                hashlib.sha256(
+                                    reviewed_prior
+                                ).hexdigest()
+                            }
+                        )
+                    },
+                ),
+                mock.patch.object(
                     commission.os,
                     "lstat",
                     side_effect=self.root_owned_lstat,
                 ),
             ):
                 self.assertTrue(
-                    commission._candidate_install_is_complete()
+                    commission._candidate_install_can_resume()
                 )
                 destination.chmod(0o700)
                 self.assertFalse(
-                    commission._candidate_install_is_complete()
+                    commission._candidate_install_can_resume()
                 )
 
     def test_resume_starts_cold_units_before_the_control_stack(self) -> None:
@@ -379,7 +393,7 @@ class TransactionFlowTests(unittest.TestCase):
             ),
             mock.patch.object(
                 commission,
-                "_candidate_install_is_complete",
+                "_candidate_install_can_resume",
                 return_value=False,
             ),
             mock.patch.object(
@@ -535,10 +549,10 @@ class TransactionFlowTests(unittest.TestCase):
         self.assertEqual(self.summary["evidence"], "not-run")
 
     def test_exact_candidate_install_resumes_without_old_stack(self) -> None:
-        commission._candidate_install_is_complete.return_value = True
+        commission._candidate_install_can_resume.return_value = True
         self.assertEqual(commission.main(), 0)
         self.assertNotIn("read-only", self.calls)
-        self.assertNotIn("install", self.calls)
+        self.assertIn("install", self.calls)
         self.assertEqual(self.resume_flags, [True])
         self.assertEqual(
             self.summary["read_only_preflight"],

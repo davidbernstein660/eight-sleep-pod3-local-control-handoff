@@ -98,7 +98,7 @@ JOURNAL_TIMEOUT_SECONDS: Final = 10.0
 # archive basename -> (SHA-256, installed path, installed mode)
 ARTIFACTS: Final = {
     "prepare_pod3_frank_runtime_once.py": (
-        "c2c9622a0dbf6d2d5570af342cc0f34ec5cad635795cd21826ed57054b0fc8ff",
+        "8f8d221608fe01690da1a369eb1cdaec584596050106e5cce80443db88ad3ba7",
         APP / "prepare_pod3_frank_runtime_once.py",
         0o755,
     ),
@@ -128,7 +128,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513",
+        "3500336681e12c4a8c083a44845df6d47d38de9a33d6dc2bb9d9aa1fb4791ffc",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
@@ -208,7 +208,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "eight-local-frank-runtime.service": (
-        "5a090ff29d98aeaed745e9270b8e397c81b7073ca832be30ce4fc9889b6750d2",
+        "d1fa5d82fae079ff1f28d9473d8f8f181a0830c01def101af8cf35c27ec272cc",
         UNIT_DIR / "eight-local-frank-runtime.service",
         0o644,
     ),
@@ -223,7 +223,7 @@ ARTIFACTS: Final = {
         0o644,
     ),
     "eight-local-frank-bridge.service": (
-        "35e4e4a18f4bb0f6ea363eb59c9561e9b90f98090d6f53c94dcc20de72f90d41",
+        "ce97134527958e66b0ac9ba19682577fbbdac5eaecfb15d2f1d155653985fd05",
         UNIT_DIR / "eight-local-frank-bridge.service",
         0o644,
     ),
@@ -269,6 +269,9 @@ BASELINES: Final = {
     APP / "pod3_frank_unix_runtime.py": frozenset(
         {"c42f849e8016de5c460c5392e34c56a486cbafa1ddbf5675cb8d409887b7842f"}
     ),
+    APP / "pod3_frank_control_ipc.py": frozenset(
+        {"d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513"}
+    ),
     APP / "initialize_pod3_frank_hardware_once.py": frozenset(
         {"2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f"}
     ),
@@ -276,13 +279,19 @@ BASELINES: Final = {
         {"7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820"}
     ),
     UNIT_DIR / RUNTIME: frozenset(
-        {"1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228"}
+        {
+            "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228",
+            "5a090ff29d98aeaed745e9270b8e397c81b7073ca832be30ce4fc9889b6750d2",
+        }
     ),
     UNIT_DIR / HARDWARE: frozenset(
         {"e293cc7461f2128873ef0df298196556ae311e5a29fb31ad5d0cdf4a10689a38"}
     ),
     UNIT_DIR / BRIDGE: frozenset(
-        {"fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4"}
+        {
+            "fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4",
+            "35e4e4a18f4bb0f6ea363eb59c9561e9b90f98090d6f53c94dcc20de72f90d41",
+        }
     ),
     UNIT_DIR / FRANK: frozenset(
         {"14a2cdb741b154776d86f1f773efae6ed9005063ba5c11f950db69251fccaf17"}
@@ -936,19 +945,21 @@ def _install_artifacts() -> None:
         )
 
 
-def _candidate_install_is_complete() -> bool:
+def _candidate_install_can_resume() -> bool:
     for _basename, (expected_hash, destination, mode) in ARTIFACTS.items():
         try:
             info = os.lstat(destination)
         except FileNotFoundError:
             return False
+        allowed_hashes = set(BASELINES.get(destination, ()))
+        allowed_hashes.add(expected_hash)
         if (
             not stat.S_ISREG(info.st_mode)
             or stat.S_ISLNK(info.st_mode)
             or info.st_uid != 0
             or info.st_gid != 0
             or stat.S_IMODE(info.st_mode) != mode
-            or _sha256(destination) != expected_hash
+            or _sha256(destination) not in allowed_hashes
         ):
             return False
     return True
@@ -1474,10 +1485,12 @@ def main() -> int:
     actuation_possible = False
     try:
         _require_root_platform()
-        resume_after_install = _candidate_install_is_complete()
+        resume_after_install = _candidate_install_can_resume()
         activation_started = True
         if resume_after_install:
             summary["read_only_preflight"] = "resumed-pass"
+            summary["last_stage"] = "install"
+            _install_artifacts()
             summary["install"] = "pass"
         else:
             summary["last_stage"] = "read-only-preflight"

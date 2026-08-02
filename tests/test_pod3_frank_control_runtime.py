@@ -109,6 +109,14 @@ class FakeFrank:
 
 
 class FrankControlRuntimeTests(unittest.TestCase):
+    def test_control_socket_uses_the_dedicated_shared_runtime(self) -> None:
+        self.assertEqual(
+            ipc.DEFAULT_CONTROL_SOCKET_PATH,
+            pathlib.Path(
+                "/run/eight-local-frank-control/control.sock"
+            ),
+        )
+
     def test_manager_exposes_only_typed_finite_control(self) -> None:
         expected = [
             b"9\n0\n\n",

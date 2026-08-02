@@ -49,6 +49,20 @@ RETAINED_HELPERS = (
     "initialize_pod3_frank_hardware_once.py",
     "hold_pod3_frank_frozen_reset_once.py",
 )
+RETAINED_HELPER_PINS = {
+    "prepare_pod3_frank_runtime_once.py": (
+        "c2c9622a0dbf6d2d5570af342cc0f34ec5cad635795cd21826ed57054b0fc8ff"
+    ),
+    "pod3_frank_unix_runtime.py": (
+        "c42f849e8016de5c460c5392e34c56a486cbafa1ddbf5675cb8d409887b7842f"
+    ),
+    "initialize_pod3_frank_hardware_once.py": (
+        "2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f"
+    ),
+    "hold_pod3_frank_frozen_reset_once.py": (
+        "7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820"
+    ),
+}
 OUTPUT_LINE = re.compile(
     r"^FRANK_(?:COMMAND14_[A-Z0-9_]+|HOLD_HELPER_INVOKED)="
     r"[a-z0-9-]+$"
@@ -526,6 +540,10 @@ class TransactionHarness:
         for name, retained_digest in RETAINED_UNIT_PINS.items():
             synthetic_hashes[retained_digest] = hashlib.sha256(
                 (self.unit_dir / name).read_bytes()
+            ).hexdigest()
+        for name, retained_digest in RETAINED_HELPER_PINS.items():
+            synthetic_hashes[retained_digest] = hashlib.sha256(
+                (self.app / name).read_bytes()
             ).hexdigest()
         for old, new in synthetic_hashes.items():
             text = self._replace_once(text, old, new)

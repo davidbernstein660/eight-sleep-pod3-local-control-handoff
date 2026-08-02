@@ -178,6 +178,40 @@ class FrankRuntimePreparationTests(unittest.TestCase):
                 self._prepare(source, private_root, runtime_root)
             self.assertEqual(unexpected.read_bytes(), b"untouched")
 
+    def test_shared_control_directory_is_empty_and_group_traversable(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = pathlib.Path(temporary) / "shared-control"
+            path.mkdir(mode=0o700)
+            os.chmod(path, 0o700)
+            runtime._prepare_shared_control_directory(
+                path,
+                expected_uid=os.geteuid(),
+                initial_gid=os.getegid(),
+                mqtt_gid=os.getegid(),
+            )
+            info = os.lstat(path)
+            self.assertEqual(
+                stat.S_IMODE(info.st_mode),
+                runtime.SHARED_CONTROL_DIRECTORY_MODE,
+            )
+            self.assertEqual(list(path.iterdir()), [])
+
+    def test_shared_control_directory_rejects_existing_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = pathlib.Path(temporary) / "shared-control"
+            path.mkdir(mode=0o700)
+            os.chmod(path, 0o700)
+            (path / "unexpected").write_bytes(b"x")
+            with self.assertRaises(runtime.FrankRuntimePreparationError):
+                runtime._prepare_shared_control_directory(
+                    path,
+                    expected_uid=os.geteuid(),
+                    initial_gid=os.getegid(),
+                    mqtt_gid=os.getegid(),
+                )
+
     def test_destination_symlink_is_refused_and_survives(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             base = pathlib.Path(temporary)

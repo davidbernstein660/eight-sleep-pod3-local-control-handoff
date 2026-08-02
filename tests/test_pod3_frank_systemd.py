@@ -138,7 +138,11 @@ class FrankSystemdTests(unittest.TestCase):
     def test_runtime_preparer_is_separate_and_root_only(self) -> None:
         text = RUNTIME.read_text(encoding="utf-8")
         self.assertIn("Type=oneshot", text)
-        self.assertIn("RuntimeDirectory=eight-local", text)
+        self.assertIn(
+            "RuntimeDirectory=eight-local "
+            "eight-local-frank-control",
+            text,
+        )
         self.assertIn("RuntimeDirectoryMode=0700", text)
         self.assertIn(
             "ExecStart=/usr/bin/python3 -B "
@@ -151,6 +155,10 @@ class FrankSystemdTests(unittest.TestCase):
         )
         self.assertIn("CapabilityBoundingSet=\n", text)
         self.assertIn("DevicePolicy=closed", text)
+        self.assertIn(
+            "ReadWritePaths=/run/eight-local-frank-control",
+            text,
+        )
 
     def test_bridge_requires_watchdog_and_notifies_ready(self) -> None:
         text = BRIDGE.read_text(encoding="utf-8")
@@ -173,6 +181,10 @@ class FrankSystemdTests(unittest.TestCase):
         self.assertIn("RestrictAddressFamilies=AF_UNIX", text)
         self.assertIn("DevicePolicy=closed", text)
         self.assertIn("CapabilityBoundingSet=\n", text)
+        self.assertIn(
+            "ReadWritePaths=/run/eight-local-frank-control",
+            text,
+        )
         self.assertIn(
             "InaccessiblePaths=/etc/eight-local",
             text,

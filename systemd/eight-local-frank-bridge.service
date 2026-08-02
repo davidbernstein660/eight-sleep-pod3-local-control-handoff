@@ -33,3 +33,4 @@ RestrictAddressFamilies=AF_UNIX
 DevicePolicy=closed
 InaccessiblePaths=/etc/eight-local
 ReadWritePaths=/run/eight-local
+ReadWritePaths=/run/eight-local-frank-control

@@ -25,6 +25,7 @@ socket, or accept a caller-controlled path.
 from __future__ import annotations
 
 import hashlib
+import grp
 import os
 import pathlib
 import stat
@@ -35,6 +36,10 @@ from typing import Dict, Final, Tuple
 PRIVATE_ROOT: Final = pathlib.Path("/etc/eight-local")
 SOURCE_DEVICEINFO_DIR: Final = PRIVATE_ROOT / "private" / "deviceinfo"
 RUNTIME_ROOT: Final = pathlib.Path("/run/eight-local")
+SHARED_CONTROL_ROOT: Final = pathlib.Path(
+    "/run/eight-local-frank-control"
+)
+MQTT_GROUP: Final = "eight-local-mqtt"
 RUNTIME_PERSISTENT_DIR: Final = RUNTIME_ROOT / "persistent"
 RUNTIME_DEVICEINFO_DIR: Final = RUNTIME_PERSISTENT_DIR / "deviceinfo"
 
@@ -54,6 +59,7 @@ RUN_INFO_SHA256: Final = (
 
 SOURCE_FILE_MODE: Final = 0o600
 RUNTIME_DIRECTORY_MODE: Final = 0o700
+SHARED_CONTROL_DIRECTORY_MODE: Final = 0o710
 RUNTIME_FILE_MODE: Final = 0o400
 MAX_IDENTITY_BYTES: Final = 256
 READ_FLAGS: Final = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
@@ -446,6 +452,54 @@ def _prepare_runtime(
     }
 
 
+def _prepare_shared_control_directory(
+    path: pathlib.Path,
+    *,
+    expected_uid: int,
+    initial_gid: int,
+    mqtt_gid: int,
+) -> None:
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise FrankRuntimePreparationError(
+            "shared control directory is unavailable"
+        ) from error
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or stat.S_ISLNK(info.st_mode)
+        or info.st_uid != expected_uid
+        or info.st_gid not in {initial_gid, mqtt_gid}
+        or stat.S_IMODE(info.st_mode)
+        not in {RUNTIME_DIRECTORY_MODE, SHARED_CONTROL_DIRECTORY_MODE}
+    ):
+        raise FrankRuntimePreparationError(
+            "shared control directory metadata is not exact"
+        )
+    try:
+        if any(path.iterdir()):
+            raise FrankRuntimePreparationError(
+                "shared control directory is not empty"
+            )
+        os.chown(path, expected_uid, mqtt_gid)
+        os.chmod(path, SHARED_CONTROL_DIRECTORY_MODE)
+        final = os.lstat(path)
+    except OSError as error:
+        raise FrankRuntimePreparationError(
+            "shared control directory could not be prepared"
+        ) from error
+    if (
+        not stat.S_ISDIR(final.st_mode)
+        or stat.S_ISLNK(final.st_mode)
+        or final.st_uid != expected_uid
+        or final.st_gid != mqtt_gid
+        or stat.S_IMODE(final.st_mode) != SHARED_CONTROL_DIRECTORY_MODE
+    ):
+        raise FrankRuntimePreparationError(
+            "shared control directory preparation was not exact"
+        )
+
+
 def main() -> int:
     if len(sys.argv) != 1:
         print(
@@ -460,6 +514,15 @@ def main() -> int:
         )
         return 1
     try:
+        mqtt_group = grp.getgrnam(MQTT_GROUP)
+        if (
+            mqtt_group.gr_name != MQTT_GROUP
+            or mqtt_group.gr_gid <= 0
+            or mqtt_group.gr_mem
+        ):
+            raise FrankRuntimePreparationError(
+                "MQTT group identity is not exact"
+            )
         result = _prepare_runtime(
             SOURCE_DEVICEINFO_DIR,
             PRIVATE_ROOT,
@@ -467,7 +530,13 @@ def main() -> int:
             expected_uid=0,
             expected_gid=0,
         )
-    except FrankRuntimePreparationError as error:
+        _prepare_shared_control_directory(
+            SHARED_CONTROL_ROOT,
+            expected_uid=0,
+            initial_gid=0,
+            mqtt_gid=mqtt_group.gr_gid,
+        )
+    except (KeyError, FrankRuntimePreparationError) as error:
         print("FRANK_RUNTIME_ERROR={}".format(error), file=sys.stderr)
         return 1
     print("FRANK_RUNTIME_STATUS={}".format(result["status"]))
