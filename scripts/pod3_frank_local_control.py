@@ -303,6 +303,19 @@ def _encode_no_argument(command: int) -> bytes:
     return f"{command}".encode("ascii") + MESSAGE_SEPARATOR
 
 
+def _encode_empty_argument(command: int) -> bytes:
+    """Encode a no-value command in the reference client's exact form.
+
+    The pinned reference client sends every command with an argument line
+    and uses the literal placeholder ``empty`` when there is no value.  One
+    live run proved that command 13 sent without that placeholder is
+    silently ineffective, while command 14 tolerates the bare form; the
+    bare form is therefore kept only where it is live-proven.
+    """
+
+    return f"{command}\nempty".encode("ascii") + MESSAGE_SEPARATOR
+
+
 def _encode_integer_argument(command: int, value: int) -> bytes:
     return f"{command}\n{value}".encode("ascii") + MESSAGE_SEPARATOR
 
@@ -322,9 +335,9 @@ def _validate_encoded_request(request: bytes) -> None:
     parts = text.split("\n")
     if parts == [str(_COMMAND_STATUS)]:
         return
-    if parts == [str(_COMMAND_PRIME_START)]:
+    if parts == [str(_COMMAND_PRIME_START), "empty"]:
         return
-    if parts == [str(_COMMAND_PRIME_STOP)]:
+    if parts == [str(_COMMAND_PRIME_STOP), "empty"]:
         return
     if len(parts) != 2:
         raise ValueError("request has an invalid argument count")
@@ -381,11 +394,11 @@ def level_request(side: Side, level: int) -> bytes:
 
 
 def prime_start_request() -> bytes:
-    return _encode_no_argument(_COMMAND_PRIME_START)
+    return _encode_empty_argument(_COMMAND_PRIME_START)
 
 
 def prime_stop_request() -> bytes:
-    return _encode_no_argument(_COMMAND_PRIME_STOP)
+    return _encode_empty_argument(_COMMAND_PRIME_STOP)
 
 
 def side_level_plan(

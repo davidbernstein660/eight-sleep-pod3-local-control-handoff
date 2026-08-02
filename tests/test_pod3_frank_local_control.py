@@ -148,8 +148,8 @@ class RequestEncodingTests(unittest.TestCase):
             control.level_request(control.Side.RIGHT, 100),
             b"12\n100\n\n",
         )
-        self.assertEqual(control.prime_start_request(), b"13\n\n")
-        self.assertEqual(control.prime_stop_request(), b"18\n\n")
+        self.assertEqual(control.prime_start_request(), b"13\nempty\n\n")
+        self.assertEqual(control.prime_stop_request(), b"18\nempty\n\n")
 
     def test_bool_and_out_of_range_arguments_are_rejected(self) -> None:
         for value in (True, -1, 901):
@@ -210,12 +210,12 @@ class PlanTests(unittest.TestCase):
     def test_all_stop_plan_has_only_three_exact_negative_commands(self) -> None:
         self.assertEqual(
             control.all_stop_plan().requests,
-            (b"18\n\n", b"9\n0\n\n", b"10\n0\n\n"),
+            (b"18\nempty\n\n", b"9\n0\n\n", b"10\n0\n\n"),
         )
 
     def test_prime_plan_is_bounded(self) -> None:
         plan = control.bounded_prime_plan(30)
-        self.assertEqual(plan.requests, (b"13\n\n", b"18\n\n"))
+        self.assertEqual(plan.requests, (b"13\nempty\n\n", b"18\nempty\n\n"))
         self.assertEqual(plan.deadline_seconds, 30)
         for value in (True, 0, 121):
             with self.subTest(value=value):
@@ -913,7 +913,7 @@ class ControllerTests(unittest.TestCase):
             status = controller.begin_prime(on_stage=stages.append)
             self.assertTrue(status.priming)
             self.assertEqual(stages, list(control.PRIME_STAGES))
-            self.assertEqual(fake.requests, [b"13\n\n", b"14\n\n"])
+            self.assertEqual(fake.requests, [b"13\nempty\n\n", b"14\n\n"])
         finally:
             fake.close()
 
@@ -931,7 +931,7 @@ class ControllerTests(unittest.TestCase):
             self.assertTrue(status.priming)
             self.assertEqual(
                 fake.requests,
-                [b"13\n\n", b"14\n\n", b"14\n\n"],
+                [b"13\nempty\n\n", b"14\n\n", b"14\n\n"],
             )
         finally:
             fake.close()
@@ -956,9 +956,9 @@ class ControllerTests(unittest.TestCase):
                 controller.begin_prime()
             self.assertEqual(
                 fake.requests,
-                [b"13\n\n"]
+                [b"13\nempty\n\n"]
                 + [b"14\n\n"] * confirm_polls
-                + [b"18\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n"],
+                + [b"18\nempty\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n"],
             )
         finally:
             fake.close()
@@ -978,7 +978,7 @@ class ControllerTests(unittest.TestCase):
             self.assertFalse(status.priming)
             self.assertEqual(
                 fake.requests,
-                [b"18\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n", b"14\n\n"],
+                [b"18\nempty\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n", b"14\n\n"],
             )
         finally:
             fake.close()
@@ -992,7 +992,7 @@ class ControllerTests(unittest.TestCase):
             status = controller.run_bounded_prime(30, wait=calls.append)
             self.assertFalse(status.priming)
             self.assertEqual(calls, [30.0])
-            self.assertEqual(fake.requests, [b"13\n\n", b"18\n\n", b"14\n\n"])
+            self.assertEqual(fake.requests, [b"13\nempty\n\n", b"18\nempty\n\n", b"14\n\n"])
         finally:
             fake.close()
 
@@ -1007,7 +1007,7 @@ class ControllerTests(unittest.TestCase):
             controller = control.FrankController(lambda: session)
             with self.assertRaisesRegex(RuntimeError, "operator interruption"):
                 controller.run_bounded_prime(20, wait=fail_wait)
-            self.assertEqual(fake.requests, [b"13\n\n", b"18\n\n"])
+            self.assertEqual(fake.requests, [b"13\nempty\n\n", b"18\nempty\n\n"])
         finally:
             fake.close()
 
@@ -1026,8 +1026,8 @@ class ControllerTests(unittest.TestCase):
             controller = control.FrankController(provide_session)
             with self.assertRaises(control.FrankTransportError):
                 controller.run_bounded_prime(20, wait=lambda _seconds: None)
-            self.assertEqual(first.request, b"13\n\n")
-            self.assertEqual(replacement.requests, [b"18\n\n"])
+            self.assertEqual(first.request, b"13\nempty\n\n")
+            self.assertEqual(replacement.requests, [b"18\nempty\n\n"])
         finally:
             first.close()
             replacement.close()

@@ -37,13 +37,13 @@ SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
 SSH_BOUNDARY_SOURCE_SHA256: Final = (
-    "417757f40e11888686c79e451441d4848325f28ee9e7711807516116dbaef35c"
+    "ba1cd1dd0dac0544aa662e4bed55d77d1200d0ecfc3d76e1f018f7367b4131b9"
 )
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "fd9017eaeb02596e9b8f3c17a0b5359f2f6b6c1b127c6b7eaaf7c5718cff0a0d"
+    "9000c658efe6099a8e977e27066d0331fbf793be9ba84e19d51d9abb876804b5"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"

@@ -123,3 +123,34 @@ stop-all 45 s (stop helper matching).  If the next attempt still reports
 `prime-start-native-prime-confirm-mismatch`, the lag hypothesis is
 refuted and command 13 must be considered gated or differently
 implemented in this firmware — a research question, not a retry.
+
+## Live Result 2026-08-02: Lag Hypothesis Refuted; Reference Framing Root Cause
+
+The third authorized run, with the ten-second prime confirmation window,
+returned exactly the same token
+(`prime-start-native-prime-confirm-mismatch`, recovery confirmed, all
+other stages pass).  The lag hypothesis is therefore refuted: the priming
+flag never appears after our command 13.
+
+Re-examination of the pinned Free Sleep reference
+(`server/src/8sleep/deviceApi.ts` and `frankenServer.ts` at
+`dc0c710f2800a7b6c0e3356abd5c5c166e0a36e1`) established the actual wire
+contract: `executeFunction(command, arg = 'empty')` sends *every* command
+with an argument line, using the literal placeholder `empty` when there
+is no value.  The reference prime start is therefore `13\nempty\n\n`,
+not the bare `13\n\n` this repository derived for no-argument commands.
+Command 14 demonstrably tolerates the bare form (every live status
+exchange used it), but command 13 sent bare is silently ineffective.
+`STOP_PRIME: "18"` exists in the reference only as a commented-out
+constant — it remains live-unproven for everyone.  The reference response
+timeout is also 10 seconds against our 2-second exchange deadline; no
+live exchange has needed more than 2 seconds, so that difference is
+recorded but not adopted.
+
+Repair: `prime_start_request` and `prime_stop_request` now encode the
+reference form (`13\nempty\n\n`, `18\nempty\n\n`); the exact wire
+allowlist accepts precisely those byte strings and now rejects the bare
+prime forms; status keeps its live-proven bare form.  Nothing else
+changes.  The next attempt is decisive for command 13; the first
+prime-stop (command 18) remains the known open risk, with the
+watchdog/e-stop as the designed backstop should it be ignored.

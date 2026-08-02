@@ -82,7 +82,7 @@ PRIME_PROBE_TIMEOUT_SECONDS: Final = 380.0
 # archive basename -> (SHA-256, installed path, installed mode)
 ARTIFACTS: Final = {
     "pod3_frank_local_control.py": (
-        "42daeae853125b4e7f8ca84b424334280b80e951d3f102417a6c80ace029069d",
+        "a28219b84df8046d79511a14a4d5a12a0b10bcd9e09fe4567465ca74c07881f5",
         APP / "pod3_frank_local_control.py",
         0o755,
     ),
@@ -141,6 +141,7 @@ BASELINES: Final = {
             "cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d",
             "03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f",
             "72944987cdf279649854b99099e6037276cef2f623dd44bbe34ff0308df62dc2",
+            "42daeae853125b4e7f8ca84b424334280b80e951d3f102417a6c80ace029069d",
         }
     ),
     APP / "pod3_frank_control_ipc.py": frozenset(
