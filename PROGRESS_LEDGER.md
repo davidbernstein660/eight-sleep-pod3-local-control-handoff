@@ -150,3 +150,10 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   production lease geometry is 120 s renewed every 30 s; owner wattage
   verification of TEC ramp-up is the field acceptance check. Recorded by
   the implementing session (Claude).
+- 2026-08-02 — continuous-operation stability sweep deployed — commit
+  `a415d6f`, deployment transaction full pass (`FAILURE=none`, idle
+  verify confirmed, systemd unit files installed and reloaded).
+  Recovery outlasts the residual lease, cannot self-destruct, and is
+  paced; the bridge pair has restart headroom; the adapter holds owner
+  intent through control transients while broker loss still stops.
+  Recorded by the implementing session (Claude).
