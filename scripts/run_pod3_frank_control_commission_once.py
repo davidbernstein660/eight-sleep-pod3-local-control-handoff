@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "9322d6ead1f3997a0574144a4925b344d739d0c32e769ddda26afe4eaf6b4921"
+    "44c3e3308961a7480ed8f21bbbbd1f8f1ded0c1599794a8b0ace113c1e4d2f9d"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -111,9 +111,11 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"preflight-p3-mounted",
             b"preflight-payload-directory-unavailable",
             b"preflight-payload-directory-unsafe",
+            b"preflight-platform-query-unexpected",
             b"preflight-private-directory-unavailable",
             b"preflight-private-directory-unsafe",
             b"preflight-read-only-marker-present",
+            b"preflight-root-query-unavailable",
             b"preflight-stage-directory-unavailable",
             b"preflight-stage-directory-unsafe",
             b"preflight-state-directory-unavailable",

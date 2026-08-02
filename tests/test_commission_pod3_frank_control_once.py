@@ -51,6 +51,13 @@ class ArtifactAndSourceTests(unittest.TestCase):
         ast.parse(text, filename=str(source), feature_version=(3, 9))
         self.assertIn("from __future__ import annotations", text)
 
+    def test_target_uses_the_provisioned_findmnt_path(self) -> None:
+        self.assertEqual(commission.FINDMNT, "/usr/bin/findmnt")
+        preparation = (
+            ROOT / "scripts/prepare_pod3_owner_access.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("\n    /usr/bin/findmnt\n", preparation)
+
     def test_only_final_success_can_preserve_boot_activation(self) -> None:
         source = (
             ROOT / "scripts/commission_pod3_frank_control_once.py"
@@ -71,6 +78,30 @@ class ArtifactAndSourceTests(unittest.TestCase):
             "            and evidence\n",
             source,
         )
+
+    def test_platform_boundary_converts_unexpected_exception(self) -> None:
+        with mock.patch.object(
+            commission,
+            "_require_root_platform_checks",
+            side_effect=FileNotFoundError("fixed test"),
+        ):
+            with self.assertRaisesRegex(
+                commission.CommissionError,
+                "^platform-query-unexpected$",
+            ):
+                commission._require_root_platform()
+
+    def test_platform_boundary_converts_unknown_commission_reason(self) -> None:
+        with mock.patch.object(
+            commission,
+            "_require_root_platform_checks",
+            side_effect=commission.CommissionError("unreviewed-reason"),
+        ):
+            with self.assertRaisesRegex(
+                commission.CommissionError,
+                "^platform-query-unexpected$",
+            ):
+                commission._require_root_platform()
 
 
 class TransactionFlowTests(unittest.TestCase):
@@ -238,6 +269,7 @@ class TransactionFlowTests(unittest.TestCase):
             "preflight-read-only-marker-present",
         )
         self.assertEqual(self.summary["cleanup"], "pass")
+        self.assertEqual(self.summary["evidence"], "not-run")
 
     def test_unknown_platform_failure_remains_generic(self) -> None:
         commission._require_root_platform.side_effect = (

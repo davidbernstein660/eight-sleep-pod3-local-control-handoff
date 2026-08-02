@@ -68,6 +68,7 @@ MQTT_BROKER_ACCOUNT: Final = "eight-local-pod3"
 SYSTEMD_SYSUSERS: Final = "/usr/bin/systemd-sysusers"
 SYSTEMCTL: Final = "/bin/systemctl"
 JOURNALCTL: Final = "/bin/journalctl"
+FINDMNT: Final = "/usr/bin/findmnt"
 
 RUNTIME: Final = "eight-local-frank-runtime.service"
 HARDWARE: Final = "eight-local-frank-hardware.service"
@@ -327,9 +328,11 @@ PREFLIGHT_FAILURE_REASONS: Final = frozenset(
         "p3-mounted",
         "payload-directory-unavailable",
         "payload-directory-unsafe",
+        "platform-query-unexpected",
         "private-directory-unavailable",
         "private-directory-unsafe",
         "read-only-marker-present",
+        "root-query-unavailable",
         "stage-directory-unavailable",
         "stage-directory-unsafe",
         "state-directory-unavailable",
@@ -488,7 +491,7 @@ def _require_directory(
         raise CommissionError("required-directory-unsafe")
 
 
-def _require_root_platform() -> None:
+def _require_root_platform_checks() -> None:
     def require_directory(
         path: pathlib.Path,
         *,
@@ -516,9 +519,13 @@ def _require_root_platform() -> None:
         or os.getegid() != 0
     ):
         raise CommissionError("not-root")
-    if pathlib.Path("/proc/self/mountinfo").read_text(
-        encoding="utf-8", errors="strict"
-    ).count("/dev/mmcblk2p3") != 0:
+    try:
+        mountinfo = pathlib.Path("/proc/self/mountinfo").read_text(
+            encoding="utf-8", errors="strict"
+        )
+    except (OSError, UnicodeError) as error:
+        raise CommissionError("platform-query-unexpected") from error
+    if mountinfo.count("/dev/mmcblk2p3") != 0:
         raise CommissionError("p3-mounted")
     require_directory(APP, mode=0o755, reason="app")
     require_directory(pathlib.Path("/etc"), mode=0o755, reason="etc")
@@ -535,11 +542,14 @@ def _require_root_platform() -> None:
         mode=0o700,
         reason="private",
     )
-    result = _run(
-        ("/bin/findmnt", "-n", "-o", "SOURCE", "--target", "/"),
-        capture=True,
-        timeout=5.0,
-    )
+    try:
+        result = _run(
+            (FINDMNT, "-n", "-o", "SOURCE", "--target", "/"),
+            capture=True,
+            timeout=5.0,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise CommissionError("root-query-unavailable") from error
     if result.returncode != 0 or result.stdout != b"/dev/mmcblk2p1\n":
         raise CommissionError("wrong-root")
     for unit, reason in (
@@ -582,6 +592,17 @@ def _require_root_platform() -> None:
     ):
         if path.exists() or path.is_symlink():
             raise CommissionError(reason)
+
+
+def _require_root_platform() -> None:
+    try:
+        _require_root_platform_checks()
+    except CommissionError as error:
+        if str(error) not in PREFLIGHT_FAILURE_REASONS:
+            raise CommissionError("platform-query-unexpected") from error
+        raise
+    except BaseException as error:
+        raise CommissionError("platform-query-unexpected") from error
 
 
 def _require_exact_hash(path: pathlib.Path, expected: str) -> None:
@@ -1457,8 +1478,13 @@ def main() -> int:
                 pass
         stopped = _stop_all_units() if activation_started else True
         summary["stop"] = "pass" if stopped else "failed"
-        evidence = _collect_evidence(started_wall) if activation_started else True
-        summary["evidence"] = "retained-bounded" if evidence else "failed"
+        if activation_started:
+            evidence = _collect_evidence(started_wall)
+            summary["evidence"] = (
+                "retained-bounded" if evidence else "failed"
+            )
+        else:
+            evidence = True
         if not stopped or not evidence:
             summary["status"] = "failed"
             if summary["failure"] == "none":
