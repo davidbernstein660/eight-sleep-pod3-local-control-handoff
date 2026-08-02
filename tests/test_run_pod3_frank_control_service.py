@@ -562,7 +562,7 @@ class OwnedPrimeCoordinatorTests(unittest.TestCase):
                 (
                     "state",
                     state.UNCERTAIN,
-                    10000 + ipc.OPERATION_DEADLINE_SECONDS * 1000,
+                    10000 + ipc.PRIME_OPERATION_DEADLINE_SECONDS * 1000,
                 ),
                 ("prime",),
                 (
@@ -682,17 +682,30 @@ class TimeBudgetTests(unittest.TestCase):
         settle = control.CONFIRM_SETTLE_ATTEMPTS * (
             exchange + control.CONFIRM_SETTLE_WAIT_SECONDS
         )
-        stop_all_envelope = 4 * exchange + settle
+        prime_settle = control.PRIME_CONFIRM_SETTLE_ATTEMPTS * (
+            exchange + control.PRIME_CONFIRM_SETTLE_WAIT_SECONDS
+        )
+        stop_all_envelope = 4 * exchange + prime_settle
         set_envelope = 4 * exchange + settle + accept + 2 * exchange
         prime_envelope = (
-            2 * exchange + settle + accept + stop_all_envelope
+            2 * exchange + prime_settle + accept + stop_all_envelope
         )
         self.assertLess(set_envelope, ipc.OPERATION_DEADLINE_SECONDS)
-        self.assertLess(prime_envelope, ipc.OPERATION_DEADLINE_SECONDS)
+        self.assertLess(
+            prime_envelope,
+            ipc.PRIME_OPERATION_DEADLINE_SECONDS,
+        )
+        self.assertLess(
+            stop_all_envelope + accept,
+            ipc.PRIME_OPERATION_DEADLINE_SECONDS,
+        )
         timeouts = platform.CONTROL_OPERATION_TIMEOUT_SECONDS
         self.assertEqual(set(timeouts), set(ipc.OPERATIONS))
         self.assertGreater(timeouts["set"], ipc.OPERATION_DEADLINE_SECONDS)
-        self.assertGreater(timeouts["prime"], ipc.OPERATION_DEADLINE_SECONDS)
+        self.assertGreater(
+            timeouts["prime"],
+            ipc.PRIME_OPERATION_DEADLINE_SECONDS,
+        )
         self.assertGreater(timeouts["status"], exchange)
         self.assertGreater(timeouts["stop"], 2 * exchange + accept)
         self.assertGreater(timeouts["stop-all"], stop_all_envelope + accept)

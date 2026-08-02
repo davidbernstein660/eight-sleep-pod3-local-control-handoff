@@ -940,17 +940,11 @@ class ControllerTests(unittest.TestCase):
         self,
     ) -> None:
         idle = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        confirm_polls = 1 + control.PRIME_CONFIRM_SETTLE_ATTEMPTS
         fake = FakeFrank(
-            [
-                b"ok",
-                idle,
-                idle,
-                idle,
-                b"ok",
-                b"ok",
-                b"ok",
-                idle,
-            ]
+            [b"ok"]
+            + [idle] * confirm_polls
+            + [b"ok", b"ok", b"ok", idle]
         )
         try:
             session = control.FrankSession(fake.client)
@@ -962,16 +956,9 @@ class ControllerTests(unittest.TestCase):
                 controller.begin_prime()
             self.assertEqual(
                 fake.requests,
-                [
-                    b"13\n\n",
-                    b"14\n\n",
-                    b"14\n\n",
-                    b"14\n\n",
-                    b"18\n\n",
-                    b"9\n0\n\n",
-                    b"10\n0\n\n",
-                    b"14\n\n",
-                ],
+                [b"13\n\n"]
+                + [b"14\n\n"] * confirm_polls
+                + [b"18\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n"],
             )
         finally:
             fake.close()

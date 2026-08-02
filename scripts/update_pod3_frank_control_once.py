@@ -76,18 +76,18 @@ COMMAND_TIMEOUT_SECONDS: Final = 30.0
 READY_TIMEOUT_SECONDS: Final = 30.0
 STOP_TIMEOUT_SECONDS: Final = 30.0
 JOURNAL_TIMEOUT_SECONDS: Final = 10.0
-STOP_HELPER_TIMEOUT_SECONDS: Final = 30.0
-PRIME_PROBE_TIMEOUT_SECONDS: Final = 150.0
+STOP_HELPER_TIMEOUT_SECONDS: Final = 60.0
+PRIME_PROBE_TIMEOUT_SECONDS: Final = 380.0
 
 # archive basename -> (SHA-256, installed path, installed mode)
 ARTIFACTS: Final = {
     "pod3_frank_local_control.py": (
-        "72944987cdf279649854b99099e6037276cef2f623dd44bbe34ff0308df62dc2",
+        "42daeae853125b4e7f8ca84b424334280b80e951d3f102417a6c80ace029069d",
         APP / "pod3_frank_local_control.py",
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "5c5426790abb45f4b31caad97fd9cf311f327d74a94b3fd49f994f9e157e6010",
+        "e4a0746e46d735f120beb16697683ab21f56b8bd18574103688de1530aefb270",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
@@ -97,12 +97,12 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_control_service.py": (
-        "afaa6f0eba6970c733b235d08847bb35e942d6caecf4146d3c4c9273b8840582",
+        "65d673e2bff394d8ae0d133ab940fd410900110329a2457eb234bcea3a246543",
         APP / "run_pod3_frank_control_service.py",
         0o755,
     ),
     "pod3_frank_mqtt_platform.py": (
-        "880c7a052b29dc3c3b175aa5c08cb700bff4b245b164acaf3a0fb6e612ed8639",
+        "26406cb79cab62551bc76ecbf775a55a9c6eeaa3885cbff1e52c8927d3f14288",
         APP / "pod3_frank_mqtt_platform.py",
         0o755,
     ),
@@ -127,7 +127,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "stop_pod3_frank_control_once.py": (
-        "4a3d922c47ff1c4b3c82d72855fce6c7a10d5e1ea5e6118cf947d8eed1002872",
+        "ec2b22393d4f0a0986aa454398eac9047da6ee81f4da43177902f9e573868917",
         APP / "stop_pod3_frank_control_once.py",
         0o755,
     ),
@@ -140,12 +140,14 @@ BASELINES: Final = {
         {
             "cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d",
             "03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f",
+            "72944987cdf279649854b99099e6037276cef2f623dd44bbe34ff0308df62dc2",
         }
     ),
     APP / "pod3_frank_control_ipc.py": frozenset(
         {
             "bfb19989f33e6ad6dc3c9b5d9e16fa91a91be65d4e006f7ca309d3c1cf8021bf",
             "cb4aea1797b4bbab55146711f688edba38324cc6030dd8f22a1a622f81628f8c",
+            "5c5426790abb45f4b31caad97fd9cf311f327d74a94b3fd49f994f9e157e6010",
         }
     ),
     APP / "pod3_frank_control_runtime.py": frozenset(
@@ -155,10 +157,14 @@ BASELINES: Final = {
         {
             "e83f621009965e2efbc366ebf3a887fe4229dd525b0281a3f7069340d392608f",
             "96cc9109090984d9f02e17d699f5c79a5ec478cb60b6fcfb9d00c4b70b5b1702",
+            "afaa6f0eba6970c733b235d08847bb35e942d6caecf4146d3c4c9273b8840582",
         }
     ),
     APP / "pod3_frank_mqtt_platform.py": frozenset(
-        {"8754119d2ba97992579054ee666cc608c99d11a954f934a6f1db657ed384ee6e"}
+        {
+            "8754119d2ba97992579054ee666cc608c99d11a954f934a6f1db657ed384ee6e",
+            "880c7a052b29dc3c3b175aa5c08cb700bff4b245b164acaf3a0fb6e612ed8639",
+        }
     ),
     APP / "pod3_frank_mqtt_contract.py": frozenset(
         {"14cc9a85d5c35bfdf7b4aaf05dfee79371a1d6a281f40da0fa0d915720d0ae97"}
@@ -173,7 +179,10 @@ BASELINES: Final = {
         }
     ),
     APP / "stop_pod3_frank_control_once.py": frozenset(
-        {"549e2e77e5f7d0e9c9ecbf1db1345712ab7f17b819bf9b1d1415133515528d07"}
+        {
+            "549e2e77e5f7d0e9c9ecbf1db1345712ab7f17b819bf9b1d1415133515528d07",
+            "4a3d922c47ff1c4b3c82d72855fce6c7a10d5e1ea5e6118cf947d8eed1002872",
+        }
     ),
 }
 

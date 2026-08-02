@@ -42,6 +42,13 @@ PRIME_LIVENESS_SECONDS: Final = 25
 # Twenty-five seconds bounds that envelope while staying below the
 # 30-second MCU lease and the 40-second armed deadline.
 OPERATION_DEADLINE_SECONDS: Final = 25
+# Prime operations get their own uncertain deadline: the priming flag can
+# lag a full internal status refresh cycle, so prime confirmation and the
+# prime-clearing side of stop-all carry an extended bounded settle whose
+# worst case does not fit the thermal deadline.  Prime is attended,
+# pump-only actuation with no MCU lease to order against; the independent
+# watchdog still bounds an unresponsive service at this deadline.
+PRIME_OPERATION_DEADLINE_SECONDS: Final = 90
 STATUS_POLL_SECONDS: Final = 5
 OPERATIONS: Final = frozenset({"prime", "set", "status", "stop", "stop-all"})
 # ``native-*`` values are fixed identity-free classifications of one failed

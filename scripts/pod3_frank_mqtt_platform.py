@@ -43,11 +43,11 @@ MAX_CONFIG_BYTES: Final = 4096
 # reports a false IPC failure while the service is still legitimately
 # working — the exact defect behind the first commissioning failure.
 CONTROL_OPERATION_TIMEOUT_SECONDS: Final = {
-    "prime": 30.0,
+    "prime": 95.0,
     "set": 30.0,
     "status": 6.0,
     "stop": 12.0,
-    "stop-all": 20.0,
+    "stop-all": 45.0,
 }
 IPC_FAILURE_REASONS: Final = frozenset(
     {

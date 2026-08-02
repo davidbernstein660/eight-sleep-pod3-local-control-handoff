@@ -93,3 +93,33 @@ This note records offline work only.  It grants no power, SSH, service,
 UART, I2C, broker, or Home Assistant authority.  The update transaction
 requires fresh owner authorization from a confirmed cold power-off, and
 the HA-side ACL extension is a separate owner-approved broker change.
+
+## Live Result 2026-08-02: First Update Attempt And Prime-Lag Repair
+
+The first authorized update run failed in its staging bootstrap in about
+two seconds: the wrapper's archive omitted the explicit payload directory
+member, so tar auto-created it with umask permissions and the exact 0700
+metadata gate failed closed before the transaction ran.  Repaired at
+`faabf7f` (explicit root-owned 0700 payload member, USTAR format, and a
+host-side remote-exit line for future discrimination).
+
+The second authorized run executed fully and returned exactly:
+`FRANK_CONTROL_UPDATE_FAILURE=prime-start-native-prime-confirm-mismatch`
+with install/restart/final-stop/evidence all pass and the recovery stop
+confirmed.  Decoded: Frank accepted native command 13 inside the exchange
+deadline, but the `priming` flag never appeared in status within the
+~1-second confirmation settle; the service stopped everything and stayed
+healthy.  The ten updated artifacts are therefore now installed on the
+Pod; only the prime validation failed.
+
+Repair: prime confirmation (and the prime-clearing side of stop-all) now
+uses a prime-specific bounded settle of ten one-second polls, covering a
+full internal Frank/Frozen status refresh cycle.  Prime operations carry
+their own uncertain watchdog deadline (`PRIME_OPERATION_DEADLINE_SECONDS`
+= 90) so the extended envelope, including a worst-case internal recovery,
+never trips the e-stop mid-recovery; thermal deadlines are unchanged and
+the full ordering remains test-enforced.  Client deadlines: prime 95 s,
+stop-all 45 s (stop helper matching).  If the next attempt still reports
+`prime-start-native-prime-confirm-mismatch`, the lag hypothesis is
+refuted and command 13 must be considered gated or differently
+implemented in this firmware — a research question, not a retry.

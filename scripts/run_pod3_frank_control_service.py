@@ -37,6 +37,7 @@ from pod3_frank_control_ipc import (
     MINIMUM_SET_INTERVAL_SECONDS,
     OPERATION_DEADLINE_SECONDS,
     PRIME_LIVENESS_SECONDS,
+    PRIME_OPERATION_DEADLINE_SECONDS,
     STATUS_POLL_SECONDS,
     ControlRequest,
     FrankControlIpcError,
@@ -392,8 +393,13 @@ class ControlCoordinator:
     def _operation_deadline(self, now: int) -> int:
         return now + OPERATION_DEADLINE_SECONDS * 1000
 
-    def _begin_uncertain(self, now: int) -> None:
-        self._writer.write(UNCERTAIN, self._operation_deadline(now))
+    def _begin_uncertain(
+        self,
+        now: int,
+        *,
+        deadline_seconds: int = OPERATION_DEADLINE_SECONDS,
+    ) -> None:
+        self._writer.write(UNCERTAIN, now + deadline_seconds * 1000)
 
     def _record_confirmed(
         self,
@@ -482,7 +488,10 @@ class ControlCoordinator:
                 and now < self._active_deadline_ms
             ):
                 raise FrankControlBusy("thermal-active")
-            self._begin_uncertain(now)
+            self._begin_uncertain(
+                now,
+                deadline_seconds=PRIME_OPERATION_DEADLINE_SECONDS,
+            )
             if (
                 self._prime_deadline_ms != 0
                 and now < self._prime_deadline_ms
@@ -571,8 +580,16 @@ class ControlCoordinator:
             )
             self._last_set_ms = confirmed_at
             return result
+        prime_owned = (
+            self._prime_deadline_ms != 0 and now < self._prime_deadline_ms
+        )
+        stop_deadline = (
+            PRIME_OPERATION_DEADLINE_SECONDS
+            if prime_owned
+            else OPERATION_DEADLINE_SECONDS
+        )
         if request.operation == "stop":
-            self._begin_uncertain(now)
+            self._begin_uncertain(now, deadline_seconds=stop_deadline)
             status = self._manager.stop_side(request.side)
             return self._record_confirmed(
                 status,
@@ -580,7 +597,7 @@ class ControlCoordinator:
                 new_client_lease=False,
             )
         if request.operation == "stop-all":
-            self._begin_uncertain(now)
+            self._begin_uncertain(now, deadline_seconds=stop_deadline)
             status = self._manager.stop_all()
             return self._record_confirmed(
                 status,

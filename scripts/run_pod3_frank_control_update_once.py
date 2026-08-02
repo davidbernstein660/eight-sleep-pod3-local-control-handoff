@@ -35,11 +35,11 @@ REPOSITORY_ROOT: Final = pathlib.Path(__file__).resolve().parents[1]
 SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
-SSH_BOUNDARY_SOURCE_SHA256: Final = "045cd979a42a1dd9b29cd83ab344d0a8e5d3def73eaf2f0e699fb806b11e1988"
+SSH_BOUNDARY_SOURCE_SHA256: Final = "417757f40e11888686c79e451441d4848325f28ee9e7711807516116dbaef35c"
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/update_pod3_frank_control_once.py"
 )
-TRANSACTION_SHA256: Final = "709eb44337f11e4fbb191e6b98d72d9e6fdacf3319649145a98b7ee2e09d8543"
+TRANSACTION_SHA256: Final = "a8e985f1180549529bd74e966940ce77a64e09a2568e6536704fd15ef6854cc4"
 
 REMOTE_STAGE: Final = "/run/eight-local-control-update-stage"
 REMOTE_TRANSACTION: Final = "/run/eight-local-control-update-once.py"
@@ -48,9 +48,9 @@ TRANSACTION_MEMBER: Final = "update-pod3-frank-control-once.py"
 MAX_SOURCE_BYTES: Final = 256 * 1024
 MAX_ARCHIVE_BYTES: Final = 2 * 1024 * 1024
 MAX_REMOTE_OUTPUT_BYTES: Final = 32 * 1024
-REMOTE_TRANSACTION_TIMEOUT_SECONDS: Final = 420
+REMOTE_TRANSACTION_TIMEOUT_SECONDS: Final = 600
 REMOTE_KILL_AFTER_SECONDS: Final = 60
-SSH_TIMEOUT_SECONDS: Final = 540.0
+SSH_TIMEOUT_SECONDS: Final = 720.0
 
 ALLOWLISTED_REMOTE_LINE: Final = re.compile(
     rb"FRANK_CONTROL_UPDATE_[A-Z0-9_]+=[a-z0-9-]+\n"

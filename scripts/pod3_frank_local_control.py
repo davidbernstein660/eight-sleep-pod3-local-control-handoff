@@ -65,6 +65,13 @@ CONFIRM_MISMATCH_FIELDS: Final = frozenset({"both", "duration", "level"})
 # uncertain watchdog deadline.
 CONFIRM_SETTLE_ATTEMPTS: Final = 2
 CONFIRM_SETTLE_WAIT_SECONDS: Final = 0.5
+# The priming flag lags far behind thermal state: one live run proved that
+# a ~1-second window after an accepted command 13 never observed it.  Prime
+# is attended, pump-only actuation with no MCU lease, so its confirmation
+# (and the matching stop-side clearing) gets a longer bounded window that
+# covers one full internal Frank/Frozen status refresh cycle.
+PRIME_CONFIRM_SETTLE_ATTEMPTS: Final = 10
+PRIME_CONFIRM_SETTLE_WAIT_SECONDS: Final = 1.0
 
 PROTOCOL_ERROR_REASONS: Final = frozenset(
     {
@@ -748,14 +755,30 @@ class FrankController:
                 and observed.seconds_remaining_right == 0
             )
 
-        # The prime flag, like an arming lease, can briefly lag the accepted
-        # stop in Frank's cached status.  The bounded settle re-reads before
-        # this negative command is declared ambiguous.
+        # The prime flag, like an arming lease, can lag the accepted stop in
+        # Frank's cached status — and it lags much longer than thermal
+        # state.  When priming is the only unmet condition the settle uses
+        # the extended prime window; otherwise the short thermal settle.
         settles_left = CONFIRM_SETTLE_ATTEMPTS
-        while not stopped(status) and settles_left > 0:
-            settles_left -= 1
+        prime_settles_left = PRIME_CONFIRM_SETTLE_ATTEMPTS
+        while not stopped(status):
+            only_prime_unmet = (
+                status.priming
+                and status.seconds_remaining_left == 0
+                and status.seconds_remaining_right == 0
+            )
+            if only_prime_unmet:
+                if prime_settles_left <= 0:
+                    break
+                prime_settles_left -= 1
+                wait_seconds = PRIME_CONFIRM_SETTLE_WAIT_SECONDS
+            else:
+                if settles_left <= 0:
+                    break
+                settles_left -= 1
+                wait_seconds = CONFIRM_SETTLE_WAIT_SECONDS
             try:
-                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                self._wait(wait_seconds)
                 status = self.status()
             except BaseException as error:
                 send_errors.append(error)
@@ -792,10 +815,10 @@ class FrankController:
             if on_stage is not None:
                 on_stage(PRIME_STAGES[1])
             status = self.status()
-            settles_left = CONFIRM_SETTLE_ATTEMPTS
+            settles_left = PRIME_CONFIRM_SETTLE_ATTEMPTS
             while not status.priming and settles_left > 0:
                 settles_left -= 1
-                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                self._wait(PRIME_CONFIRM_SETTLE_WAIT_SECONDS)
                 status = self.status()
         except BaseException as operation_error:
             try:

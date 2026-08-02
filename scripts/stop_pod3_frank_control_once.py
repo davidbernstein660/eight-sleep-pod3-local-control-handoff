@@ -65,7 +65,7 @@ def stop_if_needed(*, expected_uid: int = 0, expected_gid: int = 0) -> None:
         # deadline).  The client deadline must exceed that envelope or this
         # helper reports a false failure while the service is still
         # stopping.
-        connection.settimeout(20.0)
+        connection.settimeout(45.0)
         connection.connect(os.fspath(DEFAULT_CONTROL_SOCKET_PATH))
         connection.sendall(encode_request(ControlRequest("stop-all")))
         response = parse_response(_read_response(connection))
