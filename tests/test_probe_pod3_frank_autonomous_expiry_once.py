@@ -248,8 +248,11 @@ class ExpiryProbeTests(unittest.TestCase):
 
     def test_constants_preserve_watchdog_margin(self) -> None:
         self.assertEqual(probe.PROBE_LEVEL, 1)
-        self.assertEqual(probe.FIXED_LEASE_SECONDS, 30)
-        self.assertEqual(probe.CLIENT_LIVENESS_SECONDS, 40)
+        self.assertLessEqual(probe.FIXED_LEASE_SECONDS, 900)
+        self.assertGreater(
+            probe.CLIENT_LIVENESS_SECONDS,
+            probe.FIXED_LEASE_SECONDS,
+        )
         self.assertLess(
             probe.EXPIRY_DEADLINE_SECONDS,
             probe.CLIENT_LIVENESS_SECONDS,

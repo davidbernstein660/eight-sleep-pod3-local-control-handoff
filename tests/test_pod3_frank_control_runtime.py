@@ -150,6 +150,7 @@ class FrankControlRuntimeTests(unittest.TestCase):
             public,
             {
                 "begin_prime",
+                "renew_side_level",
                 "close",
                 "set_side_level",
                 "status",

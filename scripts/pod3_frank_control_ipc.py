@@ -20,11 +20,17 @@ DEFAULT_CONTROL_SOCKET_PATH: Final = pathlib.Path(
 IPC_SCHEMA: Final = 1
 MAX_REQUEST_BYTES: Final = 256
 MAX_RESPONSE_BYTES: Final = 512
-FIXED_LEASE_SECONDS: Final = 30
+# The 30-second commissioning lease proved autonomous expiry but leaves
+# routine use fragile: any renewal gap over one lease turns the bed off.
+# Production uses a 120-second lease renewed every 30 seconds, so ordinary
+# adapter or broker blips are survived while total software death still
+# ends actuation autonomously within two minutes — inside the reviewed
+# 900-second release-1 ceiling.
+FIXED_LEASE_SECONDS: Final = 120
 # This deadline is deliberately longer than the MCU lease.  If renewal stops,
 # Frozen gets one bounded opportunity to expire autonomously; the independent
 # watchdog then trips ten seconds later if confirmed idle state never arrives.
-CLIENT_LIVENESS_SECONDS: Final = 40
+CLIENT_LIVENESS_SECONDS: Final = 130
 MINIMUM_SET_INTERVAL_SECONDS: Final = 5
 MINIMUM_PRIME_INTERVAL_SECONDS: Final = 5
 # Prime has no MCU-side auto-expiry: native command 13 takes no duration.

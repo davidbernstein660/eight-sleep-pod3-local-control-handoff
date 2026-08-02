@@ -7,8 +7,8 @@ first requires a fully inactive, water-level-OK status, sends one set request,
 then sends status requests only.  Status cannot renew the lease.
 
 Success requires a non-increasing countdown that reaches a fully inactive
-status within 36 seconds.  The independent watchdog remains armed at its
-40-second deadline.  Any failure attempts the fixed stop-all request and
+status within six seconds past the fixed lease.  The independent watchdog
+remains armed at the client-liveness deadline throughout.  Any failure attempts the fixed stop-all request and
 reports only a bounded reason and whether that recovery stop was confirmed.
 """
 
@@ -35,7 +35,7 @@ from pod3_frank_mqtt_platform import (
 PROBE_SIDE: Final = Side.LEFT
 PROBE_LEVEL: Final = 1
 POLL_SECONDS: Final = 1.0
-EXPIRY_DEADLINE_SECONDS: Final = 36.0
+EXPIRY_DEADLINE_SECONDS: Final = float(FIXED_LEASE_SECONDS + 6)
 # ``set-native-*`` mirrors the privileged service's fixed ``native-*`` error
 # vocabulary: the stage names the exact native exchange that failed and the
 # suffix names the fixed failure class.  ``set-ipc-timeout``/``set-ipc-closed``
@@ -186,7 +186,7 @@ def _run_expiry_probe(
                 "FRANK_EXPIRY_RECOVERY_STOP_SENT": "no",
                 "FRANK_EXPIRY_SIDE": "left",
                 "FRANK_EXPIRY_STATUS": "pass",
-                "FRANK_EXPIRY_WATCHDOG_MARGIN": "before-forty-seconds",
+                "FRANK_EXPIRY_WATCHDOG_MARGIN": "before-liveness-deadline",
             }
         previous = current
     raise FrankExpiryProbeError("expiry-not-observed")

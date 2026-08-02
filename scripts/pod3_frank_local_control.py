@@ -433,6 +433,31 @@ def side_level_plan(
     )
 
 
+def side_renew_plan(side: Side, lease_seconds: int) -> ControlPlan:
+    """Extend an already-confirmed finite lease without interrupting it.
+
+    The fresh-set plan deliberately passes through duration zero so a
+    partial sequence fails toward off — but re-running that plan as a
+    periodic renewal stops and restarts the thermal plant on every cycle,
+    which keeps the TEC pinned at the bottom of its ramp.  A renewal of an
+    already-confirmed target therefore only reloads the countdown; the
+    caller must have confirmed the active target first and must fall back
+    to the full plan when confirmation no longer matches.
+    """
+
+    _require_side(side)
+    lease_seconds = _require_plain_int(lease_seconds, "lease_seconds")
+    if not 1 <= lease_seconds <= MAX_CONTROL_LEASE_SECONDS:
+        raise ValueError(
+            f"lease_seconds must be between 1 and {MAX_CONTROL_LEASE_SECONDS}"
+        )
+    return ControlPlan(
+        name=f"{side.value}_renew",
+        requests=(duration_request(side, lease_seconds),),
+        deadline_seconds=lease_seconds,
+    )
+
+
 def side_stop_plan(side: Side) -> ControlPlan:
     _require_side(side)
     return ControlPlan(
@@ -883,6 +908,90 @@ class FrankController:
                 self._send_control(request)
             if on_stage is not None:
                 on_stage(SET_STAGES[-1])
+            status = self.status()
+        except BaseException as operation_error:
+            try:
+                self.stop_side(side)
+            except BaseException as stop_error:
+                raise FrankRecoveryUnconfirmedError(
+                    f"{side.value} stop could not be confirmed "
+                    "after a control failure"
+                ) from stop_error
+            raise operation_error.with_traceback(operation_error.__traceback__)
+
+        def unconfirmed_field(observed: FrankStatus) -> str | None:
+            level_confirmed = observed.target_level(side) == level
+            remaining = observed.seconds_remaining(side)
+            duration_confirmed = 0 < remaining <= lease_seconds
+            if level_confirmed and duration_confirmed:
+                return None
+            if level_confirmed:
+                return "duration"
+            if duration_confirmed:
+                return "level"
+            return "both"
+
+        mismatch = unconfirmed_field(status)
+        settles_left = CONFIRM_SETTLE_ATTEMPTS
+        while mismatch is not None and settles_left > 0:
+            settles_left -= 1
+            try:
+                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                status = self.status()
+            except BaseException as operation_error:
+                try:
+                    self.stop_side(side)
+                except BaseException as stop_error:
+                    raise FrankRecoveryUnconfirmedError(
+                        f"{side.value} stop could not be confirmed "
+                        "after a control failure"
+                    ) from stop_error
+                raise operation_error.with_traceback(
+                    operation_error.__traceback__
+                )
+            mismatch = unconfirmed_field(status)
+        if mismatch is not None:
+            try:
+                self.stop_side(side)
+            except BaseException as stop_error:
+                raise FrankRecoveryUnconfirmedError(
+                    f"{side.value} stop could not be confirmed "
+                    "after failed lease confirmation"
+                ) from stop_error
+            raise FrankLeaseNotConfirmedError(
+                f"{side.value} did not confirm the requested finite lease; "
+                "stop was confirmed",
+                mismatch=mismatch,
+            )
+        return status
+
+    def renew_side_level(
+        self,
+        side: Side,
+        level: int,
+        lease_seconds: int,
+        *,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> FrankStatus:
+        """Reload the countdown of an already-confirmed active lease.
+
+        The caller asserts the side was last confirmed active at exactly
+        ``level``.  Only the duration command is sent, so the firmware's
+        thermal regulation continues uninterrupted.  If confirmation then
+        shows a different target or an inactive side, the recovery stop is
+        performed and :class:`FrankLeaseNotConfirmedError` is raised so
+        the caller re-issues a full fresh set on its next request.
+        """
+
+        if on_stage is not None and not callable(on_stage):
+            raise TypeError("on_stage must be callable")
+        plan = side_renew_plan(side, lease_seconds)
+        try:
+            if on_stage is not None:
+                on_stage("lease")
+            self._send_control(plan.requests[0])
+            if on_stage is not None:
+                on_stage("confirm")
             status = self.status()
         except BaseException as operation_error:
             try:

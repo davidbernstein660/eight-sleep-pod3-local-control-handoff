@@ -66,6 +66,21 @@ class FrankControlConnectionManager:
     def stop_all(self) -> FrankStatus:
         return self._controller.stop_all()
 
+    def renew_side_level(
+        self,
+        side: Side,
+        level: int,
+        lease_seconds: int,
+        *,
+        on_stage=None,
+    ) -> FrankStatus:
+        return self._controller.renew_side_level(
+            side,
+            level,
+            lease_seconds,
+            on_stage=on_stage,
+        )
+
     def begin_prime(self, *, on_stage=None) -> FrankStatus:
         return self._controller.begin_prime(on_stage=on_stage)
 

@@ -216,3 +216,37 @@ Repair (this candidate):
 
 Deployment of this candidate requires one authorized update transaction;
 until then the installed stack retains the power-cycle recovery gap.
+
+## Steady-State Operation Repair 2026-08-02 (Owner Field Sweep)
+
+Owner observations during first routine thermal use exposed that the
+commissioning-grade set sequence had been reused unmodified as the
+steady-state renewal: every 30-second lease renewal re-ran the full
+fail-toward-off plan, whose leading duration-zero stopped the side before
+re-arming it.  The thermal plant was therefore interrupted every ten
+seconds — pumps audibly cycling in bursts, the TEC pinned at the bottom
+of its ramp (~20 W total draw versus the historical 200–300 W at high
+demand), and the load-following rear fan never engaging.
+
+Repairs:
+
+- Renewals of an already-confirmed identical target now send only the
+  duration command (`side_renew_plan` / `renew_side_level`), so firmware
+  regulation runs uninterrupted; any confirmation drift falls back to
+  the full fail-toward-off fresh-set sequence, and a mismatched renewal
+  still performs the confirmed recovery stop.
+- The commissioning-sized 30-second lease with 10-second renewals leaves
+  routine use one blip away from a cold bed; production now uses a
+  120-second lease renewed every 30 seconds
+  (`FIXED_LEASE_SECONDS`/`CLIENT_LIVENESS_SECONDS` 120/130, adapter
+  renewal 30 s), inside the reviewed 900-second release-1 ceiling.  The
+  120-second autonomous expiry uses the same proven countdown mechanism
+  as the validated 30-second expiry; the expiry probe tracks the lease
+  constant and its watchdog-margin line is renamed
+  `before-liveness-deadline` in lockstep with the commissioning
+  transaction's expected multiset.
+
+Expected field effect after deployment: continuous pump operation at a
+held setpoint, TEC power ramping to demand (hundreds of watts at high
+delta), rear fan engaging under load, and survival of renewal gaps up to
+ninety seconds.

@@ -92,6 +92,8 @@ class FakeManager:
         self.stop_all_result = make_status()
         self.set_error = None
         self.fail_at_stage = None
+        self.renew_result = self.set_result
+        self.renew_error = None
         self.prime_result = make_status(priming=True)
         self.prime_error = None
 
@@ -109,6 +111,15 @@ class FakeManager:
         if self.set_error is not None:
             raise self.set_error
         return self.set_result
+
+    def renew_side_level(self, side, level, lease_seconds, *, on_stage=None):
+        self.events.append(("renew", side, level, lease_seconds))
+        if on_stage is not None:
+            on_stage("lease")
+            on_stage("confirm")
+        if self.renew_error is not None:
+            raise self.renew_error
+        return self.renew_result
 
     def stop_side(self, side):
         self.events.append(("stop", side))
@@ -218,20 +229,69 @@ class ControlCoordinatorTests(unittest.TestCase):
                     -1,
                     ipc.FIXED_LEASE_SECONDS,
                 ),
-                ("state", state.ARMED, 50010),
+                (
+                    "state",
+                    state.ARMED,
+                    10010 + ipc.CLIENT_LIVENESS_SECONDS * 1000,
+                ),
             ],
         )
-        self.assertEqual(status.seconds_remaining_left, 30)
-        self.assertEqual(writer.current.state, state.ARMED)
         self.assertEqual(
+            status.seconds_remaining_left,
             ipc.FIXED_LEASE_SECONDS,
-            30,
-            "the release ceiling is not the normal renewal value",
         )
+        self.assertEqual(writer.current.state, state.ARMED)
+        self.assertLessEqual(ipc.FIXED_LEASE_SECONDS, 900)
+
+    def test_confirmed_identical_target_renews_without_interruption(
+        self,
+    ) -> None:
+        coordinator, manager, _writer, events = self._coordinator(
+            (10000, 10010, 20000, 20010, 30000, 30010)
+        )
+        coordinator.handle(
+            ipc.ControlRequest("set", side=control.Side.LEFT, level=-1)
+        )
+        events.clear()
+        coordinator.handle(
+            ipc.ControlRequest("set", side=control.Side.LEFT, level=-1)
+        )
+        kinds = [event[0] for event in events]
+        self.assertIn("renew", kinds)
+        self.assertNotIn("set", kinds)
+        # A different level must fall back to the full fail-toward-off plan.
+        manager.set_result = make_status(
+            left=ipc.FIXED_LEASE_SECONDS,
+            target_left=-5,
+        )
+        events.clear()
+        coordinator.handle(
+            ipc.ControlRequest("set", side=control.Side.LEFT, level=-5)
+        )
+        kinds = [event[0] for event in events]
+        self.assertIn("set", kinds)
+        self.assertNotIn("renew", kinds)
+
+    def test_renewal_never_runs_for_an_inactive_or_primed_side(self) -> None:
+        coordinator, manager, _writer, events = self._coordinator(
+            (10000, 10010)
+        )
+        # No prior confirmed active state: the first set is always full.
+        coordinator.handle(
+            ipc.ControlRequest("set", side=control.Side.LEFT, level=-1)
+        )
+        kinds = [event[0] for event in events]
+        self.assertIn("set", kinds)
+        self.assertNotIn("renew", kinds)
 
     def test_poll_never_renews_client_liveness(self) -> None:
         coordinator, manager, writer, events = self._coordinator(
-            (10000, 10010, 20000, 50010)
+            (
+                10000,
+                10010,
+                20000,
+                10010 + ipc.CLIENT_LIVENESS_SECONDS * 1000,
+            )
         )
         coordinator.handle(
             ipc.ControlRequest(
@@ -272,7 +332,10 @@ class ControlCoordinatorTests(unittest.TestCase):
                 level=-1,
             )
         )
-        self.assertEqual(writer.current.deadline_monotonic_ms, 50010)
+        self.assertEqual(
+            writer.current.deadline_monotonic_ms,
+            10010 + ipc.CLIENT_LIVENESS_SECONDS * 1000,
+        )
         manager.status_result = make_status()
         coordinator.poll()
         self.assertEqual(writer.current.state, state.IDLE)

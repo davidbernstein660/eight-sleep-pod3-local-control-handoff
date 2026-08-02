@@ -376,6 +376,7 @@ class ControlCoordinator:
         self._last_set_ms = None
         self._prime_deadline_ms = 0
         self._last_prime_ms = None
+        self._last_status: FrankStatus | None = None
         existing = self._writer.current
         if existing is not None and existing.state not in SAFE_STATES:
             # A prior process died while actuation was possibly live.  Keep
@@ -448,6 +449,7 @@ class ControlCoordinator:
             or status.seconds_remaining_left > 0
             or status.seconds_remaining_right > 0
         )
+        self._last_status = status
         if not active:
             self._active_deadline_ms = 0
             self._prime_deadline_ms = 0
@@ -584,6 +586,19 @@ class ControlCoordinator:
                 and now < self._prime_deadline_ms
             ):
                 raise FrankControlBusy("prime-active")
+            # A renewal of an already-confirmed identical target only
+            # reloads the countdown, so the firmware's thermal regulation
+            # is never interrupted; every other request keeps the full
+            # fail-toward-off fresh-set sequence.
+            renewal = (
+                self._active_deadline_ms != 0
+                and now < self._active_deadline_ms
+                and self._last_status is not None
+                and not self._last_status.priming
+                and self._last_status.target_level(request.side)
+                == request.level
+                and self._last_status.seconds_remaining(request.side) > 0
+            )
             self._begin_uncertain(now)
             stage_seen = [SET_STAGES[0]]
 
@@ -591,12 +606,20 @@ class ControlCoordinator:
                 stage_seen[0] = name
 
             try:
-                status = self._manager.set_side_level(
-                    request.side,
-                    request.level,
-                    FIXED_LEASE_SECONDS,
-                    on_stage=observe_stage,
-                )
+                if renewal:
+                    status = self._manager.renew_side_level(
+                        request.side,
+                        request.level,
+                        FIXED_LEASE_SECONDS,
+                        on_stage=observe_stage,
+                    )
+                else:
+                    status = self._manager.set_side_level(
+                        request.side,
+                        request.level,
+                        FIXED_LEASE_SECONDS,
+                        on_stage=observe_stage,
+                    )
             except (
                 FrankControlError,
                 FrankProtocolError,

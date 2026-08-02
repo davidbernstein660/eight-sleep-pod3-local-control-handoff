@@ -127,7 +127,7 @@ class CoordinatorTests(unittest.TestCase):
             ["status", "stop", "stop-all"],
         )
 
-    def test_only_confirmed_set_renews_at_ten_seconds(self) -> None:
+    def test_only_confirmed_set_renews_at_the_fixed_interval(self) -> None:
         coordinator, control, clock = self.make()
         command(coordinator, "left", -10)
         results = coordinator.process_due()
@@ -137,13 +137,13 @@ class CoordinatorTests(unittest.TestCase):
             [request.operation for request in control.calls],
             ["status", "set"],
         )
-        clock.advance(4.999)
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS - 0.001)
         coordinator.process_due()
         self.assertEqual(
             [request.operation for request in control.calls].count("set"),
             1,
         )
-        clock.advance(5.001)
+        clock.advance(0.002)
         coordinator.process_due()
         self.assertEqual(
             [request.operation for request in control.calls].count("set"),
@@ -182,7 +182,7 @@ class CoordinatorTests(unittest.TestCase):
         coordinator.process_due()
         clock.advance(5)
         coordinator.process_due()
-        clock.advance(5)
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS - 5)
         command(coordinator, "right", 11)
         command(coordinator, "right", 12)
         coordinator.process_due()
