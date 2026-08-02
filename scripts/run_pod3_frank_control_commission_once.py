@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "92ed0406f41c8322daebb90e1f19deaeb300c947c296bb2052426595f0034f2e"
+    "bb54f3f96fd12e970901204bec79f59948f4fcd798bb5937963410c5b836339e"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -91,6 +91,14 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"expiry-failed",
             b"finalization-failed",
             b"initial-start-failed",
+            b"initial-start-base-ready",
+            b"initial-start-base-start",
+            b"initial-start-bridge-start",
+            b"initial-start-daemon-reload",
+            b"initial-start-frank-start",
+            b"initial-start-reset-failed",
+            b"initial-start-stack-ready",
+            b"initial-start-watchdog-start",
             b"install-failed",
             b"markers-failed",
             b"mqtt-start-failed",

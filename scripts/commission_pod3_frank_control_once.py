@@ -360,6 +360,19 @@ PREFLIGHT_FAILURE_REASONS: Final = frozenset(
     }
 )
 
+INITIAL_START_FAILURE_REASONS: Final = frozenset(
+    {
+        "base-ready",
+        "base-start",
+        "bridge-start",
+        "daemon-reload",
+        "frank-start",
+        "reset-failed",
+        "stack-ready",
+        "watchdog-start",
+    }
+)
+
 
 class CommissionError(RuntimeError):
     """One fixed commissioning stage failed closed."""
@@ -1099,27 +1112,49 @@ def _arm_markers() -> None:
     _write_marker(ESTOP_MARKER, b"schema=1\npurpose=frank-estop\n")
 
 
+def _initial_systemctl(reason: str, *arguments) -> None:
+    try:
+        _systemctl(*arguments)
+    except CommissionError as error:
+        raise CommissionError(reason) from error
+
+
+def _initial_wait(reason: str, predicate) -> None:
+    try:
+        _wait_until(predicate, READY_TIMEOUT_SECONDS)
+    except CommissionError as error:
+        raise CommissionError(reason) from error
+
+
 def _start_initial_stack(*, resume_after_install: bool) -> None:
-    _systemctl("daemon-reload")
+    _initial_systemctl("daemon-reload", "daemon-reload")
     if resume_after_install:
-        _systemctl("start", RUNTIME, HARDWARE)
-        _wait_until(
+        _initial_systemctl("base-start", "start", RUNTIME, HARDWARE)
+        _initial_wait(
+            "base-ready",
             lambda: (
                 _unit_state(RUNTIME) == ("active", "exited")
                 and _unit_state(HARDWARE) == ("active", "exited")
             ),
-            READY_TIMEOUT_SECONDS,
         )
     elif (
         _unit_state(RUNTIME) != ("active", "exited")
         or _unit_state(HARDWARE) != ("active", "exited")
     ):
         raise CommissionError("read-only-handoff-unavailable")
-    _systemctl("reset-failed", WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
-    _systemctl("start", WATCHDOG)
-    _systemctl("start", BRIDGE)
-    _systemctl("start", FRANK)
-    _wait_until(_stack_ready, READY_TIMEOUT_SECONDS)
+    _initial_systemctl(
+        "reset-failed",
+        "reset-failed",
+        WATCHDOG,
+        BRIDGE,
+        FRANK,
+        MQTT,
+        ESTOP,
+    )
+    _initial_systemctl("watchdog-start", "start", WATCHDOG)
+    _initial_systemctl("bridge-start", "start", BRIDGE)
+    _initial_systemctl("frank-start", "start", FRANK)
+    _initial_wait("stack-ready", _stack_ready)
 
 
 def _start_pair() -> None:
@@ -1557,6 +1592,11 @@ def main() -> int:
             and reason in PREFLIGHT_FAILURE_REASONS
         ):
             summary["failure"] = "preflight-{}".format(reason)
+        elif (
+            summary["last_stage"] == "initial-start"
+            and reason in INITIAL_START_FAILURE_REASONS
+        ):
+            summary["failure"] = "initial-start-{}".format(reason)
         else:
             summary["failure"] = "{}-failed".format(summary["last_stage"])
         summary["status"] = "failed"
