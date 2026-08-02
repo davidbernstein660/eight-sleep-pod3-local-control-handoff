@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "d7a0325046fda2e77ce7bad5a082850c78714a16e0d9212eac89c2319b064082"
+    "1f6ecb51a871a3a7f8bf4fb34dd6738ed3c4d71b671150021d31037b2bf4e39b"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -95,7 +95,20 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"markers-failed",
             b"mqtt-start-failed",
             b"none",
+            b"preflight-activation-present",
+            b"preflight-command-output-oversized",
+            b"preflight-custom-service-active",
             b"preflight-failed",
+            b"preflight-not-root",
+            b"preflight-p3-mounted",
+            b"preflight-required-directory-unavailable",
+            b"preflight-required-directory-unsafe",
+            b"preflight-stock-service-active",
+            b"preflight-stock-service-unmasked",
+            b"preflight-systemd-property-failed",
+            b"preflight-systemd-property-invalid",
+            b"preflight-unexpected-hardware-owner",
+            b"preflight-wrong-root",
             b"read-only-preflight-failed",
             b"restart-recovery-failed",
         }

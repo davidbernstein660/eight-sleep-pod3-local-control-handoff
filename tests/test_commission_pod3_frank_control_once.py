@@ -233,8 +233,19 @@ class TransactionFlowTests(unittest.TestCase):
         self.assertEqual(commission.main(), 1)
         self.assertEqual(self.calls, [])
         self.assertNotIn("remove", self.calls)
-        self.assertEqual(self.summary["failure"], "preflight-failed")
+        self.assertEqual(
+            self.summary["failure"],
+            "preflight-activation-present",
+        )
         self.assertEqual(self.summary["cleanup"], "pass")
+
+    def test_unknown_platform_failure_remains_generic(self) -> None:
+        commission._require_root_platform.side_effect = (
+            commission.CommissionError("unreviewed-reason")
+        )
+        self.assertEqual(commission.main(), 1)
+        self.assertEqual(self.summary["failure"], "preflight-failed")
+        self.assertEqual(self.summary["status"], "failed")
 
     def test_expiry_failure_dispatches_estop_before_stopping(self) -> None:
         commission._probe_expiry.side_effect = commission.CommissionError(

@@ -310,6 +310,24 @@ SUMMARY_KEYS: Final = (
     "watchdog_dispatch",
 )
 
+PREFLIGHT_FAILURE_REASONS: Final = frozenset(
+    {
+        "activation-present",
+        "command-output-oversized",
+        "custom-service-active",
+        "not-root",
+        "p3-mounted",
+        "required-directory-unavailable",
+        "required-directory-unsafe",
+        "stock-service-active",
+        "stock-service-unmasked",
+        "systemd-property-failed",
+        "systemd-property-invalid",
+        "unexpected-hardware-owner",
+        "wrong-root",
+    }
+)
+
 
 class CommissionError(RuntimeError):
     """One fixed commissioning stage failed closed."""
@@ -1355,6 +1373,16 @@ def main() -> int:
         preserve_activation = True
         summary["last_stage"] = "pass"
         summary["status"] = "pass"
+    except CommissionError as error:
+        reason = str(error)
+        if (
+            summary["last_stage"] == "preflight"
+            and reason in PREFLIGHT_FAILURE_REASONS
+        ):
+            summary["failure"] = "preflight-{}".format(reason)
+        else:
+            summary["failure"] = "{}-failed".format(summary["last_stage"])
+        summary["status"] = "failed"
     except BaseException:
         summary["failure"] = "{}-failed".format(summary["last_stage"])
         summary["status"] = "failed"
