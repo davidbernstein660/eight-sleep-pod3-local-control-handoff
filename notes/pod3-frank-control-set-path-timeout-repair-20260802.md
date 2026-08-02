@@ -2,7 +2,56 @@
 
 Date: 2026-08-02
 
-Status: offline candidate; Pod off; no live authority
+Status: repair validated live at the confirmation boundary; one bounded
+follow-up (confirmation settle plus mismatch-field attribution) merged;
+Pod off; no live authority
+
+## Live Result 2026-08-02
+
+One authorized transaction ran from the repaired head.  Every lifecycle
+gate passed again (read-only preflight resumed-pass, install with the new
+baselines, account, broker probe, both e-stop exercises, restart pair,
+start limit, watchdog dispatch), and the expiry stage failed with exactly
+one bounded token and a clean ending:
+
+```text
+FRANK_CONTROL_COMMISSION_FAILURE=expiry-set-native-confirm-mismatch
+FRANK_CONTROL_COMMISSION_STOP=pass
+FRANK_CONTROL_COMMISSION_CLEANUP=pass
+FRANK_CONTROL_COMMISSION_EVIDENCE=retained-bounded
+```
+
+This proves: Frank answered all four native exchanges inside the fixed
+per-exchange deadline (no timeout, no close, no protocol failure); the
+status read immediately after the sequence did not reflect the armed
+lease; the service's internal recovery stop was positively confirmed; the
+service stayed alive and answered the probe; no watchdog trip or e-stop
+cascade occurred.  The aggregate-timeout hypothesis is refuted as the root
+cause, and the two earlier `expiry-set-ipc-failed-stop-unconfirmed`
+results are retroactively explained as this same confirmation mismatch
+hidden by defects 2 and 3.
+
+The remaining hypothesis is that Frank's status document is a cache
+refreshed from the Frozen MCU asynchronously, so an immediate read-back
+lags the accepted state; the pinned reference client never read-back
+confirms synchronously, so it would not observe this.  The follow-up
+below makes the next run decisive between that and a level/duration
+semantics difference, still without exposing any response bytes.
+
+## Follow-Up: Bounded Confirmation Settle And Mismatch Attribution
+
+- `set_side_level` now re-reads the confirmation status up to
+  `CONFIRM_SETTLE_ATTEMPTS` (2) times at `CONFIRM_SETTLE_WAIT_SECONDS`
+  (0.5 s) spacing before failing toward off.  The confirmation predicate
+  is unchanged; only a bounded settle window is added, and the enforced
+  budget ordering still holds (worst-case set envelope ≈19.1 s < 20 s
+  uncertain deadline < 25 s client deadline).
+- A persistent mismatch now names its fixed field:
+  `native-confirm-mismatch-level`, `-duration`, or `-both`, carried
+  through the probe (`set-native-confirm-mismatch-*`), transaction, and
+  host allowlists.  `level` would indicate Frank normalized or rejected
+  the +1 target level; `duration` would indicate the lease countdown is
+  what lags or never arms; `both` would indicate wholesale staleness.
 
 ## Problem
 

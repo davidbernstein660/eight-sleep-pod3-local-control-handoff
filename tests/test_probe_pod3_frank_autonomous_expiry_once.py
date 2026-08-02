@@ -210,7 +210,10 @@ class ExpiryProbeTests(unittest.TestCase):
     ) -> None:
         for token, reason in (
             ("native-lease-timeout", "set-native-lease-timeout"),
-            ("native-confirm-mismatch", "set-native-confirm-mismatch"),
+            (
+                "native-confirm-mismatch-duration",
+                "set-native-confirm-mismatch-duration",
+            ),
             ("native-recovery-failed", "set-native-recovery-failed"),
             ("rate-limited", "lease-not-confirmed"),
         ):

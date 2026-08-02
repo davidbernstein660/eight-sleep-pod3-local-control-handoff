@@ -64,7 +64,9 @@ ERRORS: Final = frozenset(
         "native-confirm-closed",
         "native-confirm-io",
         "native-confirm-protocol",
-        "native-confirm-mismatch",
+        "native-confirm-mismatch-both",
+        "native-confirm-mismatch-duration",
+        "native-confirm-mismatch-level",
         "native-recovery-failed",
         "native-failed",
     }

@@ -55,6 +55,15 @@ _OPTIONAL_STATUS_KEYS: Final = frozenset({"doubleTap", "tripleTap", "quadTap"})
 
 TRANSPORT_ERROR_REASONS: Final = frozenset({"closed", "io", "timeout"})
 SET_STAGES: Final = ("duration-zero", "level", "lease", "confirm")
+CONFIRM_MISMATCH_FIELDS: Final = frozenset({"both", "duration", "level"})
+# Frank's status document is a cache refreshed from the Frozen MCU
+# asynchronously, so the status read immediately after a control sequence
+# can lag the accepted state.  A bounded settle re-reads the confirmation a
+# fixed number of times before the sequence fails toward off.  The count and
+# spacing are sized so the worst-case set envelope stays inside the
+# uncertain watchdog deadline.
+CONFIRM_SETTLE_ATTEMPTS: Final = 2
+CONFIRM_SETTLE_WAIT_SECONDS: Final = 0.5
 
 PROTOCOL_ERROR_REASONS: Final = frozenset(
     {
@@ -117,7 +126,21 @@ class FrankLeaseNotConfirmedError(FrankControlError):
 
     Raised only after the recovery stop was positively confirmed, so the
     actuator state is known-stopped when this error is observed.
+    ``mismatch`` names the fixed unconfirmed field: ``level`` when the
+    target level did not match, ``duration`` when the finite lease did not
+    match, and ``both`` otherwise.
     """
+
+    def __init__(self, message: str, *, mismatch: str = "both") -> None:
+        if (
+            type(mismatch) is not str
+            or mismatch not in CONFIRM_MISMATCH_FIELDS
+        ):
+            raise ValueError(
+                "mismatch field is outside the fixed allowlist"
+            )
+        self.mismatch = mismatch
+        super().__init__(message)
 
 
 class FrankRecoveryUnconfirmedError(FrankControlError):
@@ -655,10 +678,18 @@ class FrankSession:
 class FrankController:
     """Small high-level wrapper with finite leases and fail-toward-off order."""
 
-    def __init__(self, session_provider: Callable[[], FrankSession]) -> None:
+    def __init__(
+        self,
+        session_provider: Callable[[], FrankSession],
+        *,
+        wait: Callable[[float], None] = time.sleep,
+    ) -> None:
         if not callable(session_provider):
             raise TypeError("session_provider must be callable")
+        if not callable(wait):
+            raise TypeError("wait must be callable")
         self._session_provider = session_provider
+        self._wait = wait
 
     def _session(self) -> FrankSession:
         session = self._session_provider()
@@ -750,12 +781,39 @@ class FrankController:
                     "after a control failure"
                 ) from stop_error
             raise operation_error.with_traceback(operation_error.__traceback__)
-        remaining = status.seconds_remaining(side)
-        confirmed = (
-            status.target_level(side) == level
-            and 0 < remaining <= lease_seconds
-        )
-        if not confirmed:
+
+        def unconfirmed_field(observed: FrankStatus) -> str | None:
+            level_confirmed = observed.target_level(side) == level
+            remaining = observed.seconds_remaining(side)
+            duration_confirmed = 0 < remaining <= lease_seconds
+            if level_confirmed and duration_confirmed:
+                return None
+            if level_confirmed:
+                return "duration"
+            if duration_confirmed:
+                return "level"
+            return "both"
+
+        mismatch = unconfirmed_field(status)
+        settles_left = CONFIRM_SETTLE_ATTEMPTS
+        while mismatch is not None and settles_left > 0:
+            settles_left -= 1
+            try:
+                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                status = self.status()
+            except BaseException as operation_error:
+                try:
+                    self.stop_side(side)
+                except BaseException as stop_error:
+                    raise FrankRecoveryUnconfirmedError(
+                        f"{side.value} stop could not be confirmed "
+                        "after a control failure"
+                    ) from stop_error
+                raise operation_error.with_traceback(
+                    operation_error.__traceback__
+                )
+            mismatch = unconfirmed_field(status)
+        if mismatch is not None:
             try:
                 self.stop_side(side)
             except BaseException as stop_error:
@@ -765,7 +823,8 @@ class FrankController:
                 ) from stop_error
             raise FrankLeaseNotConfirmedError(
                 f"{side.value} did not confirm the requested finite lease; "
-                "stop was confirmed"
+                "stop was confirmed",
+                mismatch=mismatch,
             )
         return status
 

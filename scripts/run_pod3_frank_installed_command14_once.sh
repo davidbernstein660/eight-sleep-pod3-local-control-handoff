@@ -336,7 +336,7 @@ require_sha256_one_of \
     "$CORE_PATH" \
     aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8 \
     b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285 \
-    cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d \
+    03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f \
     || fail installed-core-baseline-hash
 require_sha256_one_of \
     "$BRIDGE_PATH" \
@@ -359,7 +359,7 @@ HASHES
 
 STAGE=install-candidates
 printf '%s  %s\n' \
-    cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d \
+    03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f \
     "$CORE_CANDIDATE" | sha256sum -c - >/dev/null \
     || fail core-candidate-hash
 printf '%s  %s\n' \
@@ -369,7 +369,7 @@ printf '%s  %s\n' \
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$CORE_CANDIDATE" "$CORE_TEMP" || fail core-copy
 printf '%s  %s\n' \
-    cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d \
+    03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f \
     "$CORE_TEMP" | sha256sum -c - >/dev/null || fail core-temp-hash
 install -o "$EXPECTED_UID" -g "$EXPECTED_GID" -m 0755 \
     "$BRIDGE_CANDIDATE" "$BRIDGE_TEMP" || fail bridge-copy
@@ -378,7 +378,7 @@ printf '%s  %s\n' \
     "$BRIDGE_TEMP" | sha256sum -c - >/dev/null || fail bridge-temp-hash
 mv -f "$CORE_TEMP" "$CORE_PATH" || fail core-atomic-rename
 printf '%s  %s\n' \
-    cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d \
+    03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f \
     "$CORE_PATH" | sha256sum -c - >/dev/null || fail installed-core-hash
 mv -f "$BRIDGE_TEMP" "$BRIDGE_PATH" || fail bridge-atomic-rename
 printf '%s  %s\n' \

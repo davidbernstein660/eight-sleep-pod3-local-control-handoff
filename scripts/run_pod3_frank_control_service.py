@@ -128,7 +128,7 @@ def _classify_native_set_failure(
         )
     if isinstance(error, FrankLeaseNotConfirmedError):
         return FrankControlNativeFailure(
-            "native-confirm-mismatch",
+            "native-confirm-mismatch-{}".format(error.mismatch),
             recovered=True,
         )
     if isinstance(error, FrankProtocolError):

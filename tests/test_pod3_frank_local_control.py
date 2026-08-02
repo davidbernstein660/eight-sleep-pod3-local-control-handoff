@@ -666,11 +666,24 @@ class ControllerTests(unittest.TestCase):
         )
         stopped = replace_status_line(unconfirmed, "heatTimeL", "0")
         fake = FakeFrank(
-            [b"ok", b"ok", b"ok", unconfirmed, b"stop-accepted", stopped]
+            [
+                b"ok",
+                b"ok",
+                b"ok",
+                unconfirmed,
+                unconfirmed,
+                unconfirmed,
+                b"stop-accepted",
+                stopped,
+            ]
         )
+        waits: list[float] = []
         try:
             session = control.FrankSession(fake.client)
-            controller = control.FrankController(lambda: session)
+            controller = control.FrankController(
+                lambda: session,
+                wait=waits.append,
+            )
             with self.assertRaisesRegex(
                 control.FrankControlError,
                 "stop was confirmed",
@@ -687,7 +700,47 @@ class ControllerTests(unittest.TestCase):
                     b"11\n-53\n\n",
                     b"9\n900\n\n",
                     b"14\n\n",
+                    b"14\n\n",
+                    b"14\n\n",
                     b"9\n0\n\n",
+                    b"14\n\n",
+                ],
+            )
+            self.assertEqual(
+                waits,
+                [control.CONFIRM_SETTLE_WAIT_SECONDS]
+                * control.CONFIRM_SETTLE_ATTEMPTS,
+            )
+        finally:
+            fake.close()
+
+    def test_lagging_confirmation_settles_within_the_bounded_window(
+        self,
+    ) -> None:
+        stale = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "0")
+        stale = replace_status_line(stale, "heatTimeL", "0")
+        confirming = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "-53")
+        confirming = replace_status_line(confirming, "heatTimeL", "899")
+        fake = FakeFrank([b"ok", b"ok", b"ok", stale, confirming])
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            status = controller.set_side_level(
+                control.Side.LEFT,
+                -53,
+                900,
+            )
+            self.assertEqual(status.target_level_left, -53)
+            self.assertEqual(
+                fake.requests,
+                [
+                    b"9\n0\n\n",
+                    b"11\n-53\n\n",
+                    b"9\n900\n\n",
+                    b"14\n\n",
                     b"14\n\n",
                 ],
             )
@@ -708,13 +761,18 @@ class ControllerTests(unittest.TestCase):
                 b"ok",
                 b"ok",
                 unconfirmed,
+                unconfirmed,
+                unconfirmed,
                 b"stop-accepted",
                 unconfirmed,
             ]
         )
         try:
             session = control.FrankSession(fake.client)
-            controller = control.FrankController(lambda: session)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
             with self.assertRaisesRegex(
                 control.FrankControlError,
                 "stop could not be confirmed after failed lease confirmation",
@@ -816,13 +874,28 @@ class ControllerTests(unittest.TestCase):
         unconfirmed = replace_status_line(STATUS_TEXT, "heatTimeL", "899")
         stopped = replace_status_line(unconfirmed, "heatTimeL", "0")
         fake = FakeFrank(
-            [b"ok", b"ok", b"ok", unconfirmed, b"stop-accepted", stopped]
+            [
+                b"ok",
+                b"ok",
+                b"ok",
+                unconfirmed,
+                unconfirmed,
+                unconfirmed,
+                b"stop-accepted",
+                stopped,
+            ]
         )
         try:
             session = control.FrankSession(fake.client)
-            controller = control.FrankController(lambda: session)
-            with self.assertRaises(control.FrankLeaseNotConfirmedError):
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            with self.assertRaises(
+                control.FrankLeaseNotConfirmedError
+            ) as caught:
                 controller.set_side_level(control.Side.LEFT, -53, 900)
+            self.assertEqual(caught.exception.mismatch, "level")
         finally:
             fake.close()
 

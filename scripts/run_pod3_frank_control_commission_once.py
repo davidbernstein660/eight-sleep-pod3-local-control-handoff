@@ -37,13 +37,13 @@ SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
 SSH_BOUNDARY_SOURCE_SHA256: Final = (
-    "c9a375e040a2703831038e5b2d1a8cd573381c980fd0bb9fdb56dcedc8baa226"
+    "dd969c8578f24f4402c6784195b18edd5d503bfe7c4563077df72e90fc7b3e81"
 )
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "c36a5f0c6c6a65b817ae7ad723ed511f403b941b44c0d897e2e5b92568bfb736"
+    "a482501ca583586924571d064e1fcdb2db56c8b71435c7c74ac6e03f6518fbae"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -113,8 +113,12 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"expiry-set-native-confirm-closed-stop-unconfirmed",
             b"expiry-set-native-confirm-io",
             b"expiry-set-native-confirm-io-stop-unconfirmed",
-            b"expiry-set-native-confirm-mismatch",
-            b"expiry-set-native-confirm-mismatch-stop-unconfirmed",
+            b"expiry-set-native-confirm-mismatch-both",
+            b"expiry-set-native-confirm-mismatch-both-stop-unconfirmed",
+            b"expiry-set-native-confirm-mismatch-duration",
+            b"expiry-set-native-confirm-mismatch-duration-stop-unconfirmed",
+            b"expiry-set-native-confirm-mismatch-level",
+            b"expiry-set-native-confirm-mismatch-level-stop-unconfirmed",
             b"expiry-set-native-confirm-protocol",
             b"expiry-set-native-confirm-protocol-stop-unconfirmed",
             b"expiry-set-native-confirm-timeout",

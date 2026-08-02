@@ -452,8 +452,20 @@ class NativeFailureClassificationTests(unittest.TestCase):
             ),
             (
                 "confirm",
+                control.FrankLeaseNotConfirmedError("x", mismatch="duration"),
+                "native-confirm-mismatch-duration",
+                True,
+            ),
+            (
+                "confirm",
+                control.FrankLeaseNotConfirmedError("x", mismatch="level"),
+                "native-confirm-mismatch-level",
+                True,
+            ),
+            (
+                "confirm",
                 control.FrankLeaseNotConfirmedError("x"),
-                "native-confirm-mismatch",
+                "native-confirm-mismatch-both",
                 True,
             ),
             (
@@ -519,9 +531,13 @@ class TimeBudgetTests(unittest.TestCase):
             + control.RESPONSE_SETTLE_SECONDS
         )
         accept = service.FRANK_ACCEPT_TIMEOUT_SECONDS
-        # set: duration-zero, level, lease, confirm, then internal recovery
-        # over a replacement session (accept, stop, confirmation status).
-        set_envelope = 4 * exchange + accept + 2 * exchange
+        # set: duration-zero, level, lease, confirm, the bounded
+        # confirmation settle, then internal recovery over a replacement
+        # session (accept, stop, confirmation status).
+        settle = control.CONFIRM_SETTLE_ATTEMPTS * (
+            exchange + control.CONFIRM_SETTLE_WAIT_SECONDS
+        )
+        set_envelope = 4 * exchange + settle + accept + 2 * exchange
         self.assertLess(set_envelope, ipc.OPERATION_DEADLINE_SECONDS)
         timeouts = platform.CONTROL_OPERATION_TIMEOUT_SECONDS
         self.assertEqual(set(timeouts), set(ipc.OPERATIONS))

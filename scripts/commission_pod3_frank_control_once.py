@@ -123,12 +123,12 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_local_control.py": (
-        "cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d",
+        "03d984b5fd352e74dc2750c7de63db76c85ec21dca5de50a0ad9dbc28c899b9f",
         APP / "pod3_frank_local_control.py",
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "bfb19989f33e6ad6dc3c9b5d9e16fa91a91be65d4e006f7ca309d3c1cf8021bf",
+        "cb4aea1797b4bbab55146711f688edba38324cc6030dd8f22a1a622f81628f8c",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
@@ -148,7 +148,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_control_service.py": (
-        "e83f621009965e2efbc366ebf3a887fe4229dd525b0281a3f7069340d392608f",
+        "96cc9109090984d9f02e17d699f5c79a5ec478cb60b6fcfb9d00c4b70b5b1702",
         APP / "run_pod3_frank_control_service.py",
         0o755,
     ),
@@ -198,7 +198,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "probe_pod3_frank_autonomous_expiry_once.py": (
-        "af34d0d25ea1708f8efed2e869af1538b2286d018dbbfc7dc286ae83dde82bc7",
+        "594cf87ababfc1fb62e11f073971ceaf4d20b0180ee3f40bf77e92f434cdf659",
         APP / "probe_pod3_frank_autonomous_expiry_once.py",
         0o755,
     ),
@@ -262,6 +262,7 @@ BASELINES: Final = {
             "aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8",
             "b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285",
             "18bad389709ff6e6a3e413ff8dae2776c95d1fb638f9d84e6bdc95a0cac124ac",
+            "cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d",
         }
     ),
     APP / "run_pod3_frank_read_only_service.py": frozenset(
@@ -277,13 +278,17 @@ BASELINES: Final = {
         {
             "d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513",
             "3500336681e12c4a8c083a44845df6d47d38de9a33d6dc2bb9d9aa1fb4791ffc",
+            "bfb19989f33e6ad6dc3c9b5d9e16fa91a91be65d4e006f7ca309d3c1cf8021bf",
         }
     ),
     APP / "pod3_frank_control_runtime.py": frozenset(
         {"49774c4d36556af7b1b2064f8d3c5841501f2a6d89c8dc9a8111ea46ebbe5f52"}
     ),
     APP / "run_pod3_frank_control_service.py": frozenset(
-        {"e12738bd4c5c2ff5896761dd834904a821774d5432e7bcd11b18a935234ec051"}
+        {
+            "e12738bd4c5c2ff5896761dd834904a821774d5432e7bcd11b18a935234ec051",
+            "e83f621009965e2efbc366ebf3a887fe4229dd525b0281a3f7069340d392608f",
+        }
     ),
     APP / "pod3_frank_mqtt_platform.py": frozenset(
         {"ca3415c49c821a09d086ffd45d9f802ea6abdb585eaa732217a3f0dafb0d5c75"}
@@ -301,6 +306,7 @@ BASELINES: Final = {
         {
             "d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a",
             "32139037f2342acc61bf6838d90a4be4c2c4226ab9fb5b661992f30201237d08",
+            "af34d0d25ea1708f8efed2e869af1538b2286d018dbbfc7dc286ae83dde82bc7",
         }
     ),
     UNIT_DIR / RUNTIME: frozenset(
@@ -429,7 +435,9 @@ EXPIRY_PROBE_REASONS: Final = frozenset(
         "set-native-confirm-closed",
         "set-native-confirm-io",
         "set-native-confirm-protocol",
-        "set-native-confirm-mismatch",
+        "set-native-confirm-mismatch-both",
+        "set-native-confirm-mismatch-duration",
+        "set-native-confirm-mismatch-level",
         "set-native-recovery-failed",
         "set-native-failed",
         "status-became-unsafe",
