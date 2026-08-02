@@ -62,8 +62,13 @@ class UpdateWrapperTests(unittest.TestCase):
             members = archive.getmembers()
         names = {member.name for member in members}
         self.assertIn(runner.TRANSACTION_MEMBER, names)
-        self.assertEqual(len(names), len(module.ARTIFACTS) + 1)
+        self.assertIn("payload", names)
+        self.assertEqual(len(names), len(module.ARTIFACTS) + 2)
         for member in members:
+            if member.name == "payload":
+                self.assertTrue(member.isdir())
+                self.assertEqual(member.mode, 0o700)
+                continue
             self.assertTrue(member.isreg())
             self.assertEqual(member.mode, 0o600)
         self.assertLessEqual(len(first), runner.MAX_ARCHIVE_BYTES)

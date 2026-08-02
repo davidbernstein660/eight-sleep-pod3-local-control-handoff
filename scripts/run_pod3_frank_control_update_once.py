@@ -174,7 +174,23 @@ def _build_archive(
 ) -> tuple[bytes, tuple[str, ...]]:
     payload_names = tuple(sorted(module.ARTIFACTS))
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w") as archive:
+    with tarfile.open(
+        fileobj=buffer,
+        mode="w",
+        format=tarfile.USTAR_FORMAT,
+    ) as archive:
+        # The payload directory must be an explicit archive member: tar
+        # would otherwise auto-create it with umask-derived permissions and
+        # the remote bootstrap's exact 0700 metadata gate fails closed.
+        directory = tarfile.TarInfo("payload")
+        directory.type = tarfile.DIRTYPE
+        directory.mode = 0o700
+        directory.uid = 0
+        directory.gid = 0
+        directory.uname = "root"
+        directory.gname = "root"
+        directory.mtime = 0
+        archive.addfile(directory)
 
         def add(name: str, data: bytes) -> None:
             member = tarfile.TarInfo(name)
@@ -182,6 +198,8 @@ def _build_archive(
             member.mode = 0o600
             member.uid = 0
             member.gid = 0
+            member.uname = "root"
+            member.gname = "root"
             member.mtime = 0
             archive.addfile(member, io.BytesIO(data))
 
@@ -486,6 +504,11 @@ def main() -> int:
     ):
         print("FRANK_CONTROL_UPDATE_HOST_STATUS=failed")
         print("FRANK_CONTROL_UPDATE_HOST_REASON=remote-transaction-failed")
+        print(
+            "FRANK_CONTROL_UPDATE_HOST_REMOTE_EXIT={}".format(
+                int(result.returncode)
+            )
+        )
         print("FRANK_CONTROL_UPDATE_HOST_RECOVERY=power-off-required")
         return 1
     print("FRANK_CONTROL_UPDATE_HOST_STATUS=pass")
