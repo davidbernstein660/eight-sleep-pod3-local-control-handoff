@@ -228,14 +228,14 @@ class TransactionFlowTests(unittest.TestCase):
 
     def test_platform_failure_does_not_remove_unowned_activation(self) -> None:
         commission._require_root_platform.side_effect = (
-            commission.CommissionError("activation-present")
+            commission.CommissionError("read-only-marker-present")
         )
         self.assertEqual(commission.main(), 1)
         self.assertEqual(self.calls, [])
         self.assertNotIn("remove", self.calls)
         self.assertEqual(
             self.summary["failure"],
-            "preflight-activation-present",
+            "preflight-read-only-marker-present",
         )
         self.assertEqual(self.summary["cleanup"], "pass")
 

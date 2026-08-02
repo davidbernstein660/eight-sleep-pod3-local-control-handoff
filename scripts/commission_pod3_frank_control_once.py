@@ -312,17 +312,35 @@ SUMMARY_KEYS: Final = (
 
 PREFLIGHT_FAILURE_REASONS: Final = frozenset(
     {
-        "activation-present",
-        "command-output-oversized",
-        "custom-service-active",
+        "app-directory-unavailable",
+        "app-directory-unsafe",
+        "boot-link-present",
+        "control-marker-present",
+        "custom-bridge-active",
+        "custom-frank-active",
+        "custom-hardware-active",
+        "custom-runtime-active",
+        "estop-marker-present",
+        "etc-directory-unavailable",
+        "etc-directory-unsafe",
         "not-root",
         "p3-mounted",
-        "required-directory-unavailable",
-        "required-directory-unsafe",
-        "stock-service-active",
-        "stock-service-unmasked",
-        "systemd-property-failed",
-        "systemd-property-invalid",
+        "payload-directory-unavailable",
+        "payload-directory-unsafe",
+        "private-directory-unavailable",
+        "private-directory-unsafe",
+        "read-only-marker-present",
+        "stage-directory-unavailable",
+        "stage-directory-unsafe",
+        "state-directory-unavailable",
+        "state-directory-unsafe",
+        "stock-capybara-active",
+        "stock-capybara-unmasked",
+        "stock-frank-active",
+        "stock-frank-unmasked",
+        "systemd-unit-state-unavailable",
+        "unit-directory-unavailable",
+        "unit-directory-unsafe",
         "unexpected-hardware-owner",
         "wrong-root",
     }
@@ -471,6 +489,26 @@ def _require_directory(
 
 
 def _require_root_platform() -> None:
+    def require_directory(
+        path: pathlib.Path,
+        *,
+        mode: int | None,
+        reason: str,
+    ) -> None:
+        try:
+            _require_directory(path, mode=mode)
+        except CommissionError as error:
+            suffix = str(error)
+            if suffix == "required-directory-unavailable":
+                raise CommissionError(
+                    "{}-directory-unavailable".format(reason)
+                ) from error
+            if suffix == "required-directory-unsafe":
+                raise CommissionError(
+                    "{}-directory-unsafe".format(reason)
+                ) from error
+            raise
+
     if (
         os.getuid() != 0
         or os.geteuid() != 0
@@ -482,13 +520,21 @@ def _require_root_platform() -> None:
         encoding="utf-8", errors="strict"
     ).count("/dev/mmcblk2p3") != 0:
         raise CommissionError("p3-mounted")
-    _require_directory(APP, mode=0o755)
-    _require_directory(pathlib.Path("/etc"), mode=0o755)
-    _require_directory(UNIT_DIR, mode=0o755)
-    _require_directory(STAGE_ROOT, mode=0o700)
-    _require_directory(PAYLOAD, mode=0o700)
-    _require_directory(pathlib.Path("/etc/eight-local"), mode=None)
-    _require_directory(pathlib.Path("/etc/eight-local/private"), mode=0o700)
+    require_directory(APP, mode=0o755, reason="app")
+    require_directory(pathlib.Path("/etc"), mode=0o755, reason="etc")
+    require_directory(UNIT_DIR, mode=0o755, reason="unit")
+    require_directory(STAGE_ROOT, mode=0o700, reason="stage")
+    require_directory(PAYLOAD, mode=0o700, reason="payload")
+    require_directory(
+        pathlib.Path("/etc/eight-local"),
+        mode=None,
+        reason="state",
+    )
+    require_directory(
+        pathlib.Path("/etc/eight-local/private"),
+        mode=0o700,
+        reason="private",
+    )
     result = _run(
         ("/bin/findmnt", "-n", "-o", "SOURCE", "--target", "/"),
         capture=True,
@@ -496,11 +542,19 @@ def _require_root_platform() -> None:
     )
     if result.returncode != 0 or result.stdout != b"/dev/mmcblk2p1\n":
         raise CommissionError("wrong-root")
-    for unit in ("frank.service", "capybara.service"):
-        if _unit_value(unit, "ActiveState") != "inactive":
-            raise CommissionError("stock-service-active")
-        if _unit_value(unit, "UnitFileState") != "masked":
-            raise CommissionError("stock-service-unmasked")
+    for unit, reason in (
+        ("frank.service", "stock-frank"),
+        ("capybara.service", "stock-capybara"),
+    ):
+        try:
+            active = _unit_value(unit, "ActiveState")
+            unit_file = _unit_value(unit, "UnitFileState")
+        except CommissionError as error:
+            raise CommissionError("systemd-unit-state-unavailable") from error
+        if active != "inactive":
+            raise CommissionError("{}-active".format(reason))
+        if unit_file != "masked":
+            raise CommissionError("{}-unmasked".format(reason))
     for executable in pathlib.Path("/proc").glob("[0-9]*/exe"):
         try:
             target = os.readlink(executable)
@@ -508,17 +562,26 @@ def _require_root_platform() -> None:
             continue
         if target.endswith(("/frankenfirmware", "/Eight.Capybara")):
             raise CommissionError("unexpected-hardware-owner")
-    for unit in (RUNTIME, HARDWARE, BRIDGE, FRANK):
-        if _unit_value(unit, "ActiveState") != "inactive":
-            raise CommissionError("custom-service-active")
-    for path in (
-        BOOT_LINK,
-        CONTROL_MARKER,
-        ESTOP_MARKER,
-        READ_ONLY_MARKER,
+    for unit, reason in (
+        (RUNTIME, "custom-runtime-active"),
+        (HARDWARE, "custom-hardware-active"),
+        (BRIDGE, "custom-bridge-active"),
+        (FRANK, "custom-frank-active"),
+    ):
+        try:
+            active = _unit_value(unit, "ActiveState")
+        except CommissionError as error:
+            raise CommissionError("systemd-unit-state-unavailable") from error
+        if active != "inactive":
+            raise CommissionError(reason)
+    for path, reason in (
+        (BOOT_LINK, "boot-link-present"),
+        (CONTROL_MARKER, "control-marker-present"),
+        (ESTOP_MARKER, "estop-marker-present"),
+        (READ_ONLY_MARKER, "read-only-marker-present"),
     ):
         if path.exists() or path.is_symlink():
-            raise CommissionError("activation-present")
+            raise CommissionError(reason)
 
 
 def _require_exact_hash(path: pathlib.Path, expected: str) -> None:
