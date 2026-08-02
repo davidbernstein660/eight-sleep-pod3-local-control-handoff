@@ -32,11 +32,53 @@ CONFIG_DIRECTORY_MODE: Final = 0o750
 CONFIG_FILE_MODE: Final = 0o640
 CONTROL_SOCKET_MODE: Final = 0o660
 MAX_CONFIG_BYTES: Final = 4096
-CONTROL_TIMEOUT_SECONDS: Final = 2.0
+# Every control response arrives only after the privileged service completes
+# its full synchronous native envelope for that operation, so each client
+# deadline must exceed that operation's worst case: one Frank exchange for
+# ``status``, up to two plus one replacement accept for ``stop``, three
+# sends plus one confirmation for ``stop-all``, and for ``set`` four
+# exchanges plus a bounded internal recovery (about 14.1 seconds) before the
+# service can answer with its fixed error class.  A deadline shorter than
+# the envelope reports a false IPC failure while the service is still
+# legitimately working — the exact defect behind the first commissioning
+# failure.
+CONTROL_OPERATION_TIMEOUT_SECONDS: Final = {
+    "set": 25.0,
+    "status": 6.0,
+    "stop": 12.0,
+    "stop-all": 12.0,
+}
+IPC_FAILURE_REASONS: Final = frozenset(
+    {
+        "closed",
+        "credentials",
+        "failed",
+        "metadata",
+        "protocol",
+        "timeout",
+        "unavailable",
+    }
+)
 
 
 class FrankMqttPlatformError(RuntimeError):
-    """A fixed identity, deployment file, or local IPC check failed."""
+    """A fixed identity, deployment file, or local IPC check failed.
+
+    ``reason`` is a fixed identity-free class for control IPC failures:
+    ``unavailable`` (no socket), ``metadata``/``credentials`` (boundary
+    checks), ``timeout`` (no response inside the operation deadline),
+    ``closed`` (the service ended the connection without a complete
+    response), ``protocol`` (a malformed response), and ``failed`` for
+    everything else.
+    """
+
+    def __init__(self, message: str, *, reason: str = "failed") -> None:
+        if type(reason) is not str or reason not in IPC_FAILURE_REASONS:
+            raise ValueError(
+                "platform failure reason is outside the fixed allowlist"
+            )
+        self.reason = reason
+        super().__init__(message)
 
 
 class MqttDeploymentConfig:
@@ -330,7 +372,8 @@ def control_request(
         before = os.lstat(socket_path)
     except OSError as error:
         raise FrankMqttPlatformError(
-            "control socket is unavailable"
+            "control socket is unavailable",
+            reason="unavailable",
         ) from error
     if (
         not stat.S_ISSOCK(before.st_mode)
@@ -340,11 +383,15 @@ def control_request(
         or stat.S_IMODE(before.st_mode) != CONTROL_SOCKET_MODE
     ):
         raise FrankMqttPlatformError(
-            "control socket metadata is not exact"
+            "control socket metadata is not exact",
+            reason="metadata",
         )
     connection = socket_factory(socket.AF_UNIX, socket.SOCK_STREAM)
+    document = bytearray()
     try:
-        connection.settimeout(CONTROL_TIMEOUT_SECONDS)
+        connection.settimeout(
+            CONTROL_OPERATION_TIMEOUT_SECONDS[request.operation]
+        )
         connection.connect(os.fspath(socket_path))
         peer = connection.getsockopt(
             socket.SOL_SOCKET,
@@ -354,11 +401,11 @@ def control_request(
         peer_pid, peer_uid, peer_gid = struct.unpack("3i", peer)
         if peer_pid < 1 or peer_uid != 0 or peer_gid != 0:
             raise FrankMqttPlatformError(
-                "control server credentials are not exact"
+                "control server credentials are not exact",
+                reason="credentials",
             )
         connection.sendall(encode_request(request))
         connection.shutdown(socket.SHUT_WR)
-        document = bytearray()
         while b"\n" not in document and len(document) <= MAX_RESPONSE_BYTES:
             chunk = connection.recv(
                 min(128, MAX_RESPONSE_BYTES + 1 - len(document))
@@ -370,8 +417,30 @@ def control_request(
     except (OSError, ValueError) as error:
         if isinstance(error, FrankMqttPlatformError):
             raise
+        if isinstance(error, socket.timeout):
+            raise FrankMqttPlatformError(
+                "control IPC exchange timed out",
+                reason="timeout",
+            ) from error
+        if isinstance(
+            error,
+            (
+                BrokenPipeError,
+                ConnectionRefusedError,
+                ConnectionResetError,
+            ),
+        ):
+            raise FrankMqttPlatformError(
+                "control IPC connection was closed",
+                reason="closed",
+            ) from error
+        if isinstance(error, OSError):
+            raise FrankMqttPlatformError(
+                "control IPC exchange failed"
+            ) from error
         raise FrankMqttPlatformError(
-            "control IPC exchange failed"
+            "control IPC response was invalid",
+            reason="protocol" if document else "closed",
         ) from error
     finally:
         connection.close()

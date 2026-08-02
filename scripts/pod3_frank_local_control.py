@@ -53,6 +53,9 @@ _REQUIRED_STATUS_KEYS: Final = frozenset(
 )
 _OPTIONAL_STATUS_KEYS: Final = frozenset({"doubleTap", "tripleTap", "quadTap"})
 
+TRANSPORT_ERROR_REASONS: Final = frozenset({"closed", "io", "timeout"})
+SET_STAGES: Final = ("duration-zero", "level", "lease", "confirm")
+
 PROTOCOL_ERROR_REASONS: Final = frozenset(
     {
         "boolean-format",
@@ -91,11 +94,38 @@ class FrankProtocolError(ValueError):
 
 
 class FrankTransportError(RuntimeError):
-    """The connected Frank socket could not complete one exchange."""
+    """The connected Frank socket could not complete one exchange.
+
+    ``reason`` is a fixed identity-free class: ``timeout`` when Frank sent no
+    complete response inside the exchange deadline, ``closed`` when the
+    connection ended before a complete response, and ``io`` otherwise.
+    """
+
+    def __init__(self, message: str, *, reason: str = "io") -> None:
+        if type(reason) is not str or reason not in TRANSPORT_ERROR_REASONS:
+            raise ValueError("transport reason is outside the fixed allowlist")
+        self.reason = reason
+        super().__init__(message)
 
 
 class FrankControlError(RuntimeError):
     """A bounded high-level control operation could not be confirmed."""
+
+
+class FrankLeaseNotConfirmedError(FrankControlError):
+    """Frank's status did not confirm the requested finite lease.
+
+    Raised only after the recovery stop was positively confirmed, so the
+    actuator state is known-stopped when this error is observed.
+    """
+
+
+class FrankRecoveryUnconfirmedError(FrankControlError):
+    """A control failure occurred and the recovery stop is unconfirmed.
+
+    The actuator state is unknown when this error is observed; callers must
+    fail closed toward the independent watchdog/e-stop boundary.
+    """
 
 
 class Side(str, Enum):
@@ -576,7 +606,10 @@ class FrankSession:
                 raise FrankProtocolError("response-frame-size")
             chunk = self._connection.recv(1024)
             if not chunk:
-                raise FrankTransportError("Frank closed before responding")
+                raise FrankTransportError(
+                    "Frank closed before responding",
+                    reason="closed",
+                )
             self._buffer.extend(chunk)
 
     def _exchange(self, request: bytes) -> bytes:
@@ -600,6 +633,11 @@ class FrankSession:
                     raise
                 if isinstance(error, FrankTransportError):
                     raise
+                if isinstance(error, socket.timeout):
+                    raise FrankTransportError(
+                        "Frank exchange timed out",
+                        reason="timeout",
+                    ) from error
                 raise FrankTransportError("Frank exchange failed") from error
 
     def get_status(self) -> FrankStatus:
@@ -679,17 +717,35 @@ class FrankController:
         side: Side,
         level: int,
         lease_seconds: int,
+        *,
+        on_stage: Callable[[str], None] | None = None,
     ) -> FrankStatus:
+        """Arm one finite side lease; ``on_stage`` observes fixed stage names.
+
+        ``on_stage`` receives each ``SET_STAGES`` name immediately before its
+        native exchange, so a caller can attribute a raised error to the exact
+        stage that failed without this module exposing response bytes.  Any
+        transport or protocol error re-raised from here is re-raised only
+        after the recovery stop was positively confirmed; an unconfirmed
+        recovery raises :class:`FrankRecoveryUnconfirmedError` instead.
+        """
+
+        if on_stage is not None and not callable(on_stage):
+            raise TypeError("on_stage must be callable")
         plan = side_level_plan(side, level, lease_seconds)
         try:
-            for request in plan.requests:
+            for stage, request in zip(SET_STAGES, plan.requests):
+                if on_stage is not None:
+                    on_stage(stage)
                 self._send_control(request)
+            if on_stage is not None:
+                on_stage(SET_STAGES[-1])
             status = self.status()
         except BaseException as operation_error:
             try:
                 self.stop_side(side)
             except BaseException as stop_error:
-                raise FrankControlError(
+                raise FrankRecoveryUnconfirmedError(
                     f"{side.value} stop could not be confirmed "
                     "after a control failure"
                 ) from stop_error
@@ -703,11 +759,11 @@ class FrankController:
             try:
                 self.stop_side(side)
             except BaseException as stop_error:
-                raise FrankControlError(
+                raise FrankRecoveryUnconfirmedError(
                     f"{side.value} stop could not be confirmed "
                     "after failed lease confirmation"
                 ) from stop_error
-            raise FrankControlError(
+            raise FrankLeaseNotConfirmedError(
                 f"{side.value} did not confirm the requested finite lease; "
                 "stop was confirmed"
             )

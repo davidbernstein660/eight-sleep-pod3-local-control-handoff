@@ -6,9 +6,13 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import socket
+import stat
+import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -16,6 +20,10 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import pod3_frank_mqtt_platform as platform  # noqa: E402
+
+# Use the exact IPC module instance the platform boundary itself bound at
+# import time, so enum identity checks hold under test discovery.
+ipc = sys.modules[platform.ControlRequest.__module__]
 
 
 class DeploymentConfigTests(unittest.TestCase):
@@ -134,6 +142,112 @@ class DeploymentConfigTests(unittest.TestCase):
             os.chmod(config, 0o640)
             with self.assertRaises(platform.FrankMqttPlatformError):
                 self.load(directory, config, credentials)
+
+
+class FakeControlSocket:
+    def __init__(self, chunks) -> None:
+        self.chunks = list(chunks)
+        self.timeout = None
+        self.sent = b""
+        self.closed = False
+
+    def settimeout(self, value) -> None:
+        self.timeout = value
+
+    def connect(self, _path) -> None:
+        pass
+
+    def getsockopt(self, _level, _option, _length) -> bytes:
+        return struct.pack("3i", 1234, 0, 0)
+
+    def sendall(self, data: bytes) -> None:
+        self.sent += data
+
+    def shutdown(self, _flag) -> None:
+        pass
+
+    def recv(self, _length) -> bytes:
+        if not self.chunks:
+            return b""
+        chunk = self.chunks.pop(0)
+        if isinstance(chunk, BaseException):
+            raise chunk
+        return chunk
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class ControlRequestIpcTests(unittest.TestCase):
+    def _socket_stat(self):
+        info = mock.Mock()
+        info.st_mode = stat.S_IFSOCK | 0o660
+        info.st_uid = 0
+        info.st_gid = 977
+        return info
+
+    def _request(self, operation, fake):
+        side = None
+        level = None
+        if operation == "set":
+            side = ipc.Side.LEFT
+            level = 1
+        elif operation == "stop":
+            side = ipc.Side.LEFT
+        request = ipc.ControlRequest(operation, side=side, level=level)
+        with mock.patch.object(
+            platform.os,
+            "lstat",
+            return_value=self._socket_stat(),
+        ):
+            return platform.control_request(
+                request,
+                expected_client_gid=977,
+                socket_factory=lambda _family, _kind: fake,
+            )
+
+    def test_each_operation_uses_its_own_fixed_deadline(self) -> None:
+        for operation in sorted(ipc.OPERATIONS):
+            with self.subTest(operation=operation):
+                fake = FakeControlSocket([ipc.encode_error("rate-limited")])
+                value = self._request(operation, fake)
+                self.assertEqual(value["result"], "error")
+                self.assertEqual(
+                    fake.timeout,
+                    platform.CONTROL_OPERATION_TIMEOUT_SECONDS[operation],
+                )
+                self.assertTrue(fake.closed)
+
+    def test_ipc_failures_carry_fixed_identity_free_classes(self) -> None:
+        for chunks, reason in (
+            ([socket.timeout("timed out")], "timeout"),
+            ([ConnectionResetError(104, "reset")], "closed"),
+            ([], "closed"),
+            ([b"not-a-json-document\n"], "protocol"),
+        ):
+            with self.subTest(reason=reason):
+                fake = FakeControlSocket(chunks)
+                with self.assertRaises(
+                    platform.FrankMqttPlatformError
+                ) as caught:
+                    self._request("set", fake)
+                self.assertEqual(caught.exception.reason, reason)
+                self.assertTrue(fake.closed)
+
+    def test_missing_socket_is_classified_unavailable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(platform.FrankMqttPlatformError) as caught:
+                platform.control_request(
+                    ipc.ControlRequest("status"),
+                    expected_client_gid=977,
+                    socket_path=pathlib.Path(temporary) / "absent.sock",
+                )
+            self.assertEqual(caught.exception.reason, "unavailable")
+
+    def test_platform_reason_allowlist_is_fixed(self) -> None:
+        self.assertEqual(platform.FrankMqttPlatformError("x").reason, "failed")
+        with self.assertRaises(ValueError):
+            platform.FrankMqttPlatformError("x", reason="raw-bytes")
 
 
 if __name__ == "__main__":

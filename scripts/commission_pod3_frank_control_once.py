@@ -123,17 +123,17 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_local_control.py": (
-        "18bad389709ff6e6a3e413ff8dae2776c95d1fb638f9d84e6bdc95a0cac124ac",
+        "cb634fa97d1d676f175d6ee9e968b4c1db742c20a1105ae976828b4c515ea07d",
         APP / "pod3_frank_local_control.py",
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "3500336681e12c4a8c083a44845df6d47d38de9a33d6dc2bb9d9aa1fb4791ffc",
+        "bfb19989f33e6ad6dc3c9b5d9e16fa91a91be65d4e006f7ca309d3c1cf8021bf",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
     "pod3_frank_control_runtime.py": (
-        "49774c4d36556af7b1b2064f8d3c5841501f2a6d89c8dc9a8111ea46ebbe5f52",
+        "9ec3599add0444e4f9b50fedc95df088f1ae5f44f09ebe757c368a5c9bd97a33",
         APP / "pod3_frank_control_runtime.py",
         0o755,
     ),
@@ -148,7 +148,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_control_service.py": (
-        "e12738bd4c5c2ff5896761dd834904a821774d5432e7bcd11b18a935234ec051",
+        "e83f621009965e2efbc366ebf3a887fe4229dd525b0281a3f7069340d392608f",
         APP / "run_pod3_frank_control_service.py",
         0o755,
     ),
@@ -158,7 +158,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "stop_pod3_frank_control_once.py": (
-        "c92ac4a954fa132c63384dab122a5877cd2d234d6847c0f82c0e4b19aca4611e",
+        "549e2e77e5f7d0e9c9ecbf1db1345712ab7f17b819bf9b1d1415133515528d07",
         APP / "stop_pod3_frank_control_once.py",
         0o755,
     ),
@@ -168,7 +168,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_mqtt_platform.py": (
-        "ca3415c49c821a09d086ffd45d9f802ea6abdb585eaa732217a3f0dafb0d5c75",
+        "8754119d2ba97992579054ee666cc608c99d11a954f934a6f1db657ed384ee6e",
         APP / "pod3_frank_mqtt_platform.py",
         0o755,
     ),
@@ -198,7 +198,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "probe_pod3_frank_autonomous_expiry_once.py": (
-        "32139037f2342acc61bf6838d90a4be4c2c4226ab9fb5b661992f30201237d08",
+        "af34d0d25ea1708f8efed2e869af1538b2286d018dbbfc7dc286ae83dde82bc7",
         APP / "probe_pod3_frank_autonomous_expiry_once.py",
         0o755,
     ),
@@ -261,6 +261,7 @@ BASELINES: Final = {
         {
             "aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8",
             "b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285",
+            "18bad389709ff6e6a3e413ff8dae2776c95d1fb638f9d84e6bdc95a0cac124ac",
         }
     ),
     APP / "run_pod3_frank_read_only_service.py": frozenset(
@@ -273,7 +274,22 @@ BASELINES: Final = {
         {"c42f849e8016de5c460c5392e34c56a486cbafa1ddbf5675cb8d409887b7842f"}
     ),
     APP / "pod3_frank_control_ipc.py": frozenset(
-        {"d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513"}
+        {
+            "d16f343e25d0cce125c98930fc5ec8b4ab970df109216b47582c9420883fb513",
+            "3500336681e12c4a8c083a44845df6d47d38de9a33d6dc2bb9d9aa1fb4791ffc",
+        }
+    ),
+    APP / "pod3_frank_control_runtime.py": frozenset(
+        {"49774c4d36556af7b1b2064f8d3c5841501f2a6d89c8dc9a8111ea46ebbe5f52"}
+    ),
+    APP / "run_pod3_frank_control_service.py": frozenset(
+        {"e12738bd4c5c2ff5896761dd834904a821774d5432e7bcd11b18a935234ec051"}
+    ),
+    APP / "pod3_frank_mqtt_platform.py": frozenset(
+        {"ca3415c49c821a09d086ffd45d9f802ea6abdb585eaa732217a3f0dafb0d5c75"}
+    ),
+    APP / "stop_pod3_frank_control_once.py": frozenset(
+        {"c92ac4a954fa132c63384dab122a5877cd2d234d6847c0f82c0e4b19aca4611e"}
     ),
     APP / "initialize_pod3_frank_hardware_once.py": frozenset(
         {"2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f"}
@@ -282,7 +298,10 @@ BASELINES: Final = {
         {"7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820"}
     ),
     APP / "probe_pod3_frank_autonomous_expiry_once.py": frozenset(
-        {"d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a"}
+        {
+            "d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a",
+            "32139037f2342acc61bf6838d90a4be4c2c4226ab9fb5b661992f30201237d08",
+        }
     ),
     UNIT_DIR / RUNTIME: frozenset(
         {
@@ -379,20 +398,48 @@ INITIAL_START_FAILURE_REASONS: Final = frozenset(
     }
 )
 
+# One fixed identity-free reason per probe outcome.  ``set-native-*`` mirrors
+# the privileged service's fixed native error vocabulary; ``set-ipc-*``
+# classifies a failure of the local IPC exchange itself.
+EXPIRY_PROBE_REASONS: Final = frozenset(
+    {
+        "countdown-increased",
+        "expiry-not-observed",
+        "initial-ipc-failed",
+        "initial-not-safe",
+        "ipc-failed",
+        "lease-not-confirmed",
+        "poll-ipc-failed",
+        "set-ipc-closed",
+        "set-ipc-failed",
+        "set-ipc-timeout",
+        "set-native-duration-zero-timeout",
+        "set-native-duration-zero-closed",
+        "set-native-duration-zero-io",
+        "set-native-duration-zero-protocol",
+        "set-native-level-timeout",
+        "set-native-level-closed",
+        "set-native-level-io",
+        "set-native-level-protocol",
+        "set-native-lease-timeout",
+        "set-native-lease-closed",
+        "set-native-lease-io",
+        "set-native-lease-protocol",
+        "set-native-confirm-timeout",
+        "set-native-confirm-closed",
+        "set-native-confirm-io",
+        "set-native-confirm-protocol",
+        "set-native-confirm-mismatch",
+        "set-native-recovery-failed",
+        "set-native-failed",
+        "status-became-unsafe",
+    }
+)
+
 EXPIRY_FAILURE_REASONS: Final = frozenset(
     {
         "{}{}".format(reason, suffix)
-        for reason in (
-            "countdown-increased",
-            "expiry-not-observed",
-            "initial-ipc-failed",
-            "initial-not-safe",
-            "ipc-failed",
-            "lease-not-confirmed",
-            "poll-ipc-failed",
-            "set-ipc-failed",
-            "status-became-unsafe",
-        )
+        for reason in EXPIRY_PROBE_REASONS
         for suffix in ("", "-stop-unconfirmed")
     }
 )
@@ -1387,7 +1434,11 @@ def _probe_expiry() -> None:
             "-B",
             os.fspath(APP / "probe_pod3_frank_autonomous_expiry_once.py"),
         ),
-        timeout=39.0,
+        # Worst case: one status (6 s), one set including the service's
+        # bounded internal recovery and 25-second client deadline, the fixed
+        # 36-second expiry window with one trailing poll, and one recovery
+        # stop-all (12 s).
+        timeout=95.0,
         capture=True,
     )
     lines = tuple(result.stdout.splitlines())
@@ -1414,17 +1465,7 @@ def _probe_expiry() -> None:
             recovery = values.get(b"FRANK_EXPIRY_RECOVERY_STOP", b"")
             if (
                 values.get(b"FRANK_EXPIRY_STATUS") == b"failed"
-                and reason in {
-                    "countdown-increased",
-                    "expiry-not-observed",
-                    "initial-ipc-failed",
-                    "initial-not-safe",
-                    "ipc-failed",
-                    "lease-not-confirmed",
-                    "poll-ipc-failed",
-                    "set-ipc-failed",
-                    "status-became-unsafe",
-                }
+                and reason in EXPIRY_PROBE_REASONS
                 and recovery in {b"confirmed", b"unconfirmed"}
             ):
                 if recovery == b"unconfirmed":
@@ -1449,7 +1490,7 @@ def _exercise_mqtt_service() -> None:
             "-B",
             os.fspath(APP / "stop_pod3_frank_control_once.py"),
         ),
-        timeout=10.0,
+        timeout=20.0,
     )
     if result.returncode != 0:
         raise CommissionError("mqtt-stop-not-confirmed")

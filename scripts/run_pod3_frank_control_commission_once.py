@@ -37,13 +37,13 @@ SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
 SSH_BOUNDARY_SOURCE_SHA256: Final = (
-    "6111df53c0186c722309e6df7f7861f2d539ed8a547fd89b17f45c36df600c92"
+    "c9a375e040a2703831038e5b2d1a8cd573381c980fd0bb9fdb56dcedc8baa226"
 )
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "9d0f68abc41b88161cd11a125fa8de2b7ee4fab698ab0c3fa0457f76c495d3f8"
+    "c36a5f0c6c6a65b817ae7ad723ed511f403b941b44c0d897e2e5b92568bfb736"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -103,8 +103,50 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
             b"expiry-lease-not-confirmed-stop-unconfirmed",
             b"expiry-poll-ipc-failed",
             b"expiry-poll-ipc-failed-stop-unconfirmed",
+            b"expiry-set-ipc-closed",
+            b"expiry-set-ipc-closed-stop-unconfirmed",
             b"expiry-set-ipc-failed",
             b"expiry-set-ipc-failed-stop-unconfirmed",
+            b"expiry-set-ipc-timeout",
+            b"expiry-set-ipc-timeout-stop-unconfirmed",
+            b"expiry-set-native-confirm-closed",
+            b"expiry-set-native-confirm-closed-stop-unconfirmed",
+            b"expiry-set-native-confirm-io",
+            b"expiry-set-native-confirm-io-stop-unconfirmed",
+            b"expiry-set-native-confirm-mismatch",
+            b"expiry-set-native-confirm-mismatch-stop-unconfirmed",
+            b"expiry-set-native-confirm-protocol",
+            b"expiry-set-native-confirm-protocol-stop-unconfirmed",
+            b"expiry-set-native-confirm-timeout",
+            b"expiry-set-native-confirm-timeout-stop-unconfirmed",
+            b"expiry-set-native-duration-zero-closed",
+            b"expiry-set-native-duration-zero-closed-stop-unconfirmed",
+            b"expiry-set-native-duration-zero-io",
+            b"expiry-set-native-duration-zero-io-stop-unconfirmed",
+            b"expiry-set-native-duration-zero-protocol",
+            b"expiry-set-native-duration-zero-protocol-stop-unconfirmed",
+            b"expiry-set-native-duration-zero-timeout",
+            b"expiry-set-native-duration-zero-timeout-stop-unconfirmed",
+            b"expiry-set-native-failed",
+            b"expiry-set-native-failed-stop-unconfirmed",
+            b"expiry-set-native-lease-closed",
+            b"expiry-set-native-lease-closed-stop-unconfirmed",
+            b"expiry-set-native-lease-io",
+            b"expiry-set-native-lease-io-stop-unconfirmed",
+            b"expiry-set-native-lease-protocol",
+            b"expiry-set-native-lease-protocol-stop-unconfirmed",
+            b"expiry-set-native-lease-timeout",
+            b"expiry-set-native-lease-timeout-stop-unconfirmed",
+            b"expiry-set-native-level-closed",
+            b"expiry-set-native-level-closed-stop-unconfirmed",
+            b"expiry-set-native-level-io",
+            b"expiry-set-native-level-io-stop-unconfirmed",
+            b"expiry-set-native-level-protocol",
+            b"expiry-set-native-level-protocol-stop-unconfirmed",
+            b"expiry-set-native-level-timeout",
+            b"expiry-set-native-level-timeout-stop-unconfirmed",
+            b"expiry-set-native-recovery-failed",
+            b"expiry-set-native-recovery-failed-stop-unconfirmed",
             b"expiry-status-became-unsafe",
             b"expiry-status-became-unsafe-stop-unconfirmed",
             b"finalization-failed",

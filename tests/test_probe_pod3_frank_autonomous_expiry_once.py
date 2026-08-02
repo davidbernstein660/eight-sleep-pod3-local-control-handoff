@@ -12,6 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import pod3_frank_control_ipc as ipc  # noqa: E402
 import probe_pod3_frank_autonomous_expiry_once as probe  # noqa: E402
 
 
@@ -167,6 +168,75 @@ class ExpiryProbeTests(unittest.TestCase):
                         wait=clock.wait,
                     )
                 self.assertEqual(caught.exception.reason, reason)
+
+    def test_set_ipc_failures_use_fixed_platform_classes(self) -> None:
+        cases = (
+            (
+                probe.FrankMqttPlatformError("x", reason="timeout"),
+                "set-ipc-timeout",
+            ),
+            (
+                probe.FrankMqttPlatformError("x", reason="closed"),
+                "set-ipc-closed",
+            ),
+            (
+                probe.FrankMqttPlatformError("x", reason="unavailable"),
+                "set-ipc-failed",
+            ),
+            (OSError("simulated"), "set-ipc-failed"),
+        )
+        for error, reason in cases:
+            with self.subTest(reason=reason):
+                calls = 0
+
+                def request(_value):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 1:
+                        return status(0, target=0)
+                    raise error
+
+                clock = FakeClock()
+                with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+                    probe._run_expiry_probe(
+                        request,
+                        monotonic=clock.monotonic,
+                        wait=clock.wait,
+                    )
+                self.assertEqual(caught.exception.reason, reason)
+
+    def test_served_native_error_tokens_become_fixed_probe_reasons(
+        self,
+    ) -> None:
+        for token, reason in (
+            ("native-lease-timeout", "set-native-lease-timeout"),
+            ("native-confirm-mismatch", "set-native-confirm-mismatch"),
+            ("native-recovery-failed", "set-native-recovery-failed"),
+            ("rate-limited", "lease-not-confirmed"),
+        ):
+            with self.subTest(token=token):
+                responses = [
+                    status(0, target=0),
+                    {"error": token, "result": "error", "schema": 1},
+                ]
+                clock = FakeClock()
+                with self.assertRaises(probe.FrankExpiryProbeError) as caught:
+                    probe._run_expiry_probe(
+                        lambda _value: responses.pop(0),
+                        monotonic=clock.monotonic,
+                        wait=clock.wait,
+                    )
+                self.assertEqual(caught.exception.reason, reason)
+
+    def test_every_service_native_token_has_one_probe_reason(self) -> None:
+        for token in sorted(ipc.ERRORS):
+            if not token.startswith("native-"):
+                continue
+            with self.subTest(token=token):
+                self.assertIn(
+                    "set-{}".format(token),
+                    probe.FAILURE_REASONS,
+                )
 
     def test_constants_preserve_watchdog_margin(self) -> None:
         self.assertEqual(probe.PROBE_LEVEL, 1)

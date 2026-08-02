@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import pathlib
 import pwd
+import re
 import signal
 import socket
 import stat
@@ -29,6 +30,7 @@ from typing import Callable, Final, Mapping
 from pod3_frank_control_ipc import (
     CLIENT_LIVENESS_SECONDS,
     DEFAULT_CONTROL_SOCKET_PATH,
+    ERRORS,
     FIXED_LEASE_SECONDS,
     MAX_REQUEST_BYTES,
     MINIMUM_SET_INTERVAL_SECONDS,
@@ -42,8 +44,11 @@ from pod3_frank_control_ipc import (
 )
 from pod3_frank_control_runtime import FrankControlConnectionManager
 from pod3_frank_local_control import (
+    SET_STAGES,
     FrankControlError,
+    FrankLeaseNotConfirmedError,
     FrankProtocolError,
+    FrankRecoveryUnconfirmedError,
     FrankStatus,
     FrankTransportError,
 )
@@ -72,7 +77,10 @@ from run_pod3_frank_read_only_service import (
 CONTROL_SOCKET_MODE: Final = 0o660
 CONTROL_ACCEPT_TIMEOUT_SECONDS: Final = 0.5
 CONTROL_IO_TIMEOUT_SECONDS: Final = 2.0
+FRANK_ACCEPT_TIMEOUT_SECONDS: Final = 2.0
+FRANK_EXCHANGE_TIMEOUT_SECONDS: Final = 2.0
 MQTT_SERVICE_ACCOUNT: Final = "eight-local-mqtt"
+_BOUNDED_LOG_TOKEN: Final = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 class FrankControlServiceError(RuntimeError):
@@ -81,6 +89,60 @@ class FrankControlServiceError(RuntimeError):
 
 class FrankControlRateLimited(FrankControlIpcError):
     """A valid set request arrived before the fixed renewal interval."""
+
+
+class FrankControlNativeFailure(FrankControlServiceError):
+    """One native operation failed with a fixed identity-free class.
+
+    ``token`` is always a member of the fixed IPC error allowlist so it can
+    cross the client boundary and the journal without exposing response
+    bytes.  ``recovered`` is ``True`` only when the side was positively
+    confirmed stopped before this failure was raised; ``False`` means the
+    actuator state is unknown and the service must fail closed.
+    """
+
+    def __init__(self, token: str, *, recovered: bool) -> None:
+        if type(token) is not str or token not in ERRORS:
+            raise ValueError(
+                "native failure token is outside the fixed allowlist"
+            )
+        if type(recovered) is not bool:
+            raise ValueError("native failure recovery flag must be a bool")
+        self.token = token
+        self.recovered = recovered
+        super().__init__(token)
+
+
+def _classify_native_set_failure(
+    stage: str,
+    error: BaseException,
+) -> FrankControlNativeFailure:
+    if type(stage) is not str or stage not in SET_STAGES:
+        raise FrankControlServiceError(
+            "native failure stage is outside the fixed allowlist"
+        )
+    if isinstance(error, FrankRecoveryUnconfirmedError):
+        return FrankControlNativeFailure(
+            "native-recovery-failed",
+            recovered=False,
+        )
+    if isinstance(error, FrankLeaseNotConfirmedError):
+        return FrankControlNativeFailure(
+            "native-confirm-mismatch",
+            recovered=True,
+        )
+    if isinstance(error, FrankProtocolError):
+        classification = "protocol"
+    elif isinstance(error, FrankTransportError):
+        classification = error.reason
+    else:
+        # A bare control error of unknown provenance must not claim the
+        # recovery-stop confirmation that the typed re-raise path proves.
+        return FrankControlNativeFailure("native-failed", recovered=False)
+    return FrankControlNativeFailure(
+        "native-{}-{}".format(stage, classification),
+        recovered=True,
+    )
 
 
 def _resolve_mqtt_peer(
@@ -361,11 +423,27 @@ class ControlCoordinator:
                     "set request arrived before its renewal interval"
                 )
             self._begin_uncertain(now)
-            status = self._manager.set_side_level(
-                request.side,
-                request.level,
-                FIXED_LEASE_SECONDS,
-            )
+            stage_seen = [SET_STAGES[0]]
+
+            def observe_stage(name: str) -> None:
+                stage_seen[0] = name
+
+            try:
+                status = self._manager.set_side_level(
+                    request.side,
+                    request.level,
+                    FIXED_LEASE_SECONDS,
+                    on_stage=observe_stage,
+                )
+            except (
+                FrankControlError,
+                FrankProtocolError,
+                FrankTransportError,
+            ) as error:
+                raise _classify_native_set_failure(
+                    stage_seen[0],
+                    error,
+                ) from error
             confirmed_at = self._monotonic_ms()
             result = self._record_confirmed(
                 status,
@@ -460,6 +538,31 @@ def _publish_status(status: FrankStatus | None, failure_reason=None) -> None:
 _publish_status.sequence = 0
 
 
+def _log_bounded(key: str, value: str) -> None:
+    """Emit one fixed identity-free evidence line to the unit journal."""
+
+    if not _BOUNDED_LOG_TOKEN.fullmatch(key) or not _BOUNDED_LOG_TOKEN.fullmatch(
+        value
+    ):
+        raise FrankControlServiceError(
+            "journal evidence line is outside the fixed shape"
+        )
+    print("{}={}".format(key, value), file=sys.stderr, flush=True)
+
+
+def _safe_send(
+    connection: socket.socket,
+    document: bytes,
+    operation: str,
+) -> None:
+    """Send one response; a departed client must never stop the service."""
+
+    try:
+        connection.sendall(document)
+    except OSError:
+        _log_bounded("FRANK_CONTROL_CLIENT_GONE", operation)
+
+
 def _run_control_loop(
     control_listener: RootControlListener,
     coordinator: ControlCoordinator,
@@ -490,10 +593,62 @@ def _run_control_loop(
                 try:
                     status = coordinator.handle(request)
                 except FrankControlRateLimited:
-                    connection.sendall(encode_error("rate-limited"))
+                    _safe_send(
+                        connection,
+                        encode_error("rate-limited"),
+                        request.operation,
+                    )
+                except FrankControlNativeFailure as failure:
+                    _log_bounded(
+                        "FRANK_CONTROL_NATIVE_FAILURE",
+                        failure.token,
+                    )
+                    _log_bounded(
+                        "FRANK_CONTROL_NATIVE_RECOVERY",
+                        "confirmed" if failure.recovered else "unconfirmed",
+                    )
+                    _safe_send(
+                        connection,
+                        encode_error(failure.token),
+                        request.operation,
+                    )
+                    if not failure.recovered:
+                        # Actuator state is unknown: keep the uncertain
+                        # watchdog record and fail closed toward the
+                        # independent e-stop boundary.
+                        raise
+                    # The side was positively confirmed stopped.  One
+                    # ordinary poll settles the watchdog record from the
+                    # confirmed status; if even that fails the service
+                    # exits and the watchdog deadline stands.
+                    settled = coordinator.poll()
+                    publish_status(settled, None)
+                except (
+                    FrankControlError,
+                    FrankControlServiceError,
+                    FrankProtocolError,
+                    FrankTransportError,
+                ):
+                    # Non-set native failures remain fatal fail-closed, but
+                    # the client still receives one bounded reason instead
+                    # of a silent connection loss.
+                    _log_bounded(
+                        "FRANK_CONTROL_NATIVE_FAILURE",
+                        "native-failed",
+                    )
+                    _safe_send(
+                        connection,
+                        encode_error("native-failed"),
+                        request.operation,
+                    )
+                    raise
                 else:
                     publish_status(status, None)
-                    connection.sendall(encode_status(status))
+                    _safe_send(
+                        connection,
+                        encode_status(status),
+                        request.operation,
+                    )
             finally:
                 connection.close()
         now = monotonic_ms()
@@ -554,8 +709,8 @@ def main() -> int:
             expected_gid=0,
         )
         with FrankUnixListener(
-            accept_timeout_seconds=2.0,
-            exchange_timeout_seconds=2.0,
+            accept_timeout_seconds=FRANK_ACCEPT_TIMEOUT_SECONDS,
+            exchange_timeout_seconds=FRANK_EXCHANGE_TIMEOUT_SECONDS,
         ) as frank_listener, RootControlListener(
             socket_gid=mqtt_gid,
             allowed_peers=frozenset(

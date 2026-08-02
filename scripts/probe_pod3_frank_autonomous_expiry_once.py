@@ -36,6 +36,11 @@ PROBE_SIDE: Final = Side.LEFT
 PROBE_LEVEL: Final = 1
 POLL_SECONDS: Final = 1.0
 EXPIRY_DEADLINE_SECONDS: Final = 36.0
+# ``set-native-*`` mirrors the privileged service's fixed ``native-*`` error
+# vocabulary: the stage names the exact native exchange that failed and the
+# suffix names the fixed failure class.  ``set-ipc-timeout``/``set-ipc-closed``
+# classify a failure of the local IPC exchange itself.  Every reason remains
+# identity-free and carries no response bytes.
 FAILURE_REASONS: Final = frozenset(
     {
         "countdown-increased",
@@ -45,7 +50,28 @@ FAILURE_REASONS: Final = frozenset(
         "ipc-failed",
         "lease-not-confirmed",
         "poll-ipc-failed",
+        "set-ipc-closed",
         "set-ipc-failed",
+        "set-ipc-timeout",
+        "set-native-duration-zero-timeout",
+        "set-native-duration-zero-closed",
+        "set-native-duration-zero-io",
+        "set-native-duration-zero-protocol",
+        "set-native-level-timeout",
+        "set-native-level-closed",
+        "set-native-level-io",
+        "set-native-level-protocol",
+        "set-native-lease-timeout",
+        "set-native-lease-closed",
+        "set-native-lease-io",
+        "set-native-lease-protocol",
+        "set-native-confirm-timeout",
+        "set-native-confirm-closed",
+        "set-native-confirm-io",
+        "set-native-confirm-protocol",
+        "set-native-confirm-mismatch",
+        "set-native-recovery-failed",
+        "set-native-failed",
         "status-became-unsafe",
     }
 )
@@ -97,8 +123,21 @@ def _run_expiry_probe(
                 level=PROBE_LEVEL,
             )
         )
+    except FrankMqttPlatformError as error:
+        if error.reason == "timeout":
+            raise FrankExpiryProbeError("set-ipc-timeout") from error
+        if error.reason == "closed":
+            raise FrankExpiryProbeError("set-ipc-closed") from error
+        raise FrankExpiryProbeError("set-ipc-failed") from error
     except BaseException as error:
         raise FrankExpiryProbeError("set-ipc-failed") from error
+    if armed.get("result") == "error":
+        token = armed.get("error")
+        if type(token) is str and token.startswith("native-"):
+            candidate = "set-{}".format(token)
+            if candidate in FAILURE_REASONS:
+                raise FrankExpiryProbeError(candidate)
+        raise FrankExpiryProbeError("lease-not-confirmed")
     remaining = armed.get("seconds_remaining_left")
     if (
         armed.get("result") != "ok"

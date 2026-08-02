@@ -26,10 +26,49 @@ FIXED_LEASE_SECONDS: Final = 30
 # watchdog then trips ten seconds later if confirmed idle state never arrives.
 CLIENT_LIVENESS_SECONDS: Final = 40
 MINIMUM_SET_INTERVAL_SECONDS: Final = 5
-OPERATION_DEADLINE_SECONDS: Final = 5
+# The uncertain-state watchdog deadline must exceed the privileged service's
+# worst-case native envelope for one request or the watchdog e-stops the
+# stack while a legitimate operation or its internal recovery is still in
+# flight.  Worst case for ``set``: four sequential Frank exchanges at the
+# 2-second per-exchange deadline, one replacement-session accept (2 seconds),
+# two recovery exchanges, and the durable watchdog/status writes — about
+# 14.1 seconds before overhead.  Twenty seconds bounds that envelope while
+# staying below the 30-second MCU lease and the 40-second armed deadline.
+OPERATION_DEADLINE_SECONDS: Final = 20
 STATUS_POLL_SECONDS: Final = 5
 OPERATIONS: Final = frozenset({"set", "status", "stop", "stop-all"})
-ERRORS: Final = frozenset({"invalid-request", "rate-limited"})
+# ``native-*`` values are fixed identity-free classifications of one failed
+# privileged ``set``: the stage names the exact native exchange and the
+# suffix names the failure class.  ``native-recovery-failed`` means the
+# actuator state is unknown; every other ``native-*`` value is reported only
+# after the service confirmed the side stopped.  ``native-failed`` is the
+# bounded fallback for non-set native failures.  No value carries response
+# bytes, timing, or identity.
+ERRORS: Final = frozenset(
+    {
+        "invalid-request",
+        "rate-limited",
+        "native-duration-zero-timeout",
+        "native-duration-zero-closed",
+        "native-duration-zero-io",
+        "native-duration-zero-protocol",
+        "native-level-timeout",
+        "native-level-closed",
+        "native-level-io",
+        "native-level-protocol",
+        "native-lease-timeout",
+        "native-lease-closed",
+        "native-lease-io",
+        "native-lease-protocol",
+        "native-confirm-timeout",
+        "native-confirm-closed",
+        "native-confirm-io",
+        "native-confirm-protocol",
+        "native-confirm-mismatch",
+        "native-recovery-failed",
+        "native-failed",
+    }
+)
 
 
 class FrankControlIpcError(ValueError):

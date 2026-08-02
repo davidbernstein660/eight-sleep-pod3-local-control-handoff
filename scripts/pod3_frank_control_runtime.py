@@ -50,8 +50,15 @@ class FrankControlConnectionManager:
         side: Side,
         level: int,
         lease_seconds: int,
+        *,
+        on_stage=None,
     ) -> FrankStatus:
-        return self._controller.set_side_level(side, level, lease_seconds)
+        return self._controller.set_side_level(
+            side,
+            level,
+            lease_seconds,
+            on_stage=on_stage,
+        )
 
     def stop_side(self, side: Side) -> FrankStatus:
         return self._controller.stop_side(side)

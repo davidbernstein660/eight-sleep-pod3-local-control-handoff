@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import importlib.util
+import io
 import os
 import pathlib
 import socket
@@ -32,6 +34,7 @@ def load(name: str, filename: str):
 control = load("pod3_frank_local_control", "pod3_frank_local_control.py")
 ipc = load("pod3_frank_control_ipc", "pod3_frank_control_ipc.py")
 state = load("pod3_frank_watchdog_state", "pod3_frank_watchdog_state.py")
+platform = load("pod3_frank_mqtt_platform", "pod3_frank_mqtt_platform.py")
 service = load(
     "run_pod3_frank_control_service",
     "run_pod3_frank_control_service.py",
@@ -88,13 +91,19 @@ class FakeManager:
         self.stop_side_result = make_status()
         self.stop_all_result = make_status()
         self.set_error = None
+        self.fail_at_stage = None
 
     def status(self):
         self.events.append(("status",))
         return self.status_result
 
-    def set_side_level(self, side, level, lease_seconds):
+    def set_side_level(self, side, level, lease_seconds, *, on_stage=None):
         self.events.append(("set", side, level, lease_seconds))
+        if on_stage is not None:
+            for stage in control.SET_STAGES:
+                on_stage(stage)
+                if stage == self.fail_at_stage:
+                    break
         if self.set_error is not None:
             raise self.set_error
         return self.set_result
@@ -186,7 +195,11 @@ class ControlCoordinatorTests(unittest.TestCase):
         self.assertEqual(
             events,
             [
-                ("state", state.UNCERTAIN, 15000),
+                (
+                    "state",
+                    state.UNCERTAIN,
+                    10000 + ipc.OPERATION_DEADLINE_SECONDS * 1000,
+                ),
                 (
                     "set",
                     control.Side.LEFT,
@@ -275,7 +288,7 @@ class ControlCoordinatorTests(unittest.TestCase):
     def test_control_failure_remains_uncertain_for_external_trip(self) -> None:
         coordinator, manager, writer, events = self._coordinator((10000,))
         manager.set_error = control.FrankControlError("synthetic")
-        with self.assertRaises(control.FrankControlError):
+        with self.assertRaises(service.FrankControlNativeFailure) as caught:
             coordinator.handle(
                 ipc.ControlRequest(
                     "set",
@@ -283,10 +296,16 @@ class ControlCoordinatorTests(unittest.TestCase):
                     level=-1,
                 )
             )
+        self.assertEqual(caught.exception.token, "native-failed")
+        self.assertFalse(caught.exception.recovered)
         self.assertEqual(
             events,
             [
-                ("state", state.UNCERTAIN, 15000),
+                (
+                    "state",
+                    state.UNCERTAIN,
+                    10000 + ipc.OPERATION_DEADLINE_SECONDS * 1000,
+                ),
                 (
                     "set",
                     control.Side.LEFT,
@@ -336,7 +355,11 @@ class ControlCoordinatorTests(unittest.TestCase):
         self.assertEqual(
             events,
             [
-                ("state", state.UNCERTAIN, 25000),
+                (
+                    "state",
+                    state.UNCERTAIN,
+                    20000 + ipc.OPERATION_DEADLINE_SECONDS * 1000,
+                ),
                 ("stop-all",),
                 ("state", state.IDLE, 0),
             ],
@@ -371,6 +394,286 @@ class ControlCoordinatorTests(unittest.TestCase):
             events,
             [("state", state.UNARMED, 0)],
         )
+
+
+class FakeConnection:
+    def __init__(self, *, fail_send: bool = False) -> None:
+        self.sent: list[bytes] = []
+        self.closed = False
+        self.fail_send = fail_send
+
+    def sendall(self, data: bytes) -> None:
+        if self.fail_send:
+            raise BrokenPipeError(32, "Broken pipe")
+        self.sent.append(data)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class ScriptedListener:
+    def __init__(self, items, stop_event) -> None:
+        self._items = list(items)
+        self._stop = stop_event
+
+    def accept_request(self):
+        if not self._items:
+            self._stop.set()
+            return None
+        return self._items.pop(0)
+
+
+class NativeFailureClassificationTests(unittest.TestCase):
+    def test_native_set_failures_classify_stage_and_class(self) -> None:
+        cases = (
+            (
+                "duration-zero",
+                control.FrankTransportError("x", reason="timeout"),
+                "native-duration-zero-timeout",
+                True,
+            ),
+            (
+                "level",
+                control.FrankTransportError("x", reason="closed"),
+                "native-level-closed",
+                True,
+            ),
+            (
+                "lease",
+                control.FrankTransportError("x"),
+                "native-lease-io",
+                True,
+            ),
+            (
+                "confirm",
+                control.FrankProtocolError("response-utf8"),
+                "native-confirm-protocol",
+                True,
+            ),
+            (
+                "confirm",
+                control.FrankLeaseNotConfirmedError("x"),
+                "native-confirm-mismatch",
+                True,
+            ),
+            (
+                "lease",
+                control.FrankRecoveryUnconfirmedError("x"),
+                "native-recovery-failed",
+                False,
+            ),
+            (
+                "level",
+                control.FrankControlError("x"),
+                "native-failed",
+                False,
+            ),
+        )
+        for stage, error, token, recovered in cases:
+            with self.subTest(token=token):
+                failure = service._classify_native_set_failure(stage, error)
+                self.assertEqual(failure.token, token)
+                self.assertEqual(failure.recovered, recovered)
+                self.assertIn(failure.token, ipc.ERRORS)
+
+    def test_native_failure_tokens_are_bounded_and_identity_free(self) -> None:
+        with self.assertRaises(ValueError):
+            service.FrankControlNativeFailure(
+                "raw-response-bytes",
+                recovered=True,
+            )
+        for token in sorted(ipc.ERRORS):
+            with self.subTest(token=token):
+                encoded = ipc.encode_error(token)
+                self.assertEqual(ipc.parse_response(encoded)["error"], token)
+
+    def test_coordinator_reports_stage_from_manager_failure(self) -> None:
+        events = []
+        manager = FakeManager(events)
+        writer = FakeWriter(events)
+        clock = iter((10000,))
+        coordinator = service.ControlCoordinator(
+            manager,
+            writer,
+            monotonic_ms=lambda: next(clock),
+        )
+        manager.set_error = control.FrankTransportError("x", reason="timeout")
+        manager.fail_at_stage = "lease"
+        with self.assertRaises(service.FrankControlNativeFailure) as caught:
+            coordinator.handle(
+                ipc.ControlRequest(
+                    "set",
+                    side=control.Side.LEFT,
+                    level=1,
+                )
+            )
+        self.assertEqual(caught.exception.token, "native-lease-timeout")
+        self.assertTrue(caught.exception.recovered)
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+
+
+class TimeBudgetTests(unittest.TestCase):
+    def test_budgets_cover_worst_case_native_envelopes(self) -> None:
+        exchange = (
+            service.FRANK_EXCHANGE_TIMEOUT_SECONDS
+            + control.RESPONSE_SETTLE_SECONDS
+        )
+        accept = service.FRANK_ACCEPT_TIMEOUT_SECONDS
+        # set: duration-zero, level, lease, confirm, then internal recovery
+        # over a replacement session (accept, stop, confirmation status).
+        set_envelope = 4 * exchange + accept + 2 * exchange
+        self.assertLess(set_envelope, ipc.OPERATION_DEADLINE_SECONDS)
+        timeouts = platform.CONTROL_OPERATION_TIMEOUT_SECONDS
+        self.assertEqual(set(timeouts), set(ipc.OPERATIONS))
+        self.assertGreater(timeouts["set"], ipc.OPERATION_DEADLINE_SECONDS)
+        self.assertGreater(timeouts["status"], exchange)
+        self.assertGreater(timeouts["stop"], 2 * exchange + accept)
+        self.assertGreater(timeouts["stop-all"], 4 * exchange)
+        # The uncertain deadline stays below the MCU lease and the armed
+        # client-liveness deadline, so the layered failsafes keep their
+        # relative order.
+        self.assertLess(
+            ipc.OPERATION_DEADLINE_SECONDS,
+            ipc.FIXED_LEASE_SECONDS,
+        )
+        self.assertLess(
+            ipc.FIXED_LEASE_SECONDS,
+            ipc.CLIENT_LIVENESS_SECONDS,
+        )
+
+
+class ControlLoopFailureContainmentTests(unittest.TestCase):
+    def _loop(self, items, clock_values):
+        events = []
+        manager = FakeManager(events)
+        writer = FakeWriter(events)
+        values = iter(clock_values)
+        coordinator = service.ControlCoordinator(
+            manager,
+            writer,
+            monotonic_ms=lambda: next(values),
+        )
+        events.clear()
+        stop_event = threading.Event()
+        listener = ScriptedListener(items, stop_event)
+        published = []
+        return (
+            manager,
+            writer,
+            coordinator,
+            listener,
+            stop_event,
+            published,
+        )
+
+    def _run(self, listener, coordinator, stop_event, published) -> None:
+        service._run_control_loop(
+            listener,
+            coordinator,
+            stop_event,
+            notify_ready=lambda: None,
+            monotonic_ms=lambda: 0,
+            publish_status=lambda status, reason=None: published.append(
+                (status, reason)
+            ),
+        )
+
+    def test_departed_client_never_stops_the_service(self) -> None:
+        connection = FakeConnection(fail_send=True)
+        request = ipc.ControlRequest("status")
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], (1000, 2000))
+        )
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            self._run(listener, coordinator, stop_event, published)
+        self.assertTrue(connection.closed)
+        self.assertEqual(writer.current.state, state.IDLE)
+        self.assertIn(
+            "FRANK_CONTROL_CLIENT_GONE=status",
+            errors.getvalue(),
+        )
+
+    def test_recovered_native_failure_answers_and_keeps_serving(self) -> None:
+        connection = FakeConnection()
+        request = ipc.ControlRequest(
+            "set",
+            side=control.Side.LEFT,
+            level=1,
+        )
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], (1000, 2000, 3000))
+        )
+        manager.set_error = control.FrankTransportError("x", reason="timeout")
+        manager.fail_at_stage = "lease"
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            self._run(listener, coordinator, stop_event, published)
+        self.assertEqual(
+            connection.sent,
+            [ipc.encode_error("native-lease-timeout")],
+        )
+        self.assertTrue(connection.closed)
+        self.assertEqual(writer.current.state, state.IDLE)
+        self.assertEqual(len(published), 2)
+        self.assertIn(
+            "FRANK_CONTROL_NATIVE_FAILURE=native-lease-timeout",
+            errors.getvalue(),
+        )
+        self.assertIn(
+            "FRANK_CONTROL_NATIVE_RECOVERY=confirmed",
+            errors.getvalue(),
+        )
+
+    def test_unconfirmed_recovery_answers_then_fails_closed(self) -> None:
+        connection = FakeConnection()
+        request = ipc.ControlRequest(
+            "set",
+            side=control.Side.LEFT,
+            level=1,
+        )
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], (1000,))
+        )
+        manager.set_error = control.FrankRecoveryUnconfirmedError("x")
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            with self.assertRaises(service.FrankControlNativeFailure):
+                self._run(listener, coordinator, stop_event, published)
+        self.assertEqual(
+            connection.sent,
+            [ipc.encode_error("native-recovery-failed")],
+        )
+        self.assertTrue(connection.closed)
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+        self.assertIn(
+            "FRANK_CONTROL_NATIVE_RECOVERY=unconfirmed",
+            errors.getvalue(),
+        )
+
+    def test_non_set_native_failure_answers_bounded_then_fails_closed(
+        self,
+    ) -> None:
+        connection = FakeConnection()
+        request = ipc.ControlRequest("stop-all")
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], (1000,))
+        )
+
+        def failing_stop_all():
+            raise control.FrankTransportError("x", reason="timeout")
+
+        manager.stop_all = failing_stop_all
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            with self.assertRaises(control.FrankTransportError):
+                self._run(listener, coordinator, stop_event, published)
+        self.assertEqual(
+            connection.sent,
+            [ipc.encode_error("native-failed")],
+        )
+        self.assertTrue(connection.closed)
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
 
 
 class ControlServiceBoundaryTests(unittest.TestCase):

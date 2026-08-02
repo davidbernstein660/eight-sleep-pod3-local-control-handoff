@@ -727,6 +727,105 @@ class ControllerTests(unittest.TestCase):
         finally:
             fake.close()
 
+    def test_successful_set_reports_each_fixed_stage_once(self) -> None:
+        confirming = replace_status_line(STATUS_TEXT, "tgHeatLevelL", "-53")
+        confirming = replace_status_line(confirming, "heatTimeL", "899")
+        fake = FakeFrank([b"ok", b"ok", b"ok", confirming])
+        stages: list[str] = []
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            controller.set_side_level(
+                control.Side.LEFT,
+                -53,
+                900,
+                on_stage=stages.append,
+            )
+            self.assertEqual(stages, list(control.SET_STAGES))
+        finally:
+            fake.close()
+
+    def test_failed_exchange_leaves_exact_stage_and_transport_reason(
+        self,
+    ) -> None:
+        first = FakeFrank([b"ok", b"ok", None])
+        stopped = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        replacement = FakeFrank([b"stop-accepted", stopped])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        stages: list[str] = []
+        try:
+            controller = control.FrankController(provide_session)
+            with self.assertRaises(control.FrankTransportError) as caught:
+                controller.set_side_level(
+                    control.Side.LEFT,
+                    -53,
+                    900,
+                    on_stage=stages.append,
+                )
+            self.assertEqual(stages, ["duration-zero", "level", "lease"])
+            self.assertEqual(caught.exception.reason, "closed")
+        finally:
+            first.close()
+            replacement.close()
+
+    def test_unanswered_exchange_is_classified_timeout(self) -> None:
+        client, server = socket.socketpair(
+            socket.AF_UNIX,
+            socket.SOCK_STREAM,
+        )
+        try:
+            session = control.FrankSession(client, timeout_seconds=0.05)
+            with self.assertRaises(control.FrankTransportError) as caught:
+                session.get_status()
+            self.assertEqual(caught.exception.reason, "timeout")
+            self.assertTrue(session.closed)
+        finally:
+            server.close()
+
+    def test_transport_reason_allowlist_is_fixed(self) -> None:
+        self.assertEqual(control.FrankTransportError("x").reason, "io")
+        with self.assertRaises(ValueError):
+            control.FrankTransportError("x", reason="identity-bearing")
+
+    def test_recovery_outcomes_use_typed_control_errors(self) -> None:
+        first = FakeFrank([b"ok", b"ok", None])
+        replacement = FakeFrank([b"stop-accepted", STATUS_TEXT])
+        first_session = control.FrankSession(first.client)
+        replacement_session = control.FrankSession(replacement.client)
+
+        def provide_session() -> control.FrankSession:
+            if not first_session.closed:
+                return first_session
+            return replacement_session
+
+        try:
+            controller = control.FrankController(provide_session)
+            with self.assertRaises(control.FrankRecoveryUnconfirmedError):
+                controller.set_side_level(control.Side.LEFT, -53, 900)
+        finally:
+            first.close()
+            replacement.close()
+
+        unconfirmed = replace_status_line(STATUS_TEXT, "heatTimeL", "899")
+        stopped = replace_status_line(unconfirmed, "heatTimeL", "0")
+        fake = FakeFrank(
+            [b"ok", b"ok", b"ok", unconfirmed, b"stop-accepted", stopped]
+        )
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(lambda: session)
+            with self.assertRaises(control.FrankLeaseNotConfirmedError):
+                controller.set_side_level(control.Side.LEFT, -53, 900)
+        finally:
+            fake.close()
+
     def test_bounded_prime_always_sends_stop(self) -> None:
         fake = FakeFrank([b"ok", b"ok", STATUS_TEXT])
         calls: list[float] = []

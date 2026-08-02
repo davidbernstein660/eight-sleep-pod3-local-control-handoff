@@ -1,0 +1,136 @@
+# Pod 3 Frank Control Set-Path Timeout And Failure-Attribution Repair
+
+Date: 2026-08-02
+
+Status: offline candidate; Pod off; no live authority
+
+## Problem
+
+Two authorized commissioning transactions failed identically at the
+autonomous-expiry probe with the single bounded token
+`expiry-set-ipc-failed-stop-unconfirmed`.  The token collapsed at least five
+distinct failure classes into one observable, so the prior session attempted
+a speculative pacing change (`584ec58`) that could not have addressed any of
+them.  Offline code inspection at that head establishes three defects that
+are provable without response bytes, retained evidence, or a powered run.
+
+## Defect 1: IPC timeout inversion
+
+The client boundary (`pod3_frank_mqtt_platform.control_request`) gave every
+operation one flat 2.0-second deadline.  The privileged service handles a
+`set` synchronously with four sequential Frank exchanges — duration-zero,
+level, lease, confirmation status — each with its own 2.0-second exchange
+deadline, plus durable watchdog-state and status-document writes, before it
+can answer.  Any single native exchange slower than roughly the client
+deadline therefore reported `set-ipc-failed` while the service was still
+legitimately working.  A `status` request performs one exchange and fits the
+old deadline, which exactly matches the observed pass/fail split between the
+probe's initial status and its set.
+
+Repair: fixed per-operation client deadlines
+(`CONTROL_OPERATION_TIMEOUT_SECONDS`: status 6 s, stop/stop-all 12 s,
+set 25 s), each above the corresponding worst-case service envelope.  The
+root stop helper's deadline rises from 3 s to 12 s for the same reason.
+
+## Defect 2: service exit on a departed client
+
+After handling a request the service answered with one
+`connection.sendall`.  If the client had already timed out and closed, that
+raise (`BrokenPipeError`, an `OSError`) was uncaught in
+`_run_control_loop`, so the whole service exited fatally and the listener
+unlinked the control socket.  Every recovery `stop-all` then failed with
+"control socket is unavailable", manufacturing the `stop-unconfirmed`
+half of the observed token even when the set had actually confirmed or
+been stopped.  The watchdog-state writer refuses non-safe existing state at
+startup, so the systemd restart also could not recover without the e-stop
+path.
+
+Repair: responses are sent through `_safe_send`, which logs the fixed line
+`FRANK_CONTROL_CLIENT_GONE=<operation>` and continues.  A departed client
+can no longer terminate the privileged service.
+
+## Defect 3: uncertain deadline shorter than the recovery envelope
+
+`set` wrote the watchdog UNCERTAIN record with a 5-second deadline before
+its native sequence, but the sequence's own failure path — up to four
+exchanges, one replacement-session accept, and two recovery exchanges, each
+bounded by 2 seconds — can legitimately exceed 14 seconds.  The independent
+watchdog could therefore trip the e-stop while the service was still
+performing its reviewed fail-toward-off recovery.
+
+Repair: `OPERATION_DEADLINE_SECONDS` rises from 5 to 20.  The ordering of
+the layered failsafes is preserved and now test-enforced:
+worst-case native envelope (≈14.1 s) < uncertain deadline (20 s) <
+set client deadline (25 s), and uncertain deadline < fixed MCU lease
+(30 s) < armed client-liveness deadline (40 s).
+
+## Bounded failure attribution
+
+The pause objective required the exact native stage and fixed failure class
+without exposing raw response or evidence bytes.  That now exists end to
+end, entirely as fixed allowlisted vocabulary:
+
+- `FrankSession` classifies transport failures as `timeout`, `closed`, or
+  `io`; `FrankController.set_side_level` reports each fixed stage
+  (`duration-zero`, `level`, `lease`, `confirm`) to an observer and raises
+  typed recovery outcomes (`FrankLeaseNotConfirmedError` after a confirmed
+  stop, `FrankRecoveryUnconfirmedError` when actuator state is unknown).
+- The service maps one failed set to one fixed IPC error token
+  (`native-<stage>-<class>`, `native-confirm-mismatch`,
+  `native-recovery-failed`, or `native-failed`), answers the client with it,
+  and logs `FRANK_CONTROL_NATIVE_FAILURE=<token>` and
+  `FRANK_CONTROL_NATIVE_RECOVERY=<confirmed|unconfirmed>` to the journal
+  already retained as bounded evidence.  A set whose internal recovery was
+  positively confirmed no longer kills the service; it settles the watchdog
+  record with one ordinary poll and keeps serving, so a probe's recovery
+  `stop-all` can now be answered.  Unconfirmed recovery and non-set native
+  failures answer with a bounded token and then exit exactly as before —
+  fail-closed toward the independent watchdog/e-stop boundary, which is
+  unchanged.
+- The expiry probe forwards the served token as `set-native-*`, classifies
+  its own IPC failures as `set-ipc-timeout`/`set-ipc-closed`, and the
+  commissioning transaction and host wrapper allowlists carry every
+  combination, still with the `-stop-unconfirmed` suffix.
+
+The next live failure, if any, therefore names its exact native stage and
+fixed class in the allowlisted host output, and the retained journal
+self-explains, without a separate diagnostic transaction.
+
+## Retained-evidence question
+
+The prior run's bounded journal evidence exists only root-only on the Pod
+at `/etc/eight-local/private/control-commission-evidence/latest-journal.log`;
+no host-side copy exists and the local clone predates the run.  It cannot
+be classified offline from this host.  With this repair the next authorized
+commissioning attempt is itself decisive, so no separate powered
+evidence-classification run is required first.
+
+## Inventory and compatibility
+
+Changed sources: `pod3_frank_local_control.py`, `pod3_frank_control_ipc.py`,
+`pod3_frank_control_runtime.py`, `run_pod3_frank_control_service.py`,
+`pod3_frank_mqtt_platform.py`, `probe_pod3_frank_autonomous_expiry_once.py`,
+`stop_pod3_frank_control_once.py`, `commission_pod3_frank_control_once.py`,
+`run_pod3_frank_control_commission_once.py`, and the two command-14
+boundary sources whose pins embed the control core.  The commissioning
+`ARTIFACTS` pins were advanced and every previously installed hash from the
+failed run was added to `BASELINES`, so the next transaction safely
+overwrites the Pod's installed copies.  Frank protocol acceptance, the
+privacy gates, the e-stop topology, unit files, and the MQTT/HA contract
+are unchanged.
+
+## Verification
+
+- full suite: 787 tests PASS (20 added);
+- focused control/service/platform/probe/runtime modules: 86 tests PASS;
+- generic systemd-247 verifier: PASS;
+- target shell syntax: PASS;
+- `git diff --check`: clean;
+- manifest: regenerated for the changed and added files.
+
+## Boundary
+
+This note records offline analysis and repair only.  It grants no power,
+SSH, service, UART, I2C, or Home Assistant authority.  The next target
+transaction still requires fresh owner authorization and a confirmed cold
+powered-off starting state.
