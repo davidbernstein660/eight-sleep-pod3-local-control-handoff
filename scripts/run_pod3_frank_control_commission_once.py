@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "7f0e1cd7f9667199c213c65776741e5966a117feb53e10d02352980601b389cb"
+    "d73d07beedfbd92bd3f2a4d62049374fa388e1bc94b0c901fb7caca0a9ba8141"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"

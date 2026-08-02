@@ -55,6 +55,13 @@ OPERATION_DEADLINE_SECONDS: Final = 25
 # pump-only actuation with no MCU lease to order against; the independent
 # watchdog still bounds an unresponsive service at this deadline.
 PRIME_OPERATION_DEADLINE_SECONDS: Final = 90
+# A service that restarts while actuation may still be live must be able to
+# outlast the worst residual MCU lease before the independent watchdog ends
+# the session: a recovery window shorter than the lease can never succeed.
+# This deadline is armed once when a non-safe record is inherited and is
+# never extended, so an unrecoverable stack still reaches the watchdog.
+RECOVERY_DEADLINE_SECONDS: Final = 180
+RECOVERY_RETRY_SECONDS: Final = 5
 STATUS_POLL_SECONDS: Final = 5
 OPERATIONS: Final = frozenset({"prime", "set", "status", "stop", "stop-all"})
 # ``native-*`` values are fixed identity-free classifications of one failed

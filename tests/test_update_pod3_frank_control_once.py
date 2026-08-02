@@ -33,16 +33,27 @@ update = load(
 
 class UpdateInventoryTests(unittest.TestCase):
     def test_artifact_inventory_hashes_every_deployed_source(self) -> None:
-        self.assertEqual(len(update.ARTIFACTS), 11)
+        self.assertEqual(len(update.ARTIFACTS), 13)
         for basename, (expected, destination, mode) in sorted(
             update.ARTIFACTS.items()
         ):
             with self.subTest(basename=basename):
-                source = SCRIPTS / basename
+                source = (
+                    ROOT / "systemd" / basename
+                    if basename.endswith(".service")
+                    else SCRIPTS / basename
+                )
                 self.assertEqual(
                     hashlib.sha256(source.read_bytes()).hexdigest(),
                     expected,
                 )
+                if basename.endswith(".service"):
+                    self.assertEqual(
+                        destination,
+                        update.UNIT_DIR / basename,
+                    )
+                    self.assertEqual(mode, 0o644)
+                    continue
                 self.assertEqual(destination, update.APP / basename)
                 self.assertEqual(mode, 0o755)
 

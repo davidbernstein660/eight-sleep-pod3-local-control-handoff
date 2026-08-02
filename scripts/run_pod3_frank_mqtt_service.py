@@ -64,6 +64,10 @@ SOFT_REJECTIONS: Final = frozenset(
 HARD_NATIVE_REJECTIONS: Final = frozenset(
     {"native-recovery-failed", "native-failed"}
 )
+# Rejections that mean "not now" rather than "not allowed": the owner's
+# intent is retained and re-applied on the next cycle.  Every other soft
+# rejection is a genuine conflict and drops the offending intent.
+RETRYABLE_REJECTIONS: Final = frozenset({"rate-limited", "recovering"})
 LOOP_RECEIVE_SECONDS: Final = 0.5
 PING_RESPONSE_SECONDS: Final = 3.5
 MAX_RECENT_PACKET_IDENTIFIERS: Final = 32
@@ -124,7 +128,20 @@ class AdapterCoordinator:
         self._prime_renew_at = None
 
     def mark_control_unavailable(self) -> None:
-        self.clear_renewal_intent()
+        """Hold the owner's intent across a privileged-control transient.
+
+        Losing the control socket is not the same as losing owner
+        oversight: the broker is still connected, so the setpoint remains
+        the owner's current instruction and is re-applied as soon as
+        control returns.  Actuation stays bounded meanwhile because the
+        MCU lease expires without renewal.  Broker loss still clears every
+        intent through ``clear_renewal_intent``.
+        """
+
+        for side in SIDES:
+            self._pending[side] = None
+            self._renew_at[side] = None
+        self._prime_renew_at = None
         self._next_status_at = self._monotonic() + STATUS_INTERVAL_SECONDS
 
     def _side(self, side: str) -> Side:
@@ -198,8 +215,13 @@ class AdapterCoordinator:
                 response = self._request(ControlRequest("prime"))
                 self._last_prime_at = self._monotonic()
                 if self._soft_rejected(response):
-                    self._prime_desired = False
-                    self._prime_renew_at = None
+                    if self._retryable_rejection(response):
+                        # The service is reconciling its own state; hold the
+                        # owner's intent and try again on the next cycle.
+                        self._prime_renew_at = None
+                    else:
+                        self._prime_desired = False
+                        self._prime_renew_at = None
                 else:
                     self._require_success(response)
                     self._prime_renew_at = (
@@ -249,10 +271,14 @@ class AdapterCoordinator:
         )
         if self._soft_rejected(response):
             self._last_set_at = self._monotonic()
-            if response.get("error") != "rate-limited":
+            if not self._retryable_rejection(response):
                 self._desired[side] = None
                 self._pending[side] = None
                 self._renew_at[side] = None
+            elif self._desired[side] is None:
+                # A first set that was deferred rather than refused keeps
+                # its target pending so the next cycle re-applies it.
+                self._pending[side] = level
             return results
         self._require_success(response)
         confirmed_at = self._monotonic()
@@ -321,6 +347,13 @@ class AdapterCoordinator:
             raise FrankMqttServiceError(
                 "privileged control request was not confirmed"
             )
+
+    @staticmethod
+    def _retryable_rejection(response: dict[str, object]) -> bool:
+        return (
+            type(response) is dict
+            and response.get("error") in RETRYABLE_REJECTIONS
+        )
 
     @staticmethod
     def _soft_rejected(response: dict[str, object]) -> bool:

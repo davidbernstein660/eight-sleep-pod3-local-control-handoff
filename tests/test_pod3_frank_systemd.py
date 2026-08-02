@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pathlib
+import sys
 import unittest
 
 
@@ -41,6 +42,13 @@ DEPENDENCY_KEYS = {
     "Requisite",
     "Wants",
 }
+
+
+sys.path.insert(
+    0,
+    str(pathlib.Path(__file__).resolve().parents[1] / "scripts"),
+)
+import pod3_frank_control_ipc as ipc  # noqa: E402
 
 
 class FrankSystemdTests(unittest.TestCase):
@@ -327,9 +335,19 @@ class FrankSystemdTests(unittest.TestCase):
         )
         for text in (bridge_text, frank_text):
             self.assertIn("Restart=on-failure", text)
-            self.assertIn("RestartSec=5", text)
-            self.assertIn("StartLimitIntervalSec=60", text)
-            self.assertIn("StartLimitBurst=3", text)
+            self.assertIn("RestartSec=10", text)
+            # The restart headroom must let a supervised recovery that has
+            # to outlast a residual MCU lease retry several times before
+            # systemd disables the pair; a tighter window turned one
+            # transient into a permanent lockout in field use.
+            self.assertIn("StartLimitIntervalSec=300", text)
+            self.assertIn("StartLimitBurst=10", text)
+            burst = 10
+            restart_seconds = 10
+            self.assertGreater(
+                burst * restart_seconds,
+                ipc.RECOVERY_DEADLINE_SECONDS / 2,
+            )
 
     def test_watchdog_is_separate_and_failure_dispatches_estop(self) -> None:
         text = WATCHDOG.read_text(encoding="utf-8")

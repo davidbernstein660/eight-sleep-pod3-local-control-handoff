@@ -38,6 +38,8 @@ from pod3_frank_control_ipc import (
     OPERATION_DEADLINE_SECONDS,
     PRIME_LIVENESS_SECONDS,
     PRIME_OPERATION_DEADLINE_SECONDS,
+    RECOVERY_DEADLINE_SECONDS,
+    RECOVERY_RETRY_SECONDS,
     STATUS_POLL_SECONDS,
     ControlRequest,
     FrankControlIpcError,
@@ -381,11 +383,16 @@ class ControlCoordinator:
         if existing is not None and existing.state not in SAFE_STATES:
             # A prior process died while actuation was possibly live.  Keep
             # failing closed toward the watchdog, but grant this process one
-            # bounded re-armed window to reconcile with a confirmed stop
-            # before serving; the 30-second MCU lease independently bounds
-            # any thermal actuation throughout.
+            # bounded window to reconcile with a confirmed stop before
+            # serving.  The window must exceed the worst residual MCU lease
+            # or recovery can never outlast the actuation it is waiting on;
+            # it is armed exactly once here and never extended, so a stack
+            # that cannot recover still reaches the independent watchdog.
             self._recovering = True
-            self._begin_uncertain(monotonic_ms())
+            self._begin_uncertain(
+                monotonic_ms(),
+                deadline_seconds=RECOVERY_DEADLINE_SECONDS,
+            )
         else:
             self._recovering = False
             # Frank cannot connect until this notify service reports ready.
@@ -398,21 +405,43 @@ class ControlCoordinator:
     def recovering(self) -> bool:
         return self._recovering
 
-    def recover(self) -> FrankStatus:
-        """Reconcile an inherited non-safe state with one confirmed stop."""
+    def recover(self) -> FrankStatus | None:
+        """Attempt one reconciliation of an inherited non-safe state.
+
+        Returns the confirmed inactive status once recovery succeeds, or
+        ``None`` when this attempt could not confirm — including while a
+        residual MCU lease is still counting down, which is an expected
+        condition rather than a failure.  The recovery deadline armed at
+        construction is never extended here, so repeated inability to
+        confirm still reaches the independent watchdog.  Only genuinely
+        unexpected errors propagate.
+        """
 
         if not self._recovering:
             raise FrankControlServiceError(
                 "recovery was requested without an inherited state"
             )
-        status = self._manager.stop_all()
-        result = self._record_confirmed(
-            status,
-            now=self._monotonic_ms(),
-            new_client_lease=False,
-        )
+        try:
+            status = self._manager.stop_all()
+        except (
+            FrankControlError,
+            FrankProtocolError,
+            FrankTransportError,
+        ):
+            return None
+        if (
+            status.priming
+            or status.seconds_remaining_left > 0
+            or status.seconds_remaining_right > 0
+        ):
+            self._last_status = status
+            return None
+        self._last_status = status
+        self._active_deadline_ms = 0
+        self._prime_deadline_ms = 0
+        self._writer.write(IDLE, 0)
         self._recovering = False
-        return result
+        return status
 
     @property
     def watchdog_state(self) -> str:
@@ -777,6 +806,9 @@ def _run_control_loop(
     publish_status(None, None)
     notify_ready()
     next_poll_ms = monotonic_ms() + STATUS_POLL_SECONDS * 1000
+    # Zero means the first recovery attempt is due immediately; the clock is
+    # only read inside the recovering branch.
+    next_recovery_ms = 0
     while not stop_event.is_set():
         accepted = None
         try:
@@ -854,15 +886,20 @@ def _run_control_loop(
             finally:
                 connection.close()
         if coordinator.recovering:
-            try:
-                settled = coordinator.recover()
-            except (FrankProtocolError, FrankTransportError):
-                # Frank may not have reconnected yet; the re-armed uncertain
-                # deadline bounds how long these retries may continue before
-                # the independent watchdog ends the session.
+            now = monotonic_ms()
+            if now < next_recovery_ms:
+                continue
+            next_recovery_ms = now + RECOVERY_RETRY_SECONDS * 1000
+            settled = coordinator.recover()
+            if settled is None:
+                # Not confirmed yet: a residual lease may still be counting
+                # down at the MCU.  Retry on the fixed backoff; the recovery
+                # deadline armed at construction still bounds the attempt.
+                _log_bounded("FRANK_CONTROL_RECOVERY", "pending")
                 continue
             _log_bounded("FRANK_CONTROL_RECOVERY", "confirmed")
             publish_status(settled, None)
+            next_poll_ms = monotonic_ms() + STATUS_POLL_SECONDS * 1000
         now = monotonic_ms()
         if now < next_poll_ms:
             continue

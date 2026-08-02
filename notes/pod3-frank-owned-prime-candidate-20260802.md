@@ -262,3 +262,53 @@ original field observations (single low-RPM fan, burst-cycling pumps,
 observed multi-minute ramp confirms the firmware's TEC soft-start whose
 interaction with the old 10-second renewal interruption produced the
 original symptoms.
+
+## Continuous-Operation Stability Sweep 2026-08-02
+
+Field use produced a hard lockout: HA entities blinked unavailable, then
+every control (thermal and prime) stopped responding, with the prime
+switch visibly reverting.  A first-principles sweep of the always-on
+paths found one pattern and several instances of it: every layer was
+designed for one-shot attended transactions, where "fail closed and
+stop" is a complete answer.  Continuous residential use also needs a
+*return path*, and its absence is the common root of every incident so
+far.
+
+Findings and repairs:
+
+1. **Recovery window shorter than the lease it must outlast.**  Raising
+   the production lease to 120 s left the inherited-state recovery window
+   at the 25-second thermal operation deadline, so a restart mid-lease
+   could never confirm a stop before the watchdog trip.  Recovery now
+   arms `RECOVERY_DEADLINE_SECONDS` (180) once, never extends it, and a
+   budget test enforces that it exceeds both the MCU lease and the prime
+   liveness.
+2. **Recovery could kill the service.**  Only transport/protocol errors
+   were caught, so an ambiguous stop-all — the expected result while a
+   residual lease is still counting down — propagated and exited the
+   process.  `recover()` now returns ``None`` for every expected
+   not-yet-confirmed condition (including a still-counting lease) and
+   only unexpected errors propagate.
+3. **Crash loop became a permanent lockout.**  With `StartLimitBurst=3`
+   in 60 s, three quick recovery attempts disabled the bridge pair
+   permanently, and `BindsTo` took Frank down with it.  The pair now
+   allows ten restarts in 300 s with `RestartSec=10`, and the
+   commissioning start-limit exercise was widened to still observe the
+   bounded failure.
+4. **Recovery hammered Frank** at the accept-loop rate; retries are now
+   paced by `RECOVERY_RETRY_SECONDS` (5).
+5. **The adapter discarded the owner's intent on any transient.**  A
+   control-socket blip or a `recovering` rejection cleared the setpoint,
+   so even a successful recovery left the bed off until the owner
+   re-set it manually.  Control-transient handling now retains intent and
+   re-applies it; `rate-limited` and `recovering` are retryable while
+   genuine conflicts (`prime-active`, `thermal-active`) still drop the
+   offending intent.  Broker loss — the actual loss of owner oversight —
+   still clears every intent and attempts a confirmed stop-all, unchanged.
+
+Also recorded, deliberately unchanged: a tripped e-stop has no
+unattended release (power cycle or an authorized transaction only), and
+the watchdog remains `Restart=no` with the bridge bound to it.  Both are
+one-way safety doors by design; the repairs above are what make reaching
+them rare.  The update transaction now also ships the two unit files so
+systemd changes are deployable.

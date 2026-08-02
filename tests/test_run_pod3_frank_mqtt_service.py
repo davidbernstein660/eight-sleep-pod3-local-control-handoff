@@ -199,18 +199,65 @@ class CoordinatorTests(unittest.TestCase):
             ("right", 12),
         )
 
-    def test_control_unavailable_clears_intent_and_defers_retry(self) -> None:
+    def test_control_unavailable_holds_intent_and_defers_retry(self) -> None:
         coordinator, _control, clock = self.make()
         command(coordinator, "left", -10)
         coordinator.process_due()
         self.assertTrue(coordinator.has_renewal_intent)
         coordinator.mark_control_unavailable()
-        self.assertFalse(coordinator.has_renewal_intent)
+        # A privileged-control transient is not owner-oversight loss: the
+        # setpoint survives and is re-applied when control returns.
+        self.assertTrue(coordinator.has_renewal_intent)
         self.assertEqual(coordinator.next_due_in(), 5.0)
         clock.advance(4.999)
         self.assertAlmostEqual(coordinator.next_due_in(), 0.001, places=6)
         clock.advance(0.001)
         self.assertEqual(coordinator.next_due_in(), 0.0)
+
+    def test_retryable_rejection_holds_intent_and_reapplies(self) -> None:
+        coordinator, control, clock = self.make()
+        command(coordinator, "left", -10)
+        coordinator.process_due()
+        self.assertTrue(coordinator.has_renewal_intent)
+        control.reject_with = "recovering"
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS)
+        coordinator.process_due()
+        self.assertTrue(coordinator.has_renewal_intent)
+        control.reject_with = None
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS)
+        coordinator.process_due()
+        sets = [item for item in control.calls if item.operation == "set"]
+        self.assertEqual(
+            (sets[-1].side.value, sets[-1].level),
+            ("left", -10),
+        )
+
+    def test_conflict_rejection_still_drops_the_offending_intent(
+        self,
+    ) -> None:
+        coordinator, control, clock = self.make()
+        control.reject_with = "prime-active"
+        command(coordinator, "left", -10)
+        coordinator.process_due()
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_broker_loss_still_clears_every_intent(self) -> None:
+        coordinator, _control, _clock = self.make()
+        command(coordinator, "left", -10)
+        coordinator.process_due()
+        coordinator.clear_renewal_intent()
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_prime_intent_survives_a_retryable_rejection(self) -> None:
+        coordinator, control, clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        control.reject_with = "recovering"
+        coordinator.process_due()
+        self.assertTrue(coordinator.prime_expected)
+        control.reject_with = None
+        clock.advance(service.PRIME_SPACING_SECONDS + 0.1)
+        coordinator.process_due()
+        self.assertTrue(control.priming)
 
     def test_heat_cool_mode_never_acts_and_off_confirms_stop(self) -> None:
         coordinator, control, _clock = self.make()

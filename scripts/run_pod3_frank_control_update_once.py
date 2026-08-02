@@ -39,7 +39,7 @@ SSH_BOUNDARY_SOURCE_SHA256: Final = "175d57d16e9af58b4cab9294e88c3a98b441e85cd53
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/update_pod3_frank_control_once.py"
 )
-TRANSACTION_SHA256: Final = "c2169109233bb05569235bb4e26208d099d64a2e973701f1378e602f9b7bbe24"
+TRANSACTION_SHA256: Final = "bb33380095fde53fcb098a270a45b147b6b956a9cbf82b964707061044debf6b"
 
 REMOTE_STAGE: Final = "/run/eight-local-control-update-stage"
 REMOTE_TRANSACTION: Final = "/run/eight-local-control-update-once.py"
@@ -206,8 +206,14 @@ def _build_archive(
         add(TRANSACTION_MEMBER, transaction)
         for basename in payload_names:
             expected_hash, _destination, _mode = module.ARTIFACTS[basename]
+            # Unit files live beside the sources they supervise, not in the
+            # script directory; the destination in the pinned inventory is
+            # the authority for which is which.
+            source_directory = (
+                "systemd" if basename.endswith(".service") else "scripts"
+            )
             data = _read_direct_file(
-                REPOSITORY_ROOT / "scripts" / basename,
+                REPOSITORY_ROOT / source_directory / basename,
                 maximum=MAX_SOURCE_BYTES,
             )
             if hashlib.sha256(data).hexdigest() != expected_hash:

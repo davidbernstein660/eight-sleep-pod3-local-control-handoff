@@ -1,8 +1,8 @@
 [Unit]
 Description=Eight local Frank finite-lease control bridge
 ConditionPathExists=/etc/eight-local/ENABLE_REVIEWED_FRANK_CONTROL
-StartLimitIntervalSec=60
-StartLimitBurst=3
+StartLimitIntervalSec=300
+StartLimitBurst=10
 Requires=eight-local-frank-runtime.service eight-local-frank-watchdog.service
 BindsTo=eight-local-frank.service eight-local-frank-watchdog.service
 After=eight-local-frank-runtime.service eight-local-frank-watchdog.service
@@ -17,7 +17,7 @@ SupplementaryGroups=eight-local-mqtt
 UMask=0077
 ExecStart=/usr/bin/python3 -B /opt/eight-local/frank/run_pod3_frank_control_service.py
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 TimeoutStartSec=15
 TimeoutStopSec=10
 NoNewPrivileges=yes

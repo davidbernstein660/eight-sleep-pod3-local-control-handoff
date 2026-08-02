@@ -91,7 +91,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "8244e3c11afb8936e1684bfeb2d224fc8fad1ccc591f762cde782b02dd8de41a",
+        "024c5f4e8b6785eb736127c633422c0f48a5de70505891bca6f93d855ad0eaa7",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
@@ -101,7 +101,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_control_service.py": (
-        "0ab04dd5be34836a6c562d650f44c206790e2238e09bd5d1fd318ae8a157c70b",
+        "6dae926364700c1b65e5fb27312f198a31d8893524c7c43f0dee2677732ccc62",
         APP / "run_pod3_frank_control_service.py",
         0o755,
     ),
@@ -116,7 +116,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_mqtt_service.py": (
-        "9d9bae074cbb2904a6695b684e6be5fc064ced0afb150a3233b3d0a5bb11900e",
+        "3997abcba780ee17d26d5cc2626d76d50f1c723a27b2745bb6858efb23037ec2",
         APP / "run_pod3_frank_mqtt_service.py",
         0o755,
     ),
@@ -134,6 +134,16 @@ ARTIFACTS: Final = {
         "93e0303872f9b63539aff08411def0f7d19bab64f15abc842408d5443064f050",
         APP / "pod3_frank_watchdog_state.py",
         0o755,
+    ),
+    "eight-local-frank-bridge.service": (
+        "637cd1ee52c7355cd2b1b4e4c7bb078756c678e12a93fdfa90032ab38ac46393",
+        UNIT_DIR / "eight-local-frank-bridge.service",
+        0o644,
+    ),
+    "eight-local-frank.service": (
+        "27ccdbe808c0289c04ac4a31fa38bb21a76fcb9539321dae9e9e3d7dc7002c48",
+        UNIT_DIR / "eight-local-frank.service",
+        0o644,
     ),
     "stop_pod3_frank_control_once.py": (
         "ec2b22393d4f0a0986aa454398eac9047da6ee81f4da43177902f9e573868917",
@@ -161,6 +171,7 @@ BASELINES: Final = {
             "5c5426790abb45f4b31caad97fd9cf311f327d74a94b3fd49f994f9e157e6010",
             "e4a0746e46d735f120beb16697683ab21f56b8bd18574103688de1530aefb270",
             "c0509131a7bffdb1e1c8298e8f583040bb84bb8462b7112db20a94fa6df5eee9",
+            "8244e3c11afb8936e1684bfeb2d224fc8fad1ccc591f762cde782b02dd8de41a",
         }
     ),
     APP / "pod3_frank_control_runtime.py": frozenset(
@@ -176,6 +187,7 @@ BASELINES: Final = {
             "afaa6f0eba6970c733b235d08847bb35e942d6caecf4146d3c4c9273b8840582",
             "65d673e2bff394d8ae0d133ab940fd410900110329a2457eb234bcea3a246543",
             "5033e9d90bb1913c3d889a5661066a4a4b7fb73aeaf6968d4ba638cf485d8708",
+            "0ab04dd5be34836a6c562d650f44c206790e2238e09bd5d1fd318ae8a157c70b",
         }
     ),
     APP / "pod3_frank_mqtt_platform.py": frozenset(
@@ -192,6 +204,7 @@ BASELINES: Final = {
             "c475a5bf191e2799583d69c7e1f89513150e75c44cb62ab81ecfe3bdcd8a363a",
             "0a3b1d6c5984e273b9e107791cdff6eefbee9e59490356cb19d0dae8ab89df7b",
             "fe47fa079bb82e7efb46fa2bea80d9642c359b50f6106519bd35196e625ea692",
+            "9d9bae074cbb2904a6695b684e6be5fc064ced0afb150a3233b3d0a5bb11900e",
         }
     ),
     APP / "probe_pod3_frank_autonomous_expiry_once.py": frozenset(
@@ -199,6 +212,12 @@ BASELINES: Final = {
             "af34d0d25ea1708f8efed2e869af1538b2286d018dbbfc7dc286ae83dde82bc7",
             "594cf87ababfc1fb62e11f073971ceaf4d20b0180ee3f40bf77e92f434cdf659",
         }
+    ),
+    UNIT_DIR / "eight-local-frank-bridge.service": frozenset(
+        {"628fed92bc2525662fa27c16d2fda3ef5eccea2d3a0cf7bf25d2e6729695484a"}
+    ),
+    UNIT_DIR / "eight-local-frank.service": frozenset(
+        {"572f02c423e3eb3c7cc3f8db801894f79955492bf14e99c22aab189c53770a83"}
     ),
     APP / "pod3_frank_watchdog_state.py": frozenset(
         {"4689b1d007d3d9dba64cad170cb31840415baf13b251ec257f8ff771eece30a8"}

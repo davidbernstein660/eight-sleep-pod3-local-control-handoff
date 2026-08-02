@@ -732,6 +732,79 @@ class OwnedPrimeCoordinatorTests(unittest.TestCase):
         self.assertTrue(caught.exception.recovered)
 
 
+class RecoveryTests(unittest.TestCase):
+    def _recovering(self, clock_values):
+        events = []
+        manager = FakeManager(events)
+        writer = FakeWriter(events)
+        writer.current = state.WatchdogState(
+            sequence=1,
+            state=state.UNCERTAIN,
+            deadline_monotonic_ms=1,
+        )
+        writer.sequence = 1
+        values = iter(clock_values)
+        coordinator = service.ControlCoordinator(
+            manager,
+            writer,
+            monotonic_ms=lambda: next(values),
+        )
+        return coordinator, manager, writer, events
+
+    def test_inherited_state_arms_a_window_longer_than_the_lease(
+        self,
+    ) -> None:
+        coordinator, _manager, writer, _events = self._recovering((1000,))
+        self.assertTrue(coordinator.recovering)
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+        self.assertEqual(
+            writer.current.deadline_monotonic_ms,
+            1000 + ipc.RECOVERY_DEADLINE_SECONDS * 1000,
+        )
+
+    def test_residual_lease_defers_rather_than_failing(self) -> None:
+        coordinator, manager, writer, _events = self._recovering(
+            (1000, 2000, 3000)
+        )
+        armed = writer.current.deadline_monotonic_ms
+        manager.stop_all_result = make_status(left=45, target_left=-1)
+        self.assertIsNone(coordinator.recover())
+        self.assertTrue(coordinator.recovering)
+        # The window is never extended by a retry.
+        self.assertEqual(writer.current.deadline_monotonic_ms, armed)
+        manager.stop_all_result = make_status()
+        settled = coordinator.recover()
+        self.assertIsNotNone(settled)
+        self.assertFalse(coordinator.recovering)
+        self.assertEqual(writer.current.state, state.IDLE)
+
+    def test_recovery_never_raises_for_control_class_failures(self) -> None:
+        for error in (
+            control.FrankControlError("ambiguous"),
+            control.FrankTransportError("x", reason="timeout"),
+            control.FrankProtocolError("response-utf8"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                coordinator, manager, _writer, _events = self._recovering(
+                    (1000, 2000)
+                )
+
+                def failing_stop_all():
+                    raise error
+
+                manager.stop_all = failing_stop_all
+                self.assertIsNone(coordinator.recover())
+                self.assertTrue(coordinator.recovering)
+
+    def test_requests_are_rejected_while_recovering(self) -> None:
+        coordinator, _manager, _writer, _events = self._recovering((1000,))
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(
+                ipc.ControlRequest("set", side=control.Side.LEFT, level=-1)
+            )
+        self.assertEqual(busy.exception.token, "recovering")
+
+
 class TimeBudgetTests(unittest.TestCase):
     def test_budgets_cover_worst_case_native_envelopes(self) -> None:
         exchange = (
@@ -782,6 +855,20 @@ class TimeBudgetTests(unittest.TestCase):
         self.assertGreater(
             ipc.PRIME_LIVENESS_SECONDS,
             2 * ipc.MINIMUM_PRIME_INTERVAL_SECONDS,
+        )
+        # Recovery must be able to outlast the worst residual actuation it
+        # inherits, or a restart mid-lease can never confirm a stop.
+        self.assertGreater(
+            ipc.RECOVERY_DEADLINE_SECONDS,
+            ipc.FIXED_LEASE_SECONDS,
+        )
+        self.assertGreater(
+            ipc.RECOVERY_DEADLINE_SECONDS,
+            ipc.PRIME_LIVENESS_SECONDS,
+        )
+        self.assertLess(
+            ipc.RECOVERY_RETRY_SECONDS * 4,
+            ipc.RECOVERY_DEADLINE_SECONDS,
         )
         # The uncertain deadline stays below the MCU lease and the armed
         # client-liveness deadline, so the layered failsafes keep their
