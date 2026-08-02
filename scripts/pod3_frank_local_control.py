@@ -55,6 +55,7 @@ _OPTIONAL_STATUS_KEYS: Final = frozenset({"doubleTap", "tripleTap", "quadTap"})
 
 TRANSPORT_ERROR_REASONS: Final = frozenset({"closed", "io", "timeout"})
 SET_STAGES: Final = ("duration-zero", "level", "lease", "confirm")
+PRIME_STAGES: Final = ("prime-start", "prime-confirm")
 CONFIRM_MISMATCH_FIELDS: Final = frozenset({"both", "duration", "level"})
 # Frank's status document is a cache refreshed from the Frozen MCU
 # asynchronously, so the status read immediately after a control sequence
@@ -148,6 +149,14 @@ class FrankRecoveryUnconfirmedError(FrankControlError):
 
     The actuator state is unknown when this error is observed; callers must
     fail closed toward the independent watchdog/e-stop boundary.
+    """
+
+
+class FrankPrimeNotConfirmedError(FrankControlError):
+    """Frank's status did not confirm the requested prime state.
+
+    Raised only after the recovery all-stop was positively confirmed, so the
+    actuator state is known-stopped when this error is observed.
     """
 
 
@@ -731,16 +740,83 @@ class FrankController:
                 # Continue through the other independent negative commands.
                 send_errors.append(error)
         status = self.status()
-        if (
-            status.priming
-            or status.seconds_remaining_left != 0
-            or status.seconds_remaining_right != 0
-        ):
+
+        def stopped(observed: FrankStatus) -> bool:
+            return (
+                not observed.priming
+                and observed.seconds_remaining_left == 0
+                and observed.seconds_remaining_right == 0
+            )
+
+        # The prime flag, like an arming lease, can briefly lag the accepted
+        # stop in Frank's cached status.  The bounded settle re-reads before
+        # this negative command is declared ambiguous.
+        settles_left = CONFIRM_SETTLE_ATTEMPTS
+        while not stopped(status) and settles_left > 0:
+            settles_left -= 1
+            try:
+                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                status = self.status()
+            except BaseException as error:
+                send_errors.append(error)
+                break
+        if not stopped(status):
             if send_errors:
                 raise FrankControlError(
                     "all-stop had an ambiguous result"
                 ) from send_errors[-1]
             raise FrankControlError("Pod did not report fully stopped")
+        return status
+
+    def begin_prime(
+        self,
+        *,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> FrankStatus:
+        """Start prime and confirm the priming flag with the bounded settle.
+
+        This deliberately does not wait out a prime interval and does not
+        stop prime on success: the caller owns a liveness deadline and must
+        either renew with confirmed status or issue ``stop_all``.  Any error
+        re-raised from here is re-raised only after a confirmed recovery
+        all-stop; an unconfirmed recovery raises
+        :class:`FrankRecoveryUnconfirmedError` instead.
+        """
+
+        if on_stage is not None and not callable(on_stage):
+            raise TypeError("on_stage must be callable")
+        try:
+            if on_stage is not None:
+                on_stage(PRIME_STAGES[0])
+            self._send_control(prime_start_request())
+            if on_stage is not None:
+                on_stage(PRIME_STAGES[1])
+            status = self.status()
+            settles_left = CONFIRM_SETTLE_ATTEMPTS
+            while not status.priming and settles_left > 0:
+                settles_left -= 1
+                self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+                status = self.status()
+        except BaseException as operation_error:
+            try:
+                self.stop_all()
+            except BaseException as stop_error:
+                raise FrankRecoveryUnconfirmedError(
+                    "prime stop could not be confirmed "
+                    "after a control failure"
+                ) from stop_error
+            raise operation_error.with_traceback(operation_error.__traceback__)
+        if not status.priming:
+            try:
+                self.stop_all()
+            except BaseException as stop_error:
+                raise FrankRecoveryUnconfirmedError(
+                    "prime stop could not be confirmed "
+                    "after failed prime confirmation"
+                ) from stop_error
+            raise FrankPrimeNotConfirmedError(
+                "prime was not confirmed; stop was confirmed"
+            )
         return status
 
     def set_side_level(

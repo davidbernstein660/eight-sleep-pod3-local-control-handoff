@@ -66,6 +66,9 @@ class FrankControlConnectionManager:
     def stop_all(self) -> FrankStatus:
         return self._controller.stop_all()
 
+    def begin_prime(self, *, on_stage=None) -> FrankStatus:
+        return self._controller.begin_prime(on_stage=on_stage)
+
     def close(self) -> None:
         with self._lock:
             if self._closed:

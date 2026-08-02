@@ -81,7 +81,7 @@ class FrankMqttHaAclManifestTests(unittest.TestCase):
         )
 
         entries = value["topics"]
-        self.assertEqual(len(entries), 27)
+        self.assertEqual(len(entries), 30)
         for entry in entries:
             expected_keys = (
                 {"access", "role", "subscribe_qos", "topic"}
@@ -90,7 +90,7 @@ class FrankMqttHaAclManifestTests(unittest.TestCase):
             )
             self.assertEqual(set(entry), expected_keys)
         by_topic = {entry["topic"]: entry for entry in entries}
-        self.assertEqual(len(by_topic), 27)
+        self.assertEqual(len(by_topic), 30)
         self.assertTrue(
             all(
                 "+" not in topic and "#" not in topic
@@ -109,8 +109,8 @@ class FrankMqttHaAclManifestTests(unittest.TestCase):
             if entry["access"] == "write"
         }
         self.assertEqual(reads, command_topics("pod3_local"))
-        self.assertEqual(len(reads), 4)
-        self.assertEqual(len(writes), 23)
+        self.assertEqual(len(reads), 5)
+        self.assertEqual(len(writes), 25)
         self.assertFalse(reads & writes)
 
         topics = topic_map("pod3_local")
@@ -119,8 +119,8 @@ class FrankMqttHaAclManifestTests(unittest.TestCase):
             topic for topic, _payload in discovery_messages("pod3_local")
         }
         self.assertEqual(writes, state_and_availability | discovery)
-        self.assertEqual(len(state_and_availability), 15)
-        self.assertEqual(len(discovery), 8)
+        self.assertEqual(len(state_and_availability), 16)
+        self.assertEqual(len(discovery), 9)
 
     def test_qos_retain_and_subscription_semantics_match_runtime(self) -> None:
         value = self.load()
@@ -162,7 +162,7 @@ class FrankMqttHaAclManifestTests(unittest.TestCase):
         state_topics = {
             topic for topic, _payload in state_messages("pod3_local", status())
         }
-        self.assertEqual(len(state_topics), 14)
+        self.assertEqual(len(state_topics), 15)
         for topic in state_topics:
             self.assertEqual(by_topic[topic]["publish_qos"], 0)
             self.assertFalse(by_topic[topic]["retain"])

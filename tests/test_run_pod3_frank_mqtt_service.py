@@ -39,9 +39,20 @@ class FakeControl:
         self.calls = []
         self.levels = {"left": 0, "right": 0}
         self.remaining = {"left": 0, "right": 0}
+        self.priming = False
+        self.reject_with = None
 
     def __call__(self, request):
         self.calls.append(request)
+        if self.reject_with is not None and request.operation in {
+            "prime",
+            "set",
+        }:
+            return {
+                "error": self.reject_with,
+                "result": "error",
+                "schema": 1,
+            }
         if request.operation == "set":
             side = request.side.value
             self.levels[side] = request.level
@@ -50,11 +61,14 @@ class FakeControl:
             self.remaining[request.side.value] = 0
         elif request.operation == "stop-all":
             self.remaining = {"left": 0, "right": 0}
+            self.priming = False
+        elif request.operation == "prime":
+            self.priming = True
         return {
             "available": True,
             "current_level_left": self.levels["left"],
             "current_level_right": self.levels["right"],
-            "priming": False,
+            "priming": self.priming,
             "result": "ok",
             "schema": 1,
             "seconds_remaining_left": self.remaining["left"],
@@ -249,6 +263,81 @@ class CoordinatorTests(unittest.TestCase):
             ["status", "set"],
         )
         self.assertEqual(mqtt.acks, [1, 2, 2])
+
+    def test_prime_switch_renews_a_service_side_lease(self) -> None:
+        coordinator, control, clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        self.assertTrue(coordinator.has_renewal_intent)
+        self.assertTrue(coordinator.prime_expected)
+        results = coordinator.process_due()
+        self.assertEqual(len(results), 2)  # due status, then confirmed prime
+        self.assertEqual(
+            [request.operation for request in control.calls],
+            ["status", "prime"],
+        )
+        clock.advance(9.999)
+        coordinator.process_due()
+        self.assertEqual(
+            [r.operation for r in control.calls].count("prime"),
+            1,
+        )
+        clock.advance(0.002)
+        coordinator.process_due()
+        self.assertEqual(
+            [r.operation for r in control.calls].count("prime"),
+            2,
+        )
+
+    def test_prime_off_confirms_stop_all_and_clears_intent(self) -> None:
+        coordinator, control, clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        coordinator.process_due()
+        self.assertTrue(control.priming)
+        response = coordinator.admit_command(
+            contract.Command("prime", None, mode="off")
+        )
+        self.assertEqual(response["result"], "ok")
+        self.assertFalse(response["priming"])
+        self.assertFalse(coordinator.has_renewal_intent)
+        self.assertFalse(coordinator.prime_expected)
+
+    def test_busy_rejection_drops_prime_intent_without_unavailability(
+        self,
+    ) -> None:
+        coordinator, control, _clock = self.make()
+        control.reject_with = "thermal-active"
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        results = coordinator.process_due()
+        self.assertEqual(len(results), 1)  # only the due status
+        self.assertFalse(coordinator.prime_expected)
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_thermal_targets_are_dropped_while_priming(self) -> None:
+        coordinator, control, _clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        coordinator.process_due()
+        command(coordinator, "left", -10)
+        coordinator.process_due()
+        self.assertEqual(
+            [r.operation for r in control.calls].count("set"),
+            0,
+        )
+
+    def test_externally_ended_prime_is_not_restarted(self) -> None:
+        coordinator, control, clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        coordinator.process_due()
+        self.assertTrue(coordinator.prime_expected)
+        control.priming = False
+        clock.advance(5.5)
+        coordinator.status()
+        self.assertFalse(coordinator.prime_expected)
+        clock.advance(10.0)
+        coordinator.process_due()
+        self.assertEqual(
+            [r.operation for r in control.calls].count("prime"),
+            1,
+        )
 
     def test_disconnect_safety_clears_intent_and_attempts_stop_all(self) -> None:
         coordinator, control, _clock = self.make()

@@ -92,6 +92,8 @@ class FakeManager:
         self.stop_all_result = make_status()
         self.set_error = None
         self.fail_at_stage = None
+        self.prime_result = make_status(priming=True)
+        self.prime_error = None
 
     def status(self):
         self.events.append(("status",))
@@ -116,6 +118,15 @@ class FakeManager:
         self.events.append(("stop-all",))
         return self.stop_all_result
 
+    def begin_prime(self, *, on_stage=None):
+        self.events.append(("prime",))
+        if on_stage is not None:
+            for stage in control.PRIME_STAGES:
+                on_stage(stage)
+        if self.prime_error is not None:
+            raise self.prime_error
+        return self.prime_result
+
 
 class FrankControlIpcTests(unittest.TestCase):
     def test_exact_canonical_request_vocabulary(self) -> None:
@@ -124,6 +135,7 @@ class FrankControlIpcTests(unittest.TestCase):
             ipc.ControlRequest("set", side=control.Side.LEFT, level=-1),
             ipc.ControlRequest("stop", side=control.Side.RIGHT),
             ipc.ControlRequest("stop-all"),
+            ipc.ControlRequest("prime"),
         )
         for request in requests:
             with self.subTest(operation=request.operation):
@@ -137,7 +149,7 @@ class FrankControlIpcTests(unittest.TestCase):
             b'{"extra":0,"operation":"status","schema":1}\n',
             b'{"level":-1,"operation":"set","schema":1,"side":"middle"}\n',
             b'{"level":101,"operation":"set","schema":1,"side":"left"}\n',
-            b'{"operation":"prime","schema":1}\n',
+            b'{"operation":"prime","schema":1,"side":"left"}\n',
             b'{ "operation":"status","schema":1}\n',
             b'{"operation":"status","schema":1}\nmore',
         ):
@@ -524,6 +536,139 @@ class NativeFailureClassificationTests(unittest.TestCase):
         self.assertEqual(writer.current.state, state.UNCERTAIN)
 
 
+class OwnedPrimeCoordinatorTests(unittest.TestCase):
+    def _coordinator(self, clock_values):
+        events = []
+        manager = FakeManager(events)
+        writer = FakeWriter(events)
+        values = iter(clock_values)
+        coordinator = service.ControlCoordinator(
+            manager,
+            writer,
+            monotonic_ms=lambda: next(values),
+        )
+        events.clear()
+        return coordinator, manager, writer, events
+
+    def test_prime_arms_a_service_side_liveness_lease(self) -> None:
+        coordinator, _manager, writer, events = self._coordinator(
+            (10000, 10010)
+        )
+        status = coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertTrue(status.priming)
+        self.assertEqual(
+            events,
+            [
+                (
+                    "state",
+                    state.UNCERTAIN,
+                    10000 + ipc.OPERATION_DEADLINE_SECONDS * 1000,
+                ),
+                ("prime",),
+                (
+                    "state",
+                    state.ARMED,
+                    10010 + ipc.PRIME_LIVENESS_SECONDS * 1000,
+                ),
+            ],
+        )
+
+    def test_renewal_extends_but_plain_status_does_not(self) -> None:
+        coordinator, manager, writer, _events = self._coordinator(
+            (10000, 10010, 16000, 16010, 22000, 22010)
+        )
+        coordinator.handle(ipc.ControlRequest("prime"))
+        first_deadline = writer.current.deadline_monotonic_ms
+        manager.status_result = make_status(priming=True)
+        coordinator.handle(ipc.ControlRequest("status"))
+        self.assertEqual(writer.current.state, state.ARMED)
+        self.assertEqual(
+            writer.current.deadline_monotonic_ms,
+            first_deadline,
+        )
+        coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(
+            writer.current.deadline_monotonic_ms,
+            22000 + ipc.PRIME_LIVENESS_SECONDS * 1000,
+        )
+
+    def test_modes_are_mutually_exclusive_without_native_exchanges(
+        self,
+    ) -> None:
+        coordinator, manager, _writer, events = self._coordinator(
+            (10000, 10010, 16000)
+        )
+        coordinator.handle(ipc.ControlRequest("prime"))
+        events.clear()
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(
+                ipc.ControlRequest(
+                    "set",
+                    side=control.Side.LEFT,
+                    level=1,
+                )
+            )
+        self.assertEqual(busy.exception.token, "prime-active")
+        self.assertEqual(events, [])
+
+        coordinator, manager, _writer, events = self._coordinator(
+            (10000, 10010, 16000)
+        )
+        coordinator.handle(
+            ipc.ControlRequest("set", side=control.Side.LEFT, level=1)
+        )
+        events.clear()
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(busy.exception.token, "thermal-active")
+        self.assertEqual(events, [])
+
+    def test_expired_prime_liveness_fails_toward_the_watchdog(self) -> None:
+        expiry = 10010 + ipc.PRIME_LIVENESS_SECONDS * 1000
+        coordinator, manager, writer, _events = self._coordinator(
+            (10000, 10010, expiry + 1000)
+        )
+        coordinator.handle(ipc.ControlRequest("prime"))
+        manager.status_result = make_status(priming=True)
+        with self.assertRaises(service.FrankControlServiceError):
+            coordinator.poll()
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+
+    def test_stop_all_ends_owned_prime_and_disarms(self) -> None:
+        coordinator, manager, writer, _events = self._coordinator(
+            (10000, 10010, 16000, 16010)
+        )
+        coordinator.handle(ipc.ControlRequest("prime"))
+        manager.stop_all_result = make_status()
+        coordinator.handle(ipc.ControlRequest("stop-all"))
+        self.assertEqual(writer.current.state, state.IDLE)
+        manager.status_result = make_status()
+        # Ownership was cleared: later idle status stays idle.
+        self.assertEqual(writer.current.deadline_monotonic_ms, 0)
+
+    def test_mixed_prime_and_thermal_state_is_never_owned(self) -> None:
+        coordinator, manager, writer, _events = self._coordinator(
+            (10000, 10010)
+        )
+        manager.prime_result = make_status(priming=True, left=30)
+        with self.assertRaises(service.FrankControlServiceError):
+            coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+
+    def test_prime_failure_classification_reaches_the_client(self) -> None:
+        coordinator, manager, _writer, _events = self._coordinator(
+            (10000,)
+        )
+        manager.prime_error = control.FrankPrimeNotConfirmedError("x")
+        with self.assertRaises(service.FrankControlNativeFailure) as caught:
+            coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(
+            caught.exception.token,
+            "native-prime-confirm-mismatch",
+        )
+        self.assertTrue(caught.exception.recovered)
+
+
 class TimeBudgetTests(unittest.TestCase):
     def test_budgets_cover_worst_case_native_envelopes(self) -> None:
         exchange = (
@@ -537,14 +682,31 @@ class TimeBudgetTests(unittest.TestCase):
         settle = control.CONFIRM_SETTLE_ATTEMPTS * (
             exchange + control.CONFIRM_SETTLE_WAIT_SECONDS
         )
+        stop_all_envelope = 4 * exchange + settle
         set_envelope = 4 * exchange + settle + accept + 2 * exchange
+        prime_envelope = (
+            2 * exchange + settle + accept + stop_all_envelope
+        )
         self.assertLess(set_envelope, ipc.OPERATION_DEADLINE_SECONDS)
+        self.assertLess(prime_envelope, ipc.OPERATION_DEADLINE_SECONDS)
         timeouts = platform.CONTROL_OPERATION_TIMEOUT_SECONDS
         self.assertEqual(set(timeouts), set(ipc.OPERATIONS))
         self.assertGreater(timeouts["set"], ipc.OPERATION_DEADLINE_SECONDS)
+        self.assertGreater(timeouts["prime"], ipc.OPERATION_DEADLINE_SECONDS)
         self.assertGreater(timeouts["status"], exchange)
         self.assertGreater(timeouts["stop"], 2 * exchange + accept)
-        self.assertGreater(timeouts["stop-all"], 4 * exchange)
+        self.assertGreater(timeouts["stop-all"], stop_all_envelope + accept)
+        # Prime is leased at the service boundary only (no MCU auto-expiry):
+        # its liveness must stay comfortably under the armed thermal
+        # deadline and the renewal cadence must fit inside it.
+        self.assertLess(
+            ipc.PRIME_LIVENESS_SECONDS,
+            ipc.CLIENT_LIVENESS_SECONDS,
+        )
+        self.assertGreater(
+            ipc.PRIME_LIVENESS_SECONDS,
+            2 * ipc.MINIMUM_PRIME_INTERVAL_SECONDS,
+        )
         # The uncertain deadline stays below the MCU lease and the armed
         # client-liveness deadline, so the layered failsafes keep their
         # relative order.

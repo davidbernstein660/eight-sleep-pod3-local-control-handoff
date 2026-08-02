@@ -200,3 +200,16 @@ will leave the boot target enabled, so the first later normal power-on is a
 separate watched event, not part of the commissioning authority. This PASS
 approves the candidate code only. It does not merge the branch, supply broker
 inputs, or authorize a powered session.
+
+## Addendum 2026-08-02: Owned-Prime ACL Extension
+
+After successful commissioning, the reviewed owned-prime feature extended
+`docs/frank-mqtt-ha-acl-manifest-v1.json` with exactly three topics: one
+read/subscribe command topic (`.../prime/command`), one non-retained
+state write (`.../prime/state/active`), and one retained discovery write
+(the prime switch config). The manifest now defines five exact reads and
+twenty-five exact writes, still with no wildcards. The updated artifact
+SHA-256 is
+`8ad499d632eddb0566b432fb265c104e34bf22f623876719fbfa0045cd74be3a`.
+The Home Assistant-side broker ACL must be extended to match before the
+prime switch can operate; that remains a separate HA-side change.

@@ -899,6 +899,103 @@ class ControllerTests(unittest.TestCase):
         finally:
             fake.close()
 
+    def test_begin_prime_confirms_flag_and_reports_stages(self) -> None:
+        priming = replace_status_line(STATUS_TEXT, "priming", "true")
+        priming = replace_status_line(priming, "heatTimeL", "0")
+        fake = FakeFrank([b"ok", priming])
+        stages: list[str] = []
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            status = controller.begin_prime(on_stage=stages.append)
+            self.assertTrue(status.priming)
+            self.assertEqual(stages, list(control.PRIME_STAGES))
+            self.assertEqual(fake.requests, [b"13\n\n", b"14\n\n"])
+        finally:
+            fake.close()
+
+    def test_begin_prime_settles_a_lagging_priming_flag(self) -> None:
+        idle = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        priming = replace_status_line(idle, "priming", "true")
+        fake = FakeFrank([b"ok", idle, priming])
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            status = controller.begin_prime()
+            self.assertTrue(status.priming)
+            self.assertEqual(
+                fake.requests,
+                [b"13\n\n", b"14\n\n", b"14\n\n"],
+            )
+        finally:
+            fake.close()
+
+    def test_unconfirmed_prime_recovers_with_all_stop_then_types_error(
+        self,
+    ) -> None:
+        idle = replace_status_line(STATUS_TEXT, "heatTimeL", "0")
+        fake = FakeFrank(
+            [
+                b"ok",
+                idle,
+                idle,
+                idle,
+                b"ok",
+                b"ok",
+                b"ok",
+                idle,
+            ]
+        )
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            with self.assertRaises(control.FrankPrimeNotConfirmedError):
+                controller.begin_prime()
+            self.assertEqual(
+                fake.requests,
+                [
+                    b"13\n\n",
+                    b"14\n\n",
+                    b"14\n\n",
+                    b"14\n\n",
+                    b"18\n\n",
+                    b"9\n0\n\n",
+                    b"10\n0\n\n",
+                    b"14\n\n",
+                ],
+            )
+        finally:
+            fake.close()
+
+    def test_all_stop_settles_a_lagging_prime_flag(self) -> None:
+        priming = replace_status_line(STATUS_TEXT, "priming", "true")
+        priming = replace_status_line(priming, "heatTimeL", "0")
+        stopped = replace_status_line(priming, "priming", "false")
+        fake = FakeFrank([b"ok", b"ok", b"ok", priming, stopped])
+        try:
+            session = control.FrankSession(fake.client)
+            controller = control.FrankController(
+                lambda: session,
+                wait=lambda _seconds: None,
+            )
+            status = controller.stop_all()
+            self.assertFalse(status.priming)
+            self.assertEqual(
+                fake.requests,
+                [b"18\n\n", b"9\n0\n\n", b"10\n0\n\n", b"14\n\n", b"14\n\n"],
+            )
+        finally:
+            fake.close()
+
     def test_bounded_prime_always_sends_stop(self) -> None:
         fake = FakeFrank([b"ok", b"ok", STATUS_TEXT])
         calls: list[float] = []

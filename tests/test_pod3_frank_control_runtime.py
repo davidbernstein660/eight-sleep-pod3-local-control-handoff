@@ -149,6 +149,7 @@ class FrankControlRuntimeTests(unittest.TestCase):
         self.assertEqual(
             public,
             {
+                "begin_prime",
                 "close",
                 "set_side_level",
                 "status",

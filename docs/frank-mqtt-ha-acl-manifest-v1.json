@@ -1,203 +1,223 @@
 {
-  "broker_account": "eight-local-pod3",
-  "direction_definition": "access is from the eight-local-pod3 broker account perspective",
-  "discovery_prefix": "homeassistant",
-  "node_id": "pod3_local",
-  "schema": "eight-local.frank-mqtt-acl.v1",
-  "subscription_options": {
-    "no_local": true,
-    "qos": 1,
-    "retain_as_published": true,
-    "retain_handling": 0,
-    "retained_commands": "reject"
+ "broker_account": "eight-local-pod3",
+ "direction_definition": "access is from the eight-local-pod3 broker account perspective",
+ "discovery_prefix": "homeassistant",
+ "node_id": "pod3_local",
+ "schema": "eight-local.frank-mqtt-acl.v1",
+ "subscription_options": {
+  "no_local": true,
+  "qos": 1,
+  "retain_as_published": true,
+  "retain_handling": 0,
+  "retained_commands": "reject"
+ },
+ "supersedes": "pod3.telemetry.v1 custom-integration contract for release 1",
+ "topics": [
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/left/command/mode"
   },
-  "supersedes": "pod3.telemetry.v1 custom-integration contract for release 1",
-  "topics": [
-    {
-      "access": "read",
-      "role": "command",
-      "subscribe_qos": 1,
-      "topic": "eight_sleep/pod3_local/v1/control/left/command/mode"
-    },
-    {
-      "access": "read",
-      "role": "command",
-      "subscribe_qos": 1,
-      "topic": "eight_sleep/pod3_local/v1/control/left/command/temperature"
-    },
-    {
-      "access": "read",
-      "role": "command",
-      "subscribe_qos": 1,
-      "topic": "eight_sleep/pod3_local/v1/control/right/command/mode"
-    },
-    {
-      "access": "read",
-      "role": "command",
-      "subscribe_qos": 1,
-      "topic": "eight_sleep/pod3_local/v1/control/right/command/temperature"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": true,
-      "role": "availability",
-      "topic": "eight_sleep/pod3_local/v1/control/availability"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/action"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/current-effective-temperature-f"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/fault"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/lease-remaining-seconds"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/mode"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/native-effective-level"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/left/state/target-effective-temperature-f"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/action"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/current-effective-temperature-f"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/fault"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/lease-remaining-seconds"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/mode"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/native-effective-level"
-    },
-    {
-      "access": "write",
-      "publish_qos": 0,
-      "retain": false,
-      "role": "state",
-      "topic": "eight_sleep/pod3_local/v1/control/right/state/target-effective-temperature-f"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/climate/eight_local_pod3_local_left_climate/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/climate/eight_local_pod3_local_right_climate/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_left_fault/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_left_lease_remaining/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_left_native_level/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_right_fault/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_right_lease_remaining/config"
-    },
-    {
-      "access": "write",
-      "publish_qos": 1,
-      "retain": true,
-      "role": "discovery",
-      "topic": "homeassistant/sensor/eight_local_pod3_local_right_native_level/config"
-    }
-  ],
-  "wildcards_allowed": false
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/left/command/temperature"
+  },
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/prime/command"
+  },
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/right/command/mode"
+  },
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/right/command/temperature"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": true,
+   "role": "availability",
+   "topic": "eight_sleep/pod3_local/v1/control/availability"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/action"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/current-effective-temperature-f"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/fault"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/lease-remaining-seconds"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/mode"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/native-effective-level"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/target-effective-temperature-f"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/prime/state/active"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/action"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/current-effective-temperature-f"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/fault"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/lease-remaining-seconds"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/mode"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/native-effective-level"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/target-effective-temperature-f"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/climate/eight_local_pod3_local_left_climate/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/climate/eight_local_pod3_local_right_climate/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_left_fault/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_left_lease_remaining/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_left_native_level/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_right_fault/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_right_lease_remaining/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/sensor/eight_local_pod3_local_right_native_level/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/switch/eight_local_pod3_local_prime/config"
+  }
+ ],
+ "wildcards_allowed": false
 }

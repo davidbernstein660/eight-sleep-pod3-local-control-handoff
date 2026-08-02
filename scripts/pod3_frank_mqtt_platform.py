@@ -35,18 +35,19 @@ MAX_CONFIG_BYTES: Final = 4096
 # Every control response arrives only after the privileged service completes
 # its full synchronous native envelope for that operation, so each client
 # deadline must exceed that operation's worst case: one Frank exchange for
-# ``status``, up to two plus one replacement accept for ``stop``, three
-# sends plus one confirmation for ``stop-all``, and for ``set`` four
-# exchanges plus a bounded internal recovery (about 14.1 seconds) before the
-# service can answer with its fixed error class.  A deadline shorter than
-# the envelope reports a false IPC failure while the service is still
-# legitimately working — the exact defect behind the first commissioning
-# failure.
+# ``status``; up to two plus one replacement accept for ``stop``; three
+# sends, one confirmation, and the bounded settle for ``stop-all``; for
+# ``set`` four exchanges plus settle and a bounded internal recovery; and
+# for ``prime`` start plus confirmation plus settle plus a recovery
+# all-stop (about 24.1 seconds).  A deadline shorter than the envelope
+# reports a false IPC failure while the service is still legitimately
+# working — the exact defect behind the first commissioning failure.
 CONTROL_OPERATION_TIMEOUT_SECONDS: Final = {
-    "set": 25.0,
+    "prime": 30.0,
+    "set": 30.0,
     "status": 6.0,
     "stop": 12.0,
-    "stop-all": 12.0,
+    "stop-all": 20.0,
 }
 IPC_FAILURE_REASONS: Final = frozenset(
     {

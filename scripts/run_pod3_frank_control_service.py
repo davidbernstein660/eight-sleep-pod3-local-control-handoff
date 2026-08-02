@@ -33,8 +33,10 @@ from pod3_frank_control_ipc import (
     ERRORS,
     FIXED_LEASE_SECONDS,
     MAX_REQUEST_BYTES,
+    MINIMUM_PRIME_INTERVAL_SECONDS,
     MINIMUM_SET_INTERVAL_SECONDS,
     OPERATION_DEADLINE_SECONDS,
+    PRIME_LIVENESS_SECONDS,
     STATUS_POLL_SECONDS,
     ControlRequest,
     FrankControlIpcError,
@@ -44,9 +46,11 @@ from pod3_frank_control_ipc import (
 )
 from pod3_frank_control_runtime import FrankControlConnectionManager
 from pod3_frank_local_control import (
+    PRIME_STAGES,
     SET_STAGES,
     FrankControlError,
     FrankLeaseNotConfirmedError,
+    FrankPrimeNotConfirmedError,
     FrankProtocolError,
     FrankRecoveryUnconfirmedError,
     FrankStatus,
@@ -91,6 +95,24 @@ class FrankControlRateLimited(FrankControlIpcError):
     """A valid set request arrived before the fixed renewal interval."""
 
 
+class FrankControlBusy(FrankControlIpcError):
+    """A valid request was rejected because the other mode is active.
+
+    ``token`` is the fixed identity-free rejection: ``prime-active`` when a
+    thermal set arrives during owned prime, ``thermal-active`` when a prime
+    request arrives during an owned thermal lease.  No native exchange runs
+    and no watchdog state changes.
+    """
+
+    def __init__(self, token: str) -> None:
+        if token not in {"prime-active", "thermal-active"}:
+            raise ValueError(
+                "busy rejection token is outside the fixed allowlist"
+            )
+        self.token = token
+        super().__init__(token)
+
+
 class FrankControlNativeFailure(FrankControlServiceError):
     """One native operation failed with a fixed identity-free class.
 
@@ -117,7 +139,9 @@ def _classify_native_set_failure(
     stage: str,
     error: BaseException,
 ) -> FrankControlNativeFailure:
-    if type(stage) is not str or stage not in SET_STAGES:
+    if type(stage) is not str or (
+        stage not in SET_STAGES and stage not in PRIME_STAGES
+    ):
         raise FrankControlServiceError(
             "native failure stage is outside the fixed allowlist"
         )
@@ -129,6 +153,11 @@ def _classify_native_set_failure(
     if isinstance(error, FrankLeaseNotConfirmedError):
         return FrankControlNativeFailure(
             "native-confirm-mismatch-{}".format(error.mismatch),
+            recovered=True,
+        )
+    if isinstance(error, FrankPrimeNotConfirmedError):
+        return FrankControlNativeFailure(
+            "native-prime-confirm-mismatch",
             recovered=True,
         )
     if isinstance(error, FrankProtocolError):
@@ -344,6 +373,8 @@ class ControlCoordinator:
         self._monotonic_ms = monotonic_ms
         self._active_deadline_ms = 0
         self._last_set_ms = None
+        self._prime_deadline_ms = 0
+        self._last_prime_ms = None
         # Frank cannot connect until this notify service reports ready.  This
         # startup record means only that this process has issued no local
         # actuation; it does not fabricate a confirmed inactive MCU status.
@@ -370,6 +401,7 @@ class ControlCoordinator:
         *,
         now: int,
         new_client_lease: bool,
+        new_prime_lease: bool = False,
     ) -> FrankStatus:
         if not isinstance(status, FrankStatus):
             raise TypeError("status must be a FrankStatus")
@@ -380,13 +412,35 @@ class ControlCoordinator:
         )
         if not active:
             self._active_deadline_ms = 0
+            self._prime_deadline_ms = 0
             self._writer.write(IDLE, 0)
             return status
         if status.priming:
-            self._begin_uncertain(now)
-            raise FrankControlServiceError(
-                "unowned prime state is not accepted"
-            )
+            if (
+                status.seconds_remaining_left > 0
+                or status.seconds_remaining_right > 0
+            ):
+                # Simultaneous prime and thermal state is never owned by
+                # this service and fails closed.
+                self._begin_uncertain(now)
+                raise FrankControlServiceError(
+                    "unowned prime state is not accepted"
+                )
+            if new_prime_lease:
+                self._prime_deadline_ms = (
+                    now + PRIME_LIVENESS_SECONDS * 1000
+                )
+            if (
+                self._prime_deadline_ms == 0
+                or now >= self._prime_deadline_ms
+            ):
+                self._begin_uncertain(now)
+                raise FrankControlServiceError(
+                    "unowned prime state is not accepted"
+                )
+            self._writer.write(ARMED, self._prime_deadline_ms)
+            return status
+        self._prime_deadline_ms = 0
         if new_client_lease:
             self._active_deadline_ms = (
                 now + CLIENT_LIVENESS_SECONDS * 1000
@@ -413,6 +467,66 @@ class ControlCoordinator:
                 now=now,
                 new_client_lease=False,
             )
+        if request.operation == "prime":
+            if (
+                self._last_prime_ms is not None
+                and now - self._last_prime_ms
+                < MINIMUM_PRIME_INTERVAL_SECONDS * 1000
+            ):
+                raise FrankControlRateLimited(
+                    "prime request arrived before its renewal interval"
+                )
+            if (
+                self._prime_deadline_ms == 0
+                and self._active_deadline_ms != 0
+                and now < self._active_deadline_ms
+            ):
+                raise FrankControlBusy("thermal-active")
+            self._begin_uncertain(now)
+            if (
+                self._prime_deadline_ms != 0
+                and now < self._prime_deadline_ms
+            ):
+                # Owned renewal: confirm the priming flag from fresh status
+                # and extend the service-side liveness deadline.  Plain
+                # status requests never renew it.
+                status = self._manager.status()
+                confirmed_at = self._monotonic_ms()
+                result = self._record_confirmed(
+                    status,
+                    now=confirmed_at,
+                    new_client_lease=False,
+                    new_prime_lease=status.priming,
+                )
+                self._last_prime_ms = confirmed_at
+                return result
+            stage_seen = [PRIME_STAGES[0]]
+
+            def observe_prime_stage(name: str) -> None:
+                stage_seen[0] = name
+
+            try:
+                status = self._manager.begin_prime(
+                    on_stage=observe_prime_stage,
+                )
+            except (
+                FrankControlError,
+                FrankProtocolError,
+                FrankTransportError,
+            ) as error:
+                raise _classify_native_set_failure(
+                    stage_seen[0],
+                    error,
+                ) from error
+            confirmed_at = self._monotonic_ms()
+            result = self._record_confirmed(
+                status,
+                now=confirmed_at,
+                new_client_lease=False,
+                new_prime_lease=True,
+            )
+            self._last_prime_ms = confirmed_at
+            return result
         if request.operation == "set":
             if (
                 self._last_set_ms is not None
@@ -422,6 +536,11 @@ class ControlCoordinator:
                 raise FrankControlRateLimited(
                     "set request arrived before its renewal interval"
                 )
+            if (
+                self._prime_deadline_ms != 0
+                and now < self._prime_deadline_ms
+            ):
+                raise FrankControlBusy("prime-active")
             self._begin_uncertain(now)
             stage_seen = [SET_STAGES[0]]
 
@@ -596,6 +715,12 @@ def _run_control_loop(
                     _safe_send(
                         connection,
                         encode_error("rate-limited"),
+                        request.operation,
+                    )
+                except FrankControlBusy as busy:
+                    _safe_send(
+                        connection,
+                        encode_error(busy.token),
                         request.operation,
                     )
                 except FrankControlNativeFailure as failure:

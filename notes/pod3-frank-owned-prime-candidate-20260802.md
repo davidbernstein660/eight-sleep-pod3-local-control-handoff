@@ -1,0 +1,95 @@
+# Pod 3 Owned-Prime Feature And Update Transaction — Candidate
+
+Date: 2026-08-02
+
+Status: offline candidate; Pod off; no live authority
+
+## Purpose
+
+The loop was drained at project start and only partially primed (about
+seven minutes) by an early Frozen-direct session, so thermal control must
+not run until a proper purge completes.  Prime was deliberately excluded
+from release 1: the privileged service refused any priming state as
+unowned and the commissioning left native commands 13 (prime start) and 18
+(stop prime) unproven live.  This candidate adds prime as an owned,
+renewal-leased operation with the same layered failsafes as thermal
+control, plus the bounded update transaction needed to deploy it to the
+already-commissioned Pod.
+
+## Design
+
+Prime has no MCU-side auto-expiry (command 13 takes no duration), so the
+lease lives at the service boundary: each accepted `prime` request
+confirms the priming flag from fresh status and extends a fixed
+`PRIME_LIVENESS_SECONDS` (25 s) deadline recorded in the armed watchdog
+state.  Plain status requests never renew it.  If renewals stop for any
+reason the next confirmation fails closed toward the watchdog/e-stop.
+Prime and thermal control are mutually exclusive: a `set` during owned
+prime answers the fixed rejection `prime-active`, a `prime` during an
+owned thermal lease answers `thermal-active`, with no native exchange and
+no state change.  Stop-all (which already leads with command 18) ends
+prime; its confirmation now tolerates the known status-cache lag through
+the same bounded settle used by the thermal confirm.  The uncertain
+watchdog deadline rises from 20 s to 25 s to bound the prime envelope
+(~24.1 s worst case), still under the 30-second MCU lease; the budget
+ordering remains test-enforced.
+
+Home Assistant gains one `switch` entity ("Prime water loop").  While on,
+the unprivileged adapter renews the prime lease every 10 seconds; off (or
+any adapter disconnect or exit) issues confirmed stop-all.  Thermal
+targets arriving while priming are dropped.  Busy/rate rejections are
+soft: they drop only the offending intent and never mark control
+unavailable.  A `priming` state topic feeds the switch; the per-side
+fault sensor reports `unexpected-prime` only when priming appears without
+adapter intent.  The ACL manifest gains exactly three topics (one
+command read, one state write, one retained discovery write; now 5 reads
+and 25 writes) — the HA-side broker ACL must be extended to match before
+the switch can operate.
+
+## Deployment And First Live Use
+
+The commissioning transaction is deliberately one-shot, so a separate
+bounded update pair deploys this feature:
+
+- `scripts/update_pod3_frank_control_once.py` — target-side: preflight
+  (commissioned state required: markers, boot link, stock services still
+  masked), confirmed stop of the running stack, baseline-checked atomic
+  install of the exact ten-artifact set, restart, one attended owned-prime
+  probe, final confirmed stop, bounded journal evidence.  Boot enablement
+  and markers are never touched.
+- `scripts/run_pod3_frank_control_update_once.py` — host wrapper: reuses
+  the pinned command-14 SSH boundary, pins the transaction and artifact
+  hashes, stages under /run, accepts only the fixed identity-free output
+  allowlist derived from the pinned transaction module.  No broker
+  credential is read or staged.
+- `scripts/probe_pod3_frank_prime_once.py` — the attended exercise and
+  the first live use of commands 13/18: fully-inactive precondition, one
+  prime start with confirmed priming flag, exactly two renewals at the
+  10-second cadence (a bounded ~20-second pump window), then stop-all
+  with a fully-inactive confirmation.  Failures report one fixed reason
+  (`start-native-prime-start-timeout`, `renew-not-confirmed`, …) plus the
+  recovery-stop result.  If command 18 is unsupported by this firmware,
+  the recovery stop reports unconfirmed and the watchdog/e-stop ends the
+  session fail-closed — the exact backstop this project built.
+
+After a passing update transaction, completing the actual purge is an HA
+operation: the owner turns the prime switch on attended, watches/listens,
+and turns it off (or lets the failsafes stop it); repeated bounded
+sessions until the loop is purged, then normal thermal use.
+
+## Verification
+
+- full suite: 821 tests PASS (33 added across control core, service,
+  contract, adapter, ACL manifest/probe, prime probe, update pair);
+- generic systemd-247 verifier: PASS;
+- target shell syntax and `git diff --check`: clean;
+- manifest regenerated; every changed artifact pin advanced with the
+  previously installed hashes retained as safe-overwrite baselines in
+  both the commissioning and update transactions.
+
+## Boundary
+
+This note records offline work only.  It grants no power, SSH, service,
+UART, I2C, broker, or Home Assistant authority.  The update transaction
+requires fresh owner authorization from a confirmed cold power-off, and
+the HA-side ACL extension is a separate owner-approved broker change.

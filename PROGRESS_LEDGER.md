@@ -2,8 +2,9 @@
 
 Current phase: control commissioning COMPLETE; boot target enabled; Pod
 off; no Pod authority.
-Next completion target: one watched normal boot with HA entity and
-bounded control validation.
+Next completion target: one authorized update transaction deploying
+owned prime with its attended bounded probe, then owner-supervised loop
+priming from HA.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

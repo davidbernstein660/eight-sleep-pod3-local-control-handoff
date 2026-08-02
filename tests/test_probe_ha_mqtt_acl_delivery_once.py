@@ -52,7 +52,7 @@ class FakeClient:
 
     def subscribe(self, topics):
         self.subscribed = topics
-        return (0x01,) * 4 + (0x87,) * 23
+        return (0x01,) * 5 + (0x87,) * 25
 
     def publish_nonretained(self, topic, payload):
         self.published.append((topic, payload, False))
@@ -92,11 +92,11 @@ class AclDeliveryProbeTests(unittest.TestCase):
             client.subscribed,
             self.inventory.read_topics + self.inventory.write_topics,
         )
-        self.assertEqual(len(client.published), 27)
+        self.assertEqual(len(client.published), 30)
         self.assertTrue(all(not retained for _t, _p, retained in client.published))
         barrier_topic = probe.contract.topic_map(probe.NODE_ID)["availability"]
         self.assertEqual(
-            [topic for topic, _payload, _retain in client.published[:22]],
+            [topic for topic, _payload, _retain in client.published[:24]],
             [
                 topic
                 for topic in self.inventory.write_topics
@@ -104,11 +104,11 @@ class AclDeliveryProbeTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            {topic for topic, _payload, _retain in client.published[22:26]},
+            {topic for topic, _payload, _retain in client.published[24:29]},
             set(self.inventory.read_topics),
         )
         self.assertEqual(
-            client.published[26],
+            client.published[29],
             (
                 probe.contract.topic_map(probe.NODE_ID)["availability"],
                 probe.write_barrier_payload(NONCE),
@@ -135,7 +135,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
                 result.allowed_writes,
                 result.denied_writes,
             ),
-            (4, 0, 23, 4),
+            (5, 0, 25, 5),
         )
 
     def test_wire_packets_have_no_will_or_retained_publish_path(self):
@@ -184,7 +184,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
             offset += 1
         self.assertEqual(tuple(decoded), topics)
 
-        reasons = (0x01,) * 4 + (0x87,) * 23
+        reasons = (0x01,) * 5 + (0x87,) * 25
         suback_body = b"\x00\x01\x00" + bytes(reasons)
         suback = (
             b"\x90"
@@ -193,7 +193,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
             )
             + suback_body
         )
-        self.assertEqual(probe.parse_suback(suback, 1, 27), reasons)
+        self.assertEqual(probe.parse_suback(suback, 1, 30), reasons)
 
     def test_real_client_wire_round_trip_uses_delivery_attestation(self):
         client_end, broker_end = socket.socketpair()
@@ -220,7 +220,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
                     probe.mqtt.base.split_complete_packet(subscribe)[:2],
                     (8, 2),
                 )
-                reasons = (0x01,) * 4 + (0x87,) * 23
+                reasons = (0x01,) * 5 + (0x87,) * 25
                 suback_body = b"\x00\x01\x00" + bytes(reasons)
                 broker_end.sendall(
                     b"\x90"
@@ -231,7 +231,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
                 )
 
                 nonce = None
-                for _index in range(27):
+                for _index in range(30):
                     raw = probe.base_transport.receive_one_packet(
                         broker_end, time.monotonic() + 2.0
                     )
@@ -284,7 +284,7 @@ class AclDeliveryProbeTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         if errors:
             raise errors[0]
-        self.assertEqual(result.allowed_reads, 4)
+        self.assertEqual(result.allowed_reads, 5)
         self.assertEqual(
             set(received_topics),
             set(self.inventory.read_topics)
@@ -333,20 +333,20 @@ class AclDeliveryProbeTests(unittest.TestCase):
 
         self.assertNotIn(
             barrier_topic,
-            [topic for topic, _payload, _retained in client.published[:26]],
+            [topic for topic, _payload, _retained in client.published[:29]],
         )
         self.assertEqual(
             [
                 topic
-                for topic, _payload, _retained in client.published[22:26]
+                for topic, _payload, _retained in client.published[24:29]
             ],
             list(self.inventory.read_topics),
         )
         self.assertEqual(
-            client.published[26],
+            client.published[29],
             (
                 barrier_topic,
-                b"P3ACL2:" + NONCE.encode("ascii") + b":B:W23-A04",
+                b"P3ACL2:" + NONCE.encode("ascii") + b":B:W25-A05",
                 False,
             ),
         )
@@ -481,10 +481,10 @@ class AclDeliveryProbeTests(unittest.TestCase):
         self.assertEqual(
             output,
             [
-                "HA_MQTT_ACL_PROBE_ALLOWED_READ_DELIVERED=4",
+                "HA_MQTT_ACL_PROBE_ALLOWED_READ_DELIVERED=5",
                 "HA_MQTT_ACL_PROBE_DENIED_READ_DELIVERED=0",
-                "HA_MQTT_ACL_PROBE_ALLOWED_WRITE_ATTESTED=23",
-                "HA_MQTT_ACL_PROBE_DENIED_WRITE_ATTESTED=4",
+                "HA_MQTT_ACL_PROBE_ALLOWED_WRITE_ATTESTED=25",
+                "HA_MQTT_ACL_PROBE_DENIED_WRITE_ATTESTED=5",
                 "HA_MQTT_ACL_PROBE_RETAINED_DELIVERED=0",
                 "HA_MQTT_ACL_PROBE_STATUS=pass",
             ],

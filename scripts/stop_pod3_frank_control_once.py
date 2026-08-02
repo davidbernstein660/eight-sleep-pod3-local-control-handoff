@@ -60,11 +60,12 @@ def stop_if_needed(*, expected_uid: int = 0, expected_gid: int = 0) -> None:
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         # The service answers a stop-all only after its full synchronous
-        # native envelope (three sends plus one confirmation status, each
-        # with a 2-second exchange deadline).  The client deadline must
-        # exceed that envelope or this helper reports a false failure while
-        # the service is still stopping.
-        connection.settimeout(12.0)
+        # native envelope (three sends, one confirmation status, and the
+        # bounded confirmation settle, each exchange with a 2-second
+        # deadline).  The client deadline must exceed that envelope or this
+        # helper reports a false failure while the service is still
+        # stopping.
+        connection.settimeout(20.0)
         connection.connect(os.fspath(DEFAULT_CONTROL_SOCKET_PATH))
         connection.sendall(encode_request(ControlRequest("stop-all")))
         response = parse_response(_read_response(connection))

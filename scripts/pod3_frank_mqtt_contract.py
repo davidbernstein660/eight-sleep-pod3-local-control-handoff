@@ -30,6 +30,7 @@ TEMPERATURE_PATTERN: Final = re.compile(
     rb"^(?:[1-9][0-9]{1,2})(?:\.[0-9]{1,3})?$"
 )
 MODES: Final = ("off", "heat", "cool")
+PRIME_MODES: Final = ("on", "off")
 
 
 class FrankMqttContractError(ValueError):
@@ -42,13 +43,24 @@ class Command:
     def __init__(
         self,
         kind: str,
-        side: str,
+        side: str | None,
         level: int | None = None,
         mode: str | None = None,
     ) -> None:
-        if kind not in {"mode", "temperature"} or side not in SIDES:
+        if kind not in {"mode", "prime", "temperature"}:
             raise FrankMqttContractError("command kind or side is invalid")
-        if kind == "temperature":
+        if kind == "prime":
+            if side is not None or level is not None:
+                raise FrankMqttContractError(
+                    "prime command carries an invalid value"
+                )
+            if mode not in PRIME_MODES:
+                raise FrankMqttContractError(
+                    "prime command carries an invalid value"
+                )
+        elif side not in SIDES:
+            raise FrankMqttContractError("command kind or side is invalid")
+        elif kind == "temperature":
             if (
                 type(level) is not int
                 or not MIN_LEVEL <= level <= MAX_LEVEL
@@ -79,6 +91,8 @@ def topic_map(node_id: str) -> dict[str, str]:
     base = "eight_sleep/{}/v1/control".format(node)
     topics = {
         "availability": base + "/availability",
+        "prime_command": base + "/prime/command",
+        "prime_state": base + "/prime/state/active",
     }
     for side in SIDES:
         prefix = base + "/" + side
@@ -111,9 +125,12 @@ def topic_map(node_id: str) -> dict[str, str]:
 def command_topics(node_id: str) -> frozenset[str]:
     topics = topic_map(node_id)
     return frozenset(
-        topics["{}_command_{}".format(side, kind)]
-        for side in SIDES
-        for kind in ("mode", "temperature")
+        {topics["prime_command"]}
+        | {
+            topics["{}_command_{}".format(side, kind)]
+            for side in SIDES
+            for kind in ("mode", "temperature")
+        }
     )
 
 
@@ -163,6 +180,18 @@ def parse_command(node_id: str, topic: str, payload: bytes) -> Command:
     topics = topic_map(node_id)
     if type(topic) is not str or type(payload) is not bytes:
         raise FrankMqttContractError("command topic or payload type is invalid")
+    if topic == topics["prime_command"]:
+        try:
+            prime_mode = payload.decode("ascii", errors="strict")
+        except UnicodeError as error:
+            raise FrankMqttContractError(
+                "prime payload is invalid"
+            ) from error
+        if prime_mode not in PRIME_MODES:
+            raise FrankMqttContractError(
+                "prime payload is outside the allowlist"
+            )
+        return Command("prime", None, mode=prime_mode)
     for side in SIDES:
         if topic == topics["{}_command_temperature".format(side)]:
             return Command(
@@ -233,6 +262,33 @@ def discovery_messages(node_id: str) -> tuple[tuple[str, bytes], ...]:
     result = []
     device = _device(node)
     origin = _origin()
+    prime_unique = "eight_local_{}_prime".format(node)
+    prime_switch = {
+        "availability_topic": topics["availability"],
+        "command_topic": topics["prime_command"],
+        "device": device,
+        "enabled_by_default": True,
+        "icon": "mdi:water-sync",
+        "name": "Prime water loop",
+        "object_id": prime_unique,
+        "origin": origin,
+        "payload_available": "online",
+        "payload_not_available": "offline",
+        "payload_off": "off",
+        "payload_on": "on",
+        "qos": 1,
+        "retain": False,
+        "state_off": "off",
+        "state_on": "on",
+        "state_topic": topics["prime_state"],
+        "unique_id": prime_unique,
+    }
+    result.append(
+        (
+            "{}/switch/{}/config".format(DISCOVERY_PREFIX, prime_unique),
+            _canonical_json(prime_switch),
+        )
+    )
     for side in SIDES:
         title = side.capitalize()
         entity_base = "eight_local_{}_{}".format(node, side)
@@ -330,8 +386,12 @@ def discovery_messages(node_id: str) -> tuple[tuple[str, bytes], ...]:
 def state_messages(
     node_id: str,
     status: Mapping[str, object],
+    *,
+    prime_expected: bool = False,
 ) -> tuple[tuple[str, bytes], ...]:
     topics = topic_map(node_id)
+    if type(prime_expected) is not bool:
+        raise FrankMqttContractError("prime expectation must be a bool")
     if (
         type(status) is not dict
         or status.get("result") != "ok"
@@ -340,7 +400,12 @@ def state_messages(
         or type(status.get("water_level_ok")) is not bool
     ):
         raise FrankMqttContractError("control status is not successful")
-    result = []
+    result = [
+        (
+            topics["prime_state"],
+            b"on" if status.get("priming") is True else b"off",
+        )
+    ]
     for side in SIDES:
         current = status["current_level_{}".format(side)]
         target = status["target_level_{}".format(side)]
@@ -356,7 +421,7 @@ def state_messages(
             raise FrankMqttContractError(
                 "control status carries an invalid numeric value"
             )
-        if status.get("priming") is True:
+        if status.get("priming") is True and not prime_expected:
             fault = b"unexpected-prime"
         elif status.get("water_level_ok") is not True:
             fault = b"water-level"

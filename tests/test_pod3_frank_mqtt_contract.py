@@ -99,8 +99,20 @@ class ConversionAndCommandTests(unittest.TestCase):
 class DiscoveryAndStateTests(unittest.TestCase):
     def test_discovery_is_retained_contract_data_without_identity(self) -> None:
         messages = contract.discovery_messages("pod_local")
-        self.assertEqual(len(messages), 8)
-        self.assertEqual(len({topic for topic, _payload in messages}), 8)
+        self.assertEqual(len(messages), 9)
+        self.assertEqual(len({topic for topic, _payload in messages}), 9)
+        switches = [
+            json.loads(payload)
+            for topic, payload in messages
+            if "/switch/" in topic
+        ]
+        self.assertEqual(len(switches), 1)
+        self.assertEqual(
+            switches[0]["command_topic"],
+            contract.topic_map("pod_local")["prime_command"],
+        )
+        self.assertFalse(switches[0]["retain"])
+        self.assertEqual(switches[0]["qos"], 1)
         climate = [
             json.loads(payload)
             for topic, payload in messages
@@ -139,7 +151,8 @@ class DiscoveryAndStateTests(unittest.TestCase):
         self.assertEqual(messages[topics["right_mode"]], b"off")
         self.assertEqual(messages[topics["right_action"]], b"idle")
         self.assertEqual(messages[topics["left_fault"]], b"none")
-        self.assertEqual(len(messages), 14)
+        self.assertEqual(messages[topics["prime_state"]], b"off")
+        self.assertEqual(len(messages), 15)
 
     def test_faults_are_fixed_slugs_and_never_raw_values(self) -> None:
         topics = contract.topic_map("pod_local")

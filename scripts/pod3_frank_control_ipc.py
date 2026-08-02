@@ -26,17 +26,24 @@ FIXED_LEASE_SECONDS: Final = 30
 # watchdog then trips ten seconds later if confirmed idle state never arrives.
 CLIENT_LIVENESS_SECONDS: Final = 40
 MINIMUM_SET_INTERVAL_SECONDS: Final = 5
+MINIMUM_PRIME_INTERVAL_SECONDS: Final = 5
+# Prime has no MCU-side auto-expiry: native command 13 takes no duration.
+# Owned prime is therefore leased at the service boundary only — each
+# accepted prime request extends this liveness deadline, and if renewals
+# stop for any reason the service fails closed toward the watchdog/e-stop.
+PRIME_LIVENESS_SECONDS: Final = 25
 # The uncertain-state watchdog deadline must exceed the privileged service's
 # worst-case native envelope for one request or the watchdog e-stops the
 # stack while a legitimate operation or its internal recovery is still in
-# flight.  Worst case for ``set``: four sequential Frank exchanges at the
-# 2-second per-exchange deadline, one replacement-session accept (2 seconds),
-# two recovery exchanges, and the durable watchdog/status writes — about
-# 14.1 seconds before overhead.  Twenty seconds bounds that envelope while
-# staying below the 30-second MCU lease and the 40-second armed deadline.
-OPERATION_DEADLINE_SECONDS: Final = 20
+# flight.  Worst case is ``prime``: start, confirmation status, the bounded
+# confirmation settle, then an internal recovery all-stop (three sends, one
+# confirmation, its own settle) over a possible replacement session — about
+# 24.1 seconds at the 2-second per-exchange deadline before overhead.
+# Twenty-five seconds bounds that envelope while staying below the
+# 30-second MCU lease and the 40-second armed deadline.
+OPERATION_DEADLINE_SECONDS: Final = 25
 STATUS_POLL_SECONDS: Final = 5
-OPERATIONS: Final = frozenset({"set", "status", "stop", "stop-all"})
+OPERATIONS: Final = frozenset({"prime", "set", "status", "stop", "stop-all"})
 # ``native-*`` values are fixed identity-free classifications of one failed
 # privileged ``set``: the stage names the exact native exchange and the
 # suffix names the failure class.  ``native-recovery-failed`` means the
@@ -48,6 +55,17 @@ ERRORS: Final = frozenset(
     {
         "invalid-request",
         "rate-limited",
+        "prime-active",
+        "thermal-active",
+        "native-prime-start-timeout",
+        "native-prime-start-closed",
+        "native-prime-start-io",
+        "native-prime-start-protocol",
+        "native-prime-confirm-timeout",
+        "native-prime-confirm-closed",
+        "native-prime-confirm-io",
+        "native-prime-confirm-protocol",
+        "native-prime-confirm-mismatch",
         "native-duration-zero-timeout",
         "native-duration-zero-closed",
         "native-duration-zero-io",

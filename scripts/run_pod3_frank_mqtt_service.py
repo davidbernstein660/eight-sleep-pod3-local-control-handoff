@@ -50,6 +50,14 @@ from pod3_mqtt5_control_transport import (
 STATUS_INTERVAL_SECONDS: Final = 5.0
 RENEWAL_INTERVAL_SECONDS: Final = 10.0
 SET_SPACING_SECONDS: Final = 5.0
+PRIME_RENEWAL_INTERVAL_SECONDS: Final = 10.0
+PRIME_SPACING_SECONDS: Final = 5.0
+# Fixed rejections the privileged service can answer without any native
+# exchange.  They drop only the offending intent; they are never treated as
+# control unavailability.
+SOFT_REJECTIONS: Final = frozenset(
+    {"prime-active", "rate-limited", "thermal-active"}
+)
 LOOP_RECEIVE_SECONDS: Final = 0.5
 PING_RESPONSE_SECONDS: Final = 3.5
 MAX_RECENT_PACKET_IDENTIFIERS: Final = 32
@@ -84,19 +92,30 @@ class AdapterCoordinator:
         self._pending = {side: None for side in SIDES}
         self._renew_at = {side: None for side in SIDES}
         self._last_set_at = None
+        self._prime_desired = False
+        self._prime_renew_at = None
+        self._last_prime_at = None
         self._next_status_at = 0.0
         self._recent_identifiers = collections.deque()
         self._recent_identifier_set = set()
 
     @property
     def has_renewal_intent(self) -> bool:
-        return any(value is not None for value in self._desired.values())
+        return self._prime_desired or any(
+            value is not None for value in self._desired.values()
+        )
+
+    @property
+    def prime_expected(self) -> bool:
+        return self._prime_desired
 
     def clear_renewal_intent(self) -> None:
         for side in SIDES:
             self._desired[side] = None
             self._pending[side] = None
             self._renew_at[side] = None
+        self._prime_desired = False
+        self._prime_renew_at = None
 
     def mark_control_unavailable(self) -> None:
         self.clear_renewal_intent()
@@ -136,11 +155,23 @@ class AdapterCoordinator:
     ) -> dict[str, object] | None:
         if not isinstance(command, Command):
             raise TypeError("command must be a Command")
+        if command.kind == "prime":
+            if command.mode == "on":
+                self._prime_desired = True
+                self._prime_renew_at = None
+                return None
+            self._prime_desired = False
+            self._prime_renew_at = None
+            return self.stop_all()
         if command.kind == "mode":
             if command.mode == "off":
                 return self.stop_side(command.side)
             # Heat/cool are deliberately non-actuating.  A fresh temperature
             # command is required before any finite lease can begin.
+            return None
+        if self._prime_desired:
+            # Thermal targets are dropped while the owner primes; the
+            # privileged service would reject them as prime-active anyway.
             return None
         self._pending[command.side] = command.level
         return None
@@ -151,6 +182,26 @@ class AdapterCoordinator:
         if now >= self._next_status_at:
             results.append(self.status())
             now = self._monotonic()
+        if self._prime_desired:
+            due = self._prime_renew_at is None or now >= self._prime_renew_at
+            spaced = (
+                self._last_prime_at is None
+                or now - self._last_prime_at >= PRIME_SPACING_SECONDS
+            )
+            if due and spaced:
+                response = self._request(ControlRequest("prime"))
+                self._last_prime_at = self._monotonic()
+                if self._soft_rejected(response):
+                    self._prime_desired = False
+                    self._prime_renew_at = None
+                else:
+                    self._require_success(response)
+                    self._prime_renew_at = (
+                        self._monotonic() + PRIME_RENEWAL_INTERVAL_SECONDS
+                    )
+                    self._reconcile(response)
+                    results.append(response)
+            return results
         candidate = None
         # A due renewal always wins over new chatter.  If that side also has
         # a newer pending target, the newer target satisfies the same slot.
@@ -190,6 +241,13 @@ class AdapterCoordinator:
                 level=level,
             )
         )
+        if self._soft_rejected(response):
+            self._last_set_at = self._monotonic()
+            if response.get("error") != "rate-limited":
+                self._desired[side] = None
+                self._pending[side] = None
+                self._renew_at[side] = None
+            return results
         self._require_success(response)
         confirmed_at = self._monotonic()
         self._last_set_at = confirmed_at
@@ -203,6 +261,17 @@ class AdapterCoordinator:
     def next_due_in(self) -> float:
         now = self._monotonic()
         deadlines = [self._next_status_at]
+        if self._prime_desired:
+            earliest = (
+                now
+                if self._last_prime_at is None
+                else self._last_prime_at + PRIME_SPACING_SECONDS
+            )
+            deadlines.append(
+                earliest
+                if self._prime_renew_at is None
+                else max(earliest, self._prime_renew_at)
+            )
         if any(value is not None for value in self._pending.values()):
             deadlines.append(
                 now
@@ -247,7 +316,25 @@ class AdapterCoordinator:
                 "privileged control request was not confirmed"
             )
 
+    @staticmethod
+    def _soft_rejected(response: dict[str, object]) -> bool:
+        return (
+            type(response) is dict
+            and response.get("result") == "error"
+            and response.get("error") in SOFT_REJECTIONS
+        )
+
     def _reconcile(self, response: dict[str, object]) -> None:
+        if (
+            self._prime_desired
+            and self._prime_renew_at is not None
+            and response.get("priming") is False
+        ):
+            # A confirmed prime later reported not-priming: the privileged
+            # service or MCU ended it, so renewal intent is dropped rather
+            # than restarted.
+            self._prime_desired = False
+            self._prime_renew_at = None
         for side in SIDES:
             desired = self._desired[side]
             if desired is None:
@@ -264,7 +351,12 @@ def _publish_status(
     coordinator: AdapterCoordinator,
     status: dict[str, object],
 ) -> None:
-    for topic, payload in state_messages(coordinator.node_id, status):
+    messages = state_messages(
+        coordinator.node_id,
+        status,
+        prime_expected=coordinator.prime_expected,
+    )
+    for topic, payload in messages:
         client.publish_state(topic, payload)
     client.publish_state(
         coordinator.topics["availability"],
