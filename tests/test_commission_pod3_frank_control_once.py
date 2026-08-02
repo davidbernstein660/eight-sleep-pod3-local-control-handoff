@@ -430,6 +430,30 @@ class ArtifactAndSourceTests(unittest.TestCase):
             commission.READY_TIMEOUT_SECONDS,
         )
 
+    def test_expiry_probe_preserves_bounded_reason_and_recovery_state(
+        self,
+    ) -> None:
+        completed = subprocess.CompletedProcess(
+            args=(),
+            returncode=1,
+            stdout=(
+                b"FRANK_EXPIRY_STATUS=failed\n"
+                b"FRANK_EXPIRY_REASON=lease-not-confirmed\n"
+                b"FRANK_EXPIRY_RECOVERY_STOP=unconfirmed\n"
+            ),
+            stderr=b"",
+        )
+        with mock.patch.object(
+            commission,
+            "_run",
+            return_value=completed,
+        ):
+            with self.assertRaisesRegex(
+                commission.CommissionError,
+                "^lease-not-confirmed-stop-unconfirmed$",
+            ):
+                commission._probe_expiry()
+
 
 class TransactionFlowTests(unittest.TestCase):
     def setUp(self) -> None:

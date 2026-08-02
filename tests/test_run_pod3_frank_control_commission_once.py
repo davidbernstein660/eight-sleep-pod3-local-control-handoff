@@ -87,6 +87,22 @@ class ReviewedInventoryTests(unittest.TestCase):
         }
         self.assertEqual(actual, expected)
 
+    def test_expiry_allowlist_matches_target_reasons(self) -> None:
+        _transaction, module = runner._load_reviewed_transaction()
+        expected = {
+            b"expiry-failed",
+            *(
+                b"expiry-" + reason.encode("ascii")
+                for reason in module.EXPIRY_FAILURE_REASONS
+            ),
+        }
+        actual = {
+            value
+            for value in runner.REMOTE_VALUE_ALLOWLIST[b"FAILURE"]
+            if value.startswith(b"expiry-")
+        }
+        self.assertEqual(actual, expected)
+
     def test_archive_inventory_modes_and_secret_containment(self) -> None:
         transaction = b"#!/usr/bin/env python3\n"
         payload = {"file{:02d}".format(index): b"x" for index in range(31)}

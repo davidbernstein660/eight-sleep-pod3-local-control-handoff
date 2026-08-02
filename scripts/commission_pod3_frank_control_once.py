@@ -373,6 +373,21 @@ INITIAL_START_FAILURE_REASONS: Final = frozenset(
     }
 )
 
+EXPIRY_FAILURE_REASONS: Final = frozenset(
+    {
+        "{}{}".format(reason, suffix)
+        for reason in (
+            "countdown-increased",
+            "expiry-not-observed",
+            "initial-not-safe",
+            "ipc-failed",
+            "lease-not-confirmed",
+            "status-became-unsafe",
+        )
+        for suffix in ("", "-stop-unconfirmed")
+    }
+)
+
 
 class CommissionError(RuntimeError):
     """One fixed commissioning stage failed closed."""
@@ -1348,19 +1363,62 @@ def _probe_broker(mqtt_uid: int, mqtt_gid: int) -> None:
 
 
 def _probe_expiry() -> None:
-    _run_fixed_probe(
-        APP / "probe_pod3_frank_autonomous_expiry_once.py",
+    success = (
+        b"FRANK_EXPIRY_AUTONOMOUS_ZERO=yes",
+        b"FRANK_EXPIRY_COUNTDOWN_NONINCREASING=yes",
+        b"FRANK_EXPIRY_LEVEL=plus-one",
+        b"FRANK_EXPIRY_RECOVERY_STOP_SENT=no",
+        b"FRANK_EXPIRY_SIDE=left",
+        b"FRANK_EXPIRY_STATUS=pass",
+        b"FRANK_EXPIRY_WATCHDOG_MARGIN=before-forty-seconds",
+    )
+    result = _run(
         (
-            b"FRANK_EXPIRY_AUTONOMOUS_ZERO=yes",
-            b"FRANK_EXPIRY_COUNTDOWN_NONINCREASING=yes",
-            b"FRANK_EXPIRY_LEVEL=plus-one",
-            b"FRANK_EXPIRY_RECOVERY_STOP_SENT=no",
-            b"FRANK_EXPIRY_SIDE=left",
-            b"FRANK_EXPIRY_STATUS=pass",
-            b"FRANK_EXPIRY_WATCHDOG_MARGIN=before-forty-seconds",
+            "/usr/bin/python3",
+            "-B",
+            os.fspath(APP / "probe_pod3_frank_autonomous_expiry_once.py"),
         ),
         timeout=39.0,
+        capture=True,
     )
+    lines = tuple(result.stdout.splitlines())
+    if (
+        result.returncode == 0
+        and not result.stderr
+        and sorted(lines) == sorted(success)
+    ):
+        return
+    if result.returncode == 1 and not result.stderr and len(lines) == 3:
+        values = {}
+        for line in lines:
+            if b"=" not in line:
+                break
+            key, value = line.split(b"=", 1)
+            if key in values:
+                break
+            values[key] = value
+        else:
+            reason = values.get(b"FRANK_EXPIRY_REASON", b"").decode(
+                "ascii",
+                errors="strict",
+            )
+            recovery = values.get(b"FRANK_EXPIRY_RECOVERY_STOP", b"")
+            if (
+                values.get(b"FRANK_EXPIRY_STATUS") == b"failed"
+                and reason in {
+                    "countdown-increased",
+                    "expiry-not-observed",
+                    "initial-not-safe",
+                    "ipc-failed",
+                    "lease-not-confirmed",
+                    "status-became-unsafe",
+                }
+                and recovery in {b"confirmed", b"unconfirmed"}
+            ):
+                if recovery == b"unconfirmed":
+                    reason += "-stop-unconfirmed"
+                raise CommissionError(reason)
+    raise CommissionError("fixed-probe-failed")
 
 
 def _exercise_mqtt_service() -> None:
@@ -1602,6 +1660,11 @@ def main() -> int:
             and reason in INITIAL_START_FAILURE_REASONS
         ):
             summary["failure"] = "initial-start-{}".format(reason)
+        elif (
+            summary["last_stage"] == "expiry"
+            and reason in EXPIRY_FAILURE_REASONS
+        ):
+            summary["failure"] = "expiry-{}".format(reason)
         else:
             summary["failure"] = "{}-failed".format(summary["last_stage"])
         summary["status"] = "failed"
