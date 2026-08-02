@@ -1,10 +1,11 @@
 # Progress Ledger
 
-Current phase: control commissioning COMPLETE; boot target enabled; Pod
-off; no Pod authority.
-Next completion target: one authorized update transaction deploying
-owned prime with its attended bounded probe, then owner-supervised loop
-priming from HA.
+Current phase: release-1 control COMPLETE — thermal, owned prime, and
+supervised recovery all deployed and field-validated; Pod off; no Pod
+authority.
+Next completion target: owner-paced loop purging from HA, then routine
+use; independent review of the post-commissioning commit series remains
+available on request.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -128,3 +129,18 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   `notes/pod3-frank-control-set-path-timeout-repair-20260802.md`.
   Recorded by the implementing session (Claude); independent review of
   the two repair commits remains available on request.
+- 2026-08-02 — owned prime, wire-framing correction, and supervised
+  recovery completed — commits `31905e0..91237a6`, final deployment
+  transaction from `91237a6` returned the exact success multiset
+  (preflight/stop/install/restart/verify/final-stop/evidence all pass,
+  `FAILURE=none`). Native command 13 works in the reference `empty`
+  framing at normal uptime (field-validated from Home Assistant through
+  the renewal-leased prime switch, including a confirmed stop); the
+  restart-adjacent probe context that masked this is retired in favor of
+  a non-actuating idle verification. The fail-closed restart trap is
+  repaired with a supervised recovering mode. Analysis, live results,
+  and boundaries are in
+  `notes/pod3-frank-owned-prime-candidate-20260802.md` and
+  `notes/pod3-frank-control-set-path-timeout-repair-20260802.md`.
+  Recorded by the implementing session (Claude); independent review of
+  the commit series remains available on request.
