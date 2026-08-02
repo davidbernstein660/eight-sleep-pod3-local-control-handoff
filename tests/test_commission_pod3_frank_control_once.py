@@ -320,6 +320,16 @@ class ArtifactAndSourceTests(unittest.TestCase):
                     commission._candidate_install_can_resume()
                 )
 
+    def test_expiry_probe_previous_reviewed_hash_is_resumeable(self) -> None:
+        path = (
+            commission.APP
+            / "probe_pod3_frank_autonomous_expiry_once.py"
+        )
+        self.assertIn(
+            "d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a",
+            commission.BASELINES[path],
+        )
+
     def test_resume_starts_cold_units_before_the_control_stack(self) -> None:
         states = {
             commission.RUNTIME: ("active", "exited"),

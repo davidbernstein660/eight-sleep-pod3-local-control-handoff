@@ -278,6 +278,9 @@ BASELINES: Final = {
     APP / "hold_pod3_frank_frozen_reset_once.py": frozenset(
         {"7647dfba9831286a2c6c7b32f14c173035b600260756b236bee90db991de4820"}
     ),
+    APP / "probe_pod3_frank_autonomous_expiry_once.py": frozenset(
+        {"d2721db0d3a45883ac85c003b5bd1abfeb4c9d9b58df0f75f446bfc5c0e1fa8a"}
+    ),
     UNIT_DIR / RUNTIME: frozenset(
         {
             "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228",
