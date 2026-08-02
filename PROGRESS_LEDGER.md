@@ -144,3 +144,9 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   `notes/pod3-frank-control-set-path-timeout-repair-20260802.md`.
   Recorded by the implementing session (Claude); independent review of
   the commit series remains available on request.
+- 2026-08-02 — steady-state thermal repair deployed — commit `9ed6bc7`,
+  deployment transaction full pass (`FAILURE=none`, idle verify
+  confirmed). Renewals no longer interrupt firmware regulation and the
+  production lease geometry is 120 s renewed every 30 s; owner wattage
+  verification of TEC ramp-up is the field acceptance check. Recorded by
+  the implementing session (Claude).
