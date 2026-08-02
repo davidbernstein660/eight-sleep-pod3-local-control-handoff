@@ -277,9 +277,12 @@ class WatchdogStateWriter:
         *,
         expected_uid: int,
         expected_gid: int,
+        accept_active_state: bool = False,
     ) -> None:
         if not isinstance(path, pathlib.Path) or not path.is_absolute():
             raise TypeError("path must be an absolute pathlib.Path")
+        if type(accept_active_state) is not bool:
+            raise TypeError("accept_active_state must be a bool")
         self._path = path
         self._uid = expected_uid
         self._gid = expected_gid
@@ -289,7 +292,15 @@ class WatchdogStateWriter:
             expected_gid=expected_gid,
             missing_ok=True,
         )
-        if existing is not None and existing.state not in SAFE_STATES:
+        if (
+            existing is not None
+            and existing.state not in SAFE_STATES
+            and not accept_active_state
+        ):
+            # Default callers must never adopt an armed or uncertain record.
+            # The control service opts in explicitly and is then required to
+            # reconcile toward a confirmed stop before serving requests; the
+            # independent watchdog still bounds the recovery window.
             raise FrankWatchdogStateError(
                 "existing watchdog state is not safely idle"
             )

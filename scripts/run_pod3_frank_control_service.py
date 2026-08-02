@@ -106,7 +106,7 @@ class FrankControlBusy(FrankControlIpcError):
     """
 
     def __init__(self, token: str) -> None:
-        if token not in {"prime-active", "thermal-active"}:
+        if token not in {"prime-active", "recovering", "thermal-active"}:
             raise ValueError(
                 "busy rejection token is outside the fixed allowlist"
             )
@@ -376,10 +376,42 @@ class ControlCoordinator:
         self._last_set_ms = None
         self._prime_deadline_ms = 0
         self._last_prime_ms = None
-        # Frank cannot connect until this notify service reports ready.  This
-        # startup record means only that this process has issued no local
-        # actuation; it does not fabricate a confirmed inactive MCU status.
-        self._writer.write(UNARMED, 0)
+        existing = self._writer.current
+        if existing is not None and existing.state not in SAFE_STATES:
+            # A prior process died while actuation was possibly live.  Keep
+            # failing closed toward the watchdog, but grant this process one
+            # bounded re-armed window to reconcile with a confirmed stop
+            # before serving; the 30-second MCU lease independently bounds
+            # any thermal actuation throughout.
+            self._recovering = True
+            self._begin_uncertain(monotonic_ms())
+        else:
+            self._recovering = False
+            # Frank cannot connect until this notify service reports ready.
+            # This startup record means only that this process has issued no
+            # local actuation; it does not fabricate a confirmed inactive
+            # MCU status.
+            self._writer.write(UNARMED, 0)
+
+    @property
+    def recovering(self) -> bool:
+        return self._recovering
+
+    def recover(self) -> FrankStatus:
+        """Reconcile an inherited non-safe state with one confirmed stop."""
+
+        if not self._recovering:
+            raise FrankControlServiceError(
+                "recovery was requested without an inherited state"
+            )
+        status = self._manager.stop_all()
+        result = self._record_confirmed(
+            status,
+            now=self._monotonic_ms(),
+            new_client_lease=False,
+        )
+        self._recovering = False
+        return result
 
     @property
     def watchdog_state(self) -> str:
@@ -465,6 +497,8 @@ class ControlCoordinator:
     def handle(self, request: ControlRequest) -> FrankStatus:
         if not isinstance(request, ControlRequest):
             raise TypeError("request must be a ControlRequest")
+        if self._recovering:
+            raise FrankControlBusy("recovering")
         now = self._monotonic_ms()
         if request.operation == "status":
             status = self._manager.status()
@@ -617,7 +651,10 @@ class ControlCoordinator:
     def shutdown(self) -> None:
         if self.watchdog_state in SAFE_STATES:
             return
-        self.handle(ControlRequest("stop-all"))
+        if self._recovering:
+            self.recover()
+        else:
+            self.handle(ControlRequest("stop-all"))
         if self.watchdog_state != IDLE:
             raise FrankControlServiceError(
                 "shutdown did not leave watchdog idle"
@@ -793,6 +830,16 @@ def _run_control_loop(
                     )
             finally:
                 connection.close()
+        if coordinator.recovering:
+            try:
+                settled = coordinator.recover()
+            except (FrankProtocolError, FrankTransportError):
+                # Frank may not have reconnected yet; the re-armed uncertain
+                # deadline bounds how long these retries may continue before
+                # the independent watchdog ends the session.
+                continue
+            _log_bounded("FRANK_CONTROL_RECOVERY", "confirmed")
+            publish_status(settled, None)
         now = monotonic_ms()
         if now < next_poll_ms:
             continue
@@ -849,6 +896,7 @@ def main() -> int:
             DEFAULT_STATE_PATH,
             expected_uid=0,
             expected_gid=0,
+            accept_active_state=True,
         )
         with FrankUnixListener(
             accept_timeout_seconds=FRANK_ACCEPT_TIMEOUT_SECONDS,

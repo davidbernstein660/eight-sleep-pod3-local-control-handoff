@@ -174,3 +174,45 @@ the five retained transaction windows (Frank logs firmware messages such
 as pump interlocks; a bounded identity-free classifier over the retained
 update evidence is the reviewed-path way to read them).  No further
 prime attempts are justified until that evidence is classified.
+
+## Field Validation And Recovery Repair 2026-08-02
+
+Owner field observations rewrote the prime conclusion: with the
+reference-framing artifacts installed (run #5) and the stack at normal
+uptime, the Home Assistant prime switch started a genuine prime (audibly
+identical to the historical Frozen-direct prime), sustained it through
+renewal leases for several minutes, and ended cleanly — including a
+confirmed stop path.  Native command 13 therefore works with the
+reference framing; the five probe failures were an artifact of testing
+seconds after a forced stack restart, a window in which Frank does not
+act on prime.  The transaction probe context, not the command, was wrong.
+
+The owner also reproduced the real field defect twice: during active
+thermal control a transient failure caused the fail-closed service exit,
+entities went unavailable, the MCU lease expired (~30 s), and the stack
+could not restart because the persisted watchdog state was non-safe —
+recovery required a power cycle.
+
+Repair (this candidate):
+
+- `WatchdogStateWriter` gains an explicit `accept_active_state` opt-in;
+  every other caller still refuses non-safe state.
+- The control service, on inheriting a non-safe record, re-arms one
+  bounded uncertain window and enters a recovering mode: requests answer
+  the fixed rejection `recovering`, and the loop performs one supervised
+  stop-all reconciliation once Frank reconnects; only a confirmed
+  inactive status resumes service.  Unconfirmable recovery still fails
+  closed toward the unchanged watchdog/e-stop.
+- The adapter treats every native failure class that the service reports
+  after a confirmed recovery stop, plus `recovering`, as a soft
+  rejection dropping only the offending intent; only
+  `native-recovery-failed` and `native-failed` (actuator state unknown)
+  still present as control unavailability.
+- The update transaction's prime probe stage is retired as
+  field-obsolete: it is replaced by a non-actuating idle verification
+  (the watchdog record reaching `idle` proves one full confirmed native
+  round-trip).  The attended prime probe script remains installed as an
+  owner tool.
+
+Deployment of this candidate requires one authorized update transaction;
+until then the installed stack retains the power-cycle recovery gap.

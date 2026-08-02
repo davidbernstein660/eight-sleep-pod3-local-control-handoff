@@ -39,7 +39,7 @@ SSH_BOUNDARY_SOURCE_SHA256: Final = "ba1cd1dd0dac0544aa662e4bed55d77d1200d0ecfc3
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/update_pod3_frank_control_once.py"
 )
-TRANSACTION_SHA256: Final = "c09d600732954874aa7d3d1dd4d1b18a8140b644996cdd16cfe51e88a9cd2a97"
+TRANSACTION_SHA256: Final = "70c6d3d973ba65a22b8a68d8ffda344d77ee4cbe74ef0e528c83807730ec93a1"
 
 REMOTE_STAGE: Final = "/run/eight-local-control-update-stage"
 REMOTE_TRANSACTION: Final = "/run/eight-local-control-update-once.py"
@@ -372,13 +372,13 @@ def _value_allowlist(module: ModuleType) -> dict[bytes, frozenset]:
                 b"install",
                 b"pass",
                 b"preflight",
-                b"prime",
                 b"restart",
                 b"stop",
+                b"verify",
             }
         ),
         b"PREFLIGHT": passfail,
-        b"PRIME": passfail,
+        b"VERIFY": passfail,
         b"RECOVERY": frozenset({b"power-off-required"}),
         b"RESTART": passfail,
         b"STATUS": frozenset({b"failed", b"pass"}),

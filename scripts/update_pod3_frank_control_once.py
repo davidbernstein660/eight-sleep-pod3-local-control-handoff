@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Update the commissioned Frank control stack and validate owned prime.
+"""Update the commissioned Frank control stack and verify idle health.
 
 This target-side transaction runs only against a Pod whose commissioning
 already completed: both control markers present, the boot target link
 present, and the stock services still masked.  It stops the custom stack,
 atomically installs the exact reviewed artifact set over known baselines,
-restarts the stack, runs one attended bounded owned-prime probe (the first
-live use of native commands 13 and 18), stops the stack again, and retains
-bounded root-only journal evidence.  Boot enablement is not changed.
+restarts the stack, verifies one full confirmed idle round-trip through
+the running service, stops the stack again, and retains bounded root-only
+journal evidence.  Prime itself is field-validated and exercised from Home
+Assistant; this transaction deliberately performs no actuation.  Boot enablement is not changed.
 
 This source grants no live authority.  Its exact token is accepted only by
 a separately reviewed host wrapper after fresh owner authorization.
@@ -77,7 +78,10 @@ READY_TIMEOUT_SECONDS: Final = 30.0
 STOP_TIMEOUT_SECONDS: Final = 30.0
 JOURNAL_TIMEOUT_SECONDS: Final = 10.0
 STOP_HELPER_TIMEOUT_SECONDS: Final = 60.0
-PRIME_PROBE_TIMEOUT_SECONDS: Final = 380.0
+VERIFY_IDLE_TIMEOUT_SECONDS: Final = 60.0
+WATCHDOG_STATE_PATH = pathlib.Path(
+    "/run/eight-local/frank-control-watchdog.json"
+)
 
 # archive basename -> (SHA-256, installed path, installed mode)
 ARTIFACTS: Final = {
@@ -87,7 +91,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_control_ipc.py": (
-        "e4a0746e46d735f120beb16697683ab21f56b8bd18574103688de1530aefb270",
+        "c0509131a7bffdb1e1c8298e8f583040bb84bb8462b7112db20a94fa6df5eee9",
         APP / "pod3_frank_control_ipc.py",
         0o755,
     ),
@@ -97,7 +101,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_control_service.py": (
-        "65d673e2bff394d8ae0d133ab940fd410900110329a2457eb234bcea3a246543",
+        "5033e9d90bb1913c3d889a5661066a4a4b7fb73aeaf6968d4ba638cf485d8708",
         APP / "run_pod3_frank_control_service.py",
         0o755,
     ),
@@ -112,7 +116,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_mqtt_service.py": (
-        "0a3b1d6c5984e273b9e107791cdff6eefbee9e59490356cb19d0dae8ab89df7b",
+        "fe47fa079bb82e7efb46fa2bea80d9642c359b50f6106519bd35196e625ea692",
         APP / "run_pod3_frank_mqtt_service.py",
         0o755,
     ),
@@ -124,6 +128,11 @@ ARTIFACTS: Final = {
     "probe_pod3_frank_prime_once.py": (
         "a65d53fdc32df317816b72d13d3bc46c74ae5b0f3a57283f5f9a8a4c7e09370b",
         APP / "probe_pod3_frank_prime_once.py",
+        0o755,
+    ),
+    "pod3_frank_watchdog_state.py": (
+        "93e0303872f9b63539aff08411def0f7d19bab64f15abc842408d5443064f050",
+        APP / "pod3_frank_watchdog_state.py",
         0o755,
     ),
     "stop_pod3_frank_control_once.py": (
@@ -149,6 +158,7 @@ BASELINES: Final = {
             "bfb19989f33e6ad6dc3c9b5d9e16fa91a91be65d4e006f7ca309d3c1cf8021bf",
             "cb4aea1797b4bbab55146711f688edba38324cc6030dd8f22a1a622f81628f8c",
             "5c5426790abb45f4b31caad97fd9cf311f327d74a94b3fd49f994f9e157e6010",
+            "e4a0746e46d735f120beb16697683ab21f56b8bd18574103688de1530aefb270",
         }
     ),
     APP / "pod3_frank_control_runtime.py": frozenset(
@@ -159,6 +169,7 @@ BASELINES: Final = {
             "e83f621009965e2efbc366ebf3a887fe4229dd525b0281a3f7069340d392608f",
             "96cc9109090984d9f02e17d699f5c79a5ec478cb60b6fcfb9d00c4b70b5b1702",
             "afaa6f0eba6970c733b235d08847bb35e942d6caecf4146d3c4c9273b8840582",
+            "65d673e2bff394d8ae0d133ab940fd410900110329a2457eb234bcea3a246543",
         }
     ),
     APP / "pod3_frank_mqtt_platform.py": frozenset(
@@ -171,13 +182,19 @@ BASELINES: Final = {
         {"14cc9a85d5c35bfdf7b4aaf05dfee79371a1d6a281f40da0fa0d915720d0ae97"}
     ),
     APP / "run_pod3_frank_mqtt_service.py": frozenset(
-        {"c475a5bf191e2799583d69c7e1f89513150e75c44cb62ab81ecfe3bdcd8a363a"}
+        {
+            "c475a5bf191e2799583d69c7e1f89513150e75c44cb62ab81ecfe3bdcd8a363a",
+            "0a3b1d6c5984e273b9e107791cdff6eefbee9e59490356cb19d0dae8ab89df7b",
+        }
     ),
     APP / "probe_pod3_frank_autonomous_expiry_once.py": frozenset(
         {
             "af34d0d25ea1708f8efed2e869af1538b2286d018dbbfc7dc286ae83dde82bc7",
             "594cf87ababfc1fb62e11f073971ceaf4d20b0180ee3f40bf77e92f434cdf659",
         }
+    ),
+    APP / "pod3_frank_watchdog_state.py": frozenset(
+        {"4689b1d007d3d9dba64cad170cb31840415baf13b251ec257f8ff771eece30a8"}
     ),
     APP / "stop_pod3_frank_control_once.py": frozenset(
         {
@@ -187,32 +204,6 @@ BASELINES: Final = {
     ),
 }
 
-PRIME_PROBE_REASONS: Final = frozenset(
-    {
-        "initial-ipc-failed",
-        "initial-not-safe",
-        "ipc-failed",
-        "renew-ipc-failed",
-        "renew-not-confirmed",
-        "start-ipc-closed",
-        "start-ipc-failed",
-        "start-ipc-timeout",
-        "start-native-failed",
-        "start-native-prime-confirm-closed",
-        "start-native-prime-confirm-io",
-        "start-native-prime-confirm-mismatch",
-        "start-native-prime-confirm-protocol",
-        "start-native-prime-confirm-timeout",
-        "start-native-prime-start-closed",
-        "start-native-prime-start-io",
-        "start-native-prime-start-protocol",
-        "start-native-prime-start-timeout",
-        "start-native-recovery-failed",
-        "start-rejected",
-        "stop-not-confirmed",
-    }
-)
-
 FAILURE_REASONS: Final = frozenset(
     {
         "none",
@@ -220,7 +211,6 @@ FAILURE_REASONS: Final = frozenset(
         "command-output-overflow",
         "evidence-failed",
         "final-stop-failed",
-        "fixed-probe-failed",
         "install-baseline-hash",
         "install-baseline-not-regular",
         "install-payload-hash",
@@ -245,12 +235,8 @@ FAILURE_REASONS: Final = frozenset(
         "systemctl-failed",
         "systemd-unit-state-unavailable",
         "unexpected-failure",
+        "verify-not-idle",
         "wait-timeout",
-    }
-    | {
-        "prime-{}{}".format(reason, suffix)
-        for reason in PRIME_PROBE_REASONS
-        for suffix in ("", "-stop-unconfirmed")
     }
 )
 
@@ -487,54 +473,28 @@ def _restart_stack() -> None:
         raise UpdateError("restart-not-ready") from error
 
 
-def _probe_prime() -> None:
-    success = (
-        b"FRANK_PRIME_CONFIRMED=yes",
-        b"FRANK_PRIME_RENEWALS=two",
-        b"FRANK_PRIME_STATUS=pass",
-        b"FRANK_PRIME_STOP=confirmed",
-        b"FRANK_PRIME_WINDOW=bounded-twenty-seconds",
-    )
-    result = _run(
-        (
-            "/usr/bin/python3",
-            "-B",
-            os.fspath(APP / "probe_pod3_frank_prime_once.py"),
-        ),
-        timeout=PRIME_PROBE_TIMEOUT_SECONDS,
-        capture=True,
-    )
-    lines = tuple(result.stdout.splitlines())
-    if (
-        result.returncode == 0
-        and not result.stderr
-        and sorted(lines) == sorted(success)
-    ):
-        return
-    if result.returncode == 1 and not result.stderr and len(lines) == 3:
-        values = {}
-        for line in lines:
-            if b"=" not in line:
-                break
-            key, value = line.split(b"=", 1)
-            if key in values:
-                break
-            values[key] = value
-        else:
-            reason = values.get(b"FRANK_PRIME_REASON", b"").decode(
-                "ascii",
-                errors="strict",
-            )
-            recovery = values.get(b"FRANK_PRIME_RECOVERY_STOP", b"")
-            if (
-                values.get(b"FRANK_PRIME_STATUS") == b"failed"
-                and reason in PRIME_PROBE_REASONS
-                and recovery in {b"confirmed", b"unconfirmed"}
-            ):
-                if recovery == b"unconfirmed":
-                    reason += "-stop-unconfirmed"
-                raise UpdateError("prime-{}".format(reason))
-    raise UpdateError("fixed-probe-failed")
+def _verify_idle() -> None:
+    """Require one confirmed idle round-trip through the running service.
+
+    The privileged service writes the watchdog record ``idle`` only after a
+    confirmed fully inactive command-14 status, so observing it proves the
+    installed stack completed a full native round-trip without any
+    actuation being requested.
+    """
+
+    import json
+
+    deadline = time.monotonic() + VERIFY_IDLE_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            raw = WATCHDOG_STATE_PATH.read_bytes()
+            value = json.loads(raw.decode("ascii", errors="strict"))
+            if value.get("state") == "idle":
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(1.0)
+    raise UpdateError("verify-not-idle")
 
 
 def _collect_evidence(started_wall: str) -> bool:
@@ -616,7 +576,7 @@ def main() -> int:
         "install": "not-run",
         "last-stage": "preflight",
         "preflight": "not-run",
-        "prime": "not-run",
+        "verify": "not-run",
         "recovery": "power-off-required",
         "restart": "not-run",
         "status": "failed",
@@ -636,9 +596,9 @@ def main() -> int:
         _restart_stack()
         stack_started = True
         summary["restart"] = "pass"
-        summary["last-stage"] = "prime"
-        _probe_prime()
-        summary["prime"] = "pass"
+        summary["last-stage"] = "verify"
+        _verify_idle()
+        summary["verify"] = "pass"
         summary["last-stage"] = "pass"
         summary["status"] = "pass"
     except UpdateError as error:

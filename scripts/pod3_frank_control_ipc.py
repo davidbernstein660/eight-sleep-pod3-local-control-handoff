@@ -62,6 +62,7 @@ ERRORS: Final = frozenset(
     {
         "invalid-request",
         "rate-limited",
+        "recovering",
         "prime-active",
         "thermal-active",
         "native-prime-start-timeout",

@@ -53,10 +53,16 @@ SET_SPACING_SECONDS: Final = 5.0
 PRIME_RENEWAL_INTERVAL_SECONDS: Final = 10.0
 PRIME_SPACING_SECONDS: Final = 5.0
 # Fixed rejections the privileged service can answer without any native
-# exchange.  They drop only the offending intent; they are never treated as
-# control unavailability.
+# exchange, plus every native failure class the service reports only after
+# a positively confirmed recovery stop.  They drop only the offending
+# intent; they are never treated as control unavailability.  The two tokens
+# excluded below mean actuator state is unknown and the service is about to
+# fail closed, so unavailability is the truthful presentation.
 SOFT_REJECTIONS: Final = frozenset(
-    {"prime-active", "rate-limited", "thermal-active"}
+    {"prime-active", "rate-limited", "recovering", "thermal-active"}
+)
+HARD_NATIVE_REJECTIONS: Final = frozenset(
+    {"native-recovery-failed", "native-failed"}
 )
 LOOP_RECEIVE_SECONDS: Final = 0.5
 PING_RESPONSE_SECONDS: Final = 3.5
@@ -318,10 +324,15 @@ class AdapterCoordinator:
 
     @staticmethod
     def _soft_rejected(response: dict[str, object]) -> bool:
+        if type(response) is not dict or response.get("result") != "error":
+            return False
+        error = response.get("error")
+        if error in SOFT_REJECTIONS:
+            return True
         return (
-            type(response) is dict
-            and response.get("result") == "error"
-            and response.get("error") in SOFT_REJECTIONS
+            type(error) is str
+            and error.startswith("native-")
+            and error not in HARD_NATIVE_REJECTIONS
         )
 
     def _reconcile(self, response: dict[str, object]) -> None:

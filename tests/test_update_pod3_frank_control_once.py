@@ -29,15 +29,11 @@ update = load(
     "update_pod3_frank_control_once",
     "update_pod3_frank_control_once.py",
 )
-prime_probe = load(
-    "probe_pod3_frank_prime_once_for_update",
-    "probe_pod3_frank_prime_once.py",
-)
 
 
 class UpdateInventoryTests(unittest.TestCase):
     def test_artifact_inventory_hashes_every_deployed_source(self) -> None:
-        self.assertEqual(len(update.ARTIFACTS), 10)
+        self.assertEqual(len(update.ARTIFACTS), 11)
         for basename, (expected, destination, mode) in sorted(
             update.ARTIFACTS.items()
         ):
@@ -64,17 +60,17 @@ class UpdateInventoryTests(unittest.TestCase):
                 for value in baselines:
                     self.assertRegex(value, r"^[0-9a-f]{64}$")
 
-    def test_prime_probe_reasons_match_the_probe_allowlist(self) -> None:
-        self.assertEqual(
-            update.PRIME_PROBE_REASONS,
-            prime_probe.FAILURE_REASONS,
-        )
-        for reason in sorted(update.PRIME_PROBE_REASONS):
-            self.assertIn("prime-{}".format(reason), update.FAILURE_REASONS)
-            self.assertIn(
-                "prime-{}-stop-unconfirmed".format(reason),
-                update.FAILURE_REASONS,
-            )
+    def test_transaction_performs_no_actuation_and_verifies_idle(
+        self,
+    ) -> None:
+        source = (
+            SCRIPTS / "update_pod3_frank_control_once.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("verify-not-idle", update.FAILURE_REASONS)
+        for forbidden in ("ControlRequest", "probe_pod3_frank_prime"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden + "(", source)
+        self.assertNotIn("_probe_prime", source)
 
     def test_transaction_never_touches_boot_enablement_or_markers(
         self,

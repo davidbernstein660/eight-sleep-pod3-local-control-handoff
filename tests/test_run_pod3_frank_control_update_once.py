@@ -93,7 +93,7 @@ class UpdateWrapperTests(unittest.TestCase):
         _transaction, module = runner._load_reviewed_transaction()
         valid = (
             b"FRANK_CONTROL_UPDATE_STATUS=pass\n"
-            b"FRANK_CONTROL_UPDATE_PRIME=pass\n"
+            b"FRANK_CONTROL_UPDATE_VERIFY=pass\n"
             b"FRANK_CONTROL_UPDATE_FAILURE=none\n"
             b"FRANK_CONTROL_UPDATE_RECOVERY=power-off-required\n"
             b"FRANK_CONTROL_UPDATE_STAGE_CLEANUP=pass\n"
@@ -102,8 +102,7 @@ class UpdateWrapperTests(unittest.TestCase):
             runner._remote_output_is_allowlisted(valid, module)
         )
         failure = (
-            b"FRANK_CONTROL_UPDATE_FAILURE="
-            b"prime-start-native-prime-start-timeout\n"
+            b"FRANK_CONTROL_UPDATE_FAILURE=verify-not-idle\n"
         )
         self.assertTrue(
             runner._remote_output_is_allowlisted(failure, module)
