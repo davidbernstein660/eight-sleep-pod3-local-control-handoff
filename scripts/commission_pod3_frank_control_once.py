@@ -123,7 +123,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "pod3_frank_local_control.py": (
-        "b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285",
+        "18bad389709ff6e6a3e413ff8dae2776c95d1fb638f9d84e6bdc95a0cac124ac",
         APP / "pod3_frank_local_control.py",
         0o755,
     ),
@@ -258,7 +258,10 @@ ARTIFACTS: Final = {
 # absent or already equal to the reviewed candidate (safe partial retry).
 BASELINES: Final = {
     APP / "pod3_frank_local_control.py": frozenset(
-        {"aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8"}
+        {
+            "aac38f63ea932989edda576715cf8f878566973a0d76f1cc066e809bbf149da8",
+            "b488404033a0a802c95bfa1aa8cbd392758da8eb3a692c4cc511b497eec05285",
+        }
     ),
     APP / "run_pod3_frank_read_only_service.py": frozenset(
         {"59bf6295bbef78bbdb065c0a39c0404556917673d25e6092450320e6c51c6155"}

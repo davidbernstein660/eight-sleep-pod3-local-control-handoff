@@ -13,10 +13,12 @@ from __future__ import annotations
 from enum import Enum
 import socket
 import threading
+import time
 from typing import Callable, Final
 
 
 MESSAGE_SEPARATOR: Final = b"\n\n"
+RESPONSE_SETTLE_SECONDS: Final = 0.010
 MAX_RESPONSE_BYTES: Final = 4096
 MAX_STATUS_LINES: Final = 64
 MAX_EXTENSION_VALUE_BYTES: Final = 512
@@ -584,7 +586,14 @@ class FrankSession:
                 raise FrankTransportError("Frank session is closed")
             try:
                 self._connection.sendall(request)
-                return self._read_response()
+                response = self._read_response()
+                # The reviewed reference client gives stock Frank 10 ms
+                # after every complete response before another command can
+                # enter the same session.  This is load-bearing for the
+                # three-command finite-lease sequence, not an actuation
+                # delay or a relaxed response-validation boundary.
+                time.sleep(RESPONSE_SETTLE_SECONDS)
+                return response
             except (OSError, FrankProtocolError, FrankTransportError) as error:
                 self.close()
                 if isinstance(error, FrankProtocolError):

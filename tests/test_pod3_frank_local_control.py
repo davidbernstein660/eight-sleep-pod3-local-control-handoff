@@ -9,6 +9,7 @@ import socket
 import sys
 import threading
 import unittest
+from unittest import mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -412,6 +413,37 @@ class ImmutableRecordTests(unittest.TestCase):
 
 
 class SessionTests(unittest.TestCase):
+    def test_every_complete_response_gets_the_reference_settle_delay(
+        self,
+    ) -> None:
+        fake = FakeFrank([b"opaque-control-ack", STATUS_TEXT])
+        delays: list[float] = []
+        try:
+            session = control.FrankSession(fake.client)
+            with mock.patch.object(
+                control.time,
+                "sleep",
+                side_effect=delays.append,
+            ):
+                session.send_control(
+                    control.level_request(control.Side.LEFT, -40)
+                )
+                session.get_status()
+            self.assertEqual(
+                delays,
+                [
+                    control.RESPONSE_SETTLE_SECONDS,
+                    control.RESPONSE_SETTLE_SECONDS,
+                ],
+            )
+            self.assertEqual(control.RESPONSE_SETTLE_SECONDS, 0.010)
+            self.assertEqual(
+                fake.requests,
+                [b"11\n-40\n\n", b"14\n\n"],
+            )
+        finally:
+            fake.close()
+
     def test_repeated_newline_terminated_frames_do_not_leak_separator_bytes(
         self,
     ) -> None:
