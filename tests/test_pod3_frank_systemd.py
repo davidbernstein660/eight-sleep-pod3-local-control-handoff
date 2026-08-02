@@ -145,6 +145,10 @@ class FrankSystemdTests(unittest.TestCase):
         )
         self.assertIn("RuntimeDirectoryMode=0700", text)
         self.assertIn(
+            "SupplementaryGroups=eight-local-mqtt",
+            text,
+        )
+        self.assertIn(
             "ExecStart=/usr/bin/python3 -B "
             "/opt/eight-local/frank/prepare_pod3_frank_runtime_once.py",
             text,
@@ -396,6 +400,9 @@ class FrankSystemdTests(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, ESTOP, WATCHDOG)
         )
+        local_group = "SupplementaryGroups=eight-local-mqtt\n"
+        self.assertEqual(combined.count(local_group), 1)
+        network_surface = combined.replace(local_group, "")
         for forbidden in (
             "WantedBy=",
             "network-online.target",
@@ -406,7 +413,7 @@ class FrankSystemdTests(unittest.TestCase):
             "mqtt",
             "ExecStartPost=",
         ):
-            self.assertNotIn(forbidden, combined)
+            self.assertNotIn(forbidden, network_surface)
         self.assertEqual(combined.count("ExecStop="), 1)
         self.assertEqual(
             combined.count(

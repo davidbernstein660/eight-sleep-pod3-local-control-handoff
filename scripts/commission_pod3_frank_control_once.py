@@ -208,7 +208,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "eight-local-frank-runtime.service": (
-        "d1fa5d82fae079ff1f28d9473d8f8f181a0830c01def101af8cf35c27ec272cc",
+        "b0948f51150413bde711569eda5d065798ac9328f15c4bad73b9190e05043b63",
         UNIT_DIR / "eight-local-frank-runtime.service",
         0o644,
     ),
@@ -282,6 +282,7 @@ BASELINES: Final = {
         {
             "1bf2c94c4bf1faf0b90fc9c2dd29853010afb386df3c47245ffb3800e60c5228",
             "5a090ff29d98aeaed745e9270b8e397c81b7073ca832be30ce4fc9889b6750d2",
+            "d1fa5d82fae079ff1f28d9473d8f8f181a0830c01def101af8cf35c27ec272cc",
         }
     ),
     UNIT_DIR / HARDWARE: frozenset(

@@ -7,6 +7,7 @@ Before=eight-local-frank-watchdog.service eight-local-frank-bridge.service eight
 Type=oneshot
 User=root
 Group=root
+SupplementaryGroups=eight-local-mqtt
 UMask=0077
 RuntimeDirectory=eight-local eight-local-frank-control
 RuntimeDirectoryMode=0700
