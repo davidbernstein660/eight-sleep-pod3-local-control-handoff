@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import pathlib
+import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -17,6 +20,8 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import commission_pod3_frank_control_once as commission  # noqa: E402
+
+REAL_LSTAT = os.lstat
 
 
 def repository_source(basename: str) -> pathlib.Path:
@@ -28,6 +33,13 @@ def repository_source(basename: str) -> pathlib.Path:
 
 
 class ArtifactAndSourceTests(unittest.TestCase):
+    @staticmethod
+    def root_owned_lstat(path) -> os.stat_result:
+        value = list(REAL_LSTAT(path))
+        value[stat.ST_UID] = 0
+        value[stat.ST_GID] = 0
+        return os.stat_result(value)
+
     def test_artifact_inventory_hashes_every_deployed_source(self) -> None:
         self.assertEqual(len(commission.ARTIFACTS), 31)
         destinations = set()
@@ -102,6 +114,156 @@ class ArtifactAndSourceTests(unittest.TestCase):
                 "^platform-query-unexpected$",
             ):
                 commission._require_root_platform()
+
+    def test_sysusers_directory_creation_defeats_restrictive_umask(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = pathlib.Path(temporary) / "sysusers.d"
+            original_umask = os.umask(0o077)
+            try:
+                with (
+                    mock.patch.object(
+                        commission,
+                        "SYSUSERS_DIR",
+                        directory,
+                    ),
+                    mock.patch.object(
+                        commission.os,
+                        "lstat",
+                        side_effect=self.root_owned_lstat,
+                    ),
+                    mock.patch.object(commission.os, "chown"),
+                ):
+                    commission._prepare_sysusers_directory()
+            finally:
+                os.umask(original_umask)
+            info = os.lstat(directory)
+            self.assertTrue(stat.S_ISDIR(info.st_mode))
+            self.assertEqual(stat.S_IMODE(info.st_mode), 0o755)
+
+    def test_empty_failed_run_sysusers_directory_is_repaired(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = pathlib.Path(temporary) / "sysusers.d"
+            directory.mkdir(mode=0o700)
+            with (
+                mock.patch.object(
+                    commission,
+                    "SYSUSERS_DIR",
+                    directory,
+                ),
+                mock.patch.object(
+                    commission.os,
+                    "lstat",
+                    side_effect=self.root_owned_lstat,
+                ),
+            ):
+                commission._prepare_sysusers_directory()
+            self.assertEqual(
+                stat.S_IMODE(os.lstat(directory).st_mode),
+                0o755,
+            )
+
+    def test_nonempty_private_sysusers_directory_is_not_repaired(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = pathlib.Path(temporary) / "sysusers.d"
+            directory.mkdir(mode=0o700)
+            (directory / "unreviewed.conf").write_text(
+                "fixed test\n",
+                encoding="ascii",
+            )
+            with (
+                mock.patch.object(
+                    commission,
+                    "SYSUSERS_DIR",
+                    directory,
+                ),
+                mock.patch.object(
+                    commission.os,
+                    "lstat",
+                    side_effect=self.root_owned_lstat,
+                ),
+            ):
+                with self.assertRaisesRegex(
+                    commission.CommissionError,
+                    "^required-directory-unsafe$",
+                ):
+                    commission._prepare_sysusers_directory()
+
+    def test_stop_all_omits_units_not_yet_installed(self) -> None:
+        loaded = {
+            commission.RUNTIME,
+            commission.HARDWARE,
+            commission.BRIDGE,
+            commission.FRANK,
+        }
+        systemctl_calls = []
+
+        def unit_value(unit, property_name):
+            if property_name == "LoadState":
+                return "loaded" if unit in loaded else "not-found"
+            if property_name == "ActiveState":
+                return "inactive"
+            raise AssertionError(property_name)
+
+        with (
+            mock.patch.object(
+                commission,
+                "_unit_value",
+                side_effect=unit_value,
+            ),
+            mock.patch.object(
+                commission,
+                "_systemctl",
+                side_effect=lambda *args, **_kwargs: systemctl_calls.append(
+                    args
+                ),
+            ),
+            mock.patch.object(
+                commission,
+                "_wait_until",
+                side_effect=lambda predicate, _timeout: self.assertTrue(
+                    predicate()
+                ),
+            ),
+        ):
+            self.assertTrue(commission._stop_all_units())
+        self.assertEqual(
+            systemctl_calls,
+            [
+                (
+                    "stop",
+                    commission.FRANK,
+                    commission.BRIDGE,
+                    commission.HARDWARE,
+                    commission.RUNTIME,
+                )
+            ],
+        )
+
+    def test_boot_wants_creation_defeats_restrictive_umask(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = pathlib.Path(temporary) / "multi-user.target.wants"
+            original_umask = os.umask(0o077)
+            try:
+                with (
+                    mock.patch.object(
+                        commission,
+                        "BOOT_WANTS",
+                        directory,
+                    ),
+                    mock.patch.object(
+                        commission.os,
+                        "lstat",
+                        side_effect=self.root_owned_lstat,
+                    ),
+                    mock.patch.object(commission.os, "chown"),
+                ):
+                    commission._prepare_boot_wants()
+            finally:
+                os.umask(original_umask)
+            self.assertEqual(
+                stat.S_IMODE(REAL_LSTAT(directory).st_mode),
+                0o755,
+            )
 
 
 class TransactionFlowTests(unittest.TestCase):

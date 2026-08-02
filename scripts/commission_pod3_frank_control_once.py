@@ -895,9 +895,32 @@ def _atomic_install(
         raise CommissionError("installed-hash")
 
 
-def _install_artifacts() -> None:
-    SYSUSERS_DIR.mkdir(mode=0o755, exist_ok=True)
+def _prepare_sysusers_directory() -> None:
+    try:
+        info = os.lstat(SYSUSERS_DIR)
+    except FileNotFoundError:
+        SYSUSERS_DIR.mkdir(mode=0o755)
+        info = os.lstat(SYSUSERS_DIR)
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or stat.S_ISLNK(info.st_mode)
+        or info.st_uid != 0
+        or info.st_gid != 0
+    ):
+        raise CommissionError("required-directory-unsafe")
+    mode = stat.S_IMODE(info.st_mode)
+    if mode == 0o700:
+        try:
+            if any(SYSUSERS_DIR.iterdir()):
+                raise CommissionError("required-directory-unsafe")
+        except OSError as error:
+            raise CommissionError("required-directory-unavailable") from error
+        os.chmod(SYSUSERS_DIR, 0o755)
     _require_directory(SYSUSERS_DIR, mode=0o755)
+
+
+def _install_artifacts() -> None:
+    _prepare_sysusers_directory()
     for basename, (expected_hash, destination, mode) in ARTIFACTS.items():
         source = PAYLOAD / basename
         _require_source(source, expected_hash)
@@ -1078,10 +1101,21 @@ def _stop_control_services() -> None:
 
 def _stop_all_units() -> bool:
     try:
-        _systemctl("stop", *ALL_RUNTIME_UNITS, timeout=STOP_TIMEOUT_SECONDS)
+        loaded = []
+        for unit in ALL_RUNTIME_UNITS:
+            load_state = _unit_value(unit, "LoadState")
+            if load_state == "not-found":
+                continue
+            if load_state not in {"loaded", "masked"}:
+                return False
+            loaded.append(unit)
+        if loaded:
+            _systemctl("stop", *loaded, timeout=STOP_TIMEOUT_SECONDS)
         _wait_until(
-            lambda: all(_unit_value(unit, "ActiveState") != "active"
-                        for unit in ALL_RUNTIME_UNITS),
+            lambda: all(
+                _unit_value(unit, "ActiveState") != "active"
+                for unit in loaded
+            ),
             STOP_TIMEOUT_SECONDS,
         )
         return True
@@ -1271,8 +1305,14 @@ def _exercise_mqtt_service() -> None:
         raise CommissionError("mqtt-stop-not-confirmed")
 
 
-def _enable_boot_target() -> None:
-    BOOT_WANTS.mkdir(parents=True, exist_ok=True)
+def _prepare_boot_wants() -> None:
+    try:
+        os.mkdir(BOOT_WANTS, 0o755)
+    except FileExistsError:
+        pass
+    else:
+        os.chown(BOOT_WANTS, 0, 0)
+        os.chmod(BOOT_WANTS, 0o755)
     info = os.lstat(BOOT_WANTS)
     if (
         not stat.S_ISDIR(info.st_mode)
@@ -1281,6 +1321,10 @@ def _enable_boot_target() -> None:
         or stat.S_IMODE(info.st_mode) & 0o022
     ):
         raise CommissionError("boot-wants-unsafe")
+
+
+def _enable_boot_target() -> None:
+    _prepare_boot_wants()
     temporary = BOOT_WANTS / ".eight-local-frank-control.target.new"
     if temporary.exists() or temporary.is_symlink():
         raise CommissionError("boot-link-temp-present")
