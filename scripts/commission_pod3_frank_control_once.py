@@ -1126,6 +1126,12 @@ def _initial_wait(reason: str, predicate) -> None:
         raise CommissionError(reason) from error
 
 
+def _reset_failed_units(*units: str) -> None:
+    for unit in units:
+        if _unit_value(unit, "ActiveState") == "failed":
+            _systemctl("reset-failed", unit)
+
+
 def _start_initial_stack(*, resume_after_install: bool) -> None:
     _initial_systemctl("daemon-reload", "daemon-reload")
     if resume_after_install:
@@ -1142,15 +1148,10 @@ def _start_initial_stack(*, resume_after_install: bool) -> None:
         or _unit_state(HARDWARE) != ("active", "exited")
     ):
         raise CommissionError("read-only-handoff-unavailable")
-    _initial_systemctl(
-        "reset-failed",
-        "reset-failed",
-        WATCHDOG,
-        BRIDGE,
-        FRANK,
-        MQTT,
-        ESTOP,
-    )
+    try:
+        _reset_failed_units(WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
+    except CommissionError as error:
+        raise CommissionError("reset-failed") from error
     _initial_systemctl("watchdog-start", "start", WATCHDOG)
     _initial_systemctl("bridge-start", "start", BRIDGE)
     _initial_systemctl("frank-start", "start", FRANK)
@@ -1158,7 +1159,7 @@ def _start_initial_stack(*, resume_after_install: bool) -> None:
 
 
 def _start_pair() -> None:
-    _systemctl("reset-failed", WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
+    _reset_failed_units(WATCHDOG, BRIDGE, FRANK, MQTT, ESTOP)
     _systemctl("start", WATCHDOG)
     _systemctl("start", BRIDGE)
     _systemctl("start", FRANK)

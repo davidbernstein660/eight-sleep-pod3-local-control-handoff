@@ -327,6 +327,8 @@ class ArtifactAndSourceTests(unittest.TestCase):
             commission.WATCHDOG: ("active", "running"),
             commission.BRIDGE: ("active", "running"),
             commission.FRANK: ("active", "running"),
+            commission.MQTT: ("inactive", "dead"),
+            commission.ESTOP: ("inactive", "dead"),
         }
         systemctl_calls = []
         with (
@@ -334,6 +336,15 @@ class ArtifactAndSourceTests(unittest.TestCase):
                 commission,
                 "_unit_state",
                 side_effect=lambda unit: states[unit],
+            ),
+            mock.patch.object(
+                commission,
+                "_unit_value",
+                side_effect=lambda unit, property_name: (
+                    states[unit][0]
+                    if property_name == "ActiveState"
+                    else self.fail("unexpected property")
+                ),
             ),
             mock.patch.object(
                 commission,
@@ -356,18 +367,40 @@ class ArtifactAndSourceTests(unittest.TestCase):
             [
                 ("daemon-reload",),
                 ("start", commission.RUNTIME, commission.HARDWARE),
-                (
-                    "reset-failed",
-                    commission.WATCHDOG,
-                    commission.BRIDGE,
-                    commission.FRANK,
-                    commission.MQTT,
-                    commission.ESTOP,
-                ),
                 ("start", commission.WATCHDOG),
                 ("start", commission.BRIDGE),
                 ("start", commission.FRANK),
             ],
+        )
+
+    def test_reset_failed_skips_inactive_and_resets_only_failed_units(
+        self,
+    ) -> None:
+        states = {
+            commission.WATCHDOG: "inactive",
+            commission.BRIDGE: "failed",
+            commission.FRANK: "inactive",
+        }
+        with (
+            mock.patch.object(
+                commission,
+                "_unit_value",
+                side_effect=lambda unit, property_name: (
+                    states[unit]
+                    if property_name == "ActiveState"
+                    else self.fail("unexpected property")
+                ),
+            ),
+            mock.patch.object(commission, "_systemctl") as systemctl,
+        ):
+            commission._reset_failed_units(
+                commission.WATCHDOG,
+                commission.BRIDGE,
+                commission.FRANK,
+            )
+        systemctl.assert_called_once_with(
+            "reset-failed",
+            commission.BRIDGE,
         )
 
 
