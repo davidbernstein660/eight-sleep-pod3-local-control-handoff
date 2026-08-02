@@ -223,7 +223,7 @@ ARTIFACTS: Final = {
         0o644,
     ),
     "eight-local-frank-bridge.service": (
-        "ce97134527958e66b0ac9ba19682577fbbdac5eaecfb15d2f1d155653985fd05",
+        "628fed92bc2525662fa27c16d2fda3ef5eccea2d3a0cf7bf25d2e6729695484a",
         UNIT_DIR / "eight-local-frank-bridge.service",
         0o644,
     ),
@@ -292,6 +292,7 @@ BASELINES: Final = {
         {
             "fccbe478f914574683924197566d5291333026e96c34a66b82c075a32141b4c4",
             "35e4e4a18f4bb0f6ea363eb59c9561e9b90f98090d6f53c94dcc20de72f90d41",
+            "ce97134527958e66b0ac9ba19682577fbbdac5eaecfb15d2f1d155653985fd05",
         }
     ),
     UNIT_DIR / FRANK: frozenset(

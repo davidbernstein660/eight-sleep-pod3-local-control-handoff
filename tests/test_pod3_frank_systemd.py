@@ -167,6 +167,10 @@ class FrankSystemdTests(unittest.TestCase):
     def test_bridge_requires_watchdog_and_notifies_ready(self) -> None:
         text = BRIDGE.read_text(encoding="utf-8")
         self.assertIn(
+            "SupplementaryGroups=eight-local-mqtt",
+            text,
+        )
+        self.assertIn(
             "Requires=eight-local-frank-runtime.service "
             "eight-local-frank-watchdog.service",
             text,
@@ -401,7 +405,7 @@ class FrankSystemdTests(unittest.TestCase):
             for path in (RUNTIME, BRIDGE, HARDWARE, FRANK, ESTOP, WATCHDOG)
         )
         local_group = "SupplementaryGroups=eight-local-mqtt\n"
-        self.assertEqual(combined.count(local_group), 1)
+        self.assertEqual(combined.count(local_group), 2)
         network_surface = combined.replace(local_group, "")
         for forbidden in (
             "WantedBy=",

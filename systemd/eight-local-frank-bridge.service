@@ -13,6 +13,7 @@ Type=notify
 NotifyAccess=main
 User=root
 Group=root
+SupplementaryGroups=eight-local-mqtt
 UMask=0077
 ExecStart=/usr/bin/python3 -B /opt/eight-local/frank/run_pod3_frank_control_service.py
 Restart=on-failure
