@@ -65,7 +65,7 @@ EVIDENCE_DIR = pathlib.Path(
 EVIDENCE_FILE = EVIDENCE_DIR / "latest-journal.log"
 MQTT_ACCOUNT: Final = "eight-local-mqtt"
 MQTT_BROKER_ACCOUNT: Final = "eight-local-pod3"
-SYSTEMD_SYSUSERS: Final = "/usr/bin/systemd-sysusers"
+SYSTEMD_SYSUSERS: Final = "/bin/systemd-sysusers"
 SYSTEMCTL: Final = "/bin/systemctl"
 JOURNALCTL: Final = "/bin/journalctl"
 FINDMNT: Final = "/usr/bin/findmnt"
@@ -936,6 +936,24 @@ def _install_artifacts() -> None:
         )
 
 
+def _candidate_install_is_complete() -> bool:
+    for _basename, (expected_hash, destination, mode) in ARTIFACTS.items():
+        try:
+            info = os.lstat(destination)
+        except FileNotFoundError:
+            return False
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_ISLNK(info.st_mode)
+            or info.st_uid != 0
+            or info.st_gid != 0
+            or stat.S_IMODE(info.st_mode) != mode
+            or _sha256(destination) != expected_hash
+        ):
+            return False
+    return True
+
+
 def _resolve_mqtt_account() -> tuple[int, int]:
     result = _run(
         (SYSTEMD_SYSUSERS, os.fspath(SYSUSERS_DIR / "eight-local-frank.conf")),
@@ -1068,9 +1086,18 @@ def _arm_markers() -> None:
     _write_marker(ESTOP_MARKER, b"schema=1\npurpose=frank-estop\n")
 
 
-def _start_initial_stack() -> None:
+def _start_initial_stack(*, resume_after_install: bool) -> None:
     _systemctl("daemon-reload")
-    if (
+    if resume_after_install:
+        _systemctl("start", RUNTIME, HARDWARE)
+        _wait_until(
+            lambda: (
+                _unit_state(RUNTIME) == ("active", "exited")
+                and _unit_state(HARDWARE) == ("active", "exited")
+            ),
+            READY_TIMEOUT_SECONDS,
+        )
+    elif (
         _unit_state(RUNTIME) != ("active", "exited")
         or _unit_state(HARDWARE) != ("active", "exited")
     ):
@@ -1447,14 +1474,19 @@ def main() -> int:
     actuation_possible = False
     try:
         _require_root_platform()
-        summary["last_stage"] = "read-only-preflight"
+        resume_after_install = _candidate_install_is_complete()
         activation_started = True
-        _run_read_only_preflight()
-        summary["read_only_preflight"] = "pass"
+        if resume_after_install:
+            summary["read_only_preflight"] = "resumed-pass"
+            summary["install"] = "pass"
+        else:
+            summary["last_stage"] = "read-only-preflight"
+            _run_read_only_preflight()
+            summary["read_only_preflight"] = "pass"
 
-        summary["last_stage"] = "install"
-        _install_artifacts()
-        summary["install"] = "pass"
+            summary["last_stage"] = "install"
+            _install_artifacts()
+            summary["install"] = "pass"
 
         summary["last_stage"] = "account"
         mqtt_uid, mqtt_gid = _resolve_mqtt_account()
@@ -1466,7 +1498,9 @@ def main() -> int:
         activation_started = True
 
         summary["last_stage"] = "initial-start"
-        _start_initial_stack()
+        _start_initial_stack(
+            resume_after_install=resume_after_install,
+        )
 
         summary["last_stage"] = "restart-recovery"
         _exercise_restart_limit()

@@ -272,6 +272,17 @@ class OutputBoundaryTests(unittest.TestCase):
         result.stdout += b"FRANK_CONTROL_COMMISSION_STATUS=pass\n"
         self.assertFalse(runner._has_exact_success(result))
 
+    def test_exact_success_accepts_the_reviewed_resume_disposition(
+        self,
+    ) -> None:
+        result = self.success_result()
+        result.stdout = result.stdout.replace(
+            b"FRANK_CONTROL_COMMISSION_READ_ONLY_PREFLIGHT=pass\n",
+            b"FRANK_CONTROL_COMMISSION_READ_ONLY_PREFLIGHT=resumed-pass\n",
+        )
+        self.assertTrue(runner._remote_output_is_allowlisted(result.stdout))
+        self.assertTrue(runner._has_exact_success(result))
+
     def test_non_allowlisted_or_secret_output_is_rejected(self) -> None:
         self.assertFalse(
             runner._remote_output_is_allowlisted(

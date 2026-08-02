@@ -70,6 +70,12 @@ class ArtifactAndSourceTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("\n    /usr/bin/findmnt\n", preparation)
 
+    def test_target_uses_non_usr_merged_sysusers_path(self) -> None:
+        self.assertEqual(
+            commission.SYSTEMD_SYSUSERS,
+            "/bin/systemd-sysusers",
+        )
+
     def test_only_final_success_can_preserve_boot_activation(self) -> None:
         source = (
             ROOT / "scripts/commission_pod3_frank_control_once.py"
@@ -265,10 +271,96 @@ class ArtifactAndSourceTests(unittest.TestCase):
                 0o755,
             )
 
+    def test_candidate_resume_requires_every_exact_installed_artifact(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = pathlib.Path(temporary) / "candidate.py"
+            content = b"fixed candidate\n"
+            destination.write_bytes(content)
+            destination.chmod(0o755)
+            inventory = {
+                "candidate.py": (
+                    hashlib.sha256(content).hexdigest(),
+                    destination,
+                    0o755,
+                )
+            }
+            with (
+                mock.patch.object(
+                    commission,
+                    "ARTIFACTS",
+                    inventory,
+                ),
+                mock.patch.object(
+                    commission.os,
+                    "lstat",
+                    side_effect=self.root_owned_lstat,
+                ),
+            ):
+                self.assertTrue(
+                    commission._candidate_install_is_complete()
+                )
+                destination.chmod(0o700)
+                self.assertFalse(
+                    commission._candidate_install_is_complete()
+                )
+
+    def test_resume_starts_cold_units_before_the_control_stack(self) -> None:
+        states = {
+            commission.RUNTIME: ("active", "exited"),
+            commission.HARDWARE: ("active", "exited"),
+            commission.WATCHDOG: ("active", "running"),
+            commission.BRIDGE: ("active", "running"),
+            commission.FRANK: ("active", "running"),
+        }
+        systemctl_calls = []
+        with (
+            mock.patch.object(
+                commission,
+                "_unit_state",
+                side_effect=lambda unit: states[unit],
+            ),
+            mock.patch.object(
+                commission,
+                "_systemctl",
+                side_effect=lambda *args, **_kwargs: systemctl_calls.append(
+                    args
+                ),
+            ),
+            mock.patch.object(
+                commission,
+                "_wait_until",
+                side_effect=lambda predicate, _timeout: self.assertTrue(
+                    predicate()
+                ),
+            ),
+        ):
+            commission._start_initial_stack(resume_after_install=True)
+        self.assertEqual(
+            systemctl_calls,
+            [
+                ("daemon-reload",),
+                ("start", commission.RUNTIME, commission.HARDWARE),
+                (
+                    "reset-failed",
+                    commission.WATCHDOG,
+                    commission.BRIDGE,
+                    commission.FRANK,
+                    commission.MQTT,
+                    commission.ESTOP,
+                ),
+                ("start", commission.WATCHDOG),
+                ("start", commission.BRIDGE),
+                ("start", commission.FRANK),
+            ],
+        )
+
 
 class TransactionFlowTests(unittest.TestCase):
     def setUp(self) -> None:
         self.calls = []
+        self.resume_flags = []
         self.summary = None
         self.patches = [
             mock.patch.object(
@@ -284,6 +376,11 @@ class TransactionFlowTests(unittest.TestCase):
                 commission,
                 "_require_root_platform",
                 side_effect=lambda: self.calls.append("preflight"),
+            ),
+            mock.patch.object(
+                commission,
+                "_candidate_install_is_complete",
+                return_value=False,
             ),
             mock.patch.object(
                 commission,
@@ -315,7 +412,10 @@ class TransactionFlowTests(unittest.TestCase):
             mock.patch.object(
                 commission,
                 "_start_initial_stack",
-                side_effect=lambda: self.calls.append("start"),
+                side_effect=lambda *, resume_after_install: (
+                    self.calls.append("start"),
+                    self.resume_flags.append(resume_after_install),
+                ),
             ),
             mock.patch.object(
                 commission,
@@ -403,6 +503,7 @@ class TransactionFlowTests(unittest.TestCase):
             ],
         )
         self.assertNotIn("remove", self.calls)
+        self.assertEqual(self.resume_flags, [False])
         self.assertEqual(self.summary["status"], "pass")
         self.assertEqual(self.summary["boot_enable"], "pass")
         self.assertEqual(self.summary["cleanup"], "pass")
@@ -432,6 +533,19 @@ class TransactionFlowTests(unittest.TestCase):
         )
         self.assertEqual(self.summary["cleanup"], "pass")
         self.assertEqual(self.summary["evidence"], "not-run")
+
+    def test_exact_candidate_install_resumes_without_old_stack(self) -> None:
+        commission._candidate_install_is_complete.return_value = True
+        self.assertEqual(commission.main(), 0)
+        self.assertNotIn("read-only", self.calls)
+        self.assertNotIn("install", self.calls)
+        self.assertEqual(self.resume_flags, [True])
+        self.assertEqual(
+            self.summary["read_only_preflight"],
+            "resumed-pass",
+        )
+        self.assertEqual(self.summary["install"], "pass")
+        self.assertEqual(self.summary["status"], "pass")
 
     def test_unknown_platform_failure_remains_generic(self) -> None:
         commission._require_root_platform.side_effect = (

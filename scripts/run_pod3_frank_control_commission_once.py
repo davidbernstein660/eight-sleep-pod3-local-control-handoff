@@ -43,7 +43,7 @@ TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/commission_pod3_frank_control_once.py"
 )
 TRANSACTION_SHA256: Final = (
-    "03a94a5749cbce2fd5a5b0d3579e508fb017de5525a6837952e834ffb768a636"
+    "5c712b4a30671e02349ab9541ab26aae7a765187cf336461a52b4d57fe894757"
 )
 LOCAL_DEPLOYMENT_DIR: Final = pathlib.Path(
     "/home/ubuntu/Downloads/pod3-mqtt-control"
@@ -152,7 +152,9 @@ REMOTE_VALUE_ALLOWLIST: Final[Mapping[bytes, frozenset[bytes]]] = {
         }
     ),
     b"MQTT_START": frozenset({b"not-run", b"pass"}),
-    b"READ_ONLY_PREFLIGHT": frozenset({b"not-run", b"pass"}),
+    b"READ_ONLY_PREFLIGHT": frozenset(
+        {b"not-run", b"pass", b"resumed-pass"}
+    ),
     b"RECOVERY": frozenset({b"power-off-required"}),
     b"RESTART_RECOVERY": frozenset({b"not-run", b"pass"}),
     b"START_LIMIT": frozenset({b"not-run", b"pass"}),
@@ -854,6 +856,15 @@ def _has_exact_success(result: subprocess.CompletedProcess) -> bool:
     lines = tuple(
         line + b"\n"
         for line in (result.stdout + result.stderr).splitlines()
+    )
+    lines = tuple(
+        (
+            b"FRANK_CONTROL_COMMISSION_READ_ONLY_PREFLIGHT=pass\n"
+            if line
+            == b"FRANK_CONTROL_COMMISSION_READ_ONLY_PREFLIGHT=resumed-pass\n"
+            else line
+        )
+        for line in lines
     )
     return result.returncode == 0 and sorted(lines) == sorted(expected)
 
