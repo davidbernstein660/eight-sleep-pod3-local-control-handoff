@@ -235,6 +235,33 @@ class FrankPcalControlTests(unittest.TestCase):
         self.assertEqual(metadata["FI0_RESET_PULSE_PERFORMED"], "no")
         self.assertEqual(metadata["FI0_FINAL_STATE"], "fc7ffd75")
 
+    def test_initializer_accepts_only_exact_reviewed_final_state_without_writes(
+        self,
+    ) -> None:
+        result, metadata, order, write_mocks = self._run(
+            INITIALIZE,
+            "_initialize_fixed_frank_hardware",
+            (b"\xfc\x7f", b"\xfd\x75"),
+            (
+                "_write_fixed_output_port0_fc",
+                "_write_fixed_config_port0_fd",
+                "_write_fixed_config_port1_75",
+            ),
+        )
+        self.assertEqual(order, [])
+        for write_mock in write_mocks:
+            write_mock.assert_not_called()
+        self.assertEqual(result.raw, INITIALIZE.EXPECTED_FINAL_STATE)
+        self.assertEqual(result.reads_completed, 2)
+        self.assertEqual(result.writes_completed, 0)
+        self.assertEqual(metadata["FI0_MODE"], "already-initialized")
+        self.assertEqual(metadata["FI0_DATA_WRITE_TRANSACTIONS"], "0")
+        self.assertEqual(
+            metadata["FI0_WRITE_OUTCOME"],
+            "no-register-data-write-attempted",
+        )
+        self.assertEqual(metadata["FI0_FINAL_STATE"], "fc7ffd75")
+
     def test_successful_hold_and_release_each_use_one_write(self) -> None:
         hold_result, hold_metadata, hold_order, _ = self._run(
             HOLD,
@@ -322,6 +349,59 @@ class FrankPcalControlTests(unittest.TestCase):
                         patcher.stop()
             for write_mock in write_mocks:
                 write_mock.assert_not_called()
+
+    def test_initializer_rejects_intermediate_states_as_resume(self) -> None:
+        for observed in (
+            INITIALIZE.EXPECTED_OUTPUT_STATE,
+            INITIALIZE.EXPECTED_COMM_STATE,
+        ):
+            with self.subTest(observed=observed.hex()):
+                device_stat = os.stat("/dev/null")
+                with (
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_validate_fixed_platform",
+                        return_value=device_stat,
+                    ),
+                    mock.patch.object(
+                        INITIALIZE,
+                        "I2C_DEVICE",
+                        "/dev/null",
+                    ),
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_require_no_kernel_binding",
+                    ),
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_require_exclusive_owner",
+                    ),
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_read_fixed_register_pair",
+                        side_effect=(observed[:2], observed[2:]),
+                    ),
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_write_fixed_output_port0_fc",
+                    ) as output_mock,
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_write_fixed_config_port0_fd",
+                    ) as config0_mock,
+                    mock.patch.object(
+                        INITIALIZE,
+                        "_write_fixed_config_port1_75",
+                    ) as config1_mock,
+                ):
+                    with self.assertRaisesRegex(
+                        INITIALIZE.CommEnableRunError,
+                        "preimage",
+                    ):
+                        INITIALIZE._initialize_fixed_frank_hardware()
+                output_mock.assert_not_called()
+                config0_mock.assert_not_called()
+                config1_mock.assert_not_called()
 
     def test_ambiguous_single_reset_or_release_write_is_never_retried(self) -> None:
         for module, entry_name, error_type, write_name, reads in (

@@ -136,7 +136,7 @@ class CommEnableRunError(CommEnableError):
 
 
 class CommEnableResult:
-    """Four exact four-byte snapshots and mechanical accounting."""
+    """Exact reviewed snapshots and mechanical transaction accounting."""
 
     __slots__ = (
         "raw",
@@ -478,6 +478,59 @@ def _fixed_write_outcome(
     return "write-accounting-invalid"
 
 
+def _already_initialized_result(
+    state: bytes,
+    *,
+    owner_checks: int,
+    binding_checks: int,
+    reads_completed: int,
+) -> Tuple[CommEnableResult, Dict[str, str]]:
+    _require_snapshot("already-initialized", state, EXPECTED_FINAL_STATE)
+    result = CommEnableResult(
+        raw=state,
+        owner_checks=owner_checks,
+        binding_checks=binding_checks,
+        reads_completed=reads_completed,
+        writes_completed=0,
+    )
+    metadata = {
+        "FI0_STATUS": "success",
+        "FI0_MODE": "already-initialized",
+        "FI0_DEVICE": I2C_DEVICE,
+        "FI0_ADDRESS": "0x20",
+        "FI0_DESCRIPTOR_ACCESS": "O_RDWR",
+        "FI0_READ_SELECTORS": "0x02,0x06",
+        "FI0_READ_TRANSACTIONS": str(reads_completed),
+        "FI0_READ_SELECTOR_WRITE_MESSAGES": str(reads_completed),
+        "FI0_READ_SELECTOR_WRITE_BYTES": str(reads_completed),
+        "FI0_READ_MESSAGES": str(reads_completed),
+        "FI0_READ_BYTES": str(reads_completed * PAIR_BYTES),
+        "FI0_DATA_WRITE_TRANSACTIONS": "0",
+        "FI0_DATA_WRITE_MESSAGES": "0",
+        "FI0_DATA_WRITE_TOTAL_BYTES": "0",
+        "FI0_REGISTER_DATA_WRITE_BYTES": "0",
+        "FI0_OUTPUT_PORT1_WRITE_BYTES": "0",
+        "FI0_CONFIG_PORT1_WRITE_BYTES": "0",
+        "FI0_TOTAL_I2C_TRANSACTIONS": str(reads_completed),
+        "FI0_INPUT_REGISTERS_READ": "no",
+        "FI0_OWNER_CHECKS": str(owner_checks),
+        "FI0_BINDING_CHECKS": str(binding_checks),
+        "FI0_UNEXPECTED_OWNER_OBSERVED": "no",
+        "FI0_KERNEL_DRIVER_BOUND": "no",
+        "FI0_RESET_DIRECTION_CHANGED": "no",
+        "FI0_RESET_LATCH_FINAL": "low-preloaded",
+        "FI0_RESET_FINAL": "input-high-z-released",
+        "FI0_COMM_FINAL": "output-low-enabled",
+        "FI0_SENSOR_POWER_FINAL": "output-high-enabled",
+        "FI0_RESET_PULSE_PERFORMED": "no",
+        "FI0_FINAL_STATE": EXPECTED_FINAL_STATE.hex(),
+        "FI0_RAW_SHA256": _sha256_bytes(state),
+        "FI0_FINAL_STATE_SHA256": _sha256_bytes(state),
+        "FI0_WRITE_OUTCOME": "no-register-data-write-attempted",
+    }
+    return result, metadata
+
+
 def _initialize_fixed_frank_hardware() -> Tuple[CommEnableResult, Dict[str, str]]:
     device_stat = _validate_fixed_platform()
     owner_checks = 0
@@ -531,6 +584,16 @@ def _initialize_fixed_frank_hardware() -> Tuple[CommEnableResult, Dict[str, str]
         reads_completed += 1
         gate((descriptor,))
         pre_state = pre_output + pre_config
+        if pre_state == EXPECTED_FINAL_STATE:
+            os.close(descriptor)
+            descriptor = None
+            gate()
+            return _already_initialized_result(
+                pre_state,
+                owner_checks=owner_checks,
+                binding_checks=binding_checks,
+                reads_completed=reads_completed,
+            )
         _require_snapshot("preimage", pre_state, EXPECTED_PRE_STATE)
 
         stage = "output-port0-latch-write"

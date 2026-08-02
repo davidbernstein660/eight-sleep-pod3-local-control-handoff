@@ -108,7 +108,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "initialize_pod3_frank_hardware_once.py": (
-        "2279809f8ac0aac442e93e50363b47fb120505f5484ab8e58642f8ae0e140f1f",
+        "c60be067fabf69f957a3df11870ee0c8adead7c869ff9ba0b547c16ae7037839",
         APP / "initialize_pod3_frank_hardware_once.py",
         0o755,
     ),
