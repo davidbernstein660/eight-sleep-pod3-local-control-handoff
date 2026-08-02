@@ -2,9 +2,27 @@
 
 Date: 2026-08-02
 
-Status: repair validated live at the confirmation boundary; one bounded
-follow-up (confirmation settle plus mismatch-field attribution) merged;
-Pod off; no live authority
+Status: commissioning COMPLETE — second authorized run from `6591483`
+passed every stage; Pod off; no live authority
+
+## Commissioning Success 2026-08-02
+
+One authorized transaction from `6591483` returned the exact success
+multiset: every lifecycle gate passed, `EXPIRY=pass`, `MQTT_START=pass`,
+`BOOT_ENABLE=pass`, `FAILURE=none`, `STATUS=pass`, `HOST_STATUS=pass`,
+with bounded evidence retained and complete stage cleanup.  The
+confirmation-settle hypothesis is confirmed: Frank's status document lags
+the accepted control state briefly, and the bounded two-poll settle window
+absorbed it.  The autonomous 30-second MCU lease expiry — the design's
+last unproven failsafe — is now proven live: the countdown armed, was
+non-increasing, and reached a fully inactive status without renewal or a
+stop request, inside the watchdog margin.  The reviewed control target is
+enabled for boot.  The owner then powered the Pod off per the fixed
+recovery statement.
+
+Remaining final step: one watched normal boot (the enabled
+`eight-local-frank-control.target` starting unattended) with Home
+Assistant entity and bounded control validation.
 
 ## Live Result 2026-08-02
 

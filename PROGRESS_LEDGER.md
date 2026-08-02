@@ -1,7 +1,9 @@
 # Progress Ledger
 
-Current phase: HA broker rollback verified; Pod off; no Pod authority.
-Next completion target: review the deterministic ACL-probe barrier repair.
+Current phase: control commissioning COMPLETE; boot target enabled; Pod
+off; no Pod authority.
+Next completion target: one watched normal boot with HA entity and
+bounded control validation.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner
@@ -111,3 +113,17 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   supersession, and boundary review returned PASS with no findings (Claude).
   The reviewed branch was then fast-forwarded to `main`. This entry records
   readiness only; later HA-side cutover authority grants no Pod action.
+- 2026-08-02 — full control commissioning transaction completed — commit
+  `6591483` — one owner-authorized run returned the exact success
+  multiset: all lifecycle/e-stop/restart/watchdog gates pass,
+  `EXPIRY=pass` (autonomous 30-second MCU lease expiry proven live,
+  non-increasing countdown, no renewal), `MQTT_START=pass`,
+  `BOOT_ENABLE=pass`, `FAILURE=none`, bounded evidence retained, complete
+  cleanup, owner-confirmed power-off. The prior identical
+  `expiry-set-ipc-failed-stop-unconfirmed` failures were root-caused
+  offline to three set-path defects (repaired at `83d77e6`) hiding a
+  status-cache confirmation lag (settled at `6591483`); analysis and both
+  live results are in
+  `notes/pod3-frank-control-set-path-timeout-repair-20260802.md`.
+  Recorded by the implementing session (Claude); independent review of
+  the two repair commits remains available on request.
