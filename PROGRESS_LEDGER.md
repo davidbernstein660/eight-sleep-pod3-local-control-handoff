@@ -166,3 +166,8 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   Home Assistant-side ACL extension remains an owner-coordinated change
   before the new entities operate. Recorded by the implementing session
   (Claude).
+- 2026-08-03 — slider projection correction deployed — commit `a847cc2`,
+  deployment transaction full pass (`FAILURE=none`, idle verify
+  confirmed). An actively leased side can no longer project onto the
+  stock-scale slider's off position. No topic, entity, or ACL change.
+  Recorded by the implementing session (Claude).
