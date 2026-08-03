@@ -41,6 +41,22 @@ Both `sudo` and `-E` matter for every wrapper: without `-E` the agent's
 environment (including `SSH_AUTH_SOCK`) is dropped and the run fails locally
 before reaching the Pod.
 
+### Owner-held material that is not in this repository
+
+Two things Pod access depends on live outside Git by design, and an agent
+should never try to read, print, reconstruct, or back them up:
+
+| Material | Working location | Owner's durable copy |
+|---|---|---|
+| Owner SSH private key | `/home/ubuntu/Downloads/pod3-key/` | Physical offline backup |
+| Broker config and credentials | `/home/ubuntu/Downloads/pod3-mqtt-control/` | Owner's password manager |
+
+Both are confirmed backed up by the owner. If either working copy is missing
+— for example on a fresh machine or after a live session ends — say so and
+ask the owner to restore it from their own backup. The repository pins only
+hashes and paths, never contents. Losing the working copies costs Pod access
+until they are restored; it does not cost any repository state.
+
 ## The update transaction — the normal way to deploy
 
 This is the only routine powered procedure. It is **non-actuating**: it
