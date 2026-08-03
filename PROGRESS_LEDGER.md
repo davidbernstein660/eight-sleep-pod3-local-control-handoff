@@ -179,3 +179,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   honestly. No topic, discovery, ACL, entity-ID, conversion, IPC-schema,
   or `hvac_action` change, so no ACL manifest delta. Recorded by the
   implementing session (Claude).
+- 2026-08-03 — command-path session-teardown repair deployed — commit
+  `6129d1c`, deployment transaction full pass (`FAILURE=none`, idle
+  verify confirmed). Level-step accepts Home Assistant's float
+  formatting; unparseable payloads, contract rejections, and
+  privileged-boundary failures each drop only their own message instead
+  of ending the MQTT session; real-path tests cover every command topic.
+  No topic, discovery, ACL, or entity change. Recorded by the
+  implementing session (Claude).
