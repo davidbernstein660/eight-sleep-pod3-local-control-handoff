@@ -187,3 +187,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   of ending the MQTT session; real-path tests cover every command topic.
   No topic, discovery, ACL, or entity change. Recorded by the
   implementing session (Claude).
+- 2026-08-03 — off-path teardown repair deployed — commit `d61e218`,
+  deployment transaction full pass (`FAILURE=none`, idle verify
+  confirmed). `stop_side` now performs the bounded confirmation settle
+  every other control operation already did; a late-confirmed stop
+  reports `native-stop-confirmed` and continues; any unconfirmed failure
+  enters supervised recovery in place rather than exiting the process.
+  No topic, discovery, ACL, or entity change. Recorded by the
+  implementing session (Claude).
