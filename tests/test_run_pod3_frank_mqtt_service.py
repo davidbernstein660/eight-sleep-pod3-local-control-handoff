@@ -99,9 +99,13 @@ def inbound_publish(topic, payload, *, retain=False, duplicate=False, identifier
 class FakeMqtt:
     def __init__(self):
         self.acks = []
+        self.published = []
 
     def acknowledge(self, identifier):
         self.acks.append(identifier)
+
+    def publish_state(self, topic, payload, retain=False):
+        self.published.append((topic, payload, retain))
 
 
 class CoordinatorTests(unittest.TestCase):
@@ -284,6 +288,215 @@ class CoordinatorTests(unittest.TestCase):
         coordinator.process_due()
         self.assertFalse(coordinator.prime_expected)
         self.assertFalse(coordinator.has_renewal_intent)
+
+    # --- Native-zero normalization (authorized firmware disposition) ---
+
+    def test_1_eighty_two_point_five_parses_to_native_zero(self) -> None:
+        topics = contract.topic_map("pod_local")
+        for payload in (b"82.5", b"82.4", b"82.6"):
+            with self.subTest(payload=payload):
+                command = contract.parse_command(
+                    "pod_local",
+                    topics["left_command_temperature"],
+                    payload,
+                )
+                self.assertEqual(command.level, 0)
+
+    def test_2_native_zero_from_idle_stops_and_creates_no_intent(
+        self,
+    ) -> None:
+        for command in (
+            contract.Command("level", "left", 0),
+            contract.Command("temperature", "left", 0),
+        ):
+            with self.subTest(kind=command.kind):
+                coordinator, control, _clock = self.make()
+                coordinator.admit_command(command)
+                operations = [item.operation for item in control.calls]
+                self.assertIn("stop", operations)
+                self.assertNotIn("set", operations)
+                self.assertFalse(coordinator.has_renewal_intent)
+                coordinator.process_due()
+                self.assertNotIn(
+                    "set",
+                    [item.operation for item in control.calls],
+                )
+
+    def test_3_pending_nonzero_is_superseded_by_native_zero(self) -> None:
+        coordinator, control, _clock = self.make()
+        command(coordinator, "left", -30)
+        coordinator.admit_command(contract.Command("temperature", "left", 0))
+        coordinator.process_due()
+        self.assertNotIn(
+            "set",
+            [item.operation for item in control.calls],
+        )
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_4_active_nonzero_then_zero_clears_all_state(self) -> None:
+        coordinator, control, clock = self.make()
+        command(coordinator, "left", -30)
+        coordinator.process_due()
+        self.assertTrue(coordinator.has_renewal_intent)
+        coordinator.admit_command(contract.Command("level", "left", 0))
+        self.assertFalse(coordinator.has_renewal_intent)
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS * 2)
+        before = len([i for i in control.calls if i.operation == "set"])
+        coordinator.process_due()
+        after = len([i for i in control.calls if i.operation == "set"])
+        self.assertEqual(before, after)
+
+    def test_5_zero_on_one_side_leaves_the_other_intact(self) -> None:
+        coordinator, control, clock = self.make()
+        command(coordinator, "left", -30)
+        coordinator.process_due()
+        clock.advance(service.SET_SPACING_SECONDS + 0.1)
+        command(coordinator, "right", 30)
+        coordinator.process_due()
+        coordinator.admit_command(contract.Command("temperature", "left", 0))
+        self.assertTrue(coordinator.has_renewal_intent)
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS)
+        coordinator.process_due()
+        sets = [i for i in control.calls if i.operation == "set"]
+        self.assertEqual(sets[-1].side.value, "right")
+        self.assertEqual(sets[-1].level, 30)
+
+    def test_6_adjacent_nonzero_targets_still_issue_ordinary_sets(
+        self,
+    ) -> None:
+        topics = contract.topic_map("pod_local")
+        for native in (-9, -5, -1, 1, 5, 9):
+            with self.subTest(native=native):
+                coordinator, control, _clock = self.make()
+                coordinator.admit_command(
+                    contract.Command("temperature", "left", native)
+                )
+                coordinator.process_due()
+                sets = [i for i in control.calls if i.operation == "set"]
+                self.assertEqual(len(sets), 1)
+                self.assertEqual(sets[-1].level, native)
+                self.assertTrue(coordinator.has_renewal_intent)
+                projected = dict(
+                    contract.state_messages(
+                        "pod_local",
+                        {
+                            "available": True,
+                            "current_level_left": native,
+                            "current_level_right": 0,
+                            "priming": False,
+                            "result": "ok",
+                            "schema": 1,
+                            "seconds_remaining_left": 120,
+                            "seconds_remaining_right": 0,
+                            "target_level_left": native,
+                            "target_level_right": 0,
+                            "water_level_ok": True,
+                        },
+                    )
+                )[topics["left_level_step"]]
+                self.assertEqual(
+                    projected,
+                    b"1" if native > 0 else b"-1",
+                )
+
+    def test_7_injected_active_zero_status_is_reported_honestly(self) -> None:
+        topics = contract.topic_map("pod_local")
+        published = dict(
+            contract.state_messages(
+                "pod_local",
+                {
+                    "available": True,
+                    "current_level_left": 0,
+                    "current_level_right": 0,
+                    "priming": False,
+                    "result": "ok",
+                    "schema": 1,
+                    "seconds_remaining_left": 120,
+                    "seconds_remaining_right": 0,
+                    "target_level_left": 0,
+                    "target_level_right": 0,
+                    "water_level_ok": True,
+                },
+            )
+        )
+        # An externally observed active zero lease stays honest rather than
+        # being reported as off; the UI presents it as a neutral lease.
+        self.assertEqual(published[topics["left_mode"]], b"auto")
+        self.assertEqual(published[topics["left_action"]], b"idle")
+        self.assertEqual(published[topics["left_lease"]], b"120")
+        self.assertEqual(published[topics["left_level_step"]], b"0")
+
+    def test_8_retained_and_duplicate_zero_commands_never_replay(
+        self,
+    ) -> None:
+        coordinator, control, _clock = self.make()
+        mqtt = FakeMqtt()
+        topic = coordinator.topics["left_command_level"]
+        retained = inbound_publish(topic, b"0", retain=True, identifier=1)
+        service._handle_packet(mqtt, coordinator, retained)
+        self.assertEqual(control.calls, [])
+        first = inbound_publish(topic, b"0", identifier=2)
+        duplicate = inbound_publish(
+            topic,
+            b"0",
+            duplicate=True,
+            identifier=2,
+        )
+        service._handle_packet(mqtt, coordinator, first)
+        service._handle_packet(mqtt, coordinator, duplicate)
+        self.assertEqual(
+            [item.operation for item in control.calls].count("stop"),
+            1,
+        )
+        self.assertEqual(mqtt.acks, [1, 2, 2])
+
+    def test_9_stop_failure_never_reasserts_the_previous_target(self) -> None:
+        coordinator, control, clock = self.make()
+        command(coordinator, "left", -30)
+        coordinator.process_due()
+        self.assertTrue(coordinator.has_renewal_intent)
+
+        def failing(request):
+            control.calls.append(request)
+            if request.operation == "stop":
+                raise service.FrankMqttServiceError("synthetic stop failure")
+            return {"available": True, "current_level_left": -30,
+                    "current_level_right": 0, "priming": False,
+                    "result": "ok", "schema": 1,
+                    "seconds_remaining_left": 30,
+                    "seconds_remaining_right": 0,
+                    "target_level_left": -30, "target_level_right": 0,
+                    "water_level_ok": True}
+
+        coordinator._request = failing
+        with self.assertRaises(service.FrankMqttServiceError):
+            coordinator.admit_command(
+                contract.Command("temperature", "left", 0)
+            )
+        # The intent was cleared before the request, so a failed stop can
+        # never resurrect the previous target.
+        self.assertFalse(coordinator.has_renewal_intent)
+        before = len([i for i in control.calls if i.operation == "set"])
+        clock.advance(service.RENEWAL_INTERVAL_SECONDS * 2)
+        coordinator._request = control
+        coordinator.process_due()
+        after = len([i for i in control.calls if i.operation == "set"])
+        self.assertEqual(before, after)
+
+    def test_10_native_zero_during_prime_never_leases_or_disturbs_prime(
+        self,
+    ) -> None:
+        coordinator, control, _clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        coordinator.process_due()
+        self.assertTrue(control.priming)
+        coordinator.admit_command(contract.Command("temperature", "left", 0))
+        operations = [item.operation for item in control.calls]
+        self.assertIn("stop", operations)
+        self.assertNotIn("set", operations)
+        # Prime intent and prime state both survive the stop.
+        self.assertTrue(coordinator.prime_expected)
+        self.assertTrue(control.priming)
 
     def test_auto_mode_never_acts_and_off_confirms_stop(self) -> None:
         coordinator, control, _clock = self.make()

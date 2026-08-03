@@ -116,7 +116,7 @@ ARTIFACTS: Final = {
         0o755,
     ),
     "run_pod3_frank_mqtt_service.py": (
-        "e354916da713c874547ebb928ac8cf8de4c6df5b7ee90cb1ab6bc55443334e54",
+        "e5187a8fbc2816765a7a8a3c8cb759751f9c54abd5e3ae8b7274cafa2708d382",
         APP / "run_pod3_frank_mqtt_service.py",
         0o755,
     ),
@@ -212,6 +212,7 @@ BASELINES: Final = {
             "fe47fa079bb82e7efb46fa2bea80d9642c359b50f6106519bd35196e625ea692",
             "9d9bae074cbb2904a6695b684e6be5fc064ced0afb150a3233b3d0a5bb11900e",
             "3997abcba780ee17d26d5cc2626d76d50f1c723a27b2745bb6858efb23037ec2",
+            "e354916da713c874547ebb928ac8cf8de4c6df5b7ee90cb1ab6bc55443334e54",
         }
     ),
     APP / "probe_pod3_frank_autonomous_expiry_once.py": frozenset(

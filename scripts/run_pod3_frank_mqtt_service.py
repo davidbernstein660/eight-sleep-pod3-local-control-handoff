@@ -199,19 +199,30 @@ class AdapterCoordinator:
             # "auto" is deliberately non-actuating.  A fresh temperature
             # or level command is required before any finite lease begins.
             return None
+        native = self._native_target(command)
+        if native == 0:
+            # Native zero is a stop however the owner expressed it.  An
+            # active zero lease is not equivalent to stopped: it renews a
+            # real MCU lease, arms the watchdog as active, blocks prime,
+            # and reports auto/idle while commanding no direction — and
+            # neither command 14 nor any available telemetry proves
+            # whether circulation continues.  This runs before the prime
+            # guard so a stop is honored exactly as ``mode: off`` is.
+            return self.stop_side(command.side)
         if self._prime_desired:
             # Thermal targets are dropped while the owner primes; the
             # privileged service would reject them as prime-active anyway.
             return None
-        if command.kind == "level":
-            # One stock-scale step is ten native levels; zero means off so
-            # the owner's slider can stop a side without the climate card.
-            if command.level == 0:
-                return self.stop_side(command.side)
-            self._pending[command.side] = command.level * LEVELS_PER_STEP
-            return None
-        self._pending[command.side] = command.level
+        # One stock-scale step is ten native levels; the climate entity
+        # commands native levels directly.
+        self._pending[command.side] = native
         return None
+
+    @staticmethod
+    def _native_target(command: Command) -> int:
+        if command.kind == "level":
+            return command.level * LEVELS_PER_STEP
+        return command.level
 
     def process_due(self) -> list[dict[str, object]]:
         now = self._monotonic()

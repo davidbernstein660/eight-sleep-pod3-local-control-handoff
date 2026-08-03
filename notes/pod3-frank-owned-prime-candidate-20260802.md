@@ -370,3 +370,38 @@ entity more closely.  The projection remains coarse by construction —
 twenty-one slider positions over two hundred and one native levels — and
 the climate entity remains the exact surface.  No topic, entity,
 identity, or ACL change is involved.
+
+## Native-Zero Normalization 2026-08-03
+
+Authorized disposition from the Home Assistant side, implemented exactly
+as specified.  An active native-zero lease is not functionally equivalent
+to stopped: it creates and renews a real 120-second MCU lease, arms the
+privileged watchdog as active, blocks prime with `thermal-active`, and
+publishes `auto`/`idle` while commanding no direction — and neither
+command 14 nor any available telemetry proves whether circulation
+continues, so no pump claim may be made in either direction.
+
+`AdapterCoordinator.admit_command` now routes both coarse level zero and
+any precise temperature that quantizes to native zero (approximately
+82.37–82.63 °F) through `stop_side()`, placed **before** the prime
+thermal-command guard so a stop is honored exactly as `mode: off` is —
+which also repairs the prior inconsistency where a slider zero was
+silently dropped during prime while `mode: off` was not.  Nonzero
+commands are unchanged.  No MQTT topic, discovery, ACL, entity ID,
+temperature conversion, IPC schema, or `hvac_action` change is involved,
+so there is no ACL manifest delta.
+
+Defensive handling of an *externally observed* active-zero lease is
+retained deliberately: it still publishes `auto`, `idle`, a positive
+lease, and slider zero, so the surface stays honest about an anomalous
+transitional state rather than mislabelling it as off.  Home Assistant
+presents that case as a "Neutral lease".
+
+All ten required firmware tests were added and pass, covering: 82.5 °F
+parsing to native zero; zero from idle stopping without a set or renewal
+intent; pending nonzero superseded; active nonzero cleared; per-side
+isolation; adjacent ±1/±5/±9 targets still setting with signed
+projections; injected active-zero status reported honestly; retained and
+duplicate zero commands not replaying; a failed stop never resurrecting
+the previous target; and zero during prime neither leasing nor
+disturbing prime.
