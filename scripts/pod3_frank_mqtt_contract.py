@@ -471,6 +471,29 @@ def discovery_messages(node_id: str) -> tuple[tuple[str, bytes], ...]:
     return tuple(result)
 
 
+def _level_step_state(target: int, remaining: int) -> bytes:
+    """Project a fine native target onto the coarse stock-scale slider.
+
+    Zero is reserved for a genuinely idle side, because zero on the
+    control surface means stop.  An active side therefore never publishes
+    zero: its projection rounds away from zero to the nearest step of at
+    least unit magnitude, so the slider can never show "off" while the
+    side is running.  The projection stays coarse by construction — the
+    slider spans twenty-one positions over two hundred and one native
+    levels — so the climate entity remains the exact surface.
+    """
+
+    if remaining <= 0:
+        return b"0"
+    exact = Decimal(target) / Decimal(LEVELS_PER_STEP)
+    step = int(exact.to_integral_value(rounding=ROUND_HALF_UP))
+    if step == 0:
+        step = 1 if target > 0 else -1 if target < 0 else 0
+    return str(
+        max(MIN_LEVEL_STEP, min(MAX_LEVEL_STEP, step))
+    ).encode("ascii")
+
+
 def state_messages(
     node_id: str,
     status: Mapping[str, object],
@@ -537,18 +560,7 @@ def state_messages(
             "fault": fault,
             "lease": str(remaining).encode("ascii"),
             "level": str(current).encode("ascii"),
-            "level_step": str(
-                max(
-                    MIN_LEVEL_STEP,
-                    min(
-                        MAX_LEVEL_STEP,
-                        int(
-                            Decimal(target)
-                            / Decimal(LEVELS_PER_STEP)
-                        ),
-                    ),
-                )
-            ).encode("ascii"),
+            "level_step": _level_step_state(target, remaining),
             "mode": mode,
             "target_temperature": level_to_effective_f(target),
         }

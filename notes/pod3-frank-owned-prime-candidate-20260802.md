@@ -353,3 +353,20 @@ and re-applies a target; every other event requires a fresh owner action.
 The ACL manifest grew by eight topics (two command reads, three state
 writes, three retained discovery writes) to seven reads and thirty-one
 writes, still with no wildcards.
+
+## Slider Projection Correction 2026-08-03
+
+The stock-scale number entity published its position by truncating the
+fine native target toward zero, so any active target between native -9
+and +9 displayed as zero — and zero on that control means stop.  An
+actively leased side could therefore show an "off" slider, the exact
+class of misleading state this project removes elsewhere.
+
+The projection now reserves zero for a genuinely idle side and, while a
+lease is active, rounds to the nearest step with a floor of unit
+magnitude, so a running side never displays zero.  Rounding is
+nearest-step rather than truncating, so the slider tracks the climate
+entity more closely.  The projection remains coarse by construction —
+twenty-one slider positions over two hundred and one native levels — and
+the climate entity remains the exact surface.  No topic, entity,
+identity, or ACL change is involved.

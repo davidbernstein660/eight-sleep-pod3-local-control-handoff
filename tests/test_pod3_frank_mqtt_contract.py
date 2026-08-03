@@ -124,7 +124,68 @@ class LevelStepAndWaterTests(unittest.TestCase):
         messages = dict(contract.state_messages("pod_local", status()))
         # target_level_left is -10 native, i.e. one stock step below zero.
         self.assertEqual(messages[topics["left_level_step"]], b"-1")
-        self.assertEqual(messages[topics["right_level_step"]], b"2")
+        # The right side is idle here, so its slider reads exactly zero.
+        self.assertEqual(messages[topics["right_level_step"]], b"0")
+
+    def test_active_side_never_projects_the_off_position(self) -> None:
+        topics = contract.topic_map("pod_local")
+        # Zero on the slider means stop, so an active side must never show
+        # it however small the native target is.
+        for native in (-9, -5, -1, 1, 5, 9):
+            with self.subTest(native=native):
+                messages = dict(
+                    contract.state_messages(
+                        "pod_local",
+                        status(
+                            target_level_left=native,
+                            current_level_left=native,
+                            seconds_remaining_left=120,
+                        ),
+                    )
+                )
+                value = messages[topics["left_level_step"]]
+                self.assertNotEqual(value, b"0")
+                self.assertEqual(
+                    value,
+                    b"1" if native > 0 else b"-1",
+                )
+
+    def test_level_step_projection_rounds_to_nearest(self) -> None:
+        topics = contract.topic_map("pod_local")
+        for native, expected in (
+            (-16, b"-2"),
+            (-14, b"-1"),
+            (14, b"1"),
+            (16, b"2"),
+            (25, b"3"),
+            (100, b"10"),
+        ):
+            with self.subTest(native=native):
+                messages = dict(
+                    contract.state_messages(
+                        "pod_local",
+                        status(
+                            target_level_left=native,
+                            current_level_left=native,
+                            seconds_remaining_left=120,
+                        ),
+                    )
+                )
+                self.assertEqual(messages[topics["left_level_step"]], expected)
+
+    def test_idle_side_projects_the_off_position(self) -> None:
+        topics = contract.topic_map("pod_local")
+        messages = dict(
+            contract.state_messages(
+                "pod_local",
+                status(
+                    target_level_left=0,
+                    current_level_left=0,
+                    seconds_remaining_left=0,
+                ),
+            )
+        )
+        self.assertEqual(messages[topics["left_level_step"]], b"0")
 
     def test_water_state_is_a_device_wide_binary(self) -> None:
         topics = contract.topic_map("pod_local")
