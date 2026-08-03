@@ -157,3 +157,12 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   paced; the bridge pair has restart headroom; the adapter holds owner
   intent through control transients while broker loss still stops.
   Recorded by the implementing session (Claude).
+- 2026-08-03 — Home Assistant surface corrections deployed — commit
+  `4bab621`, deployment transaction full pass (`FAILURE=none`, idle
+  verify confirmed). Climate publishes off/auto, prime sessions carry a
+  non-renewable 60-minute cap, water level is a first-class device-wide
+  binary sensor, and stock-scale level-step number entities exist. The
+  broker ACL manifest is seven reads and thirty-one writes; the
+  Home Assistant-side ACL extension remains an owner-coordinated change
+  before the new entities operate. Recorded by the implementing session
+  (Claude).
