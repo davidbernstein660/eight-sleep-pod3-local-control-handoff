@@ -1,5 +1,11 @@
 # Frank Local-Control Plan
 
+> **Status: historical design record.** This document captures the design,
+> evidence, and reasoning as of its date. Release 1 is now deployed and in
+> routine use; any statement here about what is or is not deployed, or about
+> the next step, is superseded. Current state is in `START_HERE.md` and
+> procedure is in `docs/operations-runbook.md`.
+
 ## Status
 
 This is the current technical design as of 2026-07-31 after reconciliation of
