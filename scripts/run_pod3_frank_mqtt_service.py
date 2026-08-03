@@ -462,7 +462,15 @@ def _handle_packet(
         raise MqttControlProtocolError(
             "broker sent an unexpected MQTT packet"
         )
-    publication = mqtt_codec.parse_inbound_publish(packet)
+    try:
+        publication = mqtt_codec.parse_inbound_publish(packet)
+    except mqtt_codec.MqttControlCodecError:
+        # An unparseable application payload — an empty publication used to
+        # clear a retained command topic is the common case — drops only
+        # itself.  MQTT packets are self-delimited, so ignoring one cannot
+        # desynchronize the stream, and a command that cannot be read must
+        # never stop the owner's bed.
+        return False
     duplicate = False
     if publication.qos == 1:
         if publication.packet_identifier is None:
@@ -476,12 +484,27 @@ def _handle_packet(
         client.acknowledge(publication.packet_identifier)
     if publication.retain or duplicate:
         return False
-    command = parse_command(
-        coordinator.node_id,
-        publication.topic,
-        publication.payload,
-    )
-    status = coordinator.admit_command(command)
+    try:
+        command = parse_command(
+            coordinator.node_id,
+            publication.topic,
+            publication.payload,
+        )
+    except FrankMqttContractError:
+        # One malformed or out-of-contract command drops only that message.
+        # It was already acknowledged above, so the broker will not redeliver
+        # it, and every other entity keeps working: a rejected payload must
+        # never tear down the session and stop the owner's bed.
+        return False
+    try:
+        status = coordinator.admit_command(command)
+    except (FrankMqttPlatformError, FrankMqttServiceError):
+        # The privileged control boundary failed for this command.  Present
+        # unavailability honestly and keep serving; the owner's intent is
+        # retained and re-applied when control returns.
+        coordinator.mark_control_unavailable()
+        _publish_offline(client, coordinator)
+        return False
     if status is not None:
         _publish_status(client, coordinator, status)
     return False

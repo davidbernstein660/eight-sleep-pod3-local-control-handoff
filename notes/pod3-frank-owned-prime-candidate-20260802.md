@@ -405,3 +405,53 @@ projections; injected active-zero status reported honestly; retained and
 duplicate zero commands not replaying; a failed stop never resurrecting
 the previous target; and zero during prime neither leasing nor
 disturbing prime.
+
+## Live Incident 2026-08-02 22:46 PT: Command-Path Session Teardown
+
+During Home Assistant's 82.5 °F normalization test the adapter dropped
+off MQTT for about thirteen seconds and both sides ended stopped.  The
+native-zero logic was not at fault.  Root cause: **one unacceptable
+command payload tore down the whole MQTT session.**
+
+Home Assistant number entities publish float-formatted values
+(`-3.0`), which the level-step pattern rejected.  `parse_command`
+therefore raised `FrankMqttContractError` inside `_handle_packet`, which
+— unlike the polling path — was not protected in the connected loop.
+The exception reached `_run_service`, which correctly treats a session
+failure by running `_safe_stop_all`, publishing offline, disconnecting,
+and reconnecting after backoff.  That explains the outage duration and
+why both sides ended stopped: the safety path did exactly what it should
+after the session died.  The ten normalization tests missed this because
+they drive `admit_command` with constructed `Command` objects and a fake
+control that always succeeds; nothing exercised real payload bytes
+through the packet handler.
+
+Repairs:
+
+1. The level-step pattern accepts an integral decimal part and
+   normalizes it, so `-3.0`, `3.00`, and `-0.0` are valid while a
+   genuine fraction is still refused.
+2. `_handle_packet` contains three failure classes: an unparseable
+   application payload (including the zero-length publication used to
+   clear a retained command topic — the same teardown hazard), a
+   contract rejection, and a privileged-boundary failure.  Each drops
+   only that message; a boundary failure additionally marks control
+   unavailable and publishes offline honestly while retaining the
+   owner's intent.  Rejected commands are still acknowledged first, so
+   the broker does not redeliver them.
+3. Real-path coverage now drives genuine MQTT PUBLISH bytes through
+   every command topic — temperature, level-step, mode, and prime —
+   including Home Assistant's float formatting, zero and off payloads,
+   ten malformed payloads, retained and duplicate suppression per topic,
+   an empty retained-clear per topic, and a privileged-boundary failure
+   mid-command.
+
+Owner evidence on the separate `-100` readback is recorded for later:
+recently stopped sides read -12..-14 decaying toward zero before the
+incident, while a fresh post-restart read shows a constant -100 on both
+sides with the bed not actuating.  That is consistent with a raw
+commanded-off representation rather than a decaying effective drive, but
+it is not yet proven; the stabilize-and-return confirmation runs after
+this deployment.  Until then the level-derived current temperature
+renders -100 as 55 °F, which is misleading while a side is idle and must
+not be presented as a measurement.

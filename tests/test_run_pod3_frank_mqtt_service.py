@@ -100,6 +100,7 @@ class FakeMqtt:
     def __init__(self):
         self.acks = []
         self.published = []
+        self.connected = True
 
     def acknowledge(self, identifier):
         self.acks.append(identifier)
@@ -633,6 +634,229 @@ class CoordinatorTests(unittest.TestCase):
         service._safe_stop_all(coordinator)
         self.assertFalse(coordinator.has_renewal_intent)
         self.assertEqual(control.calls[-1].operation, "stop-all")
+
+
+class RealPathCommandTests(unittest.TestCase):
+    """Drive genuine MQTT PUBLISH bytes through the packet handler.
+
+    The coordinator-level tests construct Command objects directly, which
+    cannot catch a payload format Home Assistant actually publishes nor a
+    failure that escapes the packet handler.  These exercise the real
+    path for every command topic.
+    """
+
+    def make(self):
+        clock = Clock()
+        control = FakeControl()
+        coordinator = service.AdapterCoordinator(
+            "pod_local",
+            expected_gid=1000,
+            request=control,
+            monotonic=clock,
+        )
+        return coordinator, control, clock, FakeMqtt()
+
+    def test_home_assistant_payload_formats_are_accepted(self) -> None:
+        cases = (
+            ("left_command_temperature", b"79.75", "set", -10),
+            ("left_command_temperature", b"83.0", "set", 2),
+            ("left_command_level", b"-3", "set", -30),
+            ("left_command_level", b"-3.0", "set", -30),
+            ("right_command_level", b"3.00", "set", 30),
+        )
+        for key, payload, operation, level in cases:
+            with self.subTest(key=key, payload=payload):
+                coordinator, control, _clock, mqtt = self.make()
+                packet = inbound_publish(
+                    coordinator.topics[key],
+                    payload,
+                    identifier=5,
+                )
+                service._handle_packet(mqtt, coordinator, packet)
+                coordinator.process_due()
+                matching = [
+                    item for item in control.calls
+                    if item.operation == operation
+                ]
+                self.assertTrue(matching)
+                self.assertEqual(matching[-1].level, level)
+
+    def test_zero_and_off_payload_formats_stop_the_side(self) -> None:
+        for key, payload in (
+            ("left_command_level", b"0"),
+            ("left_command_level", b"0.0"),
+            ("left_command_level", b"-0.0"),
+            ("left_command_temperature", b"82.5"),
+            ("left_command_mode", b"off"),
+        ):
+            with self.subTest(key=key, payload=payload):
+                coordinator, control, _clock, mqtt = self.make()
+                packet = inbound_publish(
+                    coordinator.topics[key],
+                    payload,
+                    identifier=6,
+                )
+                service._handle_packet(mqtt, coordinator, packet)
+                operations = [item.operation for item in control.calls]
+                self.assertIn("stop", operations)
+                self.assertNotIn("set", operations)
+
+    def test_prime_and_mode_payloads_take_effect(self) -> None:
+        coordinator, control, _clock, mqtt = self.make()
+        service._handle_packet(
+            mqtt,
+            coordinator,
+            inbound_publish(coordinator.topics["prime_command"], b"on"),
+        )
+        self.assertTrue(coordinator.prime_expected)
+        service._handle_packet(
+            mqtt,
+            coordinator,
+            inbound_publish(
+                coordinator.topics["prime_command"],
+                b"off",
+                identifier=8,
+            ),
+        )
+        self.assertFalse(coordinator.prime_expected)
+        self.assertIn(
+            "stop-all",
+            [item.operation for item in control.calls],
+        )
+        service._handle_packet(
+            mqtt,
+            coordinator,
+            inbound_publish(
+                coordinator.topics["left_command_mode"],
+                b"auto",
+                identifier=9,
+            ),
+        )
+        self.assertNotIn(
+            "set",
+            [item.operation for item in control.calls],
+        )
+
+    def test_malformed_payloads_never_end_the_session(self) -> None:
+        rejects = (
+            ("left_command_temperature", b"79.7500"),
+            ("left_command_temperature", b"nonsense"),
+            ("left_command_level", b"-3.5"),
+            ("left_command_level", b"11"),
+            ("left_command_level", b"1e1"),
+            ("left_command_mode", b"heat"),
+            ("right_command_mode", b"ON"),
+            ("prime_command", b"true"),
+        )
+        for key, payload in rejects:
+            with self.subTest(key=key, payload=payload):
+                coordinator, control, _clock, mqtt = self.make()
+                packet = inbound_publish(
+                    coordinator.topics[key],
+                    payload,
+                    identifier=11,
+                )
+                # Must return normally: a rejected command drops only
+                # itself and is acknowledged so it is never redelivered.
+                self.assertFalse(
+                    service._handle_packet(mqtt, coordinator, packet)
+                )
+                self.assertEqual(control.calls, [])
+                self.assertEqual(mqtt.acks, [11])
+                self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_control_failure_during_a_command_keeps_the_session(
+        self,
+    ) -> None:
+        coordinator, control, clock, mqtt = self.make()
+        command(coordinator, "right", -30)
+        coordinator.process_due()
+        self.assertTrue(coordinator.has_renewal_intent)
+
+        def failing(request):
+            raise service.FrankMqttPlatformError(
+                "control socket is unavailable",
+                reason="unavailable",
+            )
+
+        coordinator._request = failing
+        # A native-zero command reaches the privileged boundary inside
+        # admit_command, so this exercises the command-path failure.
+        packet = inbound_publish(
+            coordinator.topics["left_command_temperature"],
+            b"82.5",
+            identifier=12,
+        )
+        # No exception escapes, availability is published honestly, and the
+        # other side's target survives for re-application.
+        self.assertFalse(
+            service._handle_packet(mqtt, coordinator, packet)
+        )
+        self.assertTrue(coordinator.has_renewal_intent)
+        self.assertIn(
+            (coordinator.topics["availability"], b"offline", True),
+            mqtt.published,
+        )
+
+    def test_empty_retained_clear_never_ends_the_session(self) -> None:
+        # Clearing a retained command topic publishes a zero-length payload;
+        # it must be ignored rather than treated as a session failure.
+        for key in (
+            "left_command_temperature",
+            "left_command_level",
+            "left_command_mode",
+            "prime_command",
+        ):
+            with self.subTest(key=key):
+                coordinator, control, _clock, mqtt = self.make()
+                packet = inbound_publish(
+                    coordinator.topics[key],
+                    b"",
+                    retain=True,
+                    identifier=15,
+                )
+                self.assertFalse(
+                    service._handle_packet(mqtt, coordinator, packet)
+                )
+                self.assertEqual(control.calls, [])
+                self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_retained_and_duplicate_are_dropped_on_every_topic(self) -> None:
+        for key, payload in (
+            ("left_command_temperature", b"79.75"),
+            ("left_command_level", b"-3.0"),
+            ("left_command_mode", b"off"),
+            ("prime_command", b"on"),
+        ):
+            with self.subTest(key=key):
+                coordinator, control, _clock, mqtt = self.make()
+                topic = coordinator.topics[key]
+                service._handle_packet(
+                    mqtt,
+                    coordinator,
+                    inbound_publish(
+                        topic,
+                        payload,
+                        retain=True,
+                        identifier=13,
+                    ),
+                )
+                self.assertEqual(control.calls, [])
+                self.assertFalse(coordinator.has_renewal_intent)
+                first = inbound_publish(topic, payload, identifier=14)
+                duplicate = inbound_publish(
+                    topic,
+                    payload,
+                    duplicate=True,
+                    identifier=14,
+                )
+                service._handle_packet(mqtt, coordinator, first)
+                service._handle_packet(mqtt, coordinator, duplicate)
+                stops = [
+                    item for item in control.calls
+                    if item.operation in {"stop", "stop-all"}
+                ]
+                self.assertLessEqual(len(stops), 1)
 
 
 class StaticBoundaryTests(unittest.TestCase):

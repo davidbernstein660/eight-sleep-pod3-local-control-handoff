@@ -40,7 +40,10 @@ PRIME_MODES: Final = ("on", "off")
 MIN_LEVEL_STEP: Final = -10
 MAX_LEVEL_STEP: Final = 10
 LEVELS_PER_STEP: Final = 10
-LEVEL_STEP_PATTERN: Final = re.compile(rb"^-?(?:[0-9]|10)$")
+# Home Assistant number entities publish their value float-formatted
+# ("-3.0"), so an integral decimal part is accepted and normalized.
+# A genuine fraction is still refused: this control has a step of one.
+LEVEL_STEP_PATTERN: Final = re.compile(rb"^-?(?:[0-9]|10)(?:\.0+)?$")
 
 
 class FrankMqttContractError(ValueError):
@@ -226,7 +229,7 @@ def parse_command(node_id: str, topic: str, payload: bytes) -> Command:
             return Command(
                 "level",
                 side,
-                int(payload.decode("ascii"), 10),
+                int(payload.decode("ascii").split(".", 1)[0], 10),
             )
         if topic == topics["{}_command_temperature".format(side)]:
             return Command(
