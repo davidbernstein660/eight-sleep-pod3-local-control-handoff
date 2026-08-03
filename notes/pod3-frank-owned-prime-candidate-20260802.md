@@ -312,3 +312,44 @@ the watchdog remains `Restart=no` with the bridge bound to it.  Both are
 one-way safety doors by design; the repairs above are what make reaching
 them rare.  The update transaction now also ships the two unit files so
 systemd changes are deployable.
+
+## Home Assistant Surface Corrections 2026-08-03
+
+Four owner-directed changes, bundled into one deployable candidate:
+
+1. **Honest climate mode surface.**  The device takes one signed setpoint
+   that drives both directions, so `heat`/`cool` were commanded but
+   non-actuating — a misleading HA surface.  Discovery now publishes
+   `modes: ["off", "auto"]`; the action topic still reports heating,
+   cooling, or idle, and `auto` remains non-actuating (a temperature or
+   level command starts a lease, `off` stops one).
+2. **Non-renewable prime session cap.**  The 25-second service lease and
+   its 10-second dead-man renewal are unchanged; a separate
+   `PRIME_SESSION_MAX_SECONDS` (3600) bounds one continuously renewed
+   session.  Reaching it performs a confirmed stop-all, lands the
+   watchdog record idle, and rejects further prime requests with the
+   fixed token `prime-session-limit` for `PRIME_COOLDOWN_SECONDS` (60) —
+   long enough to outlast any renewal already in flight, so restarting
+   requires a fresh owner action.  The adapter treats that token as
+   terminal and publishes the switch off.  Frank's own prime routine may
+   finish sooner and has been observed to do so, but it exposes no
+   documented deterministic maximum; this cap is the only bound this
+   stack can guarantee.
+3. **First-class water level.**  A device-wide `binary_sensor`
+   (`device_class: problem`, `low`/`ok`) on its own state topic, so water
+   status no longer depends on parsing the per-side fault field and can
+   never be masked by `unexpected-prime`.  The fault sensors keep their
+   existing vocabulary.
+4. **Stock-scale level control.**  Two `number` entities (-10..10, step
+   1) mapping one step to ten native levels, matching the scale the stock
+   application exposed; zero stops the side.  The climate entities keep
+   the finer-grained surface.
+
+Owner decision recorded: Home Assistant must **not** auto-restore thermal
+targets after adapter restart, broker outage, Pod OS reboot, or power
+loss.  Only the existing privileged-service transient recovery preserves
+and re-applies a target; every other event requires a fresh owner action.
+
+The ACL manifest grew by eight topics (two command reads, three state
+writes, three retained discovery writes) to seven reads and thirty-one
+writes, still with no wildcards.

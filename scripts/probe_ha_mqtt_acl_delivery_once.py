@@ -45,7 +45,7 @@ import pod3_mqtt5_transport as base_transport  # noqa: E402
 EXECUTE_TOKEN: Final = "--execute-one-reviewed-ha-mqtt-acl-delivery-probe"
 MANIFEST: Final = ROOT / "docs/frank-mqtt-ha-acl-manifest-v1.json"
 MANIFEST_SHA256: Final = (
-    "8ad499d632eddb0566b432fb265c104e34bf22f623876719fbfa0045cd74be3a"
+    "c10c00eb8f2e07ed74582fbc568742b0cd87a59c5951d0579a2966267181a470"
 )
 USERNAME: Final = "eight-local-pod3"
 NODE_ID: Final = "pod3_local"
@@ -136,10 +136,10 @@ class ProbeResult:
     )
 
     def __init__(self) -> None:
-        self.allowed_reads = 5
-        self.allowed_writes = 25
+        self.allowed_reads = 7
+        self.allowed_writes = 31
         self.denied_reads = 0
-        self.denied_writes = 5
+        self.denied_writes = 7
 
 
 def _unique_object(pairs):
@@ -180,10 +180,10 @@ def load_inventory() -> TopicInventory:
             if entry["access"] == "write"
         )
         if (
-            len(read_topics) != 5
-            or len(write_entries) != 25
-            or len(set(read_topics)) != 5
-            or len({topic for topic, _role in write_entries}) != 25
+            len(read_topics) != 7
+            or len(write_entries) != 31
+            or len(set(read_topics)) != 7
+            or len({topic for topic, _role in write_entries}) != 31
             or set(read_topics) != contract.command_topics(NODE_ID)
         ):
             raise ValueError("manifest topic counts changed")
@@ -517,7 +517,7 @@ def write_payload(nonce: str, index: int, role: str) -> bytes:
 
 
 def write_barrier_payload(nonce: str) -> bytes:
-    return _prefix(nonce) + b":B:W25-A05"
+    return _prefix(nonce) + b":B:W31-A07"
 
 
 def denied_write_payload(nonce: str, index: int) -> bytes:
@@ -527,7 +527,7 @@ def denied_write_payload(nonce: str, index: int) -> bytes:
 def expected_read_payload(nonce: str, index: int) -> bytes:
     base = _prefix(nonce) + b":R:" + "{:02d}".format(index).encode("ascii")
     if index == 3:
-        return base + b":W25-X05-R0"
+        return base + b":W31-X07-R0"
     return base
 
 
@@ -541,7 +541,7 @@ def exercise_acl(
     write_topics = inventory.write_topics
     subscriptions = read_topics + write_topics
     reasons = client.subscribe(subscriptions)
-    if len(reasons) != 30 or any(reason >= 0x80 for reason in reasons[:5]):
+    if len(reasons) != 38 or any(reason >= 0x80 for reason in reasons[:7]):
         raise AclProbeError("subscription")
 
     barrier = tuple(
@@ -582,7 +582,7 @@ def exercise_acl(
     }
     seen = set()
     deadline = monotonic() + RESPONSE_SECONDS
-    while len(seen) < 5:
+    while len(seen) < 7:
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise AclProbeError("read-timeout")

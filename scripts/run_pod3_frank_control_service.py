@@ -36,8 +36,10 @@ from pod3_frank_control_ipc import (
     MINIMUM_PRIME_INTERVAL_SECONDS,
     MINIMUM_SET_INTERVAL_SECONDS,
     OPERATION_DEADLINE_SECONDS,
+    PRIME_COOLDOWN_SECONDS,
     PRIME_LIVENESS_SECONDS,
     PRIME_OPERATION_DEADLINE_SECONDS,
+    PRIME_SESSION_MAX_SECONDS,
     RECOVERY_DEADLINE_SECONDS,
     RECOVERY_RETRY_SECONDS,
     STATUS_POLL_SECONDS,
@@ -108,7 +110,12 @@ class FrankControlBusy(FrankControlIpcError):
     """
 
     def __init__(self, token: str) -> None:
-        if token not in {"prime-active", "recovering", "thermal-active"}:
+        if token not in {
+            "prime-active",
+            "prime-session-limit",
+            "recovering",
+            "thermal-active",
+        }:
             raise ValueError(
                 "busy rejection token is outside the fixed allowlist"
             )
@@ -378,6 +385,8 @@ class ControlCoordinator:
         self._last_set_ms = None
         self._prime_deadline_ms = 0
         self._last_prime_ms = None
+        self._prime_session_start_ms = 0
+        self._prime_locked_until_ms = 0
         self._last_status: FrankStatus | None = None
         existing = self._writer.current
         if existing is not None and existing.state not in SAFE_STATES:
@@ -482,6 +491,7 @@ class ControlCoordinator:
         if not active:
             self._active_deadline_ms = 0
             self._prime_deadline_ms = 0
+            self._prime_session_start_ms = 0
             self._writer.write(IDLE, 0)
             return status
         if status.priming:
@@ -510,6 +520,7 @@ class ControlCoordinator:
             self._writer.write(ARMED, self._prime_deadline_ms)
             return status
         self._prime_deadline_ms = 0
+        self._prime_session_start_ms = 0
         if new_client_lease:
             self._active_deadline_ms = (
                 now + CLIENT_LIVENESS_SECONDS * 1000
@@ -553,14 +564,43 @@ class ControlCoordinator:
                 and now < self._active_deadline_ms
             ):
                 raise FrankControlBusy("thermal-active")
+            if now < self._prime_locked_until_ms:
+                # The non-renewable session cap was reached; a new session
+                # requires a fresh owner action after this cooldown, which
+                # outlasts any renewal already in flight.
+                raise FrankControlBusy("prime-session-limit")
+            session_active = (
+                self._prime_deadline_ms != 0
+                and now < self._prime_deadline_ms
+            )
+            if (
+                session_active
+                and self._prime_session_start_ms != 0
+                and now - self._prime_session_start_ms
+                >= PRIME_SESSION_MAX_SECONDS * 1000
+            ):
+                self._begin_uncertain(
+                    now,
+                    deadline_seconds=PRIME_OPERATION_DEADLINE_SECONDS,
+                )
+                status = self._manager.stop_all()
+                self._prime_deadline_ms = 0
+                self._prime_session_start_ms = 0
+                self._prime_locked_until_ms = (
+                    self._monotonic_ms() + PRIME_COOLDOWN_SECONDS * 1000
+                )
+                self._record_confirmed(
+                    status,
+                    now=self._monotonic_ms(),
+                    new_client_lease=False,
+                )
+                _log_bounded("FRANK_CONTROL_PRIME_SESSION", "capped")
+                raise FrankControlBusy("prime-session-limit")
             self._begin_uncertain(
                 now,
                 deadline_seconds=PRIME_OPERATION_DEADLINE_SECONDS,
             )
-            if (
-                self._prime_deadline_ms != 0
-                and now < self._prime_deadline_ms
-            ):
+            if session_active:
                 # Owned renewal: confirm the priming flag from fresh status
                 # and extend the service-side liveness deadline.  Plain
                 # status requests never renew it.
@@ -599,6 +639,7 @@ class ControlCoordinator:
                 new_client_lease=False,
                 new_prime_lease=True,
             )
+            self._prime_session_start_ms = confirmed_at
             self._last_prime_ms = confirmed_at
             return result
         if request.operation == "set":

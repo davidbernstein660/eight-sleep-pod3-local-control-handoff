@@ -213,3 +213,18 @@ SHA-256 is
 `8ad499d632eddb0566b432fb265c104e34bf22f623876719fbfa0045cd74be3a`.
 The Home Assistant-side broker ACL must be extended to match before the
 prime switch can operate; that remains a separate HA-side change.
+
+## Addendum 2026-08-03: Water, Level-Step, And Mode-Surface ACL Extension
+
+The reviewed water sensor, stock-scale level-step control, and the honest
+off/auto climate mode surface extended
+`docs/frank-mqtt-ha-acl-manifest-v1.json` by eight topics: two
+read/subscribe level-step command topics, three non-retained state writes
+(device-wide water level and the two per-side level-step states), and
+three retained discovery writes (the water binary sensor and the two
+level-step number entities).  The manifest now defines seven exact reads
+and thirty-one exact writes, still with no wildcards.  The updated
+artifact SHA-256 is
+`c10c00eb8f2e07ed74582fbc568742b0cd87a59c5951d0579a2966267181a470`.
+The Home Assistant-side broker ACL must be extended to match before the
+new entities can operate; that remains a separate HA-side change.

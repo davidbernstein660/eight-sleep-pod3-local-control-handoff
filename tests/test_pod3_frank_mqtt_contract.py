@@ -96,11 +96,76 @@ class ConversionAndCommandTests(unittest.TestCase):
                     contract.parse_command("pod_local", topic, payload)
 
 
+class LevelStepAndWaterTests(unittest.TestCase):
+    def test_level_step_commands_are_bounded_integers(self) -> None:
+        topics = contract.topic_map("pod_local")
+        for payload, expected in ((b"-10", -10), (b"0", 0), (b"7", 7)):
+            with self.subTest(payload=payload):
+                command = contract.parse_command(
+                    "pod_local",
+                    topics["left_command_level"],
+                    payload,
+                )
+                self.assertEqual(
+                    (command.kind, command.side, command.level),
+                    ("level", "left", expected),
+                )
+        for payload in (b"", b"11", b"-11", b"1.5", b"+3", b"07", b"x"):
+            with self.subTest(payload=payload):
+                with self.assertRaises(contract.FrankMqttContractError):
+                    contract.parse_command(
+                        "pod_local",
+                        topics["left_command_level"],
+                        payload,
+                    )
+
+    def test_level_step_state_tracks_the_stock_scale(self) -> None:
+        topics = contract.topic_map("pod_local")
+        messages = dict(contract.state_messages("pod_local", status()))
+        # target_level_left is -10 native, i.e. one stock step below zero.
+        self.assertEqual(messages[topics["left_level_step"]], b"-1")
+        self.assertEqual(messages[topics["right_level_step"]], b"2")
+
+    def test_water_state_is_a_device_wide_binary(self) -> None:
+        topics = contract.topic_map("pod_local")
+        ok = dict(contract.state_messages("pod_local", status()))
+        low = dict(
+            contract.state_messages(
+                "pod_local",
+                status(water_level_ok=False),
+            )
+        )
+        self.assertEqual(ok[topics["water_state"]], b"ok")
+        self.assertEqual(low[topics["water_state"]], b"low")
+        water = [
+            json.loads(payload)
+            for topic, payload in contract.discovery_messages("pod_local")
+            if "/binary_sensor/" in topic
+        ]
+        self.assertEqual(len(water), 1)
+        self.assertEqual(water[0]["device_class"], "problem")
+        self.assertEqual(water[0]["payload_on"], "low")
+        self.assertEqual(water[0]["payload_off"], "ok")
+
+    def test_number_entities_expose_the_stock_scale(self) -> None:
+        numbers = [
+            json.loads(payload)
+            for topic, payload in contract.discovery_messages("pod_local")
+            if "/number/" in topic
+        ]
+        self.assertEqual(len(numbers), 2)
+        for value in numbers:
+            self.assertEqual(value["min"], contract.MIN_LEVEL_STEP)
+            self.assertEqual(value["max"], contract.MAX_LEVEL_STEP)
+            self.assertEqual(value["step"], 1)
+            self.assertFalse(value["retain"])
+
+
 class DiscoveryAndStateTests(unittest.TestCase):
     def test_discovery_is_retained_contract_data_without_identity(self) -> None:
         messages = contract.discovery_messages("pod_local")
-        self.assertEqual(len(messages), 9)
-        self.assertEqual(len({topic for topic, _payload in messages}), 9)
+        self.assertEqual(len(messages), 12)
+        self.assertEqual(len({topic for topic, _payload in messages}), 12)
         switches = [
             json.loads(payload)
             for topic, payload in messages
@@ -123,7 +188,7 @@ class DiscoveryAndStateTests(unittest.TestCase):
             self.assertEqual(value["temperature_unit"], "F")
             self.assertEqual(value["min_temp"], 55.0)
             self.assertEqual(value["max_temp"], 110.0)
-            self.assertEqual(value["modes"], ["off", "heat", "cool"])
+            self.assertEqual(value["modes"], ["off", "auto"])
             self.assertIn("level-derived", value["name"])
             self.assertFalse(value["retain"])
             self.assertEqual(value["qos"], 1)
@@ -145,14 +210,15 @@ class DiscoveryAndStateTests(unittest.TestCase):
             messages[topics["left_current_temperature"]],
             b"79.75",
         )
-        self.assertEqual(messages[topics["left_mode"]], b"cool")
+        self.assertEqual(messages[topics["left_mode"]], b"auto")
         self.assertEqual(messages[topics["left_action"]], b"cooling")
         self.assertEqual(messages[topics["left_lease"]], b"30")
         self.assertEqual(messages[topics["right_mode"]], b"off")
+        self.assertEqual(messages[topics["water_state"]], b"ok")
         self.assertEqual(messages[topics["right_action"]], b"idle")
         self.assertEqual(messages[topics["left_fault"]], b"none")
         self.assertEqual(messages[topics["prime_state"]], b"off")
-        self.assertEqual(len(messages), 15)
+        self.assertEqual(len(messages), 18)
 
     def test_faults_are_fixed_slugs_and_never_raw_values(self) -> None:
         topics = contract.topic_map("pod_local")

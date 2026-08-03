@@ -21,6 +21,7 @@ from typing import Callable, Final
 from pod3_frank_control_ipc import ControlRequest
 from pod3_frank_local_control import Side
 from pod3_frank_mqtt_contract import (
+    LEVELS_PER_STEP,
     SIDES,
     Command,
     FrankMqttContractError,
@@ -59,7 +60,13 @@ PRIME_SPACING_SECONDS: Final = 5.0
 # excluded below mean actuator state is unknown and the service is about to
 # fail closed, so unavailability is the truthful presentation.
 SOFT_REJECTIONS: Final = frozenset(
-    {"prime-active", "rate-limited", "recovering", "thermal-active"}
+    {
+        "prime-active",
+        "prime-session-limit",
+        "rate-limited",
+        "recovering",
+        "thermal-active",
+    }
 )
 HARD_NATIVE_REJECTIONS: Final = frozenset(
     {"native-recovery-failed", "native-failed"}
@@ -189,12 +196,19 @@ class AdapterCoordinator:
         if command.kind == "mode":
             if command.mode == "off":
                 return self.stop_side(command.side)
-            # Heat/cool are deliberately non-actuating.  A fresh temperature
-            # command is required before any finite lease can begin.
+            # "auto" is deliberately non-actuating.  A fresh temperature
+            # or level command is required before any finite lease begins.
             return None
         if self._prime_desired:
             # Thermal targets are dropped while the owner primes; the
             # privileged service would reject them as prime-active anyway.
+            return None
+        if command.kind == "level":
+            # One stock-scale step is ten native levels; zero means off so
+            # the owner's slider can stop a side without the climate card.
+            if command.level == 0:
+                return self.stop_side(command.side)
+            self._pending[command.side] = command.level * LEVELS_PER_STEP
             return None
         self._pending[command.side] = command.level
         return None

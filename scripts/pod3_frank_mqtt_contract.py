@@ -29,8 +29,18 @@ NODE_ID_PATTERN: Final = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 TEMPERATURE_PATTERN: Final = re.compile(
     rb"^(?:[1-9][0-9]{1,2})(?:\.[0-9]{1,3})?$"
 )
-MODES: Final = ("off", "heat", "cool")
+# The device takes one signed setpoint that drives both heating and
+# cooling, so a mode is derived rather than commanded.  Publishing
+# off/auto keeps the Home Assistant surface honest; the action topic
+# still reports heating, cooling, or idle.
+MODES: Final = ("off", "auto")
 PRIME_MODES: Final = ("on", "off")
+# The stock application exposed a coarse integer scale; one step is ten
+# native levels.  The climate entity keeps the fine-grained surface.
+MIN_LEVEL_STEP: Final = -10
+MAX_LEVEL_STEP: Final = 10
+LEVELS_PER_STEP: Final = 10
+LEVEL_STEP_PATTERN: Final = re.compile(rb"^-?(?:[0-9]|10)$")
 
 
 class FrankMqttContractError(ValueError):
@@ -47,7 +57,7 @@ class Command:
         level: int | None = None,
         mode: str | None = None,
     ) -> None:
-        if kind not in {"mode", "prime", "temperature"}:
+        if kind not in {"level", "mode", "prime", "temperature"}:
             raise FrankMqttContractError("command kind or side is invalid")
         if kind == "prime":
             if side is not None or level is not None:
@@ -64,6 +74,13 @@ class Command:
             if (
                 type(level) is not int
                 or not MIN_LEVEL <= level <= MAX_LEVEL
+                or mode is not None
+            ):
+                raise FrankMqttContractError("command level is invalid")
+        elif kind == "level":
+            if (
+                type(level) is not int
+                or not MIN_LEVEL_STEP <= level <= MAX_LEVEL_STEP
                 or mode is not None
             ):
                 raise FrankMqttContractError("command level is invalid")
@@ -93,14 +110,21 @@ def topic_map(node_id: str) -> dict[str, str]:
         "availability": base + "/availability",
         "prime_command": base + "/prime/command",
         "prime_state": base + "/prime/state/active",
+        "water_state": base + "/state/water-level-ok",
     }
     for side in SIDES:
         prefix = base + "/" + side
         topics.update(
             {
                 "{}_command_mode".format(side): prefix + "/command/mode",
+                "{}_command_level".format(side): (
+                    prefix + "/command/level-step"
+                ),
                 "{}_command_temperature".format(side): (
                     prefix + "/command/temperature"
+                ),
+                "{}_level_step".format(side): (
+                    prefix + "/state/level-step"
                 ),
                 "{}_action".format(side): prefix + "/state/action",
                 "{}_current_temperature".format(side): (
@@ -129,7 +153,7 @@ def command_topics(node_id: str) -> frozenset[str]:
         | {
             topics["{}_command_{}".format(side, kind)]
             for side in SIDES
-            for kind in ("mode", "temperature")
+            for kind in ("level", "mode", "temperature")
         }
     )
 
@@ -193,6 +217,17 @@ def parse_command(node_id: str, topic: str, payload: bytes) -> Command:
             )
         return Command("prime", None, mode=prime_mode)
     for side in SIDES:
+        if topic == topics["{}_command_level".format(side)]:
+            if (
+                not 1 <= len(payload) <= MAX_COMMAND_PAYLOAD_BYTES
+                or LEVEL_STEP_PATTERN.fullmatch(payload) is None
+            ):
+                raise FrankMqttContractError("level-step payload is invalid")
+            return Command(
+                "level",
+                side,
+                int(payload.decode("ascii"), 10),
+            )
         if topic == topics["{}_command_temperature".format(side)]:
             return Command(
                 "temperature",
@@ -289,6 +324,32 @@ def discovery_messages(node_id: str) -> tuple[tuple[str, bytes], ...]:
             _canonical_json(prime_switch),
         )
     )
+    water_unique = "eight_local_{}_water".format(node)
+    water_sensor = {
+        "availability_topic": topics["availability"],
+        "device": device,
+        "device_class": "problem",
+        "enabled_by_default": True,
+        "name": "Water level",
+        "object_id": water_unique,
+        "origin": origin,
+        "payload_available": "online",
+        "payload_not_available": "offline",
+        "payload_off": "ok",
+        "payload_on": "low",
+        "qos": 1,
+        "state_topic": topics["water_state"],
+        "unique_id": water_unique,
+    }
+    result.append(
+        (
+            "{}/binary_sensor/{}/config".format(
+                DISCOVERY_PREFIX,
+                water_unique,
+            ),
+            _canonical_json(water_sensor),
+        )
+    )
     for side in SIDES:
         title = side.capitalize()
         entity_base = "eight_local_{}_{}".format(node, side)
@@ -380,6 +441,33 @@ def discovery_messages(node_id: str) -> tuple[tuple[str, bytes], ...]:
                     _canonical_json(sensor),
                 )
             )
+        step_unique = "{}_level_step".format(entity_base)
+        step_number = {
+            "availability_topic": topics["availability"],
+            "command_topic": topics["{}_command_level".format(side)],
+            "device": device,
+            "enabled_by_default": True,
+            "icon": "mdi:thermometer-lines",
+            "max": MAX_LEVEL_STEP,
+            "min": MIN_LEVEL_STEP,
+            "mode": "slider",
+            "name": "{} level step".format(title),
+            "object_id": step_unique,
+            "origin": origin,
+            "payload_available": "online",
+            "payload_not_available": "offline",
+            "qos": 1,
+            "retain": False,
+            "state_topic": topics["{}_level_step".format(side)],
+            "step": 1,
+            "unique_id": step_unique,
+        }
+        result.append(
+            (
+                "{}/number/{}/config".format(DISCOVERY_PREFIX, step_unique),
+                _canonical_json(step_number),
+            )
+        )
     return tuple(result)
 
 
@@ -404,7 +492,11 @@ def state_messages(
         (
             topics["prime_state"],
             b"on" if status.get("priming") is True else b"off",
-        )
+        ),
+        (
+            topics["water_state"],
+            b"ok" if status.get("water_level_ok") is True else b"low",
+        ),
     ]
     for side in SIDES:
         current = status["current_level_{}".format(side)]
@@ -430,18 +522,33 @@ def state_messages(
         if remaining == 0:
             mode = b"off"
             action = b"idle"
-        elif target < 0:
-            mode = b"cool"
-            action = b"cooling"
         else:
-            mode = b"heat"
-            action = b"heating" if target > 0 else b"idle"
+            # One signed setpoint drives both directions, so the published
+            # mode is simply "auto" while a lease is active; the action
+            # still distinguishes heating, cooling, and idle.
+            mode = b"auto"
+            if target < 0:
+                action = b"cooling"
+            else:
+                action = b"heating" if target > 0 else b"idle"
         values = {
             "action": action,
             "current_temperature": level_to_effective_f(current),
             "fault": fault,
             "lease": str(remaining).encode("ascii"),
             "level": str(current).encode("ascii"),
+            "level_step": str(
+                max(
+                    MIN_LEVEL_STEP,
+                    min(
+                        MAX_LEVEL_STEP,
+                        int(
+                            Decimal(target)
+                            / Decimal(LEVELS_PER_STEP)
+                        ),
+                    ),
+                )
+            ).encode("ascii"),
             "mode": mode,
             "target_temperature": level_to_effective_f(target),
         }

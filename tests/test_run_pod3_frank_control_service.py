@@ -80,6 +80,14 @@ class FakeWriter:
         return self.current
 
 
+class MutableClock:
+    def __init__(self, value: int = 0) -> None:
+        self.value = value
+
+    def __call__(self) -> int:
+        return self.value
+
+
 class FakeManager:
     def __init__(self, events):
         self.events = events
@@ -717,6 +725,66 @@ class OwnedPrimeCoordinatorTests(unittest.TestCase):
         with self.assertRaises(service.FrankControlServiceError):
             coordinator.handle(ipc.ControlRequest("prime"))
         self.assertEqual(writer.current.state, state.UNCERTAIN)
+
+    def _primed_session(self):
+        """A prime session held open by renewals, as the adapter does."""
+
+        events = []
+        manager = FakeManager(events)
+        writer = FakeWriter(events)
+        clock = MutableClock(10000)
+        coordinator = service.ControlCoordinator(
+            manager,
+            writer,
+            monotonic_ms=clock,
+        )
+        events.clear()
+        coordinator.handle(ipc.ControlRequest("prime"))
+        manager.status_result = make_status(priming=True)
+        manager.stop_all_result = make_status()
+        return coordinator, manager, writer, events, clock
+
+    def _renew_until(self, coordinator, clock, elapsed_ms):
+        step = ipc.PRIME_LIVENESS_SECONDS * 1000 // 2
+        target = clock.value + elapsed_ms
+        while clock.value + step < target:
+            clock.value += step
+            coordinator.handle(ipc.ControlRequest("prime"))
+
+    def test_session_cap_stops_prime_and_requires_a_new_action(self) -> None:
+        coordinator, _manager, writer, events, clock = self._primed_session()
+        cap_ms = ipc.PRIME_SESSION_MAX_SECONDS * 1000
+        self._renew_until(coordinator, clock, cap_ms)
+        events.clear()
+        clock.value += ipc.PRIME_LIVENESS_SECONDS * 1000 // 2
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(busy.exception.token, "prime-session-limit")
+        # The cap performs a real stop and lands the watchdog record idle.
+        self.assertIn(("stop-all",), events)
+        self.assertEqual(writer.current.state, state.IDLE)
+
+    def test_cooldown_blocks_immediate_restart_after_the_cap(self) -> None:
+        coordinator, _manager, _writer, _events, clock = (
+            self._primed_session()
+        )
+        self._renew_until(
+            coordinator,
+            clock,
+            ipc.PRIME_SESSION_MAX_SECONDS * 1000,
+        )
+        clock.value += ipc.PRIME_LIVENESS_SECONDS * 1000 // 2
+        with self.assertRaises(service.FrankControlBusy):
+            coordinator.handle(ipc.ControlRequest("prime"))
+        # Still inside the cooldown: a renewal in flight cannot restart it.
+        clock.value += ipc.PRIME_COOLDOWN_SECONDS * 1000 // 2
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertEqual(busy.exception.token, "prime-session-limit")
+        # After the cooldown a fresh owner action starts a new session.
+        clock.value += ipc.PRIME_COOLDOWN_SECONDS * 1000
+        status = coordinator.handle(ipc.ControlRequest("prime"))
+        self.assertTrue(status.priming)
 
     def test_prime_failure_classification_reaches_the_client(self) -> None:
         coordinator, manager, _writer, _events = self._coordinator(

@@ -17,6 +17,12 @@
    "access": "read",
    "role": "command",
    "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/left/command/level-step"
+  },
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
    "topic": "eight_sleep/pod3_local/v1/control/left/command/mode"
   },
   {
@@ -30,6 +36,12 @@
    "role": "command",
    "subscribe_qos": 1,
    "topic": "eight_sleep/pod3_local/v1/control/prime/command"
+  },
+  {
+   "access": "read",
+   "role": "command",
+   "subscribe_qos": 1,
+   "topic": "eight_sleep/pod3_local/v1/control/right/command/level-step"
   },
   {
    "access": "read",
@@ -77,6 +89,13 @@
    "retain": false,
    "role": "state",
    "topic": "eight_sleep/pod3_local/v1/control/left/state/lease-remaining-seconds"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/left/state/level-step"
   },
   {
    "access": "write",
@@ -139,6 +158,13 @@
    "publish_qos": 0,
    "retain": false,
    "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/right/state/level-step"
+  },
+  {
+   "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
    "topic": "eight_sleep/pod3_local/v1/control/right/state/mode"
   },
   {
@@ -157,6 +183,20 @@
   },
   {
    "access": "write",
+   "publish_qos": 0,
+   "retain": false,
+   "role": "state",
+   "topic": "eight_sleep/pod3_local/v1/control/state/water-level-ok"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/binary_sensor/eight_local_pod3_local_water/config"
+  },
+  {
+   "access": "write",
    "publish_qos": 1,
    "retain": true,
    "role": "discovery",
@@ -168,6 +208,20 @@
    "retain": true,
    "role": "discovery",
    "topic": "homeassistant/climate/eight_local_pod3_local_right_climate/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/number/eight_local_pod3_local_left_level_step/config"
+  },
+  {
+   "access": "write",
+   "publish_qos": 1,
+   "retain": true,
+   "role": "discovery",
+   "topic": "homeassistant/number/eight_local_pod3_local_right_level_step/config"
   },
   {
    "access": "write",

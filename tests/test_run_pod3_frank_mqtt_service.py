@@ -259,13 +259,39 @@ class CoordinatorTests(unittest.TestCase):
         coordinator.process_due()
         self.assertTrue(control.priming)
 
-    def test_heat_cool_mode_never_acts_and_off_confirms_stop(self) -> None:
+    def test_level_step_commands_map_to_native_levels(self) -> None:
+        coordinator, control, _clock = self.make()
+        coordinator.admit_command(contract.Command("level", "left", 3))
+        coordinator.process_due()
+        sets = [item for item in control.calls if item.operation == "set"]
+        self.assertEqual((sets[-1].side.value, sets[-1].level), ("left", 30))
+
+    def test_zero_level_step_stops_the_side(self) -> None:
+        coordinator, control, _clock = self.make()
+        coordinator.admit_command(contract.Command("level", "left", -4))
+        coordinator.process_due()
+        coordinator.admit_command(contract.Command("level", "left", 0))
+        self.assertEqual(
+            [item.operation for item in control.calls][-1],
+            "stop",
+        )
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_prime_session_limit_is_terminal_for_the_switch(self) -> None:
+        coordinator, control, _clock = self.make()
+        coordinator.admit_command(contract.Command("prime", None, mode="on"))
+        control.reject_with = "prime-session-limit"
+        coordinator.process_due()
+        self.assertFalse(coordinator.prime_expected)
+        self.assertFalse(coordinator.has_renewal_intent)
+
+    def test_auto_mode_never_acts_and_off_confirms_stop(self) -> None:
         coordinator, control, _clock = self.make()
         coordinator.admit_command(
-            contract.Command("mode", "left", mode="heat")
+            contract.Command("mode", "left", mode="auto")
         )
         coordinator.admit_command(
-            contract.Command("mode", "left", mode="cool")
+            contract.Command("mode", "left", mode="auto")
         )
         self.assertEqual(control.calls, [])
         coordinator.admit_command(

@@ -38,6 +38,14 @@ MINIMUM_PRIME_INTERVAL_SECONDS: Final = 5
 # accepted prime request extends this liveness deadline, and if renewals
 # stop for any reason the service fails closed toward the watchdog/e-stop.
 PRIME_LIVENESS_SECONDS: Final = 25
+# A renewal-leased prime would otherwise run for as long as the owner's
+# switch stays on.  One session is additionally capped and the cap is
+# NOT renewable: reaching it stops prime and requires a fresh owner
+# action after a cooldown that outlasts any in-flight renewal.  Frank's
+# own prime routine may finish sooner; this is the only bound this
+# stack can guarantee.
+PRIME_SESSION_MAX_SECONDS: Final = 3600
+PRIME_COOLDOWN_SECONDS: Final = 60
 # The uncertain-state watchdog deadline must exceed the privileged service's
 # worst-case native envelope for one request or the watchdog e-stops the
 # stack while a legitimate operation or its internal recovery is still in
@@ -77,6 +85,7 @@ ERRORS: Final = frozenset(
         "rate-limited",
         "recovering",
         "prime-active",
+        "prime-session-limit",
         "thermal-active",
         "native-prime-start-timeout",
         "native-prime-start-closed",
