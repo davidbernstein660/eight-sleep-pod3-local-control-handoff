@@ -455,3 +455,51 @@ it is not yet proven; the stabilize-and-return confirmation runs after
 this deployment.  Until then the level-derived current temperature
 renders -100 as 55 °F, which is misleading while a side is idle and must
 not be presented as a measurement.
+
+## Off-Path Teardown Repair 2026-08-03
+
+The owner reported that turning a side off reliably blanked every entity
+for ten to fifteen seconds.  Home Assistant recorder evidence confirmed
+the signature at least six times: a command, then full unavailability
+with the resulting off state never publishing first, then recovery
+restoring everything off.
+
+Cause: `stop_side` was the only control operation without the bounded
+confirmation settle that `set_side_level`, `renew_side_level`,
+`stop_all`, and `begin_prime` all perform.  It read status once, and this
+firmware's status document lags an accepted command, so a stop that had
+in fact succeeded raised a control error.  That error class was fatal in
+the request loop, so the privileged service exited, the control socket
+disappeared, every entity went unavailable, and systemd restarted the
+bridge ten seconds later into supervised recovery.
+
+`stop_side` is also the recovery primitive inside `set_side_level` and
+`renew_side_level`, so the same missing settle could convert an
+otherwise recoverable set failure into an unconfirmed recovery — which
+explains an outage observed seconds after an ordinary arm with no stop
+involved.
+
+Repairs:
+
+1. `stop_side` performs the same bounded settle as every other control
+   operation.
+2. A failed stop is now judged by re-reading the actuator state.  If the
+   side is confirmed stopped the client receives the fixed token
+   `native-stop-confirmed` and the service continues normally; the
+   watchdog record lands idle.
+3. An unconfirmed failure — from any operation, and from the status poll
+   discovering an active state this process cannot account for — now
+   enters supervised recovery **in place** instead of exiting.  The
+   process keeps its socket, requests answer `recovering`, the loop
+   retries a confirmed stop-all on its fixed backoff, and the same
+   bounded recovery deadline still hands the session to the independent
+   watchdog if reconciliation never succeeds.  Failing closed no longer
+   requires losing the process.
+
+Timeline correction for the Home Assistant side: the two long windows
+reported as stacked crash-restart cycles (about 138 s and 107 s) align
+exactly with two authorized update transactions completing on this host,
+which stop the custom stack and wait for the owner to power-cycle.  They
+were deployments, not consecutive crashes.  The unexplained
+restart-shaped fingerprint recorded shortly afterwards is the same
+event's stack return.

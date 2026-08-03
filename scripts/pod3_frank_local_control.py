@@ -768,6 +768,16 @@ class FrankController:
             # lost. Confirm over the provider's current/fresh connection.
             send_error = error
         status = self.status()
+        # Frank's status document lags an accepted command, so a single
+        # early read can still show the previous countdown.  This is the
+        # same bounded settle every other control operation performs; its
+        # absence here turned ordinary stops — and the recovery stop inside
+        # a failed set — into unconfirmable failures.
+        settles_left = CONFIRM_SETTLE_ATTEMPTS
+        while status.seconds_remaining(side) != 0 and settles_left > 0:
+            settles_left -= 1
+            self._wait(CONFIRM_SETTLE_WAIT_SECONDS)
+            status = self.status()
         if status.seconds_remaining(side) != 0:
             if send_error is not None:
                 raise FrankControlError(

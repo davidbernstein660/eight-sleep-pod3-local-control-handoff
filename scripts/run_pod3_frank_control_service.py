@@ -414,6 +414,64 @@ class ControlCoordinator:
     def recovering(self) -> bool:
         return self._recovering
 
+    def enter_recovery(self) -> None:
+        """Fail closed into supervised recovery instead of exiting.
+
+        Losing the process drops the control socket, blanks every Home
+        Assistant entity, and costs a systemd restart before anything tries
+        to stop the Pod again.  Entering recovery reconciles in place: the
+        uncertain record is re-armed for the bounded recovery window,
+        requests answer ``recovering``, and the loop retries a confirmed
+        stop-all.  The independent watchdog still bounds the window.
+        """
+
+        if self._recovering:
+            return
+        self._recovering = True
+        self._active_deadline_ms = 0
+        self._prime_deadline_ms = 0
+        self._prime_session_start_ms = 0
+        self._begin_uncertain(
+            self._monotonic_ms(),
+            deadline_seconds=RECOVERY_DEADLINE_SECONDS,
+        )
+
+    def _classify_stop_failure(
+        self,
+        error: BaseException,
+        side: Side | None,
+    ) -> FrankControlNativeFailure:
+        """Judge a failed stop by re-reading the actuator state."""
+
+        try:
+            status = self._manager.status()
+        except (
+            FrankControlError,
+            FrankProtocolError,
+            FrankTransportError,
+        ):
+            return FrankControlNativeFailure("native-failed", recovered=False)
+        stopped = not status.priming and (
+            status.seconds_remaining_left == 0
+            and status.seconds_remaining_right == 0
+            if side is None
+            else status.seconds_remaining(side) == 0
+        )
+        if stopped:
+            # The stop actually took effect; only its confirmation was
+            # late.  Report it as a bounded, already-recovered failure.
+            self._record_confirmed(
+                status,
+                now=self._monotonic_ms(),
+                new_client_lease=False,
+            )
+            return FrankControlNativeFailure(
+                "native-stop-confirmed",
+                recovered=True,
+            )
+        del error
+        return FrankControlNativeFailure("native-failed", recovered=False)
+
     def recover(self) -> FrankStatus | None:
         """Attempt one reconciliation of an inherited non-safe state.
 
@@ -715,17 +773,20 @@ class ControlCoordinator:
             if prime_owned
             else OPERATION_DEADLINE_SECONDS
         )
-        if request.operation == "stop":
+        if request.operation in {"stop", "stop-all"}:
             self._begin_uncertain(now, deadline_seconds=stop_deadline)
-            status = self._manager.stop_side(request.side)
-            return self._record_confirmed(
-                status,
-                now=self._monotonic_ms(),
-                new_client_lease=False,
-            )
-        if request.operation == "stop-all":
-            self._begin_uncertain(now, deadline_seconds=stop_deadline)
-            status = self._manager.stop_all()
+            side = request.side if request.operation == "stop" else None
+            try:
+                if side is None:
+                    status = self._manager.stop_all()
+                else:
+                    status = self._manager.stop_side(side)
+            except (
+                FrankControlError,
+                FrankProtocolError,
+                FrankTransportError,
+            ) as error:
+                raise self._classify_stop_failure(error, side) from error
             return self._record_confirmed(
                 status,
                 now=self._monotonic_ms(),
@@ -888,10 +949,12 @@ def _run_control_loop(
                         request.operation,
                     )
                     if not failure.recovered:
-                        # Actuator state is unknown: keep the uncertain
-                        # watchdog record and fail closed toward the
-                        # independent e-stop boundary.
-                        raise
+                        # Actuator state is unknown.  Fail closed in place:
+                        # supervised recovery keeps trying a confirmed stop
+                        # under the same watchdog bound, without dropping
+                        # the socket and blanking every entity.
+                        coordinator.enter_recovery()
+                        continue
                     # The side was positively confirmed stopped.  One
                     # ordinary poll settles the watchdog record from the
                     # confirmed status; if even that fails the service
@@ -916,7 +979,8 @@ def _run_control_loop(
                         encode_error("native-failed"),
                         request.operation,
                     )
-                    raise
+                    coordinator.enter_recovery()
+                    continue
                 else:
                     publish_status(status, None)
                     _safe_send(
@@ -947,6 +1011,13 @@ def _run_control_loop(
         next_poll_ms = now + STATUS_POLL_SECONDS * 1000
         try:
             status = coordinator.poll()
+        except FrankControlServiceError:
+            # An active state this process cannot account for — for example
+            # a residual lease after a restart — is reconciled by supervised
+            # recovery rather than by exiting.
+            _log_bounded("FRANK_CONTROL_RECOVERY", "entered")
+            coordinator.enter_recovery()
+            continue
         except (FrankProtocolError, FrankTransportError) as error:
             if coordinator.watchdog_state not in SAFE_STATES:
                 current = coordinator._writer.current

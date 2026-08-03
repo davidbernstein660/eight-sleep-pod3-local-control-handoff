@@ -117,6 +117,7 @@ ERRORS: Final = frozenset(
         "native-confirm-mismatch-level",
         "native-recovery-failed",
         "native-failed",
+        "native-stop-confirmed",
     }
 )
 

@@ -956,11 +956,15 @@ class ControlLoopFailureContainmentTests(unittest.TestCase):
         events = []
         manager = FakeManager(events)
         writer = FakeWriter(events)
-        values = iter(clock_values)
+        if callable(clock_values):
+            clock = clock_values
+        else:
+            values = iter(clock_values)
+            clock = lambda: next(values)  # noqa: E731
         coordinator = service.ControlCoordinator(
             manager,
             writer,
-            monotonic_ms=lambda: next(values),
+            monotonic_ms=clock,
         )
         events.clear()
         stop_event = threading.Event()
@@ -1034,55 +1038,95 @@ class ControlLoopFailureContainmentTests(unittest.TestCase):
             errors.getvalue(),
         )
 
-    def test_unconfirmed_recovery_answers_then_fails_closed(self) -> None:
+    def test_unconfirmed_recovery_enters_supervised_recovery(self) -> None:
         connection = FakeConnection()
-        request = ipc.ControlRequest(
-            "set",
-            side=control.Side.LEFT,
-            level=1,
-        )
+        request = ipc.ControlRequest("set", side=control.Side.LEFT, level=1)
         manager, writer, coordinator, listener, stop_event, published = (
-            self._loop([(connection, request)], (1000,))
+            self._loop([(connection, request)], MutableClock(1000))
         )
         manager.set_error = control.FrankRecoveryUnconfirmedError("x")
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
-            with self.assertRaises(service.FrankControlNativeFailure):
-                self._run(listener, coordinator, stop_event, published)
+            # No exception escapes: the process stays up and reconciles.
+            self._run(listener, coordinator, stop_event, published)
         self.assertEqual(
             connection.sent,
             [ipc.encode_error("native-recovery-failed")],
         )
         self.assertTrue(connection.closed)
-        self.assertEqual(writer.current.state, state.UNCERTAIN)
         self.assertIn(
             "FRANK_CONTROL_NATIVE_RECOVERY=unconfirmed",
             errors.getvalue(),
         )
+        self.assertIn("FRANK_CONTROL_RECOVERY=confirmed", errors.getvalue())
+        self.assertFalse(coordinator.recovering)
+        self.assertEqual(writer.current.state, state.IDLE)
 
-    def test_non_set_native_failure_answers_bounded_then_fails_closed(
-        self,
-    ) -> None:
+    def test_unconfirmable_recovery_stays_bounded_and_rejects(self) -> None:
+        connection = FakeConnection()
+        request = ipc.ControlRequest("set", side=control.Side.LEFT, level=1)
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], MutableClock(1000))
+        )
+        manager.set_error = control.FrankRecoveryUnconfirmedError("x")
+
+        def failing_stop_all():
+            raise control.FrankTransportError("x", reason="timeout")
+
+        manager.stop_all = failing_stop_all
+        with contextlib.redirect_stderr(io.StringIO()):
+            self._run(listener, coordinator, stop_event, published)
+        self.assertTrue(coordinator.recovering)
+        self.assertEqual(writer.current.state, state.UNCERTAIN)
+        with self.assertRaises(service.FrankControlBusy) as busy:
+            coordinator.handle(ipc.ControlRequest("status"))
+        self.assertEqual(busy.exception.token, "recovering")
+
+    def test_unconfirmable_stop_recovers_in_place(self) -> None:
         connection = FakeConnection()
         request = ipc.ControlRequest("stop-all")
         manager, writer, coordinator, listener, stop_event, published = (
-            self._loop([(connection, request)], (1000,))
+            self._loop([(connection, request)], MutableClock(1000))
         )
 
         def failing_stop_all():
             raise control.FrankTransportError("x", reason="timeout")
 
         manager.stop_all = failing_stop_all
-        errors = io.StringIO()
-        with contextlib.redirect_stderr(errors):
-            with self.assertRaises(control.FrankTransportError):
-                self._run(listener, coordinator, stop_event, published)
+        manager.status_result = make_status(left=30, target_left=-1)
+        with contextlib.redirect_stderr(io.StringIO()):
+            # The process survives rather than exiting and dropping the
+            # socket that every Home Assistant entity depends on.
+            self._run(listener, coordinator, stop_event, published)
         self.assertEqual(
             connection.sent,
             [ipc.encode_error("native-failed")],
         )
         self.assertTrue(connection.closed)
+        self.assertTrue(coordinator.recovering)
         self.assertEqual(writer.current.state, state.UNCERTAIN)
+
+    def test_late_confirmed_stop_is_reported_without_recovery(self) -> None:
+        connection = FakeConnection()
+        request = ipc.ControlRequest("stop", side=control.Side.LEFT)
+        manager, writer, coordinator, listener, stop_event, published = (
+            self._loop([(connection, request)], MutableClock(1000))
+        )
+
+        def late_stop_side(_side):
+            raise control.FrankControlError("left did not report stopped")
+
+        manager.stop_side = late_stop_side
+        manager.status_result = make_status()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self._run(listener, coordinator, stop_event, published)
+        # The stop did take effect; only its confirmation was late.
+        self.assertEqual(
+            connection.sent,
+            [ipc.encode_error("native-stop-confirmed")],
+        )
+        self.assertFalse(coordinator.recovering)
+        self.assertEqual(writer.current.state, state.IDLE)
 
 
 class ControlServiceBoundaryTests(unittest.TestCase):

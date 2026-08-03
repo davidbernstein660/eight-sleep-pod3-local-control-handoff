@@ -35,11 +35,11 @@ REPOSITORY_ROOT: Final = pathlib.Path(__file__).resolve().parents[1]
 SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
-SSH_BOUNDARY_SOURCE_SHA256: Final = "175d57d16e9af58b4cab9294e88c3a98b441e85cd53d13cfa4ece19695a0790e"
+SSH_BOUNDARY_SOURCE_SHA256: Final = "24ca4a30622e32e337cfbdaa99cf2832b9647471e03d6f668147e523d8d5d325"
 TRANSACTION_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/update_pod3_frank_control_once.py"
 )
-TRANSACTION_SHA256: Final = "d25b8b7151ec297e3c8f63e3a9ff2c2b9997efa6dbbcffd12b3b4158637c87a0"
+TRANSACTION_SHA256: Final = "6f0e5c81e31401380e4ffe67061168f5c9ee08d14bb42214f7f5898dc1c8e62e"
 
 REMOTE_STAGE: Final = "/run/eight-local-control-update-stage"
 REMOTE_TRANSACTION: Final = "/run/eight-local-control-update-once.py"

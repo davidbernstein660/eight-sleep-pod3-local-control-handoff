@@ -235,10 +235,13 @@ class ExpiryProbeTests(unittest.TestCase):
         for token in sorted(ipc.ERRORS):
             if not token.startswith("native-"):
                 continue
-            if token.startswith("native-prime-"):
-                # The expiry probe never requests prime, so prime-stage
-                # tokens cannot reach it; an unexpected one still maps to
-                # the bounded lease-not-confirmed fallback.
+            if token.startswith("native-prime-") or token.startswith(
+                "native-stop-"
+            ):
+                # The expiry probe issues neither a prime nor a bare stop
+                # during its set, so those tokens cannot answer one; an
+                # unexpected one still maps to the bounded
+                # lease-not-confirmed fallback.
                 continue
             with self.subTest(token=token):
                 self.assertIn(

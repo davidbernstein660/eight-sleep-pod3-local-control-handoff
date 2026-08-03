@@ -28,7 +28,7 @@ REPOSITORY_ROOT: Final = pathlib.Path(__file__).resolve().parents[1]
 SSH_BOUNDARY_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/run_pod3_frank_installed_command14_once.py"
 )
-SSH_BOUNDARY_SOURCE_SHA256: Final = "175d57d16e9af58b4cab9294e88c3a98b441e85cd53d13cfa4ece19695a0790e"
+SSH_BOUNDARY_SOURCE_SHA256: Final = "24ca4a30622e32e337cfbdaa99cf2832b9647471e03d6f668147e523d8d5d325"
 CLASSIFIER_SOURCE: Final = (
     REPOSITORY_ROOT / "scripts/classify_pod3_frank_update_evidence_once.py"
 )

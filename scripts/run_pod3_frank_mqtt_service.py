@@ -62,6 +62,7 @@ PRIME_SPACING_SECONDS: Final = 5.0
 SOFT_REJECTIONS: Final = frozenset(
     {
         "prime-active",
+        "native-stop-confirmed",
         "prime-session-limit",
         "rate-limited",
         "recovering",
