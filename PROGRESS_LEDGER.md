@@ -1,11 +1,10 @@
 # Progress Ledger
 
-Current phase: release-1 control COMPLETE — thermal, owned prime, and
-supervised recovery all deployed and field-validated; Pod off; no Pod
-authority.
-Next completion target: owner-paced loop purging from HA, then routine
-use; independent review of the post-commissioning commit series remains
-available on request.
+Current phase: release 1 COMPLETE and in routine daily use at deployed
+commit `d61e218`; no pending agent work and no standing Pod authority.
+Next completion target: none scheduled. Open investigations and deferred
+features are listed in `START_HERE.md`; procedure is in
+`docs/operations-runbook.md`.
 
 The two status lines above are updated in place. Entries below are
 append-only and record completed gates or phases; they reference the owner

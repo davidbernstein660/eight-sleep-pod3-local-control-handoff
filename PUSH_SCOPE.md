@@ -9,7 +9,11 @@ Include:
   and decoded protocol evidence without raw photos or device secrets.
 - Sanitized measurement procedures, corrected sweep results, and capture
   tooling without raw serial captures.
-- Handoff README, primary `START_HERE.md` resume guide, pause status, and physical next-step checklist.
+- Handoff README, primary `START_HERE.md` resume guide, pause status, and
+  physical next-step checklist.
+- `docs/operations-runbook.md`. It records procedure, fixed output
+  vocabulary, and protected file paths only; it contains no credential,
+  key material, broker address, or device identity.
 - The sanitized telemetry-only MQTT contract, cross-repository valid/invalid
   payload fixtures, host-only contract tests, and review packets. They
   contain no broker address, credential, hardware identity, raw UART frame,

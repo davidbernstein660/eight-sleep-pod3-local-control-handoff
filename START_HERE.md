@@ -8,276 +8,128 @@ that measurement.
 
 # Start Here
 
-## Current State — 2026-08-01
+## Current State — 2026-08-03
 
-- The selected hybrid path is stock Frank connecting to the owner bridge at
-  `/run/eight-local/dac.sock`, followed by a separate unprivileged MQTT
-  process and native Home Assistant discovery. Stock Frank remains the sole
-  long-running UART owner.
-- The target namespace probe passed. Historical target evidence says the four
-  custom units, five helpers, and preceding protocol core are installed; the
-  units are stopped and the enable marker is absent. Reconfirm this only as
-  part of a separately reviewed live transaction.
-- The bridge-only diagnostic proved target Python lacks `dataclasses`.
-  Commit `be40028` removed that dependency and `decimal`; its historical
-  checkpoint was 558 tests and a 306-entry manifest. A later no-change target
-  probe proved `enum` and `threading` import.
-- Offline capture-reproducibility gate 1 passed independent review at
-  `5c64c2a`. The reviewer repeated 50 focused runs both idle and under load,
-  five 577-test full-suite runs, the 310-entry manifest check, and proved the
-  deterministic tests fail symmetrically against the old scripts. Follow-up
-  `af16c5e` records the racing-owner input-discard trade, corrects owner-gate
-  metadata, and makes the six-path manual-termios quarantine self-maintaining.
-- The reviewed systemd verifier at `6d94bea` defaults to a checked-in, non-Pod
-  fixture containing the generic target set from Debian systemd 247. It
-  fails with status 2 if that fixture is absent and passed independent
-  verification and fault injection. The then-current five candidate units
-  have no
-  `[Install]` section and all explicit dependencies
-  stay in their closed `eight-local-frank-*` subgraph. This generic check does
-  not prove absence of a Pod-specific unit-name collision or external live
-  enablement link; check those read-only during a later authorized live
-  preflight.
-- The reviewed command-14 path replaces nine static installed-runner assertions
-  with an executable transaction/staging harness and adds fresh sequence/time
-  status fields plus bounded identity-free bridge failure classes.
-  Independent review passed gates 2 and 4–10 at `0504892` and identified a
-  gate-3 signal defect. Follow-up `6b81c56` gives the staging layer explicit
-  129/130/143 outcomes and terminates and reaps its owned transaction group.
-  Targeted independent fault injection passed all three signals by direct-PID
-  and process-group delivery with complete cleanup and no survivors. Gates
-  2–10 and 13 therefore passed review at `6b81c56`; together with the earlier
-  reviewed work, all 13 offline exit gates are satisfied.
-- The first authorized command-14 transaction ran once from merged
-  `b2ce1ae`. The read-only live preflight excluded candidate unit-name
-  collisions and external enablement links, and the cold power-cycle was
-  completed. The transaction reached `first-status`, proving all four custom
-  units passed their required readiness gates and Frank started under the
-  custom stack. It then failed closed because no fresh inactive command-14
-  status passed the 30-second acceptance loop. Stop, marker/stage cleanup,
-  and protected bounded evidence retention all passed; the runtime-boundary
-  `/dev/i2c-1` check was not reached. No retry ran, and the owner confirmed
-  the Pod fully powered off.
-- Result recording commit `f741194` received independent review PASS. The
-  reviewer correctly noted that a four-key unavailable status is one possible
-  rejected document shape. That run's actual status file was volatile `/run`
-  state and was not retained, so its shape cannot be recovered honestly. The
-  new offline classifier candidate reports `status-shape=not-retained`, fixed
-  counts of only the bridge's six reviewed failure tokens, and an explicit
-  `indeterminate` when none occur. Its host wrapper permits only the ten-line
-  validated classifier result to cross SSH; raw evidence never leaves the
-  Pod.
-- The classifier and host owner at `3df372f` received independent review
-  PASS. The reviewer reproduced 21 focused tests, the 624-test full suite,
-  the 388-entry manifest, and the systemd verifier, then rejected fourteen
-  adversarial summaries. The six counts form an accepted bounded outward
-  channel. `indeterminate` means only that no recognized token survived in
-  the retained bounded file; it neither proves another cause nor authorizes
-  raw retrieval or retry.
-- The owner authorized exactly one powered classifier execution from merged
-  `8a1e1a6`. SSH and the classifier both succeeded. The validated result was
-  `protocol`: one retained
-  `FrankProtocolError:command14-protocol-invalid` poll token and zero counts
-  in the other five categories. No raw evidence crossed SSH, no retry ran,
-  and the owner powered the Pod off. This localizes the failed transaction
-  to strict command-14 response validation but does not identify the failed
-  check or justify relaxing it.
-- The offline diagnostic candidate now preserves every strict parser
-  decision while mapping each rejection to one of eighteen fixed,
-  identity-free reasons. A fresh unavailable status may carry only one
-  protocol reason or `transport-failed`; the transaction accepts only that
-  closed set and emits one same-run `RESPONSE_DIAGNOSTIC`. Success requires
-  `none`. The retired monolithic commissioning runner's unreachable
-  implementation was also removed after its stale pins broke the full suite.
-  Independent review returned PASS at `fffa3cc` and recommended two cheap
-  regression guards. Follow-up `d6aa709` ties the shell reason literal to the
-  core reason set and enforces Python 3.9 grammar plus deferred annotations
-  for both target-executed Python sources. Targeted review mutation-tested
-  all six adverse cases and returned PASS. No live authority is granted.
-- The owner authorized one transaction from merged `45dd6ab`. A first local
-  invocation omitted the SSH agent socket and failed before SSH or activation;
-  the reviewed invocation then ran once. It again reached `first-status` and
-  failed closed, now with the exact diagnostic
-  `protocol-response-line-count`. Stop, evidence retention, marker/staging
-  cleanup, and final owner power-off passed; no I2C check or retry ran. The
-  narrow offline candidate accepts exactly one leading framing LF and leaves
-  all field, key, range, line-count, and privacy gates intact. Deterministic
-  consecutive-response coverage reproduces the old failure and passes the
-  candidate. Independent review passed and it was merged at `2e7ceea`.
-  The authorized validation transaction still returned
-  `protocol-response-line-count`; teardown passed and the owner powered off.
-  The next candidate divided that one broad reason into high line count,
-  leading blank, trailing blank, or interior blank without changing parser
-  acceptance. Independent review at `f740a25` differential-tested 337
-  payloads with zero acceptance mismatches and returned PASS. Source-level
-  frame-reader analysis then ruled out all three empty-line categories for a
-  returned live payload after the merged one-LF normalization, establishing
-  that the repeated live rejection crossed the sixteen-line ceiling. The
-  bounded-extension candidate raises that ceiling to 64, requires and
-  strictly validates every known safety field, validates all key shapes and
-  duplicates, caps an unknown extension value at 512 bytes, and discards
-  extension names and values instead of retaining or exposing them.
-  Independent review passed at `09f601e`. It was merged and pushed at
-  `99b2843`, and the owner's one authorized validation transaction returned
-  full PASS: a fresh inactive status was accepted, the checked Frank
-  `/dev/i2c-1` descriptor count was zero, the diagnostic was `none`, and
-  stop, evidence, marker, staging, and host cleanup all passed. The owner
-  confirmed the final power-off.
-- The retired prime test module has at least three load-sensitive tests. One
-  ordinary full-suite run exposed
-  `test_signal_during_final_prestart_parse_prevents_start`; independent review
-  then observed two different failures in 120 loaded module runs:
-  `test_bootloader_evidence_after_corruption_blocks_cancel` and
-  `test_each_known_malformed_frame_relocks_then_cancels`. Neither the retired
-  source nor its tests changed anywhere in the gate-1 work. Keep the path
-  quarantined and the full suite blocking for now: a red run remains red and
-  must be recorded, not repaired, excluded, or counted as a pass without a
-  separate reviewed decision.
-- Stock Frank has now produced an accepted inactive command-14 status under
-  the custom stack, and the same transaction observed zero Frank
-  `/dev/i2c-1` descriptors at its reviewed boundary. No actuator command,
-  positive stop, lease, MQTT path, or Home Assistant entity has been tested.
-- Control-core Change A passed independent review and was merged at
-  `fa939bb`. It reduces the accepted
-  thermal lease ceiling from 7200 to 900 seconds and replaces both
-  `set_side_level()` fire-and-forget recovery writes with the existing
-  positively confirmed `stop_side()` path. The focused fault matrix covers
-  lost acknowledgements, replacement connections, confirmed recovery, and
-  active/unconfirmed recovery. The reported MCU countdown is not yet proof
-  that Frozen autonomously expires actuation; the first attended actuation
-  test must establish that before release 1.
-- Change B passed independent review and was merged at `58c0635`. Its sixth
-  repository unit is a
-  separately marker-gated direct-I2C e-stop with no dependency on the bridge
-  or Frank. The bridge and Frank are mutually bound, both restart on failure,
-  and both stop retrying after three starts in 60 seconds. Independent review
-  reproduced 27 PCAL/systemd/verifier tests, 17 retained command-14 runner
-  tests, the 636-test full suite, and the 396-entry manifest, and returned
-  PASS with no findings. These are repository properties only: the new unit
-  files are not installed on the Pod, target restart propagation has not run,
-  and watchdog dispatch and autonomous MCU expiry remain unproved.
-- Privileged control/watchdog Block 1 passed independent review and was
-  merged at `95d4bf4`. It
-  uses a fixed 30-second MCU lease and a separate 40-second liveness deadline;
-  only a new validated, rate-limited, command-14-confirmed set request renews
-  liveness. A distinct no-control watchdog process fails on stale, corrupt,
-  regressed, or missing-after-arm state, and its systemd `OnFailure=` edge
-  dispatches the independent e-stop. The service arms state before control
-  and disarms only after confirmed zero-duration/non-prime status. Forty-two
-  affected tests, 17 retained runner tests, the 663-test full suite, and the
-  generic systemd verifier passed. The reviewer returned PASS with no
-  blocking findings. The reviewed version remains undeployed.
-- Unprivileged MQTT/Home Assistant Block 2 passed independent review and was
-  merged at `14db575`. It adds an exact `eight-local-mqtt` peer boundary without
-  exposing the root-only watchdog/identity tree, a separate bidirectional
-  MQTT 5 codec and adapter, eight retained native-discovery documents,
-  non-retained confirmed state, latest-only command debounce, ten-second
-  confirmed renewal, cross-side anti-starvation, retained/duplicate command
-  suppression, and broker-loss stop/non-renewal. The candidate has no
-  hardware, service-control, prime, or lease-duration authority. Fifty-nine
-  affected tests, the 694-test full suite, and generic systemd verification
-  passed, and independent review returned PASS with no findings. A later
-  ephemeral real-Mosquitto run exposed one broker-semantic defect: the
-  subscription did not request Retain As Published, so a newly published
-  retained command was not recognizable as retained on its first live
-  delivery. The one-byte repair was merged at `376dae3`; independent review
-  decoded the exact MQTT option bits, reproduced 29 focused and 694 full-suite
-  tests plus the 422-entry manifest and systemd verifier, and returned PASS
-  with no findings. Block 2 is now complete offline and remains undeployed.
-- The combined commissioning candidate performs the last known-good
-  read-only command-14 preflight before replacing the old marker-gated units,
-  retains the proven cold runtime/hardware preparation, and completes
-  deployment, non-actuating restart/start-limit checks, three independent
-  e-stop exercises, an authenticated no-publish broker probe, one fixed
-  left-side `+1` 30-second autonomous-expiry observation, a bounded MQTT
-  service check, enablement, evidence retention, and teardown in one boot.
-  The first full-suite run exposed and fixed an IPC enum-identity issue; the
-  corrected candidate passes 723 tests and all six direct-PID/process-group
-  staging signal cases. Independent review at `324d987` reproduced the
-  723-test suite, 27 selected commissioning tests, 433-entry manifest,
-  systemd verifier, diff and Python-3.9 checks, traced all eight requested
-  safety focus areas, and returned PASS with no findings. The branch remains
-  unmerged and grants no live authority.
-- The preceding command-14 runner remains retired. Its reviewed replacement
-  has a complete offline PASS but no live authority.
-- This live Linux root is a non-persistent `/cow` overlay. Keep new work in
-  small reviewed commits and push promptly, or move the working tree to
-  persistent storage before larger implementation work.
-- Before any later authorized backup inspection, re-resolve the drive by its
-  recorded identity, check the whole-disk and partition read-only state at
-  time of use, restore whole-disk kernel read-only protection, and follow a
-  separately reviewed read-only mount procedure. Never rely on a prior
-  session's `/dev/sdX` name or read-only setting.
+**Release 1 is complete, deployed, and in daily use.** The Pod runs the local
+control stack from its own enabled boot target, connects to the owner's
+Mosquitto broker, and is operated entirely from Home Assistant. Nothing
+contacts Eight Sleep's cloud.
 
-## Single Next Action — Review The Deterministic HA ACL Probe Repair
+- **Deployed code commit:** `d61e218`. Its ledger record is `c908bde`; no
+  file under `scripts/` or `systemd/` differs between them.
+- **Verification at this head:** 869 full-suite tests PASS, generic
+  systemd-247 verifier PASS, `sha256sum --check MANIFEST.sha256` PASS over
+  450 entries, `git diff --check` clean.
+- **Broker ACL manifest:** `docs/frank-mqtt-ha-acl-manifest-v1.json`,
+  SHA-256 `c10c00eb8f2e07ed74582fbc568742b0cd87a59c5951d0579a2966267181a470`,
+  seven exact reads and thirty-one exact writes, no wildcards. The Home
+  Assistant side has matched it.
 
-Keep the Pod powered off. The first HA-side cutover attempt failed closed:
-the firmware probe completed MQTT CONNECT/CONNACK and then timed out while
-the independent observer returned a broad `delivery` class. The HA agent
-restored the exact prior broker options, disabled custom ACL activation,
-removed the dedicated account, confirmed preserved-client recovery, and
-retained no probe or Eight Sleep HA object.
+### What works, proven live
 
-The retained observer result was too coarse to select an ACL fault or a
-two-client expectation fault. Offline inspection found that the first
-protocol sent all allowed writes before its denied-write attempts and gave
-the observer no positive post-denial boundary. Review the candidate repair
-in `scripts/probe_ha_mqtt_acl_delivery_once.py`: it sends twenty-two allowed
-writes, four denied attempts, and one explicit allowed-write barrier, and it
-uses fixed phase-specific failure reasons. The matching HA observer must
-implement that barrier and retain bounded sanitized phase/counter evidence.
-Do not reactivate Mosquitto or retry during this review.
+- Independent left/right thermal control with the thermoelectric system
+  reaching full power: the owner measured a smooth ramp to a settled 247 W at
+  maximum demand, with continuous pump operation and load-following fans.
+- Autonomous MCU lease expiry: actuation stops on its own if every layer of
+  software dies.
+- Owned prime (water-loop purge) as a Home Assistant switch, renewal-leased,
+  with a non-renewable sixty-minute session cap.
+- An independent watchdog and a hardware PCAL/I²C e-stop, both exercised.
+- Supervised in-place recovery: a control failure reconciles without losing
+  the process, the control socket, or the owner's setpoint.
 
-Never paste the password, broker address, live ACL export, packet content, or
-other secret deployment value into chat or Git. This HA-only authority grants
-no Pod boot, SSH, service, UART/I2C, deployment, or actuation action.
+### Home Assistant entities (stable identities)
 
-Do not power-cycle, open an SSH session, operate a service, rerun command 14,
-send a nonzero control, or touch the backup drive.
+Device `eight_local_pod3_local`, "Eight Sleep Pod 3 local control":
 
-## Later Live Gate
+| Kind | `unique_id` | Purpose |
+|---|---|---|
+| climate | `eight_local_pod3_local_left_climate` / `..._right_climate` | Precise target; modes `off`/`auto` |
+| number | `..._left_level_step` / `..._right_level_step` | Stock-scale −10…+10; one step = ten native levels; zero stops |
+| switch | `eight_local_pod3_local_prime` | Prime water loop |
+| binary_sensor | `eight_local_pod3_local_water` | Water level; `problem` class; `low`/`ok` |
+| sensor | `..._left_native_level` / `..._right_native_level` | Native effective level |
+| sensor | `..._left_lease_remaining` / `..._right_lease_remaining` | Countdown |
+| sensor | `..._left_fault` / `..._right_fault` | `none`, `water-level`, `unexpected-prime` |
 
-The first command-14 authority was consumed by the failed-closed result in
-`notes/pod3-frank-command14-first-live-result-20260801.md`. The later
-classifier authority was consumed by
-`notes/pod3-frank-command14-evidence-classifier-live-result-20260801.md`.
-The later exact-diagnostic authority was consumed by
-`notes/pod3-frank-command14-response-line-count-result-20260801.md`. A later
-validation authority from merged `2e7ceea` was also consumed and is recorded
-in that note. The successful authority from merged `99b2843` is consumed and
-recorded in
-`notes/pod3-frank-command14-success-result-20260801.md`. Command 14 is no
-longer the blocker. Any later control/safety live step still requires its own
-reviewed design and fresh owner authority.
+The displayed temperature is **level-derived**, not measured:
+`°F = 82.5 + 0.275 × native_level`. Never present it as a sensor reading.
+Any temperature quantizing to native zero (about 82.37–82.63 °F) stops the
+side, exactly as a zero level step does.
 
-## Release Work After Command 14
+### Timing contract (all test-enforced)
 
-1. Changes A and B and privileged control/watchdog Block 1 are complete
-   offline and independently reviewed. All remain undeployed.
-2. Unprivileged MQTT/Home Assistant Block 2 is complete offline and
-   independently reviewed at `14db575`; the later retained-command repair is
-   independently reviewed and merged at `376dae3`. Its two native climate
-   entities label `current_temperature` as the documented level-derived
-   effective value, not a physical measurement, and expose native levels
-   separately.
-3. Validate command 18 in an attended reset-protected test before exposing
-   prime. Prime is not required to ship the initial climate-control surface.
-4. Add measured display-only temperatures for release 2. First inspect the
-   protected commissioning evidence for already-emitted temperature records.
-   If absent, separately review a local Frank raw-stream sink and the proven
-   external J10 receive-only tap. Do not attach the tap while Frank is running
-   until its electrical-loading procedure passes.
+| Constant | Value |
+|---|---|
+| MCU lease | 120 s, renewed every 30 s |
+| Client liveness deadline | 130 s |
+| Thermal operation deadline | 25 s |
+| Prime liveness / renewal | 25 s / 10 s |
+| Prime session cap / cooldown | 3600 s / 60 s |
+| Prime operation deadline | 90 s |
+| Recovery deadline / retry | 180 s / 5 s |
 
-## Authority And Safety Boundaries
+Every control operation confirms through a bounded settle, because this
+firmware's status document lags an accepted command. Removing a settle, or
+adding an operation without one, reintroduces a defect class that has cost
+this project several powered sessions.
 
-- This repository grants no Pod power, SSH, service, hardware, broker,
-  Home Assistant, installation, drive-mount, or deployment authority.
-- Firewalla is the accepted load-bearing network boundary for this hybrid
-  milestone; Pod-local isolation remains defense in depth.
+## The Single Next Action
+
+**There is none pending.** The system is in routine use. Work resumes only
+when the owner reports a problem or authorizes a new feature.
+
+- `docs/operations-runbook.md` owns how to run anything against the Pod.
+- `NEXT_PHYSICAL_STEPS.md` owns the live-work boundary.
+- `PROGRESS_LEDGER.md` owns sequence position and completion history.
+
+## Open Items
+
+None of these is authorized work; each needs the owner to ask.
+
+1. **`-100` fresh-restart readback.** Immediately after a service restart the
+   native effective level can read `-100`, which renders as a misleading
+   55 °F. Home Assistant recorder evidence over a hundred idle minutes shows
+   the value otherwise decays physically toward ambient and never reaches
+   `-100`, so it is a first-read artifact, not the commanded-off
+   representation. No semantic change was made. A narrow guard that withholds
+   the first current-temperature publish is available if it recurs.
+2. **Is `heatLevel` actually measured?** The same evidence showed the value
+   tracking room ambient while idle, which a pure drive value would not do.
+   That challenges but does not overturn the standing conclusion that no
+   command-14 field is a measurement. The clean test is to correlate it
+   against this repository's passive UART temperature captures — release-2
+   investigation, not a relabelling exercise.
+3. **Front LED off switch.** The vendor map identifies `P1_3` as the RGB LED
+   enable on the same PCAL6416A the e-stop drives, so it is a safety-adjacent
+   change needing careful review. The owner is using opaque tape meanwhile.
+4. **Bed-tap gestures.** `doubleTap`/`tripleTap`/`quadTap` already arrive in
+   command-14 status and are deliberately validated then discarded.
+5. **Wake alarms.** Native commands 2/5/6/16 exist in the reference command
+   map; their argument formats are unstudied.
+6. **Continuous-operation soak tests and health monitoring.** Deferred by the
+   owner until routine use settles.
+7. **Real measured temperatures (release 2).** Passive receive-only UART tap
+   or the local firmware stream; both are new data paths requiring review.
+
+## Standing Boundaries
+
+- Every powered Pod action requires **fresh owner authorization** and a
+  confirmed cold power-off beforehand. Authorization is single-use.
+- The owner physically powers the Pod on and off. Never assume power state,
+  and never ask the owner to power on before the host preconditions in the
+  runbook have been verified.
+- Raw retained evidence must never be printed to a terminal, pasted into an
+  AI, or committed. Only fixed identity-free classifications may cross.
+- Deployment inputs under `/home/ubuntu/Downloads/pod3-mqtt-control/` are
+  private: never print, commit, or echo their contents.
+- A tripped e-stop has no unattended release; recovery is a power cycle or an
+  authorized transaction. That is deliberate.
 - Stopping Frank or the bridge does not stop an MCU lease or prime.
-- If normal stop and independent reset cannot be positively confirmed, use
-  the upstream smart plug.
+- The upstream smart plug remains the final fallback whenever software state
+  is uncertain.
 
-Detailed evidence and the reconciled architecture are in
-`docs/frank-local-control-plan.md`; the future live boundary is in
-`NEXT_PHYSICAL_STEPS.md`.
+Design evidence and architecture are in `docs/frank-local-control-plan.md`.
+Everything under `docs/` and `notes/` that is not linked from this file is
+retained evidence or superseded design history; do not infer current state
+from it.
