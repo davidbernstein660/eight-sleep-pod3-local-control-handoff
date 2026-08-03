@@ -171,3 +171,11 @@ later ledger-entry commit. Keep this file under roughly 60 lines.
   confirmed). An actively leased side can no longer project onto the
   stock-scale slider's off position. No topic, entity, or ACL change.
   Recorded by the implementing session (Claude).
+- 2026-08-03 — native-zero normalization deployed — commit `f24f8f6`,
+  deployment transaction full pass (`FAILURE=none`, idle verify
+  confirmed). Coarse level zero and any temperature quantized to native
+  zero route through `stop_side()` before the prime thermal-command
+  guard; an externally observed active-zero lease is still reported
+  honestly. No topic, discovery, ACL, entity-ID, conversion, IPC-schema,
+  or `hvac_action` change, so no ACL manifest delta. Recorded by the
+  implementing session (Claude).
