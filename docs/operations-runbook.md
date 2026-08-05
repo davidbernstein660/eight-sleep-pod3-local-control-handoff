@@ -57,6 +57,41 @@ ask the owner to restore it from their own backup. The repository pins only
 hashes and paths, never contents. Losing the working copies costs Pod access
 until they are restored; it does not cost any repository state.
 
+### Offline archive on POD3BACKUP
+
+The owner keeps an offline archive volume labelled `POD3BACKUP`, normally
+unmounted.  It holds the irreplaceable device state — the eMMC clone, a
+verified second compressed copy, the hardware region captures, and the dated
+hardware bring-up evidence — plus a full-history bundle of this repository.
+
+**After any deployment, write a fresh dated bundle.**  The existing one is a
+point-in-time snapshot named for its date, so it goes stale the moment the
+deployed commit changes:
+
+```sh
+sudo mount -o rw /dev/disk/by-label/POD3BACKUP /mnt/pod3backup
+cd /path/to/eight-sleep-pod3-local-control-handoff
+git bundle create /mnt/pod3backup/handoff-YYYYMMDD.bundle --all
+git bundle verify /mnt/pod3backup/handoff-YYYYMMDD.bundle
+sync && sudo umount /mnt/pod3backup
+```
+
+Rules for that volume:
+
+- Mount read-only for inspection; mount read-write only to write an archive,
+  and unmount immediately afterwards.  Unmounted is its documented custody
+  posture.
+- Verify a bundle by cloning it somewhere scratch and checking that
+  `sha256sum --check MANIFEST.sha256` passes in the clone.  A written file is
+  not evidence of a restorable one.
+- **Never place the SSH private key or broker credentials there.**  The
+  volume is unencrypted and already contains credentials and host keys
+  recovered inside the eMMC image; the owner keeps those two secrets in a
+  physical offline backup and a password manager respectively.
+- Recovery story: the clone restores the Pod to stock, the bundle restores
+  this repository with full history, and the repository's transactions
+  rebuild the stack.  Keep all three current enough to hold that together.
+
 ## The update transaction — the normal way to deploy
 
 This is the only routine powered procedure. It is **non-actuating**: it
